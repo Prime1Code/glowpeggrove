@@ -17,8 +17,19 @@ export interface Hero {
 const eye = (cx: number, cy: number, r: number, iris = '#2b1a0e') =>
   `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff"/><circle cx="${cx + r * 0.15}" cy="${cy + r * 0.1}" r="${r * 0.58}" fill="${iris}"/><circle cx="${cx + r * 0.35}" cy="${cy - r * 0.25}" r="${r * 0.22}" fill="#fff"/>`;
 
+// Portrait frame: backdrop glow, soft drop shadow under the character, top light + vignette + glass sheen.
 const frame = (bg1: string, bg2: string, body: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="bg" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="${bg1}"/><stop offset="1" stop-color="${bg2}"/></radialGradient></defs><rect width="200" height="200" rx="28" fill="url(#bg)"/>${body}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+  <radialGradient id="bg" cx="50%" cy="38%" r="72%"><stop offset="0" stop-color="${bg1}"/><stop offset=".65" stop-color="${bg2}"/><stop offset="1" stop-color="#000"/></radialGradient>
+  <radialGradient id="halo" cx="50%" cy="45%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="light" cx="35%" cy="25%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="ds" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".55"/></filter>
+  <clipPath id="clip"><rect width="200" height="200" rx="28"/></clipPath></defs>
+  <g clip-path="url(#clip)"><rect width="200" height="200" fill="url(#bg)"/><circle cx="100" cy="95" r="90" fill="url(#halo)"/>
+  <g filter="url(#ds)">${body}</g>
+  <rect width="200" height="200" fill="url(#light)"/>
+  <path d="M0 0 H200 V58 Q100 86 0 58Z" fill="url(#sheen)"/></g></svg>`;
 
 export const HEROES: Hero[] = [
   {

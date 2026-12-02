@@ -135,8 +135,8 @@ export class Game {
     this.bucketBody.createFixture(new Box(0.12, 0.42, new Vec2(BUCKET_HALF, 0), 0), rim);
     this.bucketBody.createFixture(new Box(BUCKET_HALF - 0.14, 0.18, new Vec2(0, -0.05), 0), { isSensor: true, userData: { type: 'bucketSensor' } as Tag });
 
-    // Pegs
-    level.pegs.forEach((def, id) => {
+    // Pegs (anything that could ever touch the launcher's swing area is excluded)
+    Game.playablePegs(level).forEach((def, id) => {
       const peg: Peg = { id, def, kind: 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0 };
       this.pegs.push(peg);
     });
@@ -165,6 +165,33 @@ export class Game {
 
     this.world.on('begin-contact', (c) => this.onBeginContact(c));
     this.world.on('pre-solve', (c) => this.onPreSolve(c));
+  }
+
+  /** Radius around the cannon pivot that no peg may ever enter (barrel + ball + margin). */
+  static readonly CANNON_CLEAR = 2.1;
+
+  /** Level pegs minus those whose (possibly moving) path enters the cannon zone. */
+  static playablePegs(level: LevelDef): PegDef[] {
+    return level.pegs.filter((def) => {
+      const ext = def.shape === 'brick' ? (def.len ?? 0.8) / 2 + BRICK_T / 2 : PEG_R;
+      const samples = def.motion ? 96 : 1;
+      for (let i = 0; i < samples; i++) {
+        let x = def.x, y = def.y;
+        const m = def.motion;
+        if (m?.type === 'orbit') {
+          const a = (i / samples) * Math.PI * 2;
+          const dx = def.x - m.cx, dy = def.y - m.cy;
+          x = m.cx + dx * Math.cos(a) - dy * Math.sin(a);
+          y = m.cy + dx * Math.sin(a) + dy * Math.cos(a);
+        } else if (m?.type === 'slide') {
+          const s = Math.sin((i / samples) * Math.PI * 2);
+          x += m.dx * s; y += m.dy * s;
+        }
+        if (Math.hypot(x - CANNON.x, y - CANNON.y) - ext < Game.CANNON_CLEAR) return false;
+        if (y + ext > FIELD_H - 0.2) return false; // keep the top rail clear
+      }
+      return true;
+    });
   }
 
   private shuffle<T>(arr: T[]) {

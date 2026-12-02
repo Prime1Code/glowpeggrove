@@ -1,6 +1,15 @@
 # Credits
 
-All characters, level designs, artwork (SVG portraits, shaders) and code are original to this project.
+Characters, level designs, hero portraits (SVG), 3D models (built in code) and shaders are original to this project.
+
+## Art (CC0)
+
+| Use | Asset | Author | Source |
+| --- | --- | --- | --- |
+| Painted parallax backdrops (`public/bg/`) | HD multi-layer parallax background samples of Glitch game assets | Tiny Speck (Glitch), released CC0 | https://opengameart.org/content/hd-multi-layer-parallex-background-samples-of-glitch-game-assets |
+| Buttons, panels, ribbons, icons (`public/ui/`) | Free Fantasy Game GUI | Bevouliin | https://opengameart.org/content/free-fantasy-game-gui |
+
+Backdrops were cropped and recomposited into three parallax layers per stage. GUI sprites were sliced from the sheets and re-encoded as WebP.
 
 ## Music (CC0, from OpenGameArt.org)
 

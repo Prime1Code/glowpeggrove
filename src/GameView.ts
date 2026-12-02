@@ -146,6 +146,9 @@ export class GameView {
     const set = (el: HTMLElement, css: Partial<CSSStyleDeclaration>) => Object.assign(el.style, css);
     const W = window.innerWidth;
     if (!this.r.portrait) {
+      set(E['h-level'], { display: '' });
+      set(E['h-mult'], { width: '', height: '', fontSize: '' });
+      set(E['h-oleft'], { display: '' });
       set(E['h-left'], { left: `${f.x - 4.6 * s}px`, top: `${f.y + 0.2 * s}px`, width: `${4.0 * s}px` });
       set(E['h-hero'], { width: `${3.2 * s}px`, height: `${3.2 * s}px` });
       set(E['h-right'], { left: `${f.x + f.w + 0.6 * s}px`, top: `${f.y + 0.4 * s}px`, width: `${3.2 * s}px` });
@@ -159,11 +162,13 @@ export class GameView {
       E['h-right'].style.flexDirection = 'column';
     } else {
       // portrait: top bar holds score + meter, bottom bar hero + balls
-      set(E['h-score'], { left: `${W / 2}px`, top: `${f.y - 3.9 * s}px`, fontSize: `${1.25 * s}px` });
-      set(E['h-level'], { left: `${W / 2}px`, top: `${f.y - 2.3 * s}px`, fontSize: `${0.7 * s}px` });
-      set(E['h-right'], { left: `${f.x + 0.5 * s}px`, top: `${f.y - 1.45 * s}px`, width: `${f.w - 1 * s}px` });
+      set(E['h-score'], { left: `${W / 2}px`, top: `${f.y - 4.6 * s}px`, fontSize: `${1.15 * s}px` });
+      set(E['h-level'], { display: 'none' });
+      set(E['h-right'], { left: `${f.x + 0.2 * s}px`, top: `${f.y - 2.55 * s}px`, width: `${f.w - 0.4 * s}px` });
+      set(E['h-mult'], { width: '46px', height: '46px', fontSize: '16px' });
+      set(E['h-oleft'], { display: 'none' });
       E['h-right'].style.flexDirection = 'row';
-      set(E['h-meter'], { width: `${f.w - 8.5 * s}px`, height: `${0.7 * s}px` });
+      set(E['h-meter'], { width: `${f.w - 7.5 * s}px`, height: `${0.8 * s}px` });
       set(E['h-left'], { left: `${f.x + 0.2 * s}px`, top: `${f.y + f.h + 0.35 * s}px`, width: `${Math.max(120, f.w - 100)}px` });
       E['h-left'].style.flexDirection = 'row';
       set(E['h-hero'], { width: `${2.8 * s}px`, height: `${2.8 * s}px` });
@@ -217,7 +222,7 @@ export class GameView {
     E['h-oleft'].textContent = this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
     const charges = g.powerCharges;
     E['h-power'].textContent = charges > 0 ? `${g.hero.powerName} ×${charges}` : g.hero.powerName;
-    E['h-power'].style.opacity = charges > 0 ? '1' : '.6';
+    E['h-power'].classList.toggle('on', charges > 0);
   }
 
   // ---------------- input ----------------

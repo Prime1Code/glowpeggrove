@@ -55,12 +55,14 @@ function toast(msg: string) {
   setTimeout(() => t.remove(), 2200);
 }
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const rgb = (c: number[], k = 1) => `rgb(${c.map((v) => Math.round(Math.min(1, v * k) * 255)).join(',')})`;
+const UI = `${import.meta.env.BASE_URL}ui/`;
+const BG = `${import.meta.env.BASE_URL}bg/`;
+const logo = () => `<div class="logo-wrap"><div class="rays"></div><div class="crown"></div><h1 class="logo">Glowpeg<br/>Grove</h1></div>`;
 
 // ---------------- screens ----------------
 function splash() {
   h(`<div class="screen splash" id="splash">
-      <h1 class="logo">Glow<span>peg</span><br/>Grove</h1>
+      ${logo()}
       <p class="tagline">A magical peg-bouncing adventure</p>
       <div class="press">${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} to begin</div>
     </div>`);
@@ -77,17 +79,20 @@ function title() {
   const p = profile();
   const resume = p?.inProgress;
   h(`<div class="screen">
-      <h1 class="logo">Glow<span>peg</span><br/>Grove</h1>
-      <p class="tagline">Welcome back, <b>${esc(p?.name ?? 'Traveller')}</b>!</p>
+      ${logo()}
+      <p class="tagline">Welcome back, <b style="color:#ffe9a0">${esc(p?.name ?? 'Traveller')}</b>!</p>
       <div class="menu">
         ${resume ? `<button class="btn" id="b-resume">Continue: ${esc(LEVELS[resume.levelId].name)}</button>` : ''}
         <button class="btn" id="b-adv">Adventure</button>
         <button class="btn" id="b-quick">Quick Play</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>
-        <button class="btn secondary" id="b-howto">How to Play</button>
         <button class="btn secondary" id="b-profiles">Save / Load</button>
-        <button class="btn secondary" id="b-settings">Settings</button>
-        <button class="btn secondary" id="b-credits">Credits</button>
+      </div>
+      <div class="menu-icons">
+        <button class="ibtn" id="b-settings" title="Settings" style="background-image:url(${UI}i_gear.webp)"></button>
+        <button class="ibtn" id="b-howto" title="How to play" style="background-image:url(${UI}i_info.webp)"></button>
+        <button class="ibtn" id="b-credits" title="Credits" style="background-image:url(${UI}i_trophy.webp)"></button>
+        <button class="ibtn" id="b-mute" title="Music on/off" style="background-image:url(${UI}i_music.webp)"></button>
       </div>
       <div class="foot">Total score: ${(p?.totalScore ?? 0).toLocaleString()}</div>
     </div>`);
@@ -99,6 +104,12 @@ function title() {
   on('#b-profiles', () => profilesScreen(false));
   on('#b-settings', () => settingsScreen(title));
   on('#b-credits', () => credits());
+  on('#b-mute', () => {
+    settings.musicVolume = settings.musicVolume > 0 ? 0 : 0.55;
+    saveSettings(settings);
+    audio.setVolumes(settings.musicVolume, settings.sfxVolume);
+    toast(settings.musicVolume > 0 ? 'Music on' : 'Music off');
+  });
 }
 
 function levelSelect(m: 'adventure' | 'quick') {
@@ -108,18 +119,19 @@ function levelSelect(m: 'adventure' | 'quick') {
     const locked = i > p.unlocked;
     const best = p.highscores[i];
     const hero = heroById(L.heroId);
-    const stars = (p.cleared[i] ? '⭐' : '') + (p.aced[i] ? '🌟' : '');
-    return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--c1:${rgb(L.theme.sky1)};--c2:${rgb(L.theme.hill, 1.2)}">
+    const nStars = (p.cleared[i] ? 1 : 0) + ((best ?? 0) >= 150000 ? 1 : 0) + (p.aced[i] ? 1 : 0);
+    const stars = [0, 1, 2].map((k) => `<i class="${k < nStars ? 'on' : ''}"></i>`).join('');
+    return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_mid.webp), url(${BG}${L.theme.bg}_far.webp)">
       <div class="num">${i + 1}</div>
       <img class="hero" src="${heroImg(hero)}" alt=""/>
       <div class="name">${L.name}</div>
       <div class="sub">${L.subtitle}</div>
-      <div class="best">${best ? `Best: ${best.toLocaleString()}` : locked ? 'Locked' : 'Not cleared yet'}</div>
+      <div class="best">${best ? `Best: ${best.toLocaleString()}` : locked ? 'Locked' : 'New!'}</div>
       <div class="stars">${stars}</div>
     </div>`;
   }).join('');
   h(`<div class="screen">
-      <button class="btn small secondary back" id="b-back">◀ Back</button>
+      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
       <div class="panel">
         <h2>${m === 'adventure' ? 'Adventure' : 'Quick Play'}</h2>
         <div class="levels">${cards}</div>
@@ -142,7 +154,7 @@ function heroPick(levelIdx: number) {
   let sel = LEVELS[levelIdx].heroId;
   const render = () => {
     h(`<div class="screen">
-      <button class="btn small secondary back" id="b-back">◀ Back</button>
+      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
       <div class="panel">
         <h2>Choose your Hero</h2>
         <div class="heroes">${HEROES.map((hr, i) => {
@@ -267,8 +279,10 @@ function results(r: GameResult) {
   const nextHero = r.won && i + 1 < LEVELS.length ? heroById(LEVELS[i + 1].heroId) : null;
   const finale = r.won && i === LEVELS.length - 1;
   h(`<div class="screen results">
-      <div class="panel" style="max-width:520px">
-        <h2>${r.won ? (finale ? 'The Grove is Saved!' : 'Stage Cleared!') : 'So Close!'}</h2>
+      <div class="panel" style="max-width:540px;margin-top:90px">
+        ${r.won ? '<div class="crown-top"></div>' : ''}
+        <h2>${r.won ? (finale ? 'Grove Saved!' : 'Stage Cleared!') : 'So Close!'}</h2>
+        <div class="stars-row">${[0, 1, 2].map((k) => `<i class="${k < (r.won ? 1 + (r.score >= 150000 ? 1 : 0) + (r.aced ? 1 : 0) : 0) ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.25}s"></i>`).join('')}</div>
         <div class="big-score">${r.score.toLocaleString()}</div>
         ${newBest ? '<div class="newbest">New Best Score!</div>' : ''}
         <div class="stats">
@@ -306,7 +320,7 @@ function profilesScreen(first: boolean) {
       <button class="btn small danger" data-del="${i}">Delete</button></div>`;
   }).join('');
   h(`<div class="screen">
-      ${first ? '' : '<button class="btn small secondary back" id="b-back">◀ Back</button>'}
+      ${first ? '' : '<button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>'}
       <div class="panel" style="max-width:640px">
         <h2>${first ? 'Create Your Profile' : 'Save / Load'}</h2>
         <div class="slots">${rows}</div>
@@ -412,7 +426,7 @@ function settingsScreen(back: () => void, inGame = false) {
 function heroesScreen() {
   const p = profile();
   h(`<div class="screen">
-      <button class="btn small secondary back" id="b-back">◀ Back</button>
+      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
       <div class="panel">
         <h2>Heroes of the Grove</h2>
         <div class="heroes">${HEROES.map((hr, i) => {
@@ -427,7 +441,7 @@ function heroesScreen() {
 
 function howTo() {
   h(`<div class="screen">
-      <button class="btn small secondary back" id="b-back">◀ Back</button>
+      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
       <div class="panel howto">
         <h2>How to Play</h2>
         <ul>
@@ -447,7 +461,7 @@ function howTo() {
 
 function credits() {
   h(`<div class="screen">
-      <button class="btn small secondary back" id="b-back">◀ Back</button>
+      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
       <div class="panel">
         <h2>Credits</h2>
         <div class="credits">

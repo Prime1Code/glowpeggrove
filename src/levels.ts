@@ -22,7 +22,7 @@ export interface LevelDef {
   subtitle: string;
   heroId: string;
   music: 'minstrel' | 'towerinn' | 'feast' | 'adventure' | 'town';
-  theme: { sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
+  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
   orangeCount: number;
   balls: number;
   pegs: PegDef[];
@@ -201,32 +201,32 @@ function level6(): PegDef[] {
 export const LEVELS: LevelDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle', music: 'minstrel',
-    theme: { sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
+    theme: { bg: 'meadow', sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
     orangeCount: 22, balls: 10, pegs: level1(),
   },
   {
     id: 1, name: 'Fairy Ring', subtitle: 'Mushrooms that hum at dusk', heroId: 'lumi', music: 'towerinn',
-    theme: { sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
+    theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
     orangeCount: 24, balls: 10, pegs: level2(),
   },
   {
     id: 2, name: 'Ember Hollow', subtitle: 'Mind the singed whiskers', heroId: 'ember', music: 'feast',
-    theme: { sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
+    theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
     orangeCount: 25, balls: 10, pegs: level3(),
   },
   {
     id: 3, name: "Golem's Quarry", subtitle: 'Stones with opinions', heroId: 'grumble', music: 'adventure',
-    theme: { sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
+    theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
     orangeCount: 25, balls: 10, pegs: level4(),
   },
   {
     id: 4, name: 'Lily Lagoon', subtitle: 'Ripples and royal frogs', heroId: 'bog', music: 'town',
-    theme: { sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
+    theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
     orangeCount: 25, balls: 10, pegs: level5(),
   },
   {
-    id: 5, name: 'Starfall Spire', subtitle: 'The sky itself is turning', heroId: 'mossbeard', music: 'feast',
-    theme: { sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
+    id: 5, name: 'Glimmer Caverns', subtitle: 'Where crystals hum in the dark', heroId: 'mossbeard', music: 'feast',
+    theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
     orangeCount: 25, balls: 10, pegs: level6(),
   },
 ];

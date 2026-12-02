@@ -31,6 +31,8 @@ npm run preview  # serve the production build
   - Slow-motion zoom on the final orange peg.
   - The **Extreme Fever** finale has rainbow rays, bonus bins and fireworks.
 - **Graphics**
+  - Painted multi-layer parallax backdrops per stage.
+  - 3D glossy pegs (clear-coat PBR with image-based lighting), soft shadows, a chrome ball, and a brass cannon and wicker basket modelled in code.
   - Instanced shader pegs with glow and a dissolve effect.
   - Chrome or fire ball shading.
   - A GPU particle system.
@@ -41,6 +43,11 @@ npm run preview  # serve the production build
 - **Settings**: volumes, quality level, bloom, screen shake, slow-motion, aim guide, colour-blind marks and fullscreen.
 - **Save/Load**: 3 profile slots with high scores and unlocks. "Save & Quit" keeps a stage in progress. Slots can be exported and imported as JSON.
 - **Controls**: works on desktop (mouse/keyboard) and touch devices in portrait and landscape.
+
+## Deployment (GitHub Pages)
+
+`.github/workflows/pages.yml` builds the game and publishes `dist/` to GitHub Pages on every push.
+To activate it once, open **Repository → Settings → Pages** and set **Source** to **GitHub Actions**.
 
 ## Controls
 

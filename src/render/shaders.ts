@@ -496,3 +496,63 @@ void main(){
   col *= 1. - uVignette*dot(cc*1.2,cc*1.2);
   gl_FragColor = vec4(col,1.);
 }`;
+
+// ---------------- Additive overlay above the painted backdrop ----------------
+export const overlayFrag = /* glsl */ `
+precision highp float;
+varying vec2 vUv; varying vec2 vWorld;
+uniform float uTime; uniform vec3 uAccent; uniform float uVariant; uniform float uFever; uniform vec4 uBounds;
+${noiseGLSL}
+vec3 rainbow(float t){ return 0.5+0.5*cos(6.28318*(t+vec3(0.,.33,.67))); }
+void main(){
+  vec2 w = vWorld; float t = uTime;
+  vec3 col = vec3(0.);
+  // soft light shafts from the upper left
+  vec2 src = vec2(uBounds.x - 4., uBounds.w + 6.);
+  vec2 d = w - src; float ang = atan(d.y, d.x);
+  float shafts = pow(.5+.5*sin(ang*22. + sin(t*.2)*1.5), 6.) * (.5+.5*vnoise(vec2(ang*30., t*.15)));
+  float fall = exp(-length(d)*.045);
+  float shaftAmt = (abs(uVariant-5.)<.5 || abs(uVariant-2.)<.5) ? .05 : .11;
+  col += mix(vec3(1.,.95,.8), uAccent, .3) * shafts * fall * shaftAmt;
+  // floating motes: pollen (meadow/fairy/lagoon), embers (ember), crystal glints (cavern), dust (quarry)
+  for (int i=0;i<2;i++){
+    float fi = float(i);
+    vec2 g = w*(.55+fi*.35) + vec2(fi*7.3, abs(uVariant-2.)<.5 ? -t*(.5+fi*.3) : t*.06*(1.+fi));
+    vec2 id = floor(g); vec2 f = fract(g)-.5; float h = hash21(id+fi*13.);
+    f -= (hash22(id)-.5)*.7;
+    f += vec2(sin(t*.8+h*40.), cos(t*.6+h*23.))*.18;
+    float tw = .5+.5*sin(t*(2.+h*3.)+h*60.);
+    float s = smoothstep(.08,.0,length(f))*step(.82,h)*tw;
+    vec3 c = abs(uVariant-2.)<.5 ? vec3(1.,.45,.1)*1.6 : abs(uVariant-5.)<.5 ? vec3(.5,.8,1.)*1.4 : mix(uAccent, vec3(1.,1.,.8), .5);
+    col += c*s*.8;
+  }
+  // fever rainbow rays
+  if (uFever > 0.) {
+    vec2 c = w - vec2(10., 18.);
+    float a = atan(c.y, c.x);
+    float rays = pow(.5+.5*sin(a*18.+t*2.5), 3.);
+    col += rainbow(a*.5+t*.15)*rays*uFever*.45;
+  }
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+// ---------------- Glass play-field panel ----------------
+export const panelFrag = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform vec2 uSize; uniform float uTime; uniform vec3 uTint; uniform float uFever;
+float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+void main(){
+  vec2 p = (vUv-.5)*uSize;
+  float d = sdRoundBox(p, uSize*.5, .25);
+  float inside = smoothstep(.02,-.02,d);
+  float edge = smoothstep(-1.6, 0., d); // darker towards the rim
+  float a = inside*(.42 + .35*edge*edge);
+  vec3 c = uTint;
+  // gentle top sheen
+  c += vec3(.25,.22,.3)*smoothstep(.3,.5,vUv.y)*(1.-vUv.y)*.15;
+  // inner gold rim line
+  float rim = smoothstep(.05,.0,abs(d+.12))*inside;
+  c = mix(c, vec3(1.,.8,.4), rim*.6); a = max(a, rim*.7);
+  gl_FragColor = vec4(c, a);
+}`;
