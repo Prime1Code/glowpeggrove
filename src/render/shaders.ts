@@ -191,8 +191,7 @@ float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(ma
 vec3 grade(vec3 c){
   float l = dot(c, vec3(.2126,.7152,.0722));
   c = mix(vec3(l), c, 1.05);                // keep the painting's colour
-  c = mix(c, c*uTint*1.6, .22);              // theme tint
-  c = c/(c+.6)*1.6;                          // soft shoulder for bright skies
+  c = mix(c, c*uTint*1.6, .08);              // theme tint
   return c;
 }
 void main(){
@@ -215,10 +214,8 @@ void main(){
   float rim = (fh.x > 0.) ? smoothstep(-2.2, 0., d) : 0.;
   c *= 1. - inField*(uFieldDim + rim*rim*.18);
   // canvas grain
-  float g = vnoise(gl_FragCoord.xy*.7) - .5;
-  c *= 1. + g*.05;
   // vignette
-  vec2 v = vUv-.5; c *= 1. - dot(v,v)*.9;
+  vec2 v = vUv-.5; c *= 1. - dot(v,v)*.6;
   c = mix(c, c*vec3(1.08,1.02,1.12) + vec3(.02,.01,.03), uFever*.6);
   gl_FragColor = vec4(c, 1.);
 }`;
@@ -229,38 +226,44 @@ precision highp float;
 varying vec2 vUv;
 uniform vec2 uSize; uniform vec2 uPad; uniform float uTime; uniform float uFever;
 float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
-float line(float d, float w, float aa){ return smoothstep(w+aa, w-aa, abs(d)); }
-float diamond(vec2 p, float s){ return abs(p.x)+abs(p.y)-s; }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+// Chunky cartoon wood frame around the play field, with green gem studs.
 void main(){
   vec2 p = (vUv-.5)*(uSize+uPad*2.);
   vec2 hb = uSize*.5;
-  float d = sdRoundBox(p, hb, .25);
-  float aa = fwidth(d)*.9;
-  // gold, brighter toward the top, shimmering slowly
-  vec3 gold = mix(vec3(.55,.38,.17), vec3(.98,.82,.52), smoothstep(-hb.y, hb.y, p.y)*.7+.15);
-  gold *= .92 + .12*sin(p.x*.35 - p.y*.2 + uTime*.6);
-  gold = mix(gold, gold*vec3(1.1,1.05,1.2), uFever);
-  float a = 0.; vec3 c = gold;
-  float l1 = line(d, .028, aa);
-  float l2 = line(d+.16, .012, aa)*.75;
-  float l3 = line(d-.11, .010, aa)*.45;
-  a = max(max(l1, l2), l3);
-  // corner diamonds and small flourishes
-  vec2 q = abs(p) - (hb - vec2(.08));
-  float cd = diamond(q, .19);
-  float corner = smoothstep(aa, -aa, cd);
-  float cring = line(diamond(q, .3), .012, aa)*.7;
-  // centre ornaments on the left/right/bottom edges
-  float side = smoothstep(aa, -aa, diamond(vec2(abs(p.x)-hb.x, p.y), .12));
-  float bot  = smoothstep(aa, -aa, diamond(vec2(p.x, p.y+hb.y), .12));
-  float orn = max(max(corner, cring), max(side, bot));
-  // dark backing behind ornaments so they read over the painting
-  float back = smoothstep(aa, -aa, diamond(q, .27)) + smoothstep(aa, -aa, diamond(vec2(abs(p.x)-hb.x, p.y), .18)) + smoothstep(aa, -aa, diamond(vec2(p.x, p.y+hb.y), .18));
-  a = max(a, orn);
-  // soft outer shadow
-  float sh = smoothstep(.7, 0., d) * step(0., d) * .45;
+  float d = sdRoundBox(p, hb, .35);
+  float aa = fwidth(d)*1.2;
+  float W = .38;                                   // frame width (outside the field)
+  float band = smoothstep(aa, -aa, abs(d - W*.5) - W*.5);
+  float t = clamp(d / W, 0., 1.);
+  // wood plank: lighter bevel on the inner edge, grain streaks along the frame
+  float along = abs(p.x) > hb.x - .1 ? p.y : p.x;
+  float grain = sin(along*9. + sin(along*2.3)*2. + t*14.)*.5+.5;
+  vec3 wood = mix(vec3(.62,.33,.12), vec3(.86,.53,.24), smoothstep(.95, .2, t));
+  wood *= .9 + grain*.14;
+  wood = mix(wood, vec3(1., .82, .55), smoothstep(.3, .0, t) * .5);   // inner highlight
+  wood *= 1. - smoothstep(.55, 1., t) * .35;                          // darker outer edge
+  float outline = smoothstep(aa, -aa, abs(d) - .022) + smoothstep(aa, -aa, abs(d - W) - .022);
+  vec3 c = mix(wood, vec3(.25,.11,.03), clamp(outline, 0., 1.));
+  float a = max(band, clamp(outline, 0., 1.));
+  // gem studs at the corners and edge midpoints
+  vec2 q = abs(p);
+  vec2 st[3]; st[0] = hb + vec2(W*.5) - vec2(.1); st[1] = vec2(hb.x + W*.5, 0.); st[2] = vec2(0., hb.y + W*.5);
+  for (int i = 0; i < 3; i++) {
+    vec2 o = (i == 2 && p.y > 0.) ? vec2(99.) : st[i];
+    float r = length(q - o);
+    float R = i == 0 ? .34 : .24;
+    float ring = smoothstep(aa, -aa, r - R);
+    vec2 g = (q - o) / R; g.x *= sign(p.x); g.y *= sign(p.y);
+    vec3 gem = mix(vec3(.15,.55,.08), vec3(.55,.95,.3), smoothstep(.8, -.6, g.y + g.x*.3));
+    gem += smoothstep(.35, .1, length(g - vec2(-.3, .35))) * .7;     // glint
+    gem = mix(gem, vec3(.12,.25,.04), smoothstep(.75, .95, length(g)));
+    c = mix(c, gem, ring); a = max(a, ring);
+  }
+  c = mix(c, c*vec3(1.1,1.05,1.2), uFever);
+  // soft shadows: outside the frame and just inside the field
+  float sh = smoothstep(W + .45, W, d) * step(W, d) * .5 + smoothstep(-.35, 0., d) * step(d, 0.) * .35;
   vec4 col = vec4(vec3(0.), sh);
-  col = mix(col, vec4(.03,.02,.04,.85), clamp(back,0.,1.)*(1.-orn));
   col = mix(col, vec4(c, 1.), a);
   gl_FragColor = col;
 }`;

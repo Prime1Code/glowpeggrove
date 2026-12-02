@@ -4,7 +4,7 @@ import { GameView, type GameResult } from './GameView';
 import { LEVELS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
-import { ICONS, toRoman } from './icons';
+import { ICONS } from './icons';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
   exportSlot, importSlotFile, SLOT_COUNT, type SaveSlot, type Settings, type LevelSnapshot,
@@ -124,7 +124,7 @@ function levelSelect(m: 'adventure' | 'quick') {
     const nStars = (p.cleared[i] ? 1 : 0) + ((best ?? 0) >= 150000 ? 1 : 0) + (p.aced[i] ? 1 : 0);
     const stars = [0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('');
     return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
-      <div class="num">${toRoman(i + 1)}</div>
+      <div class="num">${i + 1}</div>
       <img class="hero" src="${heroImg(hero)}" alt=""/>
       <div class="name">${L.name}</div>
       <div class="sub">${L.subtitle}</div>
@@ -187,7 +187,7 @@ function levelIntro(i: number, heroId: string) {
   h(`<div class="screen">
       <div class="panel">
         <h2>${L.name}</h2>
-        <p class="foot" style="margin:-8px 0 16px">Stage ${toRoman(i + 1)} · ${L.subtitle}</p>
+        <p class="foot" style="margin:-8px 0 16px">Stage ${i + 1} · ${L.subtitle}</p>
         <div class="intro-hero">
           <img src="${heroImg(hero)}" alt=""/>
           <div>
@@ -468,18 +468,15 @@ function credits() {
       <div class="panel">
         <h2>Credits</h2>
         <div class="credits">
-          <p><b>Glowpeg Grove</b> is an original game. Characters, sigils, levels, interface and shaders were made for this project.</p>
-          <h3>Paintings (Public Domain)</h3>
+          <p><b>Glowpeg Grove</b> is an original game. Levels, gameplay and shaders were made for this project.</p>
+          <h3>2D art (CraftPix.net free assets)</h3>
           <ul>
-            <li>John Martin, <i>The Plains of Heaven</i> (1851–53)</li>
-            <li>Thomas Cole, <i>Dream of Arcadia</i> (c. 1838)</li>
-            <li>Thomas Cole, <i>The Voyage of Life: Youth</i> (1842)</li>
-            <li>Frederic Edwin Church, <i>Cotopaxi</i> (1862)</li>
-            <li>Thomas Moran, <i>The Chasm of the Colorado</i> (1873–74)</li>
-            <li>Frederic Edwin Church, <i>El Rio de Luz</i> (1877)</li>
-            <li>Joseph Wright of Derby, <i>A Grotto in the Gulf of Salerno, Sunset</i></li>
+            <li>Backgrounds: Free Cartoon Forest 2D Backgrounds, Free Fairy-Tale 2D Backgrounds</li>
+            <li>Interface: Free Jungle Cartoon GUI, Buttons PNG</li>
+            <li>Pegs: Crystals PNG, Buttons PNG (recoloured)</li>
+            <li>Heroes: Free 2D Fairy Sprite Sheets, Free Wizard Sprite</li>
           </ul>
-          <p style="font-size:15px;color:var(--muted)">Reproductions via Wikimedia Commons.</p>
+          <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
           <h3>Music (CC0 / Public Domain, OpenGameArt.org)</h3>
           <ul>
             <li>"The Field of Dreams" by pauliuw</li>
@@ -496,7 +493,7 @@ function credits() {
             <li>"Bell Dings/Chimes", "Win Jingle", "75 CC0 breaking/falling/hit SFX" (CC0)</li>
           </ul>
           <h3>Libraries</h3>
-          <ul><li>three.js (MIT)</li><li>planck.js, a Box2D port (MIT)</li><li>Vite (MIT)</li><li>Fonts: Cinzel, Cinzel Decorative and Cormorant Garamond (SIL Open Font License)</li></ul>
+          <ul><li>three.js (MIT)</li><li>planck.js, a Box2D port (MIT)</li><li>Vite (MIT)</li><li>Fonts: Lilita One and Nunito (SIL Open Font License)</li></ul>
         </div>
       </div></div>`);
   on('#b-back', title);

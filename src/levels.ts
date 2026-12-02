@@ -208,27 +208,27 @@ export const LEVELS: LevelDef[] = [
     orangeCount: 22, balls: 10, pegs: level1(),
   },
   {
-    id: 1, name: 'Fairy Ring', subtitle: 'Mushrooms that hum at dusk', heroId: 'lumi', music: 'towerinn',
+    id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi', music: 'towerinn',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
     orangeCount: 24, balls: 10, pegs: level2(),
   },
   {
-    id: 2, name: 'Ember Hollow', subtitle: 'Mind the singed whiskers', heroId: 'ember', music: 'feast',
+    id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember', music: 'feast',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
     orangeCount: 25, balls: 10, pegs: level3(),
   },
   {
-    id: 3, name: "Golem's Quarry", subtitle: 'Stones with opinions', heroId: 'grumble', music: 'adventure',
+    id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble', music: 'adventure',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
     orangeCount: 25, balls: 10, pegs: level4(),
   },
   {
-    id: 4, name: 'Lily Lagoon', subtitle: 'Ripples and royal frogs', heroId: 'bog', music: 'town',
+    id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog', music: 'town',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
     orangeCount: 25, balls: 10, pegs: level5(),
   },
   {
-    id: 5, name: 'Glimmer Caverns', subtitle: 'Where crystals hum in the dark', heroId: 'mossbeard', music: 'feast',
+    id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard', music: 'feast',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
     orangeCount: 25, balls: 10, pegs: level6(),
   },

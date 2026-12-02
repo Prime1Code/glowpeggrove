@@ -31,7 +31,7 @@ npm run preview  # serve the production build
   - Slow-motion zoom on the final orange peg.
   - The **Extreme Fever** finale has rainbow rays, bonus bins and fireworks.
 - **Graphics**
-  - Public-domain romantic landscape paintings (Cole, Church, Moran, Martin, Wright of Derby) as stage backdrops, graded in a shader with a slow drift and a softened play-field area.
+  - Cartoon fantasy 2D art from free CraftPix.net packs: painted forest backdrops, glossy gem peg sprites (round and straight/curved bricks), wooden-board GUI, hero portraits (see CREDITS.md).
   - Jewel pegs in gold settings: a custom shader for a deep rim, glowing core and crisp glint. Brick pegs are curved glass segments that follow their arcs.
   - Slim gold play-field frame, an antique bronze launcher and a wicker basket, all modelled in code.
   - Instanced pegs with a hit glow and a dissolve effect.

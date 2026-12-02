@@ -146,6 +146,8 @@ export class GameView {
     const E = this.els;
     const set = (el: HTMLElement, css: Partial<CSSStyleDeclaration>) => Object.assign(el.style, css);
     const W = window.innerWidth;
+    E['h-meter'].classList.toggle('horiz', this.r.portrait);
+    E['h-tube'].classList.toggle('horiz', this.r.portrait);
     if (!this.r.portrait) {
       set(E['h-level'], { display: '' });
       set(E['h-mult'], { width: `${2.2 * s}px`, height: `${2.2 * s}px`, fontSize: `${0.7 * s}px` });
@@ -154,7 +156,7 @@ export class GameView {
       set(E['h-hero'], { width: `${3.2 * s}px`, height: `${3.2 * s}px` });
       set(E['h-right'], { left: `${f.x + f.w + 0.6 * s}px`, top: `${f.y + 0.4 * s}px`, width: `${3.2 * s}px` });
       set(E['h-meter'], { width: `${0.6 * s}px`, height: `${9.5 * s}px` });
-      set(E['h-score'], { left: `${f.x + f.w / 2}px`, top: `${f.y - 2.0 * s}px`, fontSize: `${0.85 * s}px`, minWidth: `${7 * s}px` });
+      set(E['h-score'], { left: `${f.x + f.w / 2}px`, top: `${f.y - 2.25 * s}px`, fontSize: `${1.15 * s}px`, minWidth: `${7 * s}px` });
       set(E['h-level'], { left: `${f.x + f.w * 0.16}px`, top: `${f.y - 1.45 * s}px`, fontSize: `${0.42 * s}px` });
       set(E['h-pause'], { left: `${f.x + f.w - 0.9 * s}px`, top: `${f.y - 1.9 * s}px` });
       set(E['h-fire'], { left: `${f.x + f.w + 0.3 * s}px`, top: `${f.y + f.h - 2.4 * s}px` });
@@ -163,7 +165,7 @@ export class GameView {
       E['h-right'].style.flexDirection = 'column';
     } else {
       // portrait: top bar holds score + meter, bottom bar hero + balls
-      set(E['h-score'], { left: `${W / 2}px`, top: `${f.y - 4.6 * s}px`, fontSize: `${1.15 * s}px` });
+      set(E['h-score'], { left: `${W / 2}px`, top: `${f.y - 4.9 * s}px`, fontSize: `${1.6 * s}px` });
       set(E['h-level'], { display: 'none' });
       set(E['h-right'], { left: `${f.x + 0.2 * s}px`, top: `${f.y - 2.55 * s}px`, width: `${f.w - 0.4 * s}px` });
       set(E['h-mult'], { width: '46px', height: '46px', fontSize: '16px' });

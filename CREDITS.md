@@ -1,23 +1,24 @@
 # Credits
 
-Characters, hero sigils (SVG), level designs, interface (CSS/SVG ornaments), 3D models (built in code) and shaders are original to this project.
+Level designs, gameplay code, the cannon/bucket models (built in code) and shaders are original to this project.
 
-## Paintings (Public Domain)
+## 2D art (CraftPix.net freebies)
 
-Stage and menu backdrops (`public/bg/`) are photographic reproductions of 19th-century paintings whose
-copyright has long expired. Reproductions were obtained from Wikimedia Commons (marked Public Domain
-or CC0), cropped where the photo included the gilded frame, downscaled and re-encoded as WebP. Colour
-grading, blur and vignetting are applied at runtime in a shader.
+All sprites and backgrounds come from free packs by [CraftPix.net](https://craftpix.net), downloaded from
+their itch.io store (https://free-game-assets.itch.io) and used under the CraftPix freebie licence
+(https://craftpix.net/file-licenses/): free for personal and commercial games, attribution appreciated,
+no redistribution of the source files on their own. Files were cropped, recoloured, resized and re-encoded.
 
-| File | Painting | Artist | Commons file |
-| --- | --- | --- | --- |
-| `menu.webp` | The Plains of Heaven (1851–53) | John Martin | John Martin - The Plains of Heaven - Google Art Project.jpg |
-| `meadow.webp` | Dream of Arcadia (c. 1838) | Thomas Cole | Thomas Cole - Dream of Arcadia - Google Art Project.jpg |
-| `fairy.webp` | The Voyage of Life: Youth (1842) | Thomas Cole | Thomas Cole - The Voyage of Life Youth, 1842 (National Gallery of Art).jpg |
-| `ember.webp` | Cotopaxi (1862) | Frederic Edwin Church | Frederic Edwin Church - Cotopaxi - 76.89 - Detroit Institute of Arts.jpg |
-| `quarry.webp` | The Chasm of the Colorado (1873–74) | Thomas Moran | Smithsonian-Moran-The Chasm of the Colorado-2287.jpg |
-| `lagoon.webp` | El Rio de Luz (1877) | Frederic Edwin Church | El Rio de Luz (The River of Light) Frederic Edwin Church.jpg |
-| `cavern.webp` | A Grotto in the Gulf of Salerno, Sunset | Joseph Wright of Derby | Joseph Wright of Derby - A Grotto in the Gulf of Salerno, Sunset - Google Art Project.jpg |
+| Folder / file | Pack |
+| --- | --- |
+| `public/bg/meadow, ember, cavern, menu` | Free Cartoon Forest 2D Backgrounds |
+| `public/bg/fairy, quarry, lagoon` | Free Fairy-Tale 2D Backgrounds |
+| `public/ui/*` (boards, icon buttons, stars, toggles, bars) | Free Jungle Cartoon GUI |
+| `public/ui/btn_*` | Buttons PNG |
+| `public/sprites/peg_round.png` | Crystals PNG (recoloured) |
+| `public/sprites/peg_brick.png` | Buttons PNG (recoloured) |
+| `public/heroes/thistle, grumble, bog` | Free Wizard Sprite |
+| `public/heroes/lumi, ember, mossbeard` | Free 2D Fairy Sprite Sheets |
 
 ## Music (CC0, from OpenGameArt.org)
 
@@ -46,4 +47,4 @@ Files were re-encoded to MP3 for the web.
 ## Libraries & fonts
 
 - three.js (MIT), planck.js (MIT), Vite (MIT)
-- Cinzel, Cinzel Decorative and Cormorant Garamond via Fontsource (SIL Open Font License 1.1)
+- Lilita One and Nunito via Fontsource (SIL Open Font License 1.1)

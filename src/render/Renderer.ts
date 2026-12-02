@@ -53,91 +53,83 @@ function glowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+const KIND_INDEX: Record<string, number> = { blue: 0, orange: 1, green: 2, purple: 3 };
+
 /**
- * Glossy jewel shader for instanced pegs: deep saturated rim, bright inner
- * core, crisp specular glint, thin fresnel rim, per-instance hit glow and
- * optional colour-blind marks. Camera looks down -z, so the view vector is +z.
+ * Sprite shader for instanced pegs. The atlas holds the four peg colours
+ * (round: side by side, bricks: stacked). `shadow` renders the same sprite as a
+ * soft dark silhouette for the drop shadow. Lit pegs brighten and bloom.
  */
-function gemMaterial(round: boolean) {
+function spriteMaterial(round: boolean, shadow: boolean) {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uMap: { value: null as THREE.Texture | null } },
+    transparent: true,
+    depthWrite: false,
     vertexShader: /* glsl */ `
-      attribute float aGlow; attribute float aMark;${round ? '' : '\n      attribute float aAcross; varying float vAcross;'}
-      varying vec3 vN; varying vec3 vCol; varying float vGlow; varying float vMark; varying vec3 vLocal;
-      void main(){${round ? '' : '\n        vAcross = aAcross;'}
-        mat4 im = instanceMatrix;
-        vN = normalize(mat3(modelMatrix) * mat3(im) * normal);
-        #ifdef USE_INSTANCING_COLOR
-          vCol = instanceColor;
-        #else
-          vCol = vec3(1.);
-        #endif
-        vGlow = aGlow; vMark = aMark; vLocal = position;
-        gl_Position = projectionMatrix * viewMatrix * modelMatrix * im * vec4(position, 1.);
+      attribute float aGlow; attribute float aMark; attribute float aKind;
+      varying vec2 vUv; varying float vGlow; varying float vMark; varying float vKind;
+      void main(){
+        vUv = uv; vGlow = aGlow; vMark = aMark; vKind = aKind;
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vN; varying vec3 vCol; varying float vGlow; varying float vMark; varying vec3 vLocal;${round ? '' : '\n      varying float vAcross;'}
+      uniform sampler2D uMap;
+      varying vec2 vUv; varying float vGlow; varying float vMark; varying float vKind;
       void main(){
-        vec3 n = normalize(vN);
-        float ndv = clamp(n.z, 0., 1.);
-        vec3 base = vCol;
-        vec3 L = normalize(vec3(-.45, .65, .62));
-        float dif = max(dot(n, L), 0.);
-        vec3 c = base * (.18 + .62 * pow(ndv, 1.4)) * (.7 + .45 * dif);
-        c += base * base * pow(ndv, 5.) * .55;                     // glowing core
-        vec3 H = normalize(L + vec3(0., 0., 1.));
-        c += vec3(pow(max(dot(n, H), 0.), 140.) * 1.5);           // crisp glint
-        c += vec3(pow(max(dot(n, H), 0.), 18.) * .12);            // soft sheen around it
-        float b2 = pow(max(dot(n, normalize(vec3(.55, -.6, .58))), 0.), 24.);
-        c += (base * .6 + .15) * b2 * .35;                         // bounce light, lower right
-        c += mix(base, vec3(1.), .4) * pow(1. - ndv, 3.) * .3;    // fresnel rim${round ? '' : `
-        float top = pow(ndv, 8.);                                 // glassy tube shading across the brick
-        c *= mix(1., .75 + .45 * (1. - abs(vAcross)), top);
-        c += mix(base, vec3(1.), .55) * (smoothstep(.25, .05, abs(vAcross - .45))) * top * .45;`}
-        c += base * vGlow * 1.7 + vec3(vGlow * .3);                // lit after a hit
+        vec2 uv = ${round ? 'vec2((vUv.x + vKind) / 4., vUv.y)' : 'vec2(vUv.x, (vUv.y + 3. - vKind) / 4.)'};
+        vec4 t = texture2D(uMap, uv);
+        ${shadow
+          ? 'gl_FragColor = vec4(0., 0., 0., t.a * .42); return;'
+          : `vec3 c = t.rgb;
+        c = c * (1. + vGlow * 1.1) + vGlow * .35 * t.a;        // lit after a hit
         float mk = 0.;
         ${round
-          ? `float rr = length(vLocal.xy) / ${(PEG_R * 0.84).toFixed(3)};
-        if (vMark > .5 && vMark < 1.5) mk = smoothstep(.09, .03, abs(rr - .5));
-        if (vMark > 1.5) mk = smoothstep(.3, .22, rr);`
-          : `if (vMark > .5 && vMark < 1.5) mk = smoothstep(.045, .02, abs(abs(vLocal.x) - .17));
-        if (vMark > 1.5) mk = smoothstep(.045, .02, abs(vLocal.x));`}
+          ? `float rr = length(vUv - .5) * 2.;
+        if (vMark > .5 && vMark < 1.5) mk = smoothstep(.09, .03, abs(rr - .42));
+        if (vMark > 1.5) mk = smoothstep(.24, .18, rr);`
+          : `if (vMark > .5 && vMark < 1.5) mk = smoothstep(.035, .015, abs(abs(vUv.x - .5) - .14)) * step(abs(vUv.y - .5), .2);
+        if (vMark > 1.5) mk = smoothstep(.035, .015, abs(vUv.x - .5)) * step(abs(vUv.y - .5), .2);`}
         c = mix(c, vec3(1.), mk * .85);
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(c, t.a);`}
       }`,
   });
 }
 
 /**
- * Outline of a brick peg: a capsule of the given total length and thickness,
- * bent along a circle of radius |bend| (centre on local +y when bend > 0).
+ * Brick sprite strip: a quad strip of the given length and thickness, bent along
+ * a circle of radius |bend| (centre on local +y when bend > 0). The pill sprite
+ * is nine-sliced along its length so the rounded caps never stretch.
  */
-function brickShape(len: number, bend: number, thick: number) {
-  const h = thick / 2;
-  const rc = Math.min(h, 0.05); // end caps are flattened ellipses
-  const L0 = Math.max(0.01, len - 2 * rc); // distance between the cap centres
-  const shape = new THREE.Shape();
-  const pts: THREE.Vector2[] = [];
-  const N = 14;
-  if (!bend || Math.abs(bend) > 60) {
-    for (let i = 0; i <= N; i++) pts.push(new THREE.Vector2(-L0 / 2 + (L0 * i) / N, -h));
-    for (let i = 1; i < N; i++) { const b = -Math.PI / 2 + (Math.PI * i) / N; pts.push(new THREE.Vector2(L0 / 2 + Math.cos(b) * rc, Math.sin(b) * h)); }
-    for (let i = 0; i <= N; i++) pts.push(new THREE.Vector2(L0 / 2 - (L0 * i) / N, h));
-    for (let i = 1; i < N; i++) { const b = Math.PI / 2 + (Math.PI * i) / N; pts.push(new THREE.Vector2(-L0 / 2 + Math.cos(b) * rc, Math.sin(b) * h)); }
-  } else {
-    const sg = Math.sign(bend), Rr = Math.abs(bend), th = L0 / Rr;
-    const P = (rho: number, phi: number) => new THREE.Vector2(rho * Math.sin(phi), sg * Rr - sg * rho * Math.cos(phi));
-    const U = (phi: number) => new THREE.Vector2(Math.sin(phi), -sg * Math.cos(phi)); // away from the centre
-    const T = (phi: number) => new THREE.Vector2(Math.cos(phi), sg * Math.sin(phi)); // along increasing phi
-    for (let i = 0; i <= N; i++) pts.push(P(Rr + h, -th / 2 + (th * i) / N));
-    const e = P(Rr, th / 2), ue = U(th / 2), te = T(th / 2);
-    for (let i = 1; i < N; i++) { const b = (Math.PI * i) / N; pts.push(new THREE.Vector2(e.x + h * ue.x * Math.cos(b) + rc * te.x * Math.sin(b), e.y + h * ue.y * Math.cos(b) + rc * te.y * Math.sin(b))); }
-    for (let i = 0; i <= N; i++) pts.push(P(Rr - h, th / 2 - (th * i) / N));
-    const st = P(Rr, -th / 2), us = U(-th / 2), ts = T(-th / 2);
-    for (let i = 1; i < N; i++) { const b = (Math.PI * i) / N; pts.push(new THREE.Vector2(st.x - h * us.x * Math.cos(b) - rc * ts.x * Math.sin(b), st.y - h * us.y * Math.cos(b) - rc * ts.y * Math.sin(b))); }
+function brickStrip(len: number, bend: number, thick: number, capU: number) {
+  const cap = Math.min(thick * 0.5, len * 0.45);
+  const N = 12;
+  const ss: number[] = [0, cap];
+  for (let i = 1; i < N; i++) ss.push(cap + ((len - 2 * cap) * i) / N);
+  ss.push(len - cap, len);
+  const uOf = (s: number) => (s <= cap ? (s / cap) * capU : s >= len - cap ? 1 - ((len - s) / cap) * capU : capU + ((s - cap) / (len - 2 * cap)) * (1 - 2 * capU));
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const curved = bend && Math.abs(bend) <= 60;
+  const sg = Math.sign(bend), R = Math.abs(bend);
+  for (const s0 of ss) {
+    const s = s0 - len / 2;
+    for (const k of [0, 1]) {
+      const a = (k - 0.5) * thick;
+      if (curved) {
+        const phi = s / R, rho = R - sg * a;
+        pos.push(rho * Math.sin(phi), sg * R - sg * rho * Math.cos(phi), 0);
+      } else pos.push(s, a, 0);
+      uv.push(uOf(s0), k);
+    }
   }
-  shape.setFromPoints(pts);
-  return shape;
+  for (let i = 0; i < ss.length - 1; i++) {
+    const o = i * 2;
+    idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
 }
 
 export class Renderer {
@@ -166,7 +158,8 @@ export class Renderer {
   private roundPegs: Peg[] = [];
   private pegMatRound: THREE.ShaderMaterial;
   private pegMatBrick: THREE.ShaderMaterial;
-  private bezelMat: THREE.MeshStandardMaterial;
+  private shadowMatRound: THREE.ShaderMaterial;
+  private shadowMatBrick: THREE.ShaderMaterial;
   private roundBezel: THREE.InstancedMesh | null = null;
   private shadowTex = shadowTexture();
   private glowTex = glowTexture();
@@ -332,9 +325,21 @@ export class Renderer {
     this.scene.add(this.bucket);
 
     // pegs
-    this.pegMatRound = gemMaterial(true);
-    this.pegMatBrick = gemMaterial(false);
-    this.bezelMat = new THREE.MeshStandardMaterial({ color: 0xa8823e, metalness: 1, roughness: 0.32, envMapIntensity: 0.9 });
+    this.pegMatRound = spriteMaterial(true, false);
+    this.pegMatBrick = spriteMaterial(false, false);
+    this.shadowMatRound = spriteMaterial(true, true);
+    this.shadowMatBrick = spriteMaterial(false, true);
+    {
+      const sprite = (f: string) => {
+        const t = this.texLoader.load(`${BASE}sprites/${f}`);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      };
+      const round = sprite('peg_round.png'), brick = sprite('peg_brick.png');
+      this.pegMatRound.uniforms.uMap.value = this.shadowMatRound.uniforms.uMap.value = round;
+      this.pegMatBrick.uniforms.uMap.value = this.shadowMatBrick.uniforms.uMap.value = brick;
+    }
 
     // lily pad
     this.lilyMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.lilyFrag, transparent: true, uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 } } });
@@ -517,18 +522,19 @@ export class Renderer {
       this.scene.add(m);
       return m;
     };
-    const white = new THREE.Color();
-    // round peg: a polished cabochon set in a gold bezel cup
-    const gem = mkAttrs(new THREE.SphereGeometry(PEG_R * 0.84, 36, 20), nR);
-    gem.scale(1, 1, 0.62);
-    gem.translate(0, 0, 0.03);
-    this.roundMesh = add(new THREE.InstancedMesh(gem, this.pegMatRound, nR), this.roundPegs.length);
-    const R = PEG_R;
-    const cup = [[0, -0.07], [R * 0.95, -0.07], [R, -0.03], [R * 1.0, 0.03], [R * 0.95, 0.075], [R * 0.86, 0.07], [R * 0.84, 0.02]].map(([x, y]) => new THREE.Vector2(x, y));
-    this.roundBezel = add(new THREE.InstancedMesh(new THREE.LatheGeometry(cup, 40).rotateX(Math.PI / 2), this.bezelMat, nR), this.roundPegs.length);
-    this.roundPegs.forEach((_, i) => this.roundMesh!.setColorAt(i, white));
+    const kindAttr = (geo: THREE.BufferGeometry, list: Peg[]) => {
+      geo.setAttribute('aKind', new THREE.InstancedBufferAttribute(new Float32Array(list.map((p) => KIND_INDEX[p.kind] ?? 0)), 1).setUsage(THREE.DynamicDrawUsage));
+      return mkAttrs(geo, Math.max(1, list.length));
+    };
+    // round pegs: glossy gem sprites with a matching drop shadow underneath
+    const D = PEG_R * 2 * 1.16;
+    const rGeo = kindAttr(new THREE.PlaneGeometry(D, D), this.roundPegs);
+    this.roundMesh = add(new THREE.InstancedMesh(rGeo, this.pegMatRound, nR), this.roundPegs.length);
+    this.roundBezel = add(new THREE.InstancedMesh(rGeo, this.shadowMatRound, nR), this.roundPegs.length);
+    this.roundMesh.renderOrder = 2;
+    this.roundBezel.renderOrder = -4;
 
-    // bricks: curved (or straight) gem segments on gold plates, grouped by shape
+    // bricks: glossy pill sprites laid along a straight or curved strip
     const groups = new Map<string, Peg[]>();
     for (const p of game.pegs) {
       if (p.def.shape !== 'brick') continue;
@@ -538,38 +544,17 @@ export class Renderer {
     }
     for (const list of groups.values()) {
       const len = list[0].def.len ?? 0.8, bend = list[0].def.bend ?? 0;
-      const gemT = BRICK_T * 0.86, bev = 0.045;
-      const gemGeo = new THREE.ExtrudeGeometry(brickShape(len - bev * 2, bend, gemT - bev * 2), {
-        depth: 0.05, bevelEnabled: true, bevelThickness: 0.075, bevelSize: bev, bevelSegments: 5, curveSegments: 6,
-      });
-      {
-        // per-vertex position across the brick (-1 inner edge .. +1 outer edge) for the glass shading
-        const pa = gemGeo.getAttribute('position') as THREE.BufferAttribute;
-        const across = new Float32Array(pa.count);
-        const hh = gemT / 2;
-        for (let i = 0; i < pa.count; i++) {
-          const x = pa.getX(i), y = pa.getY(i);
-          const v = bend ? (Math.abs(bend) - Math.hypot(x, y - bend)) * Math.sign(bend) * -1 : y;
-          across[i] = Math.max(-1, Math.min(1, -v / hh));
-        }
-        gemGeo.setAttribute('aAcross', new THREE.BufferAttribute(across, 1));
-      }
-      mkAttrs(gemGeo, list.length);
-      const plateGeo = new THREE.ExtrudeGeometry(brickShape(len + 0.04, bend, BRICK_T - 0.02), {
-        depth: 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.01, bevelSegments: 2, curveSegments: 6,
-      });
-      plateGeo.translate(0, 0, -0.1);
-      const g = { gem: add(new THREE.InstancedMesh(gemGeo, this.pegMatBrick, list.length), list.length), bezel: add(new THREE.InstancedMesh(plateGeo, this.bezelMat, list.length), list.length), pegs: list };
-      list.forEach((_, i) => g.gem.setColorAt(i, white));
+      const geo = kindAttr(brickStrip(len * 1.06, bend, BRICK_T * 1.22, 0.215), list);
+      const g = { gem: add(new THREE.InstancedMesh(geo, this.pegMatBrick, list.length), list.length), bezel: add(new THREE.InstancedMesh(geo, this.shadowMatBrick, list.length), list.length), pegs: list };
+      g.gem.renderOrder = 2;
+      g.bezel.renderOrder = -4;
       this.brickGroups.push(g);
     }
 
     const all = Math.max(1, game.pegs.length);
-    this.shadowMesh = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false, opacity: 0.6 }), all), game.pegs.length);
     this.haloMesh = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), all), game.pegs.length);
-    this.shadowMesh.renderOrder = -5;
     this.haloMesh.renderOrder = 5;
-    game.pegs.forEach((_, i) => this.haloMesh!.setColorAt(i, white));
+    game.pegs.forEach((_, i) => this.haloMesh!.setColorAt(i, new THREE.Color()));
   }
 
   resize() {
@@ -790,45 +775,40 @@ export class Renderer {
       const k = Math.max(0, 1 - (g.time - p.litAt) * 5);
       return 1 + Math.sin(k * Math.PI) * 0.28;
     };
-    const setPegColor = (p: Peg) => {
-      col.copy(PEG_COLORS[p.kind]);
-      if (p.lit) col.lerp(WHITE, 0.25);
-      return col;
-    };
     const cb = this.settings.colorblind;
     const writeList = (mesh: THREE.InstancedMesh, bezel: THREE.InstancedMesh | null, list: Peg[], brick: boolean) => {
       const glow = mesh.geometry.getAttribute('aGlow') as THREE.InstancedBufferAttribute;
       const mark = mesh.geometry.getAttribute('aMark') as THREE.InstancedBufferAttribute;
+      const kind = mesh.geometry.getAttribute('aKind') as THREE.InstancedBufferAttribute;
       list.forEach((p, i) => {
         const s = hidden(p) ? 0 : popScale(p);
-        pos.set(p.x, p.y, 0);
+        pos.set(p.x, p.y, -0.05);
+        kind.setX(i, KIND_INDEX[p.kind] ?? 0);
         q.setFromAxisAngle(zAxis, brick ? p.angle : 0);
         sc.set(s, s, s);
         m4.compose(pos, q, sc);
         mesh.setMatrixAt(i, m4);
         if (bezel) {
-          // the gold setting fades a little faster than the gem when the peg dissolves
-          const bs = p.removed ? s * s : s;
-          sc.set(bs, bs, bs);
+          // drop shadow: same sprite, offset down-right
+          pos.set(p.x + 0.07, p.y - 0.1, -0.2);
           m4.compose(pos, q, sc);
           bezel.setMatrixAt(i, m4);
         }
-        mesh.setColorAt(i, setPegColor(p));
         const pulse = 0.85 + 0.15 * Math.sin(t * 8 + p.id);
         glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3) : 0);
         mark.setX(i, cb ? (p.kind === 'orange' ? 1 : p.kind === 'purple' ? 2 : 0) : 0);
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (bezel) bezel.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       glow.needsUpdate = true;
       mark.needsUpdate = true;
+      kind.needsUpdate = true;
     };
     if (this.roundMesh) writeList(this.roundMesh, this.roundBezel, this.roundPegs, false);
     for (const bg of this.brickGroups) writeList(bg.gem, bg.bezel, bg.pegs, true);
 
     // shadows + halos
-    if (this.shadowMesh && this.haloMesh) {
+    if (this.haloMesh) {
       g.pegs.forEach((p, i) => {
         const s = hidden(p) ? 0 : popScale(p);
         const brick = p.def.shape === 'brick';
@@ -838,7 +818,7 @@ export class Renderer {
         q.setFromAxisAngle(zAxis, brick ? p.angle : 0);
         sc.set(L * s, W * s, 1);
         m4.compose(pos, q, sc);
-        this.shadowMesh!.setMatrixAt(i, m4);
+        this.shadowMesh?.setMatrixAt(i, m4);
         const hs = p.lit && !hidden(p) ? s * (1.0 + 0.08 * Math.sin(t * 6 + p.id)) : 0;
         pos.set(p.x, p.y, -0.5);
         sc.set((brick ? (p.def.len ?? 0.8) * 1.5 + 0.6 : PEG_R * 6) * hs, (brick ? BRICK_T * 4.5 : PEG_R * 6) * hs, 1);
@@ -846,7 +826,7 @@ export class Renderer {
         this.haloMesh!.setMatrixAt(i, m4);
         this.haloMesh!.setColorAt(i, col.copy(PEG_COLORS[p.kind]).multiplyScalar(0.9));
       });
-      this.shadowMesh.instanceMatrix.needsUpdate = true;
+
       this.haloMesh.instanceMatrix.needsUpdate = true;
       if (this.haloMesh.instanceColor) this.haloMesh.instanceColor.needsUpdate = true;
     }
