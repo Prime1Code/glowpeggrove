@@ -1,21 +1,20 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
 import { BALL_R, BRICK_T, BUCKET_Y, CANNON, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
 
 export const PEG_COLORS: Record<string, THREE.Color> = {
-  blue: new THREE.Color('#1f6bff'),
-  orange: new THREE.Color('#ff5a0a'),
-  green: new THREE.Color('#1fd245'),
-  purple: new THREE.Color('#a533ff'),
+  blue: new THREE.Color('#2a5cff'),
+  orange: new THREE.Color('#ff4f0a'),
+  green: new THREE.Color('#18d85a'),
+  purple: new THREE.Color('#a43cff'),
 };
 
 const MAX_PARTICLES = 6000;
@@ -54,17 +53,91 @@ function glowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-/** Inject a per-instance glow attribute into a standard material (lit pegs). */
-function withGlow<T extends THREE.Material>(mat: T): T {
-  mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined(USE_INSTANCING_COLOR) || defined(USE_COLOR)\n totalEmissiveRadiance += vColor.rgb * vGlow * 2.2 + vec3(vGlow*0.25);\n#endif');
-  };
-  return mat;
+/**
+ * Glossy jewel shader for instanced pegs: deep saturated rim, bright inner
+ * core, crisp specular glint, thin fresnel rim, per-instance hit glow and
+ * optional colour-blind marks. Camera looks down -z, so the view vector is +z.
+ */
+function gemMaterial(round: boolean) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute float aGlow; attribute float aMark;${round ? '' : '\n      attribute float aAcross; varying float vAcross;'}
+      varying vec3 vN; varying vec3 vCol; varying float vGlow; varying float vMark; varying vec3 vLocal;
+      void main(){${round ? '' : '\n        vAcross = aAcross;'}
+        mat4 im = instanceMatrix;
+        vN = normalize(mat3(modelMatrix) * mat3(im) * normal);
+        #ifdef USE_INSTANCING_COLOR
+          vCol = instanceColor;
+        #else
+          vCol = vec3(1.);
+        #endif
+        vGlow = aGlow; vMark = aMark; vLocal = position;
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * im * vec4(position, 1.);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vN; varying vec3 vCol; varying float vGlow; varying float vMark; varying vec3 vLocal;${round ? '' : '\n      varying float vAcross;'}
+      void main(){
+        vec3 n = normalize(vN);
+        float ndv = clamp(n.z, 0., 1.);
+        vec3 base = vCol;
+        vec3 L = normalize(vec3(-.45, .65, .62));
+        float dif = max(dot(n, L), 0.);
+        vec3 c = base * (.18 + .62 * pow(ndv, 1.4)) * (.7 + .45 * dif);
+        c += base * base * pow(ndv, 5.) * .55;                     // glowing core
+        vec3 H = normalize(L + vec3(0., 0., 1.));
+        c += vec3(pow(max(dot(n, H), 0.), 140.) * 1.5);           // crisp glint
+        c += vec3(pow(max(dot(n, H), 0.), 18.) * .12);            // soft sheen around it
+        float b2 = pow(max(dot(n, normalize(vec3(.55, -.6, .58))), 0.), 24.);
+        c += (base * .6 + .15) * b2 * .35;                         // bounce light, lower right
+        c += mix(base, vec3(1.), .4) * pow(1. - ndv, 3.) * .3;    // fresnel rim${round ? '' : `
+        float top = pow(ndv, 8.);                                 // glassy tube shading across the brick
+        c *= mix(1., .75 + .45 * (1. - abs(vAcross)), top);
+        c += mix(base, vec3(1.), .55) * (smoothstep(.25, .05, abs(vAcross - .45))) * top * .45;`}
+        c += base * vGlow * 1.7 + vec3(vGlow * .3);                // lit after a hit
+        float mk = 0.;
+        ${round
+          ? `float rr = length(vLocal.xy) / ${(PEG_R * 0.84).toFixed(3)};
+        if (vMark > .5 && vMark < 1.5) mk = smoothstep(.09, .03, abs(rr - .5));
+        if (vMark > 1.5) mk = smoothstep(.3, .22, rr);`
+          : `if (vMark > .5 && vMark < 1.5) mk = smoothstep(.045, .02, abs(abs(vLocal.x) - .17));
+        if (vMark > 1.5) mk = smoothstep(.045, .02, abs(vLocal.x));`}
+        c = mix(c, vec3(1.), mk * .85);
+        gl_FragColor = vec4(c, 1.);
+      }`,
+  });
+}
+
+/**
+ * Outline of a brick peg: a capsule of the given total length and thickness,
+ * bent along a circle of radius |bend| (centre on local +y when bend > 0).
+ */
+function brickShape(len: number, bend: number, thick: number) {
+  const h = thick / 2;
+  const rc = Math.min(h, 0.05); // end caps are flattened ellipses
+  const L0 = Math.max(0.01, len - 2 * rc); // distance between the cap centres
+  const shape = new THREE.Shape();
+  const pts: THREE.Vector2[] = [];
+  const N = 14;
+  if (!bend || Math.abs(bend) > 60) {
+    for (let i = 0; i <= N; i++) pts.push(new THREE.Vector2(-L0 / 2 + (L0 * i) / N, -h));
+    for (let i = 1; i < N; i++) { const b = -Math.PI / 2 + (Math.PI * i) / N; pts.push(new THREE.Vector2(L0 / 2 + Math.cos(b) * rc, Math.sin(b) * h)); }
+    for (let i = 0; i <= N; i++) pts.push(new THREE.Vector2(L0 / 2 - (L0 * i) / N, h));
+    for (let i = 1; i < N; i++) { const b = Math.PI / 2 + (Math.PI * i) / N; pts.push(new THREE.Vector2(-L0 / 2 + Math.cos(b) * rc, Math.sin(b) * h)); }
+  } else {
+    const sg = Math.sign(bend), Rr = Math.abs(bend), th = L0 / Rr;
+    const P = (rho: number, phi: number) => new THREE.Vector2(rho * Math.sin(phi), sg * Rr - sg * rho * Math.cos(phi));
+    const U = (phi: number) => new THREE.Vector2(Math.sin(phi), -sg * Math.cos(phi)); // away from the centre
+    const T = (phi: number) => new THREE.Vector2(Math.cos(phi), sg * Math.sin(phi)); // along increasing phi
+    for (let i = 0; i <= N; i++) pts.push(P(Rr + h, -th / 2 + (th * i) / N));
+    const e = P(Rr, th / 2), ue = U(th / 2), te = T(th / 2);
+    for (let i = 1; i < N; i++) { const b = (Math.PI * i) / N; pts.push(new THREE.Vector2(e.x + h * ue.x * Math.cos(b) + rc * te.x * Math.sin(b), e.y + h * ue.y * Math.cos(b) + rc * te.y * Math.sin(b))); }
+    for (let i = 0; i <= N; i++) pts.push(P(Rr - h, th / 2 - (th * i) / N));
+    const st = P(Rr, -th / 2), us = U(-th / 2), ts = T(-th / 2);
+    for (let i = 1; i < N; i++) { const b = (Math.PI * i) / N; pts.push(new THREE.Vector2(st.x - h * us.x * Math.cos(b) - rc * ts.x * Math.sin(b), st.y - h * us.y * Math.cos(b) - rc * ts.y * Math.sin(b))); }
+  }
+  shape.setFromPoints(pts);
+  return shape;
 }
 
 export class Renderer {
@@ -76,20 +149,25 @@ export class Renderer {
   post: ShaderPass;
   private texLoader = new THREE.TextureLoader();
   private texCache = new Map<string, THREE.Texture>();
-  private bgLayers: THREE.Mesh[] = [];
+  private paintMat: THREE.ShaderMaterial;
+  private paintMesh: THREE.Mesh;
+  private paintAspect = 1.6;
+  private paintExposure = 0.7;
+  private paintExposureTarget = 0.7;
+  private inMenu = true;
   private bgMat: THREE.ShaderMaterial; // overlay effects (fireflies, rays, fever)
   private bgMesh: THREE.Mesh;
   private panelMat: THREE.ShaderMaterial;
   private frameGroup = new THREE.Group();
-  private gemMat: THREE.MeshPhysicalMaterial;
   private roundMesh: THREE.InstancedMesh | null = null;
-  private brickMesh: THREE.InstancedMesh | null = null;
+  private brickGroups: { gem: THREE.InstancedMesh; bezel: THREE.InstancedMesh; pegs: Peg[] }[] = [];
   private shadowMesh: THREE.InstancedMesh | null = null;
   private haloMesh: THREE.InstancedMesh | null = null;
   private roundPegs: Peg[] = [];
-  private brickPegs: Peg[] = [];
-  private pegMatRound: THREE.MeshPhysicalMaterial;
-  private pegMatBrick: THREE.MeshPhysicalMaterial;
+  private pegMatRound: THREE.ShaderMaterial;
+  private pegMatBrick: THREE.ShaderMaterial;
+  private bezelMat: THREE.MeshStandardMaterial;
+  private roundBezel: THREE.InstancedMesh | null = null;
   private shadowTex = shadowTexture();
   private glowTex = glowTexture();
   private ballMeshes: { ball: THREE.Mesh; glow: THREE.Sprite; shadow: THREE.Mesh }[] = [];
@@ -159,14 +237,20 @@ export class Renderer {
     this.scene.add(rim);
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.25));
 
-    // painted parallax backdrop (3 layers)
-    for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, color: 0xd8d8d8 }));
-      m.renderOrder = -20 + i;
-      m.position.z = -40 + i;
-      this.scene.add(m);
-      this.bgLayers.push(m);
-    }
+    // painted backdrop (public-domain oil painting, graded in the shader)
+    this.paintMat = new THREE.ShaderMaterial({
+      vertexShader: S.simpleVert, fragmentShader: S.paintFrag, depthWrite: false, depthTest: false,
+      uniforms: {
+        uMap: { value: null }, uUvRect: { value: new THREE.Vector4(0.5, 0.5, 1, 1) }, uCam: { value: new THREE.Vector4() },
+        uField: { value: new THREE.Vector4() }, uTint: { value: new THREE.Color(0.625, 0.625, 0.625) },
+        uExposure: { value: 0.7 }, uFieldDim: { value: 0.3 }, uTime: { value: 0 }, uFever: { value: 0 },
+      },
+    });
+    this.paintMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.paintMat);
+    this.paintMesh.renderOrder = -20;
+    this.paintMesh.position.z = -40;
+    this.paintMesh.frustumCulled = false;
+    this.scene.add(this.paintMesh);
 
     // shader overlay on top of the painting (fireflies, light shafts, fever rays)
     this.bgMat = new THREE.ShaderMaterial({
@@ -180,78 +264,51 @@ export class Renderer {
     this.bgMesh.position.z = -30;
     this.scene.add(this.bgMesh);
 
-    // glass play-field panel
-    const pw = FIELD_W, ph = FIELD_H + 0.6;
+    // play-field frame: slim gold hairlines with small diamond ornaments (the
+    // frosted glass itself is done in the backdrop shader)
+    const pw = FIELD_W, ph = FIELD_H + 0.6, pad = 0.9;
     this.panelMat = new THREE.ShaderMaterial({
       vertexShader: S.simpleVert, fragmentShader: S.panelFrag, transparent: true, depthWrite: false,
-      uniforms: { uSize: { value: new THREE.Vector2(pw, ph) }, uTime: { value: 0 }, uTint: { value: new THREE.Color(0.05, 0.04, 0.1) }, uFever: { value: 0 } },
+      uniforms: { uSize: { value: new THREE.Vector2(pw, ph) }, uPad: { value: new THREE.Vector2(pad, pad) }, uTime: { value: 0 }, uFever: { value: 0 } },
     });
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), this.panelMat);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(pw + pad * 2, ph + pad * 2), this.panelMat);
     panel.position.set(FIELD_W / 2, FIELD_H / 2 + 0.3, -10);
     panel.renderOrder = -10;
     this.frameGroup.add(panel);
-
-    // ornate golden frame (3D bevelled bars + gem corners)
-    const gold = new THREE.MeshStandardMaterial({ color: 0xb98a34, metalness: 1, roughness: 0.38, envMapIntensity: 0.8 });
-    const goldDark = new THREE.MeshStandardMaterial({ color: 0x8a5a1a, metalness: 1, roughness: 0.4 });
-    this.gemMat = new THREE.MeshPhysicalMaterial({ color: 0xff3060, metalness: 0, roughness: 0.05, clearcoat: 1, emissive: 0x400010, iridescence: 0.4 });
-    const T = 0.36;
-    const top = FIELD_H + 0.6;
-    const bars: [number, number, number, number][] = [
-      [FIELD_W / 2, top + T / 2, FIELD_W + 2 * T, T],
-      [FIELD_W / 2, -T / 2 - 0.05, FIELD_W + 2 * T, T],
-      [-T / 2, (top - 0.05) / 2, T, top + 0.05],
-      [FIELD_W + T / 2, (top - 0.05) / 2, T, top + 0.05],
-    ];
-    for (const [x, y, w, h] of bars) {
-      const bar = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.4, 3, 0.12), gold);
-      bar.position.set(x, y, -1);
-      this.frameGroup.add(bar);
-      const inner = new THREE.Mesh(new RoundedBoxGeometry(w > h ? w - 0.2 : h * 0 + 0.1, w > h ? 0.08 : h - 0.2, 0.2, 2, 0.03), goldDark);
-      if (w > h) inner.scale.set(1, 1, 1); else inner.geometry = new RoundedBoxGeometry(0.08, h - 0.2, 0.2, 2, 0.03);
-      inner.position.set(x, y, -0.75);
-      this.frameGroup.add(inner);
-    }
-    for (const [cx, cy] of [[-T / 2, top + T / 2], [FIELD_W + T / 2, top + T / 2], [-T / 2, -T / 2 - 0.05], [FIELD_W + T / 2, -T / 2 - 0.05]]) {
-      const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 32).rotateX(Math.PI / 2), gold);
-      boss.position.set(cx, cy, -0.6);
-      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.26, 32, 16), this.gemMat);
-      gem.position.set(cx, cy, -0.3);
-      gem.scale.z = 0.6;
-      this.frameGroup.add(boss, gem);
-    }
     this.scene.add(this.frameGroup);
 
-    // ---------- cannon: brass launcher with a jewel ----------
-    const brass = new THREE.MeshStandardMaterial({ color: 0xc08a3a, metalness: 1, roughness: 0.32, envMapIntensity: 0.8 });
-    const steel = new THREE.MeshStandardMaterial({ color: 0x2a2030, metalness: 0.8, roughness: 0.35 });
+    // ---------- cannon: antique bronze launcher with gold fittings and a jewel ----------
+    const gold = new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 1, roughness: 0.3, envMapIntensity: 1 });
+    const bronze = new THREE.MeshStandardMaterial({ color: 0x5a3e26, metalness: 0.85, roughness: 0.38, envMapIntensity: 0.9 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x15111a, metalness: 0.6, roughness: 0.5 });
     this.cannonGemMat = new THREE.MeshPhysicalMaterial({ color: 0x40c8ff, roughness: 0.05, clearcoat: 1, emissive: 0x0a3050 });
     const prof: THREE.Vector2[] = [];
     // barrel profile along -Y (pivot at origin, muzzle at y=-1.45)
-    const pts = [[0.0, 0.0], [0.34, 0.0], [0.36, -0.1], [0.3, -0.2], [0.27, -0.9], [0.3, -1.0], [0.27, -1.08], [0.29, -1.3], [0.38, -1.38], [0.36, -1.46], [0.22, -1.46], [0.2, -1.3]];
+    const pts = [[0.0, 0.0], [0.3, 0.0], [0.31, -0.08], [0.25, -0.2], [0.21, -1.0], [0.23, -1.06], [0.21, -1.12], [0.22, -1.3], [0.3, -1.38], [0.28, -1.46], [0.16, -1.46], [0.15, -1.3]];
     for (const [r, y] of pts) prof.push(new THREE.Vector2(r, y));
-    const barrel = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), brass);
-    const bore = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24).rotateX(Math.PI / 2), steel);
+    const barrel = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), bronze);
+    const bore = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24).rotateX(Math.PI / 2), dark);
     bore.position.y = -1.44;
-    const band1 = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 12, 40).rotateX(Math.PI / 2), steel);
-    band1.position.y = -0.55;
-    this.barrel.add(barrel, bore, band1);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.03, 12, 48).rotateX(Math.PI / 2), gold);
+    lip.position.y = -1.42;
+    const band1 = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.028, 12, 48).rotateX(Math.PI / 2), gold);
+    band1.position.y = -0.62;
+    const band2 = band1.clone();
+    band2.position.y = -1.08;
+    this.barrel.add(barrel, bore, lip, band1, band2);
     this.barrel.rotation.x = 0.35; // tilt muzzle slightly toward viewer for depth
     const pivot = new THREE.Group();
     pivot.add(this.barrel);
     this.barrel.userData.pivot = pivot;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.72, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), brass);
-    dome.scale.z = 0.7;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 16, 60), steel);
-    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 16), this.cannonGemMat);
-    gem.position.z = 0.42;
-    gem.scale.z = 0.7;
-    const wingL = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 4).rotateZ(Math.PI / 2), brass);
-    wingL.position.set(-0.95, 0.1, -0.1);
-    const wingR = wingL.clone();
-    wingR.rotation.z = Math.PI;
-    wingR.position.x = 0.95;
-    this.cannonGroup.add(pivot, dome, ring, gem, wingL, wingR);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), bronze);
+    dome.scale.z = 0.6;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.045, 16, 64), gold);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.02, 12, 48), gold);
+    ring2.position.z = 0.3;
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 16), this.cannonGemMat);
+    gem.position.z = 0.34;
+    gem.scale.z = 0.6;
+    this.cannonGroup.add(pivot, dome, ring, ring2, gem);
     this.cannonGroup.position.set(CANNON.x, CANNON.y, 1);
     this.scene.add(this.cannonGroup);
 
@@ -261,9 +318,9 @@ export class Renderer {
     const basket = new THREE.Mesh(new THREE.LatheGeometry(bprof, 48), wood);
     const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.92, 32).rotateX(-Math.PI / 2), wood);
     bottom.position.y = -0.3;
-    const rimTop = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 12, 60).rotateX(Math.PI / 2), brass);
+    const rimTop = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.06, 12, 60).rotateX(Math.PI / 2), gold);
     rimTop.position.y = 0.38;
-    const rimBot = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.06, 12, 60).rotateX(Math.PI / 2), brass);
+    const rimBot = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.05, 12, 60).rotateX(Math.PI / 2), gold);
     rimBot.position.y = -0.3;
     this.bucketGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40).rotateX(-Math.PI / 2), this.bucketGlowMat);
@@ -275,8 +332,9 @@ export class Renderer {
     this.scene.add(this.bucket);
 
     // pegs
-    this.pegMatRound = withGlow(new THREE.MeshPhysicalMaterial({ roughness: 0.35, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.7 }));
-    this.pegMatBrick = withGlow(new THREE.MeshPhysicalMaterial({ roughness: 0.35, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 0.7 }));
+    this.pegMatRound = gemMaterial(true);
+    this.pegMatBrick = gemMaterial(false);
+    this.bezelMat = new THREE.MeshStandardMaterial({ color: 0xa8823e, metalness: 1, roughness: 0.32, envMapIntensity: 0.9 });
 
     // lily pad
     this.lilyMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.lilyFrag, transparent: true, uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 } } });
@@ -393,25 +451,20 @@ export class Renderer {
   setLevel(level: LevelDef, game: Game) {
     this.setTheme(level);
     this.game = game;
+    this.paintExposureTarget = 0.92;
     this.buildPegMeshes(game);
   }
 
   /** Apply a level's backdrop/theme only (used for menus); clears gameplay objects. */
   setTheme(level: LevelDef) {
     this.game = null;
-    for (const m of [this.roundMesh, this.brickMesh, this.shadowMesh, this.haloMesh]) if (m) m.count = 0;
+    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     const t = level.theme;
-    const names = ['far', 'mid', 'near'];
-    this.bgLayers.forEach((m, i) => {
-      const mat = m.material as THREE.MeshBasicMaterial;
-      mat.map = this.tex(`${BASE}bg/${t.bg}_${names[i]}.webp`);
-      mat.needsUpdate = true;
-    });
+    this.setBackdrop(t.bg, t.accent);
     const u = this.bgMat.uniforms;
     (u.uAccent.value as THREE.Color).setRGB(...t.accent);
     u.uVariant.value = t.variant;
     this.accent.setRGB(...t.accent);
-    (this.panelMat.uniforms.uTint.value as THREE.Color).setRGB(t.hill[0] * 0.25, t.hill[1] * 0.25, t.hill[2] * 0.3);
     this.cannonGemMat.color.setRGB(...t.accent);
     this.cannonGemMat.emissive.setRGB(t.accent[0] * 0.08, t.accent[1] * 0.08, t.accent[2] * 0.08);
     this.fever = this.feverTarget = 0;
@@ -425,41 +478,98 @@ export class Renderer {
     this.focusTarget.copy(this.baseCenter);
   }
 
+  /** Show a painting full-screen (menus use the title painting, stages their own). */
+  setBackdrop(name: string, accent: [number, number, number] = [1, 0.85, 0.6], exposure = 0.66) {
+    const map = this.tex(`${BASE}bg/${name}.webp`);
+    this.paintMat.uniforms.uMap.value = map;
+    const tint = this.paintMat.uniforms.uTint.value as THREE.Color;
+    const m = Math.max(...accent, 0.01);
+    tint.setRGB(0.625 * (0.5 + 0.5 * accent[0] / m), 0.625 * (0.5 + 0.5 * accent[1] / m), 0.625 * (0.5 + 0.5 * accent[2] / m));
+    this.paintExposureTarget = exposure;
+  }
+  /** Menu backdrop with no level loaded. */
+  showMenu() {
+    this.game = null;
+    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
+    this.setBackdrop('menu', [1, 0.9, 0.75], 0.72);
+    this.bgMat.uniforms.uVariant.value = 0;
+    (this.bgMat.uniforms.uAccent.value as THREE.Color).setRGB(1, 0.85, 0.6);
+    this.fever = this.feverTarget = 0;
+    this.particles.length = 0;
+  }
+
   private buildPegMeshes(game: Game) {
-    for (const m of [this.roundMesh, this.brickMesh, this.shadowMesh, this.haloMesh]) {
+    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) {
       if (m) { this.scene.remove(m); m.geometry.dispose(); }
     }
+    this.brickGroups = [];
     this.roundPegs = game.pegs.filter((p) => p.def.shape === 'round');
-    this.brickPegs = game.pegs.filter((p) => p.def.shape === 'brick');
-    const mkGlow = (geo: THREE.BufferGeometry, n: number) => {
-      geo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n)), 1).setUsage(THREE.DynamicDrawUsage));
+    const nR = Math.max(1, this.roundPegs.length);
+    const mkAttrs = (geo: THREE.BufferGeometry, n: number) => {
+      geo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
+      geo.setAttribute('aMark', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
       return geo;
     };
-    const sphere = mkGlow(new THREE.SphereGeometry(PEG_R, 32, 20), this.roundPegs.length);
-    sphere.scale(1, 1, 0.75);
-    this.roundMesh = new THREE.InstancedMesh(sphere, this.pegMatRound, Math.max(1, this.roundPegs.length));
-    // unit brick, scaled per instance in x
-    const brick = mkGlow(new RoundedBoxGeometry(1, BRICK_T, BRICK_T * 0.9, 4, BRICK_T * 0.45), this.brickPegs.length);
-    this.brickMesh = new THREE.InstancedMesh(brick, this.pegMatBrick, Math.max(1, this.brickPegs.length));
-    const all = game.pegs.length;
-    this.shadowMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false, opacity: 0.55 }), Math.max(1, all));
-    this.haloMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), Math.max(1, all));
-    for (const m of [this.roundMesh, this.brickMesh, this.shadowMesh, this.haloMesh]) {
+    const add = (m: THREE.InstancedMesh, count: number) => {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
+      m.count = count;
       this.scene.add(m);
+      return m;
+    };
+    const white = new THREE.Color();
+    // round peg: a polished cabochon set in a gold bezel cup
+    const gem = mkAttrs(new THREE.SphereGeometry(PEG_R * 0.84, 36, 20), nR);
+    gem.scale(1, 1, 0.62);
+    gem.translate(0, 0, 0.03);
+    this.roundMesh = add(new THREE.InstancedMesh(gem, this.pegMatRound, nR), this.roundPegs.length);
+    const R = PEG_R;
+    const cup = [[0, -0.07], [R * 0.95, -0.07], [R, -0.03], [R * 1.0, 0.03], [R * 0.95, 0.075], [R * 0.86, 0.07], [R * 0.84, 0.02]].map(([x, y]) => new THREE.Vector2(x, y));
+    this.roundBezel = add(new THREE.InstancedMesh(new THREE.LatheGeometry(cup, 40).rotateX(Math.PI / 2), this.bezelMat, nR), this.roundPegs.length);
+    this.roundPegs.forEach((_, i) => this.roundMesh!.setColorAt(i, white));
+
+    // bricks: curved (or straight) gem segments on gold plates, grouped by shape
+    const groups = new Map<string, Peg[]>();
+    for (const p of game.pegs) {
+      if (p.def.shape !== 'brick') continue;
+      const key = `${(p.def.len ?? 0.8).toFixed(3)}|${(p.def.bend ?? 0).toFixed(3)}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(p);
     }
+    for (const list of groups.values()) {
+      const len = list[0].def.len ?? 0.8, bend = list[0].def.bend ?? 0;
+      const gemT = BRICK_T * 0.86, bev = 0.045;
+      const gemGeo = new THREE.ExtrudeGeometry(brickShape(len - bev * 2, bend, gemT - bev * 2), {
+        depth: 0.05, bevelEnabled: true, bevelThickness: 0.075, bevelSize: bev, bevelSegments: 5, curveSegments: 6,
+      });
+      {
+        // per-vertex position across the brick (-1 inner edge .. +1 outer edge) for the glass shading
+        const pa = gemGeo.getAttribute('position') as THREE.BufferAttribute;
+        const across = new Float32Array(pa.count);
+        const hh = gemT / 2;
+        for (let i = 0; i < pa.count; i++) {
+          const x = pa.getX(i), y = pa.getY(i);
+          const v = bend ? (Math.abs(bend) - Math.hypot(x, y - bend)) * Math.sign(bend) * -1 : y;
+          across[i] = Math.max(-1, Math.min(1, -v / hh));
+        }
+        gemGeo.setAttribute('aAcross', new THREE.BufferAttribute(across, 1));
+      }
+      mkAttrs(gemGeo, list.length);
+      const plateGeo = new THREE.ExtrudeGeometry(brickShape(len + 0.04, bend, BRICK_T - 0.02), {
+        depth: 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.01, bevelSegments: 2, curveSegments: 6,
+      });
+      plateGeo.translate(0, 0, -0.1);
+      const g = { gem: add(new THREE.InstancedMesh(gemGeo, this.pegMatBrick, list.length), list.length), bezel: add(new THREE.InstancedMesh(plateGeo, this.bezelMat, list.length), list.length), pegs: list };
+      list.forEach((_, i) => g.gem.setColorAt(i, white));
+      this.brickGroups.push(g);
+    }
+
+    const all = Math.max(1, game.pegs.length);
+    this.shadowMesh = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false, opacity: 0.6 }), all), game.pegs.length);
+    this.haloMesh = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), all), game.pegs.length);
     this.shadowMesh.renderOrder = -5;
     this.haloMesh.renderOrder = 5;
-    // init instance colours
-    const c = new THREE.Color();
-    this.roundPegs.forEach((_, i) => this.roundMesh!.setColorAt(i, c));
-    this.brickPegs.forEach((_, i) => this.brickMesh!.setColorAt(i, c));
-    game.pegs.forEach((_, i) => this.haloMesh!.setColorAt(i, c));
-    this.roundMesh.count = this.roundPegs.length;
-    this.brickMesh.count = this.brickPegs.length;
-    this.shadowMesh.count = all;
-    this.haloMesh.count = all;
+    game.pegs.forEach((_, i) => this.haloMesh!.setColorAt(i, white));
   }
 
   resize() {
@@ -470,7 +580,7 @@ export class Renderer {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     const aspect = w / h;
     this.portrait = aspect < 1.05;
-    const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -3.6, y1: FIELD_H + 4.8 } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.2 };
+    const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -3.6, y1: FIELD_H + 4.8 } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.6 };
     let vw = req.x1 - req.x0, vh = req.y1 - req.y0;
     if (vw / vh > aspect) vh = vw / aspect; else vw = vh * aspect;
     this.viewW = vw; this.viewH = vh;
@@ -562,19 +672,32 @@ export class Renderer {
     this.camera.left = fx - hw; this.camera.right = fx + hw; this.camera.top = fy + hh; this.camera.bottom = fy - hh;
     this.camera.updateProjectionMatrix();
 
-    // painted backdrop: cover the base view, gentle parallax with aim + time
-    const aim = g ? g.aimAngle : Math.sin(t * 0.15) * 0.6;
+    // painted backdrop: cover-fit the base view, drift slowly, follow the camera at a reduced rate
+    const aim = g ? g.aimAngle : 0;
     this.parallax += (aim - this.parallax) * Math.min(1, dt * 2);
-    const bw = this.viewW, bh = this.viewH;
-    const imgAspect = 2400 / 1350;
-    let cw = bw * 1.12, ch = cw / imgAspect;
-    if (ch < bh * 1.08) { ch = bh * 1.08; cw = ch * imgAspect; }
-    this.bgLayers.forEach((m, i) => {
-      const depth = [0.15, 0.4, 0.75][i];
-      const zoomPar = 1 + (this.zoom - 1) * depth * 0.5;
-      m.scale.set(cw * zoomPar / this.zoom * (this.zoom > 1 ? this.zoom * 0.9 : 1), ch * zoomPar / this.zoom * (this.zoom > 1 ? this.zoom * 0.9 : 1), 1);
-      m.position.set(this.baseCenter.x + (fx - this.baseCenter.x) * (1 - depth * 0.3) - this.parallax * depth * 0.6 + Math.sin(t * 0.1 + i) * 0.05 * depth, this.baseCenter.y + (fy - this.baseCenter.y) * (1 - depth * 0.3), m.position.z);
-    });
+    const pm = this.paintMesh;
+    pm.position.set(fx, fy, -40);
+    pm.scale.set(hw * 2, hh * 2, 1);
+    const pu0 = this.paintMat.uniforms;
+    const map = pu0.uMap.value as THREE.Texture | null;
+    const img = map?.image as { width?: number; height?: number } | undefined;
+    if (img?.width && img.height) this.paintAspect = img.width / img.height;
+    const viewAspect = this.viewW / this.viewH;
+    const margin = 1.1;
+    let uw: number, uh: number;
+    if (viewAspect > this.paintAspect) { uw = 1 / margin; uh = this.paintAspect / viewAspect / margin; }
+    else { uh = 1 / margin; uw = viewAspect / this.paintAspect / margin; }
+    const zb = 1 + (this.zoom - 1) * 0.35;
+    const slackX = (1 - uw) / 2, slackY = (1 - uh) / 2;
+    const cx = 0.5 + Math.sin(t * 0.021) * slackX * 0.55 - this.parallax * slackX * 0.3 + ((fx - this.baseCenter.x) / this.viewW) * uw * 0.35;
+    const cy = 0.5 + Math.sin(t * 0.017 + 1.3) * slackY * 0.5 + ((fy - this.baseCenter.y) / this.viewH) * uh * 0.35;
+    (pu0.uUvRect.value as THREE.Vector4).set(cx, cy, uw / zb, uh / zb);
+    (pu0.uCam.value as THREE.Vector4).set(fx - hw, fy - hh, fx + hw, fy + hh);
+    (pu0.uField.value as THREE.Vector4).set(0, 0, g ? FIELD_W : 0, g ? FIELD_H + 0.6 : 0);
+    this.paintExposure += (this.paintExposureTarget - this.paintExposure) * Math.min(1, dt * 3);
+    pu0.uExposure.value = this.paintExposure;
+    pu0.uTime.value = t;
+    pu0.uFever.value = this.fever;
     this.bgMesh.position.set(fx, fy, -30);
     this.bgMesh.scale.set(hw * 2 + 1, hh * 2 + 1, 1);
     const bu = this.bgMat.uniforms;
@@ -587,7 +710,6 @@ export class Renderer {
 
     for (const m of [this.lilyMat, this.binsMat, this.guideMat]) m.uniforms.uTime.value = t;
     this.binsMat.uniforms.uAlpha.value = this.fever;
-    this.gemMat.emissiveIntensity = 0.6 + 0.4 * Math.sin(t * 2);
 
     const inGame = !!g;
     this.cannonGroup.visible = this.frameGroup.visible = inGame;
@@ -670,28 +792,40 @@ export class Renderer {
     };
     const setPegColor = (p: Peg) => {
       col.copy(PEG_COLORS[p.kind]);
-      if (p.lit) col.lerp(WHITE, 0.2);
+      if (p.lit) col.lerp(WHITE, 0.25);
       return col;
     };
-    const writeList = (mesh: THREE.InstancedMesh, list: Peg[], brick: boolean) => {
+    const cb = this.settings.colorblind;
+    const writeList = (mesh: THREE.InstancedMesh, bezel: THREE.InstancedMesh | null, list: Peg[], brick: boolean) => {
       const glow = mesh.geometry.getAttribute('aGlow') as THREE.InstancedBufferAttribute;
+      const mark = mesh.geometry.getAttribute('aMark') as THREE.InstancedBufferAttribute;
       list.forEach((p, i) => {
         const s = hidden(p) ? 0 : popScale(p);
         pos.set(p.x, p.y, 0);
         q.setFromAxisAngle(zAxis, brick ? p.angle : 0);
-        if (brick) sc.set((p.def.len ?? 0.8) * s, s, s); else sc.set(s, s, s);
+        sc.set(s, s, s);
         m4.compose(pos, q, sc);
         mesh.setMatrixAt(i, m4);
+        if (bezel) {
+          // the gold setting fades a little faster than the gem when the peg dissolves
+          const bs = p.removed ? s * s : s;
+          sc.set(bs, bs, bs);
+          m4.compose(pos, q, sc);
+          bezel.setMatrixAt(i, m4);
+        }
         mesh.setColorAt(i, setPegColor(p));
         const pulse = 0.85 + 0.15 * Math.sin(t * 8 + p.id);
-        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.15 + 0.1 * Math.sin(t * 3) : 0);
+        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3) : 0);
+        mark.setX(i, cb ? (p.kind === 'orange' ? 1 : p.kind === 'purple' ? 2 : 0) : 0);
       });
       mesh.instanceMatrix.needsUpdate = true;
+      if (bezel) bezel.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       glow.needsUpdate = true;
+      mark.needsUpdate = true;
     };
-    if (this.roundMesh) writeList(this.roundMesh, this.roundPegs, false);
-    if (this.brickMesh) writeList(this.brickMesh, this.brickPegs, true);
+    if (this.roundMesh) writeList(this.roundMesh, this.roundBezel, this.roundPegs, false);
+    for (const bg of this.brickGroups) writeList(bg.gem, bg.bezel, bg.pegs, true);
 
     // shadows + halos
     if (this.shadowMesh && this.haloMesh) {

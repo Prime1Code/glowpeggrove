@@ -1,15 +1,23 @@
 # Credits
 
-Characters, level designs, hero portraits (SVG), 3D models (built in code) and shaders are original to this project.
+Characters, hero sigils (SVG), level designs, interface (CSS/SVG ornaments), 3D models (built in code) and shaders are original to this project.
 
-## Art (CC0)
+## Paintings (Public Domain)
 
-| Use | Asset | Author | Source |
+Stage and menu backdrops (`public/bg/`) are photographic reproductions of 19th-century paintings whose
+copyright has long expired. Reproductions were obtained from Wikimedia Commons (marked Public Domain
+or CC0), cropped where the photo included the gilded frame, downscaled and re-encoded as WebP. Colour
+grading, blur and vignetting are applied at runtime in a shader.
+
+| File | Painting | Artist | Commons file |
 | --- | --- | --- | --- |
-| Painted parallax backdrops (`public/bg/`) | HD multi-layer parallax background samples of Glitch game assets | Tiny Speck (Glitch), released CC0 | https://opengameart.org/content/hd-multi-layer-parallex-background-samples-of-glitch-game-assets |
-| Buttons, panels, ribbons, icons (`public/ui/`) | Free Fantasy Game GUI | Bevouliin | https://opengameart.org/content/free-fantasy-game-gui |
-
-Backdrops were cropped and recomposited into three parallax layers per stage. GUI sprites were sliced from the sheets and re-encoded as WebP.
+| `menu.webp` | The Plains of Heaven (1851–53) | John Martin | John Martin - The Plains of Heaven - Google Art Project.jpg |
+| `meadow.webp` | Dream of Arcadia (c. 1838) | Thomas Cole | Thomas Cole - Dream of Arcadia - Google Art Project.jpg |
+| `fairy.webp` | The Voyage of Life: Youth (1842) | Thomas Cole | Thomas Cole - The Voyage of Life Youth, 1842 (National Gallery of Art).jpg |
+| `ember.webp` | Cotopaxi (1862) | Frederic Edwin Church | Frederic Edwin Church - Cotopaxi - 76.89 - Detroit Institute of Arts.jpg |
+| `quarry.webp` | The Chasm of the Colorado (1873–74) | Thomas Moran | Smithsonian-Moran-The Chasm of the Colorado-2287.jpg |
+| `lagoon.webp` | El Rio de Luz (1877) | Frederic Edwin Church | El Rio de Luz (The River of Light) Frederic Edwin Church.jpg |
+| `cavern.webp` | A Grotto in the Gulf of Salerno, Sunset | Joseph Wright of Derby | Joseph Wright of Derby - A Grotto in the Gulf of Salerno, Sunset - Google Art Project.jpg |
 
 ## Music (CC0, from OpenGameArt.org)
 
@@ -38,4 +46,4 @@ Files were re-encoded to MP3 for the web.
 ## Libraries & fonts
 
 - three.js (MIT), planck.js (MIT), Vite (MIT)
-- Cinzel Decorative and Fredoka via Fontsource (SIL Open Font License 1.1)
+- Cinzel, Cinzel Decorative and Cormorant Garamond via Fontsource (SIL Open Font License 1.1)

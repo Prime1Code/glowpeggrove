@@ -13,6 +13,7 @@ export interface PegDef {
   shape: 'round' | 'brick';
   angle?: number; // brick rotation (rad)
   len?: number; // brick length
+  bend?: number; // brick curvature radius (centre on the brick's local +y side if > 0); 0/undefined = straight
   motion?: Motion;
 }
 
@@ -39,6 +40,7 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: numbe
     if (shape === 'brick') {
       p.angle = a + Math.PI / 2;
       p.len = Math.min(1.0, (Math.abs(a1 - a0) * r) / n * 0.92);
+      p.bend = r;
     }
     out.push(p);
   }
@@ -53,6 +55,7 @@ function ring(cx: number, cy: number, r: number, n: number, shape: 'round' | 'br
     if (shape === 'brick') {
       p.angle = a + Math.PI / 2;
       p.len = ((TAU * r) / n) * 0.9;
+      p.bend = r;
     }
     out.push(p);
   }
@@ -76,7 +79,7 @@ function line(x0: number, y0: number, x1: number, y1: number, n: number, shape: 
 }
 
 function mirror(pegs: PegDef[]): PegDef[] {
-  return pegs.map((p) => ({ ...p, x: FIELD_W - p.x, angle: p.angle !== undefined ? Math.PI - p.angle : undefined }));
+  return pegs.map((p) => ({ ...p, x: FIELD_W - p.x, angle: p.angle !== undefined ? Math.PI - p.angle : undefined, bend: p.bend ? -p.bend : undefined }));
 }
 
 // ---------- Level 1: Mossy Meadow ----------

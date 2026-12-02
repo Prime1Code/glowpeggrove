@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ICONS } from './icons';
 import { Game, CANNON, FEVER_BINS, type GameEvents, type Peg } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
@@ -124,10 +125,10 @@ export class GameView {
       </div>
       <div class="hud-panel" id="h-right">
         <div class="mult" id="h-mult">x1</div>
-        <div class="meter" id="h-meter"><div class="fill" id="h-fill"></div></div>
+        <div class="meter" id="h-meter"><div class="fill-wrap"><div class="fill" id="h-fill"></div></div></div>
         <div class="orange-left" id="h-oleft"></div>
       </div>
-      <button class="hud-btn" id="h-pause" aria-label="Pause">❚❚</button>
+      <button class="hud-btn" id="h-pause" aria-label="Pause">${ICONS.pause}</button>
       <button class="fire-btn ${isTouch() ? '' : 'hidden'}" id="h-fire">FIRE</button>
     `;
     for (const el of this.hud.querySelectorAll<HTMLElement>('[id]')) this.els[el.id] = el;
@@ -147,15 +148,15 @@ export class GameView {
     const W = window.innerWidth;
     if (!this.r.portrait) {
       set(E['h-level'], { display: '' });
-      set(E['h-mult'], { width: '', height: '', fontSize: '' });
+      set(E['h-mult'], { width: `${2.2 * s}px`, height: `${2.2 * s}px`, fontSize: `${0.7 * s}px` });
       set(E['h-oleft'], { display: '' });
       set(E['h-left'], { left: `${f.x - 4.6 * s}px`, top: `${f.y + 0.2 * s}px`, width: `${4.0 * s}px` });
       set(E['h-hero'], { width: `${3.2 * s}px`, height: `${3.2 * s}px` });
       set(E['h-right'], { left: `${f.x + f.w + 0.6 * s}px`, top: `${f.y + 0.4 * s}px`, width: `${3.2 * s}px` });
-      set(E['h-meter'], { width: `${1.0 * s}px`, height: `${9.5 * s}px` });
-      set(E['h-score'], { left: `${f.x + f.w / 2}px`, top: `${f.y - 1.85 * s}px`, fontSize: `${0.95 * s}px` });
-      set(E['h-level'], { left: `${f.x + f.w * 0.17}px`, top: `${f.y - 1.5 * s}px`, fontSize: `${0.55 * s}px` });
-      set(E['h-pause'], { left: `${f.x + f.w - 1.0 * s}px`, top: `${f.y - 1.85 * s}px` });
+      set(E['h-meter'], { width: `${0.6 * s}px`, height: `${9.5 * s}px` });
+      set(E['h-score'], { left: `${f.x + f.w / 2}px`, top: `${f.y - 2.0 * s}px`, fontSize: `${0.85 * s}px`, minWidth: `${7 * s}px` });
+      set(E['h-level'], { left: `${f.x + f.w * 0.16}px`, top: `${f.y - 1.45 * s}px`, fontSize: `${0.42 * s}px` });
+      set(E['h-pause'], { left: `${f.x + f.w - 0.9 * s}px`, top: `${f.y - 1.9 * s}px` });
       set(E['h-fire'], { left: `${f.x + f.w + 0.3 * s}px`, top: `${f.y + f.h - 2.4 * s}px` });
       E['h-tube'].style.flexDirection = 'column-reverse';
       E['h-left'].style.flexDirection = 'column';

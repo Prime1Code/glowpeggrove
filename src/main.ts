@@ -4,6 +4,7 @@ import { GameView, type GameResult } from './GameView';
 import { LEVELS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
+import { ICONS, toRoman } from './icons';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
   exportSlot, importSlotFile, SLOT_COUNT, type SaveSlot, type Settings, type LevelSnapshot,
@@ -18,7 +19,7 @@ let active = getActiveIndex();
 if (active >= 0 && !slots[active]) active = -1;
 
 const renderer = new Renderer(canvas, settings);
-renderer.setTheme(LEVELS[1]);
+renderer.showMenu();
 audio.setVolumes(settings.musicVolume, settings.sfxVolume);
 
 let view: GameView | null = null;
@@ -55,15 +56,15 @@ function toast(msg: string) {
   setTimeout(() => t.remove(), 2200);
 }
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const UI = `${import.meta.env.BASE_URL}ui/`;
 const BG = `${import.meta.env.BASE_URL}bg/`;
-const logo = () => `<div class="logo-wrap"><div class="rays"></div><div class="crown"></div><h1 class="logo">Glowpeg<br/>Grove</h1></div>`;
+const logo = () => `<div class="logo-wrap"><div class="logo-kicker">A Tale of Light &amp; Pegs</div><h1 class="logo">Glowpeg Grove</h1><div class="divider-lg"></div></div>`;
+const backBtn = () => `<button class="ibtn back" id="b-back" title="Back" aria-label="Back">${ICONS.back}</button>`;
 
 // ---------------- screens ----------------
 function splash() {
   h(`<div class="screen splash" id="splash">
       ${logo()}
-      <p class="tagline">A magical peg-bouncing adventure</p>
+      <p class="tagline">An enchanted peg-bouncing adventure</p>
       <div class="press">${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} to begin</div>
     </div>`);
   $('#splash').addEventListener('pointerdown', () => {
@@ -80,19 +81,19 @@ function title() {
   const resume = p?.inProgress;
   h(`<div class="screen">
       ${logo()}
-      <p class="tagline">Welcome back, <b style="color:#ffe9a0">${esc(p?.name ?? 'Traveller')}</b>!</p>
+      <p class="tagline">Welcome back, <b>${esc(p?.name ?? 'Traveller')}</b></p>
       <div class="menu">
-        ${resume ? `<button class="btn" id="b-resume">Continue: ${esc(LEVELS[resume.levelId].name)}</button>` : ''}
-        <button class="btn" id="b-adv">Adventure</button>
+        ${resume ? `<button class="btn primary" id="b-resume">Continue: ${esc(LEVELS[resume.levelId].name)}</button>` : ''}
+        <button class="btn ${resume ? '' : 'primary'}" id="b-adv">Adventure</button>
         <button class="btn" id="b-quick">Quick Play</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>
         <button class="btn secondary" id="b-profiles">Save / Load</button>
       </div>
       <div class="menu-icons">
-        <button class="ibtn" id="b-settings" title="Settings" style="background-image:url(${UI}i_gear.webp)"></button>
-        <button class="ibtn" id="b-howto" title="How to play" style="background-image:url(${UI}i_info.webp)"></button>
-        <button class="ibtn" id="b-credits" title="Credits" style="background-image:url(${UI}i_trophy.webp)"></button>
-        <button class="ibtn" id="b-mute" title="Music on/off" style="background-image:url(${UI}i_music.webp)"></button>
+        <button class="ibtn" id="b-settings" title="Settings" aria-label="Settings">${ICONS.gear}</button>
+        <button class="ibtn" id="b-howto" title="How to play" aria-label="How to play">${ICONS.book}</button>
+        <button class="ibtn" id="b-credits" title="Credits" aria-label="Credits">${ICONS.scroll}</button>
+        <button class="ibtn" id="b-mute" title="Music on/off" aria-label="Music on/off">${settings.musicVolume > 0 ? ICONS.music : ICONS.musicOff}</button>
       </div>
       <div class="foot">Total score: ${(p?.totalScore ?? 0).toLocaleString()}</div>
     </div>`);
@@ -108,6 +109,7 @@ function title() {
     settings.musicVolume = settings.musicVolume > 0 ? 0 : 0.55;
     saveSettings(settings);
     audio.setVolumes(settings.musicVolume, settings.sfxVolume);
+    $('#b-mute').innerHTML = settings.musicVolume > 0 ? ICONS.music : ICONS.musicOff;
     toast(settings.musicVolume > 0 ? 'Music on' : 'Music off');
   });
 }
@@ -120,18 +122,19 @@ function levelSelect(m: 'adventure' | 'quick') {
     const best = p.highscores[i];
     const hero = heroById(L.heroId);
     const nStars = (p.cleared[i] ? 1 : 0) + ((best ?? 0) >= 150000 ? 1 : 0) + (p.aced[i] ? 1 : 0);
-    const stars = [0, 1, 2].map((k) => `<i class="${k < nStars ? 'on' : ''}"></i>`).join('');
-    return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_mid.webp), url(${BG}${L.theme.bg}_far.webp)">
-      <div class="num">${i + 1}</div>
+    const stars = [0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('');
+    return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
+      <div class="num">${toRoman(i + 1)}</div>
       <img class="hero" src="${heroImg(hero)}" alt=""/>
       <div class="name">${L.name}</div>
       <div class="sub">${L.subtitle}</div>
       <div class="best">${best ? `Best: ${best.toLocaleString()}` : locked ? 'Locked' : 'New!'}</div>
       <div class="stars">${stars}</div>
+      ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}
     </div>`;
   }).join('');
   h(`<div class="screen">
-      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
+      ${backBtn()}
       <div class="panel">
         <h2>${m === 'adventure' ? 'Adventure' : 'Quick Play'}</h2>
         <div class="levels">${cards}</div>
@@ -154,7 +157,7 @@ function heroPick(levelIdx: number) {
   let sel = LEVELS[levelIdx].heroId;
   const render = () => {
     h(`<div class="screen">
-      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
+      ${backBtn()}
       <div class="panel">
         <h2>Choose your Hero</h2>
         <div class="heroes">${HEROES.map((hr, i) => {
@@ -162,7 +165,7 @@ function heroPick(levelIdx: number) {
           return `<div class="hero-card ${hr.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
             <img src="${heroImg(hr)}" alt=""/><div><b>${hr.name}</b><small>${hr.title}</small><span class="pw">${hr.powerName}</span></div></div>`;
         }).join('')}</div>
-        <div class="row" style="margin-top:16px"><button class="btn" id="b-go">Play ${LEVELS[levelIdx].name}</button></div>
+        <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">Play ${LEVELS[levelIdx].name}</button></div>
       </div></div>`);
     on('#b-back', () => levelSelect('quick'));
     on('#b-go', () => startLevel(levelIdx, sel, 'quick'));
@@ -183,7 +186,8 @@ function levelIntro(i: number, heroId: string) {
   renderer.setTheme(L);
   h(`<div class="screen">
       <div class="panel">
-        <h2>Stage ${i + 1}: ${L.name}</h2>
+        <h2>${L.name}</h2>
+        <p class="foot" style="margin:-8px 0 16px">Stage ${toRoman(i + 1)} · ${L.subtitle}</p>
         <div class="intro-hero">
           <img src="${heroImg(hero)}" alt=""/>
           <div>
@@ -194,7 +198,7 @@ function levelIntro(i: number, heroId: string) {
         </div>
         <div class="row" style="margin-top:12px">
           <button class="btn secondary" id="b-back">Back</button>
-          <button class="btn" id="b-go">Let's Go!</button>
+          <button class="btn primary" id="b-go">Begin</button>
         </div>
       </div></div>`);
   on('#b-back', () => levelSelect(mode));
@@ -228,7 +232,7 @@ function pause() {
       <div class="panel" style="max-width:380px">
         <h2>Paused</h2>
         <div class="menu" style="margin:auto">
-          <button class="btn" id="b-cont">Resume</button>
+          <button class="btn primary" id="b-cont">Resume</button>
           <button class="btn secondary" id="b-restart">Restart Stage</button>
           <button class="btn secondary" id="b-settings">Settings</button>
           ${canSave ? '<button class="btn secondary" id="b-save">Save &amp; Quit</button>' : ''}
@@ -257,7 +261,7 @@ function resume() {
 function quitToMenu() {
   view?.destroy();
   view = null;
-  renderer.setTheme(LEVELS[1]);
+  renderer.showMenu();
   title();
 }
 
@@ -279,10 +283,9 @@ function results(r: GameResult) {
   const nextHero = r.won && i + 1 < LEVELS.length ? heroById(LEVELS[i + 1].heroId) : null;
   const finale = r.won && i === LEVELS.length - 1;
   h(`<div class="screen results">
-      <div class="panel" style="max-width:540px;margin-top:90px">
-        ${r.won ? '<div class="crown-top"></div>' : ''}
+      <div class="panel" style="max-width:540px">
         <h2>${r.won ? (finale ? 'Grove Saved!' : 'Stage Cleared!') : 'So Close!'}</h2>
-        <div class="stars-row">${[0, 1, 2].map((k) => `<i class="${k < (r.won ? 1 + (r.score >= 150000 ? 1 : 0) + (r.aced ? 1 : 0) : 0) ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.25}s"></i>`).join('')}</div>
+        <div class="stars-row">${[0, 1, 2].map((k) => `<i class="star ${k < (r.won ? 1 + (r.score >= 150000 ? 1 : 0) + (r.aced ? 1 : 0) : 0) ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.25}s"></i>`).join('')}</div>
         <div class="big-score">${r.score.toLocaleString()}</div>
         ${newBest ? '<div class="newbest">New Best Score!</div>' : ''}
         <div class="stats">
@@ -291,19 +294,19 @@ function results(r: GameResult) {
           <span>Long shots</span><span>${r.stats.longShots}</span>
           <span>Free balls</span><span>${r.stats.freeBalls}</span>
           <span>Powers used</span><span>${r.stats.powers}</span>
-          ${r.aced ? '<span>Every peg cleared</span><span>🌟</span>' : ''}
+          ${r.aced ? '<span>Every peg cleared</span><span>✦</span>' : ''}
         </div>
         ${nextHero && mode === 'adventure' ? `<p style="text-align:center">New hero unlocked: <b style="color:var(--gold)">${nextHero.name}</b>!</p>` : ''}
         ${finale ? '<p style="text-align:center">You\'ve conquered all six stages. Try for higher scores in Quick Play!</p>' : ''}
         <div class="row">
-          ${r.won && i + 1 < LEVELS.length ? '<button class="btn" id="b-next">Next Stage</button>' : ''}
-          <button class="btn ${r.won ? 'secondary' : ''}" id="b-retry">${r.won ? 'Replay' : 'Try Again'}</button>
+          ${r.won && i + 1 < LEVELS.length ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
+          <button class="btn ${r.won ? 'secondary' : 'primary'}" id="b-retry">${r.won ? 'Replay' : 'Try Again'}</button>
           <button class="btn secondary" id="b-menu">Stages</button>
         </div>
       </div></div>`);
   on('#b-next', () => { view?.destroy(); view = null; mode === 'adventure' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode));
-  on('#b-menu', () => { view?.destroy(); view = null; renderer.setTheme(LEVELS[1]); levelSelect(mode); });
+  on('#b-menu', () => { view?.destroy(); view = null; renderer.showMenu(); levelSelect(mode); });
 }
 
 function profilesScreen(first: boolean) {
@@ -320,7 +323,7 @@ function profilesScreen(first: boolean) {
       <button class="btn small danger" data-del="${i}">Delete</button></div>`;
   }).join('');
   h(`<div class="screen">
-      ${first ? '' : '<button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>'}
+      ${first ? '' : backBtn()}
       <div class="panel" style="max-width:640px">
         <h2>${first ? 'Create Your Profile' : 'Save / Load'}</h2>
         <div class="slots">${rows}</div>
@@ -359,7 +362,7 @@ function newProfile(i: number) {
       <input type="text" id="name" maxlength="18" placeholder="Your name" value="Player ${i + 1}"/>
       <div class="row" style="margin-top:14px">
         <button class="btn secondary" id="b-cancel">Cancel</button>
-        <button class="btn" id="b-ok">Create</button>
+        <button class="btn primary" id="b-ok">Create</button>
       </div></div></div>`);
   const input = $<HTMLInputElement>('#name');
   input.focus();
@@ -394,7 +397,7 @@ function settingsScreen(back: () => void, inGame = false) {
           ${tog('colorblind', 'Colour-blind peg marks')}
           <label>Fullscreen</label><button class="btn small secondary" id="s-fs">Toggle</button>
         </div>
-        <div class="row" style="margin-top:16px"><button class="btn" id="b-done">Done</button></div>
+        <div class="row" style="margin-top:18px"><button class="btn primary" id="b-done">Done</button></div>
       </div></div>`);
   $<HTMLSelectElement>('#s-quality').value = s.quality;
   const apply = () => {
@@ -426,7 +429,7 @@ function settingsScreen(back: () => void, inGame = false) {
 function heroesScreen() {
   const p = profile();
   h(`<div class="screen">
-      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
+      ${backBtn()}
       <div class="panel">
         <h2>Heroes of the Grove</h2>
         <div class="heroes">${HEROES.map((hr, i) => {
@@ -441,7 +444,7 @@ function heroesScreen() {
 
 function howTo() {
   h(`<div class="screen">
-      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
+      ${backBtn()}
       <div class="panel howto">
         <h2>How to Play</h2>
         <ul>
@@ -461,11 +464,22 @@ function howTo() {
 
 function credits() {
   h(`<div class="screen">
-      <button class="ibtn back" id="b-back" title="Back" style="background-image:url(${UI}i_back.webp)"></button>
+      ${backBtn()}
       <div class="panel">
         <h2>Credits</h2>
         <div class="credits">
-          <p><b>Glowpeg Grove</b> is an original game. All characters, levels, artwork and shaders were made for this project.</p>
+          <p><b>Glowpeg Grove</b> is an original game. Characters, sigils, levels, interface and shaders were made for this project.</p>
+          <h3>Paintings (Public Domain)</h3>
+          <ul>
+            <li>John Martin, <i>The Plains of Heaven</i> (1851–53)</li>
+            <li>Thomas Cole, <i>Dream of Arcadia</i> (c. 1838)</li>
+            <li>Thomas Cole, <i>The Voyage of Life: Youth</i> (1842)</li>
+            <li>Frederic Edwin Church, <i>Cotopaxi</i> (1862)</li>
+            <li>Thomas Moran, <i>The Chasm of the Colorado</i> (1873–74)</li>
+            <li>Frederic Edwin Church, <i>El Rio de Luz</i> (1877)</li>
+            <li>Joseph Wright of Derby, <i>A Grotto in the Gulf of Salerno, Sunset</i></li>
+          </ul>
+          <p style="font-size:15px;color:var(--muted)">Reproductions via Wikimedia Commons.</p>
           <h3>Music (CC0 / Public Domain, OpenGameArt.org)</h3>
           <ul>
             <li>"The Field of Dreams" by pauliuw</li>
@@ -482,7 +496,7 @@ function credits() {
             <li>"Bell Dings/Chimes", "Win Jingle", "75 CC0 breaking/falling/hit SFX" (CC0)</li>
           </ul>
           <h3>Libraries</h3>
-          <ul><li>three.js (MIT)</li><li>planck.js, a Box2D port (MIT)</li><li>Vite (MIT)</li><li>Fonts: Cinzel Decorative and Fredoka (SIL Open Font License)</li></ul>
+          <ul><li>three.js (MIT)</li><li>planck.js, a Box2D port (MIT)</li><li>Vite (MIT)</li><li>Fonts: Cinzel, Cinzel Decorative and Cormorant Garamond (SIL Open Font License)</li></ul>
         </div>
       </div></div>`);
   on('#b-back', title);

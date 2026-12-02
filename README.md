@@ -31,15 +31,16 @@ npm run preview  # serve the production build
   - Slow-motion zoom on the final orange peg.
   - The **Extreme Fever** finale has rainbow rays, bonus bins and fireworks.
 - **Graphics**
-  - Painted multi-layer parallax backdrops per stage.
-  - 3D glossy pegs (clear-coat PBR with image-based lighting), soft shadows, a chrome ball, and a brass cannon and wicker basket modelled in code.
-  - Instanced shader pegs with glow and a dissolve effect.
+  - Public-domain romantic landscape paintings (Cole, Church, Moran, Martin, Wright of Derby) as stage backdrops, graded in a shader with a slow drift and a softened play-field area.
+  - Jewel pegs in gold settings: a custom shader for a deep rim, glowing core and crisp glint. Brick pegs are curved glass segments that follow their arcs.
+  - Slim gold play-field frame, an antique bronze launcher and a wicker basket, all modelled in code.
+  - Instanced pegs with a hit glow and a dissolve effect.
   - Chrome or fire ball shading.
   - A GPU particle system.
   - Unreal bloom.
   - Custom post-processing: shockwave distortion, chromatic aberration, slow-motion grading and vignette.
 - **Audio**: freely licensed (CC0) music and sound effects. Peg-hit chimes rise in pitch with every peg hit.
-- **Menus**: main menu, adventure and quick-play stage select, hero gallery, how-to-play and credits.
+- **Menus**: dark-glass panels with gold hairlines and classical serif type. Includes main menu, adventure and quick-play stage select, hero gallery, how-to-play and credits.
 - **Settings**: volumes, quality level, bloom, screen shake, slow-motion, aim guide, colour-blind marks and fullscreen.
 - **Save/Load**: 3 profile slots with high scores and unlocks. "Save & Quit" keeps a stage in progress. Slots can be exported and imported as JSON.
 - **Controls**: works on desktop (mouse/keyboard) and touch devices in portrait and landscape.
