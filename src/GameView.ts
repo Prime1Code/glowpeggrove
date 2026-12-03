@@ -45,7 +45,8 @@ export class GameView {
       pegHit: (peg, pts, idx) => this.onPegHit(peg, pts, idx),
       pegRemoved: (peg) => this.onPegRemoved(peg),
       shoot: (x, y, a) => {
-        audio.play('cannon', { volume: 0.55 });
+        audio.play('cannon', { volume: 0.6 });
+        if (this.game.activePowerShot === 'emberball') audio.play('fire', { volume: 0.6 });
         this.r.cannonKick();
         this.r.emit(x, y, 18, '#fff0c0', { speed: 4, life: 0.4, size: 0.25, grav: 0, dir: -Math.PI / 2 + a, spread: 0.9 });
       },
@@ -312,7 +313,7 @@ export class GameView {
         this.r.emit(x, y, 30, '#8a8a7a', { speed: 6, life: 1.1, size: 0.4, grav: 8, shape: 0 });
         break;
       case 'emberball':
-        audio.play('fire', { volume: 0.8 });
+        audio.play('spell', { volume: 0.6 });
         this.r.shockwave(x, y, 0.6);
         break;
       case 'twinspark':

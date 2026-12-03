@@ -482,7 +482,7 @@ function credits() {
           <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
           <h3>Music</h3>
           <ul>
-            <li>"Born Of The Sky", "Clear Skies", "Luminance", "Discovery", "Pathfinder", "Golden Hour", "Where Stars Fall" by Scott Buckley – www.scottbuckley.com.au, licensed under Creative Commons Attribution 4.0</li>
+            <li>"Divertimento K131", "Monkeys Spinning Monkeys", "Dance of the Sugar Plum Fairy", "Glitter Blast", "March of the Spoons", "Teddy Bear Waltz", "Frost Waltz (Alternate)" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License</li>
             <li>Extreme Fever: Beethoven, Symphony No. 9 (“Freude, schöner Götterfunken”), Pro Musica Orchester &amp; Chor Wien, J. Horenstein, 1956 – Public Domain (archive.org)</li>
           </ul>
           <h3>Sound effects (CC0)</h3>

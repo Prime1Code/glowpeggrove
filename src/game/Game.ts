@@ -488,9 +488,9 @@ export class Game {
         }
         break;
       case 'emberball':
-        if (ball) ball.fire = true;
+        // charges the NEXT shot: the cannon loads a fireball (see shotFire)
         this.powerCharges += 1;
-        this.ev.popup('Emberball!', peg.x, peg.y + 0.7, '#ff9a4a', true);
+        this.ev.popup('Emberball ready!', peg.x, peg.y + 0.7, '#ff9a4a', true);
         break;
       case 'rumble': {
         this.ev.popup('Rumble Burst!', peg.x, peg.y + 0.7, '#d6ff7a', true);

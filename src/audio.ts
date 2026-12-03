@@ -1,5 +1,5 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
-// Music: Scott Buckley (scottbuckley.com.au, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
+// Music: Kevin MacLeod (incompetech.com, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
 
 const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, '0')}` as const);
 const SFX = [

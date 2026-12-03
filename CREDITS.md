@@ -21,20 +21,21 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | `public/heroes/lumi, ember, mossbeard` (+ `_anim`) | Free 2D Fairy Sprite Sheets |
 | `public/sprites/hub.png` (crystal) | Crystals PNG |
 
-## Music (Scott Buckley, scottbuckley.com.au, CC-BY 4.0)
+## Music (Kevin MacLeod, incompetech.com, CC-BY 4.0)
 
-All music by Scott Buckley – www.scottbuckley.com.au, licensed under Creative Commons Attribution 4.0
-(https://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised and re-encoded.
+All level and menu music by Kevin MacLeod (incompetech.com), licensed under Creative Commons:
+By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised,
+given a short fade-out and re-encoded.
 
 | File | Track |
 | --- | --- |
-| menu.mp3 | "Born Of The Sky" |
-| meadow.mp3 | "Clear Skies" |
-| fairy.mp3 | "Luminance" |
-| ember.mp3 | "Discovery" |
-| glade.mp3 | "Pathfinder" |
-| lagoon.mp3 | "Golden Hour" |
-| glimmer.mp3 | "Where Stars Fall" |
+| menu.mp3 | "Divertimento K131" |
+| meadow.mp3 | "Monkeys Spinning Monkeys" |
+| fairy.mp3 | "Dance of the Sugar Plum Fairy" |
+| ember.mp3 | "Glitter Blast" |
+| glade.mp3 | "March of the Spoons" |
+| lagoon.mp3 | "Teddy Bear Waltz" |
+| glimmer.mp3 | "Frost Waltz (Alternate)" |
 
 ### Extreme Fever: ode.mp3 (Public Domain)
 
