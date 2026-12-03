@@ -613,6 +613,23 @@ export class GameView {
     setTimeout(() => el.remove(), 3300);
   }
 
+  private aimBalls = -1;
+  /** Big animated "3 BALLS LEFT" at the top of the playfield. */
+  ballsWarn(n: number) {
+    const f = this.r.fieldRect;
+    const el = document.createElement('div');
+    el.className = 'bwarn';
+    const orbs = Array.from({ length: n }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+    el.innerHTML = `<i class="ring"></i><i class="ring r2"></i><div class="num" data-t="${n}">${n}</div><div class="lbl" data-t="BALLS LEFT!">BALLS LEFT!</div><div class="orbs">${orbs}</div>`;
+    el.style.setProperty('--s', `${Math.min(window.innerWidth * 0.9, f.w * 0.62, f.h * 0.9)}px`);
+    el.style.left = `${f.x + f.w / 2}px`;
+    el.style.top = `${f.y + f.h * 0.24}px`;
+    this.fx.appendChild(el);
+    audio.play('gong', { volume: 0.35, rate: 1.25 });
+    audio.play('swell', { volume: 0.4 });
+    setTimeout(() => el.remove(), 2700);
+  }
+
   private flash(a: number) {
     const el = document.createElement('div');
     el.className = 'flash';
@@ -646,6 +663,11 @@ export class GameView {
       if (this.keys.has('ArrowLeft') || this.keys.has('a')) g.nudgeAim(dt * 0.9 * fine);
       if (this.keys.has('ArrowRight') || this.keys.has('d')) g.nudgeAim(-dt * 0.9 * fine);
       g.update(dt);
+      // back at the cannon with only three balls to go: a big warning at the top of the field
+      if (g.state === 'aim' && g.ballsLeft !== this.aimBalls) {
+        if (this.aimBalls > 3 && g.ballsLeft === 3 && !this.ended && !this.challengeDone) this.ballsWarn(3);
+        this.aimBalls = g.ballsLeft;
+      }
       if (g.state === 'won' && !this.ended) {
         this.winTimer -= dt;
         this.fireworkT -= dt;
