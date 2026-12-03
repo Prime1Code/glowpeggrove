@@ -1,5 +1,5 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
-// Music: Scott Buckley (scottbuckley.com.au, CC-BY 4.0). SFX: CC0 (VSCO 2 CE piano/harp/bell-tree samples, OpenGameArt). See CREDITS.md.
+// Music: Scott Buckley (scottbuckley.com.au, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (VSCO 2 CE piano/harp/bell-tree samples, OpenGameArt). See CREDITS.md.
 
 const SFX = [
   'ding', 'bell', 'glass', 'cannon', 'firework1', 'firework2', 'explode', 'spell', 'fire', 'gem',
@@ -16,6 +16,7 @@ export const MUSIC = {
   glade: 'glade',
   lagoon: 'lagoon',
   glimmer: 'glimmer',
+  ode: 'ode',
 } as const;
 export type MusicName = keyof typeof MUSIC;
 
@@ -105,6 +106,7 @@ class AudioManager {
       return;
     }
     const old = this.musicEl;
+    if (name === 'ode') this.duck = 1;
     const el = new Audio(`${this.base}audio/music/${MUSIC[name]}.mp3`);
     el.loop = true;
     el.volume = 0;
@@ -130,13 +132,14 @@ class AudioManager {
 
   /** Lower music temporarily (e.g. during the fever finale). */
   setDuck(v: number) {
+    if (this.musicName === 'ode') v = 1;
     this.duck = v;
     if (this.musicEl) this.musicEl.volume = Math.min(1, this.musicVolume * v);
   }
 
   /** Slow-motion also slows music down a bit for drama. */
   setMusicRate(r: number) {
-    if (this.musicEl) {
+    if (this.musicEl && this.musicName !== 'ode') {
       (this.musicEl as any).preservesPitch = false;
       this.musicEl.playbackRate = r;
     }

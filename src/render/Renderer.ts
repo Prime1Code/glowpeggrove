@@ -164,7 +164,9 @@ export class Renderer {
   private roundBezel: THREE.InstancedMesh | null = null;
   private shadowTex = shadowTexture();
   private glowTex = glowTexture();
-  private ballMeshes: { ball: THREE.Mesh; glow: THREE.Sprite; shadow: THREE.Mesh }[] = [];
+  private ballMeshes: { ball: THREE.Mesh; glow: THREE.Sprite; shadow: THREE.Mesh; px: number; py: number }[] = [];
+  // the ball waiting in the muzzle, dressed up when a hero power is charged for this shot
+  private loaded!: { ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.MeshStandardMaterial };
   private ballGeo = new THREE.SphereGeometry(BALL_R, 32, 24);
   private ballMat: THREE.MeshStandardMaterial;
   private fireMat: THREE.MeshStandardMaterial;
@@ -357,6 +359,20 @@ export class Renderer {
     // balls
     this.ballMat = new THREE.MeshStandardMaterial({ color: 0xf2f5fa, metalness: 1, roughness: 0.08 });
     this.fireMat = new THREE.MeshStandardMaterial({ color: 0xffa030, emissive: 0xff5a00, emissiveIntensity: 2.2, roughness: 0.4 });
+    {
+      const plain = this.ballMat.clone(), fire = this.fireMat.clone();
+      for (const m of [plain, fire]) { m.transparent = true; m.depthTest = false; }
+      const ball = new THREE.Mesh(this.ballGeo, plain);
+      ball.renderOrder = 12;
+      const sprite = (o: number) => {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
+        sp.renderOrder = o;
+        return sp;
+      };
+      const glow = sprite(11), halo = sprite(13);
+      this.scene.add(glow, ball, halo);
+      this.loaded = { ball, glow, halo, plain, fire };
+    }
 
     // guide
     this.guideGeo = new THREE.BufferGeometry();
@@ -611,8 +627,40 @@ export class Renderer {
     this.heroMesh.position.set(flip * (left + (w * k) / 2), 0.3 + (h * k) / 2 + Math.sin(this.heroT * 2.2) * 0.03, -0.1);
   }
   bucketFlash() { this.bucketGlow = 1.5; }
+
+  /** Ball resting in the muzzle while aiming; shows which hero power this shot carries. */
+  private updateLoadedBall(g: Game, t: number) {
+    const L = this.loaded;
+    const show = g.state === 'aim' && g.ballsLeft > 0;
+    L.ball.visible = L.glow.visible = L.halo.visible = show;
+    if (!show) return;
+    const p = g.launchPos();
+    const power = g.powerCharges > 0 ? g.hero.power : null;
+    L.ball.position.set(p.x, p.y, 1.3);
+    L.glow.position.set(p.x, p.y, 1.2);
+    L.halo.position.set(p.x, p.y, 1.4);
+    L.ball.rotation.z = t * 2;
+    const gm = L.glow.material as THREE.SpriteMaterial, hm = L.halo.material as THREE.SpriteMaterial;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+    L.ball.material = power === 'emberball' ? L.fire : L.plain;
+    L.ball.scale.setScalar(power === 'emberball' ? 1.6 : 1);
+    L.halo.visible = !!power;
+    const style: Record<string, [string, number]> = { emberball: ['#ff6a10', 4.4], farsight: ['#7fd8ff', 2.4], lilypad: ['#6ef0b0', 2.4], vinechain: ['#9aff6a', 2.4] };
+    const [col, size] = power && style[power] ? style[power] : ['#fff0c0', 1.0];
+    gm.color.set(col); gm.opacity = power ? 0.75 + pulse * 0.25 : 0.35;
+    L.glow.scale.setScalar(size * (power ? 1 + pulse * 0.12 : 1));
+    hm.color.set(col); hm.opacity = 0.35 + pulse * 0.25;
+    L.halo.scale.setScalar(size * 0.55);
+    if (!power || (power !== 'emberball' && Math.random() > 0.7)) return;
+    if (power === 'emberball') {
+      this.emit(p.x, p.y, 3, Math.random() < 0.5 ? '#ff7a1a' : '#ffd040', { speed: 0.7, life: 0.55, size: 0.5, grav: -3, drag: 2, shape: 0, grow: -0.5 });
+      if (Math.random() < 0.3) this.emit(p.x, p.y, 1, '#ffe080', { speed: 1.6, life: 0.45, size: 0.14, grav: 2, shape: 1 });
+    } else if (power === 'farsight') this.emit(p.x, p.y, 1, '#bfeaff', { speed: 1.1, life: 0.6, size: 0.18, grav: 0, drag: 2, shape: 1 });
+    else if (power === 'lilypad') this.emit(p.x, p.y, 1, '#a8ffe0', { speed: 0.6, life: 0.8, size: 0.2, grav: -1.2, drag: 1.5, shape: 0 });
+    else if (power === 'vinechain') this.emit(p.x, p.y, 1, '#b6ff8a', { speed: 0.9, life: 0.7, size: 0.2, grav: 0.8, drag: 2, shape: 1 });
+  }
   setSlowMo(on: boolean, x: number, y: number) {
-    this.zoomTarget = on ? 2.1 : 1;
+    this.zoomTarget = on ? 3.4 : 1;
     this.focusTarget.set(on ? x : this.baseCenter.x, on ? y : this.baseCenter.y);
   }
   setFever(on: boolean) {
@@ -656,6 +704,11 @@ export class Renderer {
     // camera
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 4);
     if (this.zoomTarget === 1) this.focusTarget.copy(this.baseCenter);
+    else if (g?.slowMoActive && g.balls.length && g.slowMoTarget) {
+      // follow the ball closely as it closes in on the last orange peg
+      const b = g.balls[0].body.getPosition(), pg = g.slowMoTarget;
+      this.focusTarget.set(b.x * 0.7 + pg.x * 0.3, b.y * 0.7 + pg.y * 0.3);
+    }
     this.focus.lerp(this.focusTarget, Math.min(1, dt * 4));
     let fx = this.focus.x, fy = this.focus.y;
     this.shake = Math.max(0, this.shake - dt * 2.5);
@@ -848,7 +901,7 @@ export class Renderer {
       glow.scale.set(1.6, 1.6, 1);
       const shadow = new THREE.Mesh(new THREE.PlaneGeometry(BALL_R * 3, BALL_R * 3), new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false, opacity: 0.5 }));
       this.scene.add(ball, glow, shadow);
-      this.ballMeshes.push({ ball, glow, shadow });
+      this.ballMeshes.push({ ball, glow, shadow, px: NaN, py: NaN });
     }
     this.ballMeshes.forEach((m, i) => {
       const b = g.balls[i];
@@ -859,13 +912,29 @@ export class Renderer {
       m.ball.position.set(p.x, p.y, 0.6);
       m.ball.rotation.z += dt * 4;
       m.ball.material = b.fire ? this.fireMat : this.ballMat;
+      m.ball.scale.setScalar(b.fire ? 1.35 : 1);
       m.shadow.position.set(p.x + 0.12, p.y - 0.16, -1.9);
       m.glow.position.set(p.x, p.y, 0.4);
+      m.glow.scale.setScalar(b.fire ? 3.2 + Math.sin(t * 30) * 0.3 : 1.6);
       (m.glow.material as THREE.SpriteMaterial).color.set(b.fire ? 0xff7a1a : 0xfff0a0);
-      if (b.fire) this.emit(p.x, p.y, 3, Math.random() < 0.5 ? '#ff7a1a' : '#ffd040', { speed: 0.8, life: 0.5, size: 0.38, grav: -2, drag: 2, shape: 0 });
+      if (b.fire) {
+        // comet: a dense flame tail laid along the path travelled this frame
+        const fx0 = Number.isNaN(m.px) ? p.x : m.px, fy0 = Number.isNaN(m.py) ? p.y : m.py;
+        const seg = Math.hypot(p.x - fx0, p.y - fy0), n = Math.min(12, 1 + Math.floor(seg / 0.07));
+        for (let k = 0; k < n; k++) {
+          const f = k / n, x = fx0 + (p.x - fx0) * f, y = fy0 + (p.y - fy0) * f;
+          this.emit(x, y, 1, '#fff0b0', { speed: 0.2, life: 0.25, size: 0.42, grav: 0, drag: 4, shape: 0 });
+          this.emit(x, y, 1, Math.random() < 0.5 ? '#ff9a1a' : '#ffcf40', { speed: 0.6, life: 0.6, size: 0.7, grav: -1.5, drag: 3, shape: 0, grow: -0.6 });
+          this.emit(x, y, 1, '#ff4a0a', { speed: 0.9, life: 0.85, size: 0.6, grav: -2.5, drag: 2.5, shape: 0, grow: -0.4 });
+        }
+        if (Math.random() < 0.5) this.emit(p.x, p.y, 1, '#ffe080', { speed: 2.5, life: 0.5, size: 0.16, grav: 3, drag: 1, shape: 1 });
+      }
       else if (b.wisp) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
       else if (Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
+      m.px = p.x; m.py = p.y;
     });
+    for (let i = g.balls.length; i < this.ballMeshes.length; i++) this.ballMeshes[i].px = this.ballMeshes[i].py = NaN;
+    this.updateLoadedBall(g, t);
 
     // vine links -> particle strands
     if (g.vineLinks.length > this.lastVineCount) {

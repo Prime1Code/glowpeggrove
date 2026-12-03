@@ -483,6 +483,7 @@ function credits() {
           <h3>Music</h3>
           <ul>
             <li>"Born Of The Sky", "Clear Skies", "Luminance", "Discovery", "Pathfinder", "Golden Hour", "Where Stars Fall" by Scott Buckley – www.scottbuckley.com.au, licensed under Creative Commons Attribution 4.0</li>
+            <li>Extreme Fever: Beethoven, Symphony No. 9 (“Freude, schöner Götterfunken”), Pro Musica Orchester &amp; Chor Wien, J. Horenstein, 1956 – Public Domain (archive.org)</li>
           </ul>
           <h3>Sound effects (CC0)</h3>
           <ul>

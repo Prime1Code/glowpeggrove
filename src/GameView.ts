@@ -337,9 +337,9 @@ export class GameView {
   }
 
   private onFever(peg: Peg) {
-    audio.play('extreme', { volume: 0.9 });
-    audio.play('gong', { volume: 0.8 });
-    audio.setDuck(0.45);
+    // Extreme Fever: the choir bursts into "Freude, schöner Götterfunken".
+    audio.play('gong', { volume: 0.6 });
+    audio.playMusic('ode', 250);
     this.banner('EXTREME FEVER!', '', true);
     this.r.setFever(true);
     this.r.shockwave(peg.x, peg.y, 2);
@@ -363,8 +363,7 @@ export class GameView {
     this.fireworksLeft = 14;
     this.fireworkT = 0;
     this.winTimer = 4.8;
-    audio.play('victory', { volume: 0.9 });
-    audio.play('win', { volume: 0.7 });
+    audio.play('win', { volume: 0.35 });
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
     if (this.game.pegs.filter((p) => !p.removed).length > 0) {
       // celebratory peg pops

@@ -36,6 +36,13 @@ All music by Scott Buckley – www.scottbuckley.com.au, licensed under Creative 
 | lagoon.mp3 | "Golden Hour" |
 | glimmer.mp3 | "Where Stars Fall" |
 
+### Extreme Fever: ode.mp3 (Public Domain)
+
+Excerpt ("Freude, schöner Götterfunken", full chorus) from L. v. Beethoven, Symphony No. 9, 4th movement.
+Recording: Pro Musica Orchester & Chor Wien, Jascha Horenstein, 1956. Marked Public Domain
+(https://creativecommons.org/publicdomain/mark/1.0/) on archive.org, item `horenstein-pantheon-xp-2250`.
+Cut to 46 s with fades and loudness-normalised.
+
 ## Sound effects (CC0)
 
 Peg hits, accents, free ball, power, win and fail stingers are built from upright piano, harp and bell

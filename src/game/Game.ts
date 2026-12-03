@@ -564,7 +564,7 @@ export class Game {
 
   /** Advance simulation by real dt seconds. */
   update(realDt: number) {
-    const target = this.slowMoActive ? 0.22 : 1;
+    const target = this.slowMoActive ? 0.09 : 1;
     this.timeScale += (target - this.timeScale) * Math.min(1, realDt * 8);
     const dt = Math.min(realDt, 0.05) * this.timeScale;
     this.acc += dt;
@@ -669,8 +669,8 @@ export class Game {
         const dx = last.x - pos.x, dy = last.y - pos.y;
         const d = Math.hypot(dx, dy);
         const approaching = (dx * vel.x + dy * vel.y) > 0;
-        if (d < 2.2 && approaching) this.setSlowMo(true, last);
-        else if (this.slowMoActive && (d > 3 || !approaching)) this.setSlowMo(false);
+        if (d < 2.8 && approaching) this.setSlowMo(true, last);
+        else if (this.slowMoActive && (d > 3.4 || !approaching)) this.setSlowMo(false);
       }
     }
     for (const b of this.balls) if (!b.alive && b.body) { this.world.destroyBody(b.body); }
