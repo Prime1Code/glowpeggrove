@@ -22,8 +22,7 @@ export interface LevelDef {
   name: string;
   subtitle: string;
   heroId: string;
-  music: 'meadow' | 'fairy' | 'ember' | 'glade' | 'lagoon' | 'glimmer';
-  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern' | 'falls' | 'peaks' | 'grotto' | 'frost'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
+  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern' | 'falls' | 'peaks' | 'grotto' | 'frost' | 'pines' | 'isles' | 'colosseum' | 'canyon' | 'summit'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
   orangeCount: number;
   balls: number;
   /** score needed for 1, 2 and 3 stars (the stage must be cleared) */
@@ -350,55 +349,171 @@ function level10(): PegDef[] {
   return p;
 }
 
+// ---------- Level 11: Starlit Pines ----------
+// Three pine trees of pegs under a turning ring of stars; shooting-star bricks glide in the corners.
+function level11(): PegDef[] {
+  const p: PegDef[] = [];
+  const tree = (cx: number, y0: number, rows: number[], dy: number) => {
+    rows.forEach((n, r) => p.push(...line(cx - (n - 1) * 0.45, y0 + r * dy, cx + (n - 1) * 0.45, y0 + r * dy, n)));
+    p.push({ x: cx, y: y0 + rows.length * dy, shape: 'round' });
+    p.push(...line(cx, y0 - 1.5, cx, y0 - 0.5, 1, 'brick'));
+  };
+  tree(4.2, 4.3, [5, 4, 3, 2], 1.25);
+  tree(15.8, 4.3, [5, 4, 3, 2], 1.25);
+  tree(10, 3.6, [6, 5, 4, 3], 1.15);
+  p.push(...ring(10, 10.4, 1.3, 7, 'round', { type: 'orbit', cx: 10, cy: 10.4, speed: 0.5 }));
+  p.push(...line(0.9, 11.4, 3.2, 12.2, 3, 'brick', { type: 'slide', dx: 0.9, dy: 0, period: 5 }));
+  p.push(...mirror(line(0.9, 11.4, 3.2, 12.2, 3, 'brick', { type: 'slide', dx: 0.9, dy: 0, period: 5 })));
+  p.push(...arc(10, -4.5, 7.4, Math.PI * 0.36, Math.PI * 0.64, 7));
+  p.push(...arc(1.6, 8.6, 1.1, -Math.PI / 2, Math.PI / 2, 5), ...mirror(arc(1.6, 8.6, 1.1, -Math.PI / 2, Math.PI / 2, 5)));
+  p.push(...line(6.6, 10.6, 7.8, 11.4, 2, 'brick'), ...mirror(line(6.6, 10.6, 7.8, 11.4, 2, 'brick')));
+  return p;
+}
+
+// ---------- Level 12: Skyharbor Isles ----------
+// Four floating islands bob up and down around a lighthouse whose lamp spins at the top.
+function level12(): PegDef[] {
+  const p: PegDef[] = [];
+  const isle = (cx: number, cy: number, phase: number) => {
+    const m: Motion = { type: 'slide', dx: 0, dy: 0.45, period: 4.2, phase };
+    p.push(...arc(cx, cy + 1.3, 1.8, Math.PI * 1.22, Math.PI * 1.78, 5, 'brick', m));
+    p.push(...line(cx - 1.25, cy + 0.55, cx + 1.25, cy + 0.55, 4, 'round', m));
+    p.push({ x: cx, y: cy + 1.4, shape: 'round', motion: m });
+  };
+  isle(3.6, 8.8, 0); isle(16.4, 8.8, 1.6); isle(6.4, 3.6, 3.1); isle(13.6, 3.6, 4.7);
+  p.push(...arc(3.2, 5.6, 1.2, Math.PI * 1.1, Math.PI * 1.9, 4), ...mirror(arc(3.2, 5.6, 1.2, Math.PI * 1.1, Math.PI * 1.9, 4)));
+  p.push(...line(6.2, 7.0, 7.6, 7.6, 2), ...mirror(line(6.2, 7.0, 7.6, 7.6, 2)));
+  p.push(...line(10, 2.6, 10, 8.8, 6));
+  p.push(...line(9.1, 3.2, 9.1, 6.2, 2, 'brick'), ...line(10.9, 3.2, 10.9, 6.2, 2, 'brick'));
+  p.push(...ring(10, 10.4, 0.95, 6, 'round', { type: 'orbit', cx: 10, cy: 10.4, speed: 1.1 }));
+  p.push(...line(1.0, 2.4, 3.6, 2.4, 3, 'brick', { type: 'slide', dx: 0.8, dy: 0, period: 6 }));
+  p.push(...mirror(line(1.0, 2.4, 3.6, 2.4, 3, 'brick', { type: 'slide', dx: 0.8, dy: 0, period: 6 })));
+  p.push(...arc(10, 14.5, 4.6, Math.PI * 1.13, Math.PI * 1.32, 3, 'brick'), ...mirror(arc(10, 14.5, 4.6, Math.PI * 1.13, Math.PI * 1.32, 3, 'brick')));
+  return p;
+}
+
+// ---------- Level 13: Sunken Colosseum ----------
+// Two arcs of an old arena, broken columns inside, a turning anchor ring and bubbles rising at the sides.
+function level13(): PegDef[] {
+  const p: PegDef[] = [];
+  p.push(...arc(10, 3.6, 7.2, Math.PI * 0.07, Math.PI * 0.93, 17, 'brick'));
+  p.push(...arc(10, 3.6, 5.1, Math.PI * 0.1, Math.PI * 0.9, 12));
+  for (const x of [5.6, 7.9, 12.1, 14.4]) p.push(...line(x, 2.4, x, 4.2, 3, 'round'));
+  p.push(...ring(10, 6.0, 1.2, 7, 'round', { type: 'orbit', cx: 10, cy: 6.0, speed: -0.7 }), { x: 10, y: 6.0, shape: 'round' });
+  p.push(...line(1.1, 3.0, 1.1, 9.0, 4, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 3.4 }));
+  p.push(...mirror(line(1.1, 3.0, 1.1, 9.0, 4, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 3.4, phase: Math.PI })));
+  p.push(...line(2.6, 12.4, 5.0, 11.6, 3, 'brick'), ...mirror(line(2.6, 12.4, 5.0, 11.6, 3, 'brick')));
+  return p;
+}
+
+// ---------- Level 14: Emberstone Canyon ----------
+// Switchback brick ramps zigzag down the canyon, boulders roll around them and a lava geyser bubbles in the middle.
+function level14(): PegDef[] {
+  const p: PegDef[] = [];
+  p.push(...line(1.4, 10.6, 7.4, 9.0, 5, 'brick'));
+  p.push(...line(18.6, 8.2, 12.6, 6.6, 5, 'brick'));
+  p.push(...line(1.4, 5.6, 7.4, 4.0, 5, 'brick'));
+  p.push(...line(18.6, 3.6, 13.2, 2.4, 4, 'brick'));
+  for (const [cx, cy, dir] of [[13.6, 10.6, 1], [6.4, 6.9, -1], [14.6, 4.4, 1], [3.4, 2.4, -1]] as const) {
+    p.push(...ring(cx, cy, 1.0, 6, 'round', { type: 'orbit', cx, cy, speed: 0.9 * dir }), { x: cx, y: cy, shape: 'round' });
+  }
+  p.push(...line(10, 2.6, 10, 5.0, 3, 'round', { type: 'slide', dx: 0, dy: 0.8, period: 2.2 }));
+  p.push(...line(8.6, 7.6, 11.4, 7.6, 4));
+  p.push(...line(9.2, 11.0, 11.0, 10.2, 3));
+  p.push(...line(16.4, 12.0, 18.6, 11.2, 3), ...line(4.0, 7.6, 5.0, 7.6, 2));
+  return p;
+}
+
+// ---------- Level 15: Cloudcrest Summit ----------
+// The finale: a great double crown turns slowly in the clouds, four flower wheels spin in the corners.
+function level15(): PegDef[] {
+  const p: PegDef[] = [];
+  const cx = 10, cy = 7.3;
+  p.push(...ring(cx, cy, 4.3, 22, 'brick', { type: 'orbit', cx, cy, speed: 0.22 }));
+  p.push(...ring(cx, cy, 2.7, 12, 'round', { type: 'orbit', cx, cy, speed: -0.4 }));
+  p.push({ x: cx, y: cy, shape: 'round' }, { x: cx - 0.8, y: cy - 0.5, shape: 'round' }, { x: cx + 0.8, y: cy - 0.5, shape: 'round' }, { x: cx, y: cy + 0.9, shape: 'round' });
+  for (const [fx, fy, dir] of [[2.4, 11.7, 1], [17.6, 11.7, -1], [2.4, 3.0, -1], [17.6, 3.0, 1]] as const) {
+    p.push(...ring(fx, fy, 1.0, 7, 'round', { type: 'orbit', cx: fx, cy: fy, speed: 0.8 * dir }), { x: fx, y: fy, shape: 'round' });
+  }
+  p.push(...line(1.0, 7.3, 3.6, 7.3, 3, 'brick', { type: 'slide', dx: 0, dy: 1.2, period: 4.5 }));
+  p.push(...mirror(line(1.0, 7.3, 3.6, 7.3, 3, 'brick', { type: 'slide', dx: 0, dy: 1.2, period: 4.5 })));
+  return p;
+}
+
 export const LEVELS: LevelDef[] = [
   {
-    id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle', music: 'meadow',
+    id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle',
     theme: { bg: 'meadow', sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
     orangeCount: 14, stars: STAR_GOALS, balls: 12, pegs: clean(level1()),
   },
   {
-    id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi', music: 'fairy',
+    id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
     orangeCount: 18, stars: STAR_GOALS, balls: 11, pegs: clean(level2()),
   },
   {
-    id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember', music: 'ember',
+    id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
     orangeCount: 20, stars: STAR_GOALS, balls: 10, pegs: clean(level3()),
   },
   {
-    id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble', music: 'glade',
+    id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
     orangeCount: 22, stars: STAR_GOALS, balls: 10, pegs: clean(level4()),
   },
   {
-    id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog', music: 'lagoon',
+    id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
     orangeCount: 23, stars: STAR_GOALS, balls: 10, pegs: clean(level5()),
   },
   {
-    id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard', music: 'glimmer',
+    id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
     orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level6()),
   },
   {
-    id: 6, name: 'Moonfall Falls', subtitle: 'Where the river pours into the night', heroId: 'lumi', music: 'lagoon',
+    id: 6, name: 'Moonfall Falls', subtitle: 'Where the river pours into the night', heroId: 'lumi',
     theme: { bg: 'falls', sky1: [0.12, 0.12, 0.3], sky2: [0.45, 0.6, 0.9], hill: [0.1, 0.16, 0.3], accent: [0.6, 0.85, 1.0], moon: 1, variant: 4 },
     orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level7()),
   },
   {
-    id: 7, name: 'Skyreach Peaks', subtitle: 'Above the clouds the wind sings', heroId: 'grumble', music: 'meadow',
+    id: 7, name: 'Skyreach Peaks', subtitle: 'Above the clouds the wind sings', heroId: 'grumble',
     theme: { bg: 'peaks', sky1: [0.3, 0.7, 0.9], sky2: [0.95, 0.9, 0.85], hill: [0.4, 0.28, 0.35], accent: [1.0, 0.9, 0.75], moon: 0, variant: 0 },
     orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: clean(level8()),
   },
   {
-    id: 8, name: 'Crystal Grotto', subtitle: 'Old bones, new light', heroId: 'ember', music: 'glimmer',
+    id: 8, name: 'Crystal Grotto', subtitle: 'Old bones, new light', heroId: 'ember',
     theme: { bg: 'grotto', sky1: [0.15, 0.15, 0.18], sky2: [0.5, 0.45, 0.6], hill: [0.2, 0.2, 0.22], accent: [0.75, 0.55, 1.0], moon: 0, variant: 7 },
     orangeCount: 27, stars: STAR_GOALS, balls: 10, pegs: clean(level9()),
   },
   {
-    id: 9, name: 'Frostthorn Thicket', subtitle: 'The last frost before the bloom', heroId: 'thistle', music: 'fairy',
+    id: 9, name: 'Frostthorn Thicket', subtitle: 'The last frost before the bloom', heroId: 'thistle',
     theme: { bg: 'frost', sky1: [0.35, 0.55, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.25, 0.35, 0.5], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
     orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: clean(level10()),
+  },
+  {
+    id: 10, name: 'Starlit Pines', subtitle: 'A unicorn grazes under the stars', heroId: 'starmane',
+    theme: { bg: 'pines', sky1: [0.06, 0.1, 0.22], sky2: [0.3, 0.45, 0.6], hill: [0.08, 0.14, 0.22], accent: [0.75, 0.8, 1.0], moon: 1, variant: 5 },
+    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: clean(level11()),
+  },
+  {
+    id: 11, name: 'Skyharbor Isles', subtitle: 'Islands drifting on the wind', heroId: 'fennick',
+    theme: { bg: 'isles', sky1: [0.3, 0.55, 0.5], sky2: [0.9, 0.9, 0.7], hill: [0.3, 0.4, 0.25], accent: [0.95, 1.0, 0.7], moon: 0, variant: 0 },
+    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: clean(level12()),
+  },
+  {
+    id: 12, name: 'Sunken Colosseum', subtitle: 'An old arena beneath the waves', heroId: 'nyx',
+    theme: { bg: 'colosseum', sky1: [0.1, 0.45, 0.45], sky2: [0.6, 0.95, 0.85], hill: [0.15, 0.35, 0.3], accent: [0.6, 1.0, 0.9], moon: 0, variant: 4 },
+    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: clean(level13()),
+  },
+  {
+    id: 13, name: 'Emberstone Canyon', subtitle: 'Red rock and rolling boulders', heroId: 'ember',
+    theme: { bg: 'canyon', sky1: [0.4, 0.2, 0.12], sky2: [0.95, 0.7, 0.45], hill: [0.35, 0.18, 0.1], accent: [1.0, 0.7, 0.4], moon: 0, variant: 2 },
+    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: clean(level14()),
+  },
+  {
+    id: 14, name: 'Cloudcrest Summit', subtitle: 'The crown of the grove', heroId: 'starmane',
+    theme: { bg: 'summit', sky1: [0.35, 0.65, 0.8], sky2: [0.95, 0.85, 0.85], hill: [0.45, 0.3, 0.35], accent: [1.0, 0.9, 0.8], moon: 0, variant: 0 },
+    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: clean(level15()),
   },
 ];

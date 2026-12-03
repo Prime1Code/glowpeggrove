@@ -13,7 +13,7 @@ npm run preview  # serve the production build
 
 ## Features
 
-- **10 stages** with static, orbiting and sliding pegs, each with its own painted backdrop and animated shader layer: meadow, fairy ring, ember hollow, toadstool glade, lagoon, glimmerwood, moonfall falls, skyreach peaks, crystal grotto and frostthorn thicket.
+- **15 stages** with static, orbiting and sliding pegs, each with its own painted backdrop and animated shader layer, from Mossy Meadow to Cloudcrest Summit.
 - **6 original heroes**. Each has a power that a green peg triggers:
   - Far Sight: full bounce preview for the next shots
   - Twin Spark: splits the ball in two

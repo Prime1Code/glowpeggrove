@@ -13,16 +13,17 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | --- | --- |
 | `public/bg/meadow, ember, cavern, menu` | Free Cartoon Forest 2D Backgrounds |
 | `public/bg/fairy, quarry, lagoon, frost` | Free Fairy-Tale 2D Backgrounds |
-| `public/bg/falls, peaks` | Free Horizontal Game Backgrounds |
-| `public/bg/grotto` | Underwater World Parallax Game Backgrounds |
+| `public/bg/falls, peaks, pines, summit` | Free Horizontal Game Backgrounds |
+| `public/bg/grotto, colosseum` | Underwater World Parallax Game Backgrounds |
+| `public/bg/isles, canyon` | Elven Land Game Battle Backgrounds |
 | `public/ui/*` (boards, icon buttons, stars, toggles, bars; recoloured) | Free Jungle Cartoon GUI |
 | `public/ui/btn_*` | Buttons PNG |
 | `public/sprites/peg_round.png` | Crystals PNG (recoloured) |
 | `public/sprites/peg_brick.png` | Buttons PNG (recoloured) |
 | `public/heroes/thistle` (+ `_anim`) | Free Wizard Sprite |
 | `public/heroes/ember` (+ `_anim`) | Free 2D Fairy Sprite Sheets |
-| `public/heroes/lumi, mossbeard` (+ `_anim`) | Free Elf Character Sprites |
-| `public/heroes/bog` (+ `_anim`) | Free 2D Elf Sprite Sheets |
+| `public/heroes/lumi, mossbeard, starmane, nyx` (+ `_anim`) | Free Elf Character Sprites |
+| `public/heroes/bog, fennick` (+ `_anim`) | Free 2D Elf Sprite Sheets |
 | `public/heroes/grumble` (+ `_anim`) | 2D Trolls Free Sprite |
 | `public/sprites/hub.png` (crystal) | Crystals PNG |
 
@@ -30,7 +31,7 @@ no redistribution of the source files on their own. Files were cropped, recolour
 
 All level and menu music by Kevin MacLeod (incompetech.com), licensed under Creative Commons:
 By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised,
-given a short fade-out and re-encoded.
+given a short fade-out and re-encoded. During stages the tracks are shuffled (never the same track twice in a row).
 
 | File | Track |
 | --- | --- |
@@ -41,6 +42,14 @@ given a short fade-out and re-encoded.
 | glade.mp3 | "March of the Spoons" |
 | lagoon.mp3 | "Teddy Bear Waltz" |
 | glimmer.mp3 | "Frost Waltz (Alternate)" |
+| waltz.mp3 | "Fairytale Waltz" |
+| mountain.mp3 | "Hall of the Mountain King" |
+| merrygo.mp3 | "Merry Go" |
+| carefree.mp3 | "Carefree" |
+| duck.mp3 | "Fluffing a Duck" |
+| snitch.mp3 | "Sneaky Snitch" |
+| weasel.mp3 | "Scheming Weasel (faster version)" |
+| galway.mp3 | "Galway" |
 
 ### Extreme Fever: ode.mp3 (Public Domain)
 

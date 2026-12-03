@@ -17,9 +17,19 @@ export const MUSIC = {
   glade: 'glade',
   lagoon: 'lagoon',
   glimmer: 'glimmer',
+  waltz: 'waltz',
+  mountain: 'mountain',
+  merrygo: 'merrygo',
+  carefree: 'carefree',
+  duck: 'duck',
+  snitch: 'snitch',
+  weasel: 'weasel',
+  galway: 'galway',
   ode: 'ode',
 } as const;
 export type MusicName = keyof typeof MUSIC;
+/** Tracks shuffled during stages (and after the menu theme ends). */
+export const PLAYLIST: MusicName[] = ['meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck', 'snitch', 'weasel', 'galway'];
 
 
 class AudioManager {
@@ -43,6 +53,9 @@ class AudioManager {
   private elGain = new WeakMap<HTMLAudioElement, GainNode>();
   private rel = new WeakMap<HTMLAudioElement, number>();
   private lastPlay = new Map<string, number>();
+  /** last stage / menu track started (the fever ode does not count), so a shuffle never repeats it */
+  private lastTrack: MusicName | null = null;
+  private context: 'menu' | 'stage' = 'menu';
   private base = import.meta.env.BASE_URL;
 
   /** Must be called from a user gesture (browsers block autoplay). */
@@ -178,7 +191,9 @@ class AudioManager {
     const old = this.musicEl;
     if (name === 'ode') this.duck = 1;
     const el = new Audio(`${this.base}audio/music/${MUSIC[name]}.mp3`);
-    el.loop = true;
+    // tracks do not loop: when one ends the next is shuffled in (never the same one twice in a row)
+    el.addEventListener('ended', () => { if (this.musicEl === el) this.shuffle(400); });
+    if (name !== 'ode') this.lastTrack = name;
     this.setLevel(el, 0);
     this.attach(el);
     this.musicEl = el;
@@ -195,6 +210,20 @@ class AudioManager {
       else if (old) { old.pause(); old.src = ''; }
     };
     tick();
+  }
+
+  /** A random playlist track, never the one that played last. */
+  shuffle(fadeMs = 800) {
+    const pool = PLAYLIST.filter((n) => n !== this.lastTrack && n !== this.musicName);
+    this.playMusic(pool[Math.floor(Math.random() * pool.length)], fadeMs);
+  }
+  /** Music for a new stage: always a fresh pick. */
+  playStage() { this.context = 'stage'; this.shuffle(); }
+  /** Menu music: the menu theme, unless menu music is already playing (e.g. the shuffle after it). */
+  playMenu() {
+    if (this.context === 'menu' && this.musicEl && this.musicName !== 'ode') { if (this.musicEl.paused) void this.musicEl.play().catch(() => {}); return; }
+    this.context = 'menu';
+    this.playMusic('menu');
   }
 
   stopMusic() {

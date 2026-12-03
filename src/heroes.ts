@@ -2,7 +2,7 @@
 // Portraits are cropped from free CraftPix wizard, fairy, elf, ent and troll sprite packs
 // (see CREDITS.md) and live in public/heroes/<id>.webp.
 
-export type PowerId = 'farsight' | 'twinspark' | 'emberball' | 'rumble' | 'lilypad' | 'vinechain';
+export type PowerId = 'farsight' | 'twinspark' | 'emberball' | 'rumble' | 'lilypad' | 'vinechain' | 'starfall' | 'arrow' | 'shadowstep';
 
 export interface Hero {
   id: string;
@@ -68,6 +68,33 @@ export const HEROES: Hero[] = [
     powerName: 'Vine Chain',
     description: 'For one shot, every peg hit sends a vine to light its nearest neighbours.',
     color: '#9ae86a',
+  },
+  {
+    id: 'starmane',
+    name: 'Starmane',
+    title: 'the Moon Unicorn',
+    power: 'starfall',
+    powerName: 'Starfall',
+    description: 'Five shooting stars strike unlit pegs across the field, at least two of them orange.',
+    color: '#c9b8ff',
+  },
+  {
+    id: 'fennick',
+    name: 'Fennick',
+    title: 'the Elf Ranger',
+    power: 'arrow',
+    powerName: 'Piercing Arrow',
+    description: 'An arrow flies on in the ball\'s direction and lights every peg in its path.',
+    color: '#b6e86a',
+  },
+  {
+    id: 'nyx',
+    name: 'Nyx',
+    title: 'the Night Elf',
+    power: 'shadowstep',
+    powerName: 'Shadow Step',
+    description: 'The next ball that falls past the bucket slips through the shadows and drops in again from the top.',
+    color: '#b48cff',
   },
 ];
 

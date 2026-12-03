@@ -62,6 +62,7 @@ export interface GameEvents {
 export const BALL_R = 0.19;
 export const PEG_R = 0.24;
 export const BRICK_T = 0.3;
+export type LinkKind = 'vine' | 'star' | 'arrow' | 'spark';
 export const CANNON = { x: FIELD_W / 2, y: FIELD_H - 0.3 };
 /** Aim limit either side of straight down: a little above horizontal, so the top corners are reachable. */
 export const AIM_MAX = 1.68;
@@ -509,8 +510,38 @@ export class Game {
       this.chainQueue.push({ peg: o.p, from: peg, t: this.time + 0.12 * (i + 1) });
     });
   }
-  chainQueue: { peg: Peg; from: Peg; t: number }[] = [];
-  vineLinks: { ax: number; ay: number; bx: number; by: number; t: number }[] = [];
+  chainQueue: { peg: Peg; from: { x: number; y: number }; t: number; kind?: LinkKind }[] = [];
+  vineLinks: { ax: number; ay: number; bx: number; by: number; t: number; kind?: LinkKind }[] = [];
+
+  /** Starfall: shooting stars strike a handful of unlit pegs, at least two orange ones if any are left. */
+  private starfall(peg: Peg) {
+    const open = this.pegs.filter((p) => !p.removed && !p.lit && p !== peg);
+    const pick: Peg[] = [];
+    const take = (list: Peg[], n: number) => {
+      const l = list.filter((p) => !pick.includes(p));
+      while (n-- > 0 && l.length) pick.push(l.splice(Math.floor(this.rng() * l.length), 1)[0]);
+    };
+    take(open.filter((p) => p.kind === 'orange'), 2);
+    take(open, 5 - pick.length);
+    pick.forEach((p, i) => this.chainQueue.push({ peg: p, from: { x: p.x + (this.rng() - 0.5) * 6, y: FIELD_H + 1 }, t: this.time + 0.18 * (i + 1), kind: 'star' }));
+  }
+
+  /** Piercing Arrow: an arrow flies on from the green peg along the ball's heading and lights every peg on its line. */
+  private arrowFrom(peg: Peg, ball: Ball | null) {
+    let dx = 0, dy = -1;
+    if (ball) { const v = ball.body.getLinearVelocity(); const l = v.length(); if (l > 0.5) { dx = v.x / l; dy = v.y / l; } }
+    // length of the ray inside the field
+    let tMax = 40;
+    if (dx > 1e-6) tMax = Math.min(tMax, (FIELD_W - peg.x) / dx); else if (dx < -1e-6) tMax = Math.min(tMax, -peg.x / dx);
+    if (dy > 1e-6) tMax = Math.min(tMax, (FIELD_H - peg.y) / dy); else if (dy < -1e-6) tMax = Math.min(tMax, (peg.y + 0.5) / -dy);
+    const hits = this.pegs
+      .filter((p) => !p.removed && !p.lit && p !== peg)
+      .map((p) => { const rx = p.x - peg.x, ry = p.y - peg.y, t = rx * dx + ry * dy; return { p, t, d: Math.abs(rx * dy - ry * dx) }; })
+      .filter((o) => o.t > 0 && o.t < tMax && o.d < 0.6)
+      .sort((a, b) => a.t - b.t);
+    this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: peg.x + dx * tMax, by: peg.y + dy * tMax, t: this.time, kind: 'arrow' });
+    hits.forEach((o) => this.chainQueue.push({ peg: o.p, from: peg, t: this.time + 0.015 * o.t, kind: 'spark' }));
+  }
 
   private triggerPower(peg: Peg, ball: Ball | null) {
     this.stats.powers++;
@@ -557,6 +588,19 @@ export class Game {
         this.powerCharges += 1;
         this.vineFrom(peg);
         this.ev.popup('Vine Chain!', peg.x, peg.y + 0.7, '#b6ff8a', true);
+        break;
+      case 'starfall':
+        this.starfall(peg);
+        this.ev.popup('Starfall!', peg.x, peg.y + 0.7, '#fff1a0', true);
+        break;
+      case 'arrow':
+        this.arrowFrom(peg, ball);
+        this.ev.popup('Piercing Arrow!', peg.x, peg.y + 0.7, '#c8ff9a', true);
+        break;
+      case 'shadowstep':
+        // charges the next miss: a ball falling off the bottom reappears at the top once
+        this.powerCharges += 1;
+        this.ev.popup('Shadow Step ready!', peg.x, peg.y + 0.7, '#d0a8ff', true);
         break;
     }
   }
@@ -685,7 +729,7 @@ export class Game {
       this.chainQueue = this.chainQueue.filter((c) => c.t > this.time);
       for (const c of due) {
         if (c.peg.removed || c.peg.lit) continue;
-        this.vineLinks.push({ ax: c.from.x, ay: c.from.y, bx: c.peg.x, by: c.peg.y, t: this.time });
+        this.vineLinks.push({ ax: c.from.x, ay: c.from.y, bx: c.peg.x, by: c.peg.y, t: this.time, kind: c.kind });
         this.hitPeg(c.peg, null, true);
       }
     }
@@ -712,6 +756,17 @@ export class Game {
         if (near.length) near.forEach((p) => this.removePeg(p));
         else ball.body.setLinearVelocity(new Vec2((this.rng() - 0.5) * 4, 2));
         if (ball.age > 30) { ball.alive = false; }
+      }
+      if (pos.y < -0.6 && !this.feverActive && this.hero.power === 'shadowstep' && this.powerCharges > 0) {
+        // Shadow Step: the ball slips through the shadows and drops in again from the top
+        this.powerCharges--;
+        const x = Math.max(1, Math.min(FIELD_W - 1, pos.x));
+        this.ev.power('shadowstep', pos.x, 0.2);
+        const b = ball.body;
+        this.postStep.push(() => { b.setPosition(new Vec2(x, FIELD_H - 2.2)); b.setLinearVelocity(new Vec2(vel.x * 0.4, -2)); });
+        ball.slowTime = 0;
+        this.ev.popup('Shadow Step!', x, FIELD_H - 2.6, '#d0a8ff', true);
+        continue;
       }
       if (pos.y < -1.2) {
         ball.alive = false;

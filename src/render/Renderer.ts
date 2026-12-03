@@ -1031,12 +1031,25 @@ export class Renderer {
     if (g.vineLinks.length > this.lastVineCount) {
       for (let i = this.lastVineCount; i < g.vineLinks.length; i++) {
         const v = g.vineLinks[i];
+        const len = Math.hypot(v.bx - v.ax, v.by - v.ay);
+        if (v.kind === 'star' || v.kind === 'arrow') {
+          // Starfall streak from the sky / Piercing Arrow trail: a straight line of sparks
+          const n = Math.max(8, Math.round(len * 3));
+          const col = v.kind === 'star' ? '#fff1a0' : '#d8ff9a';
+          for (let k = 0; k <= n; k++) {
+            const f = k / n;
+            this.emit(v.ax + (v.bx - v.ax) * f, v.ay + (v.by - v.ay) * f, 1, col, { speed: 0.4, life: 0.35 + f * 0.45, size: v.kind === 'star' ? 0.26 : 0.2, grav: 0, shape: 1 });
+          }
+          if (v.kind === 'star') this.emit(v.bx, v.by, 18, '#ffe680', { speed: 4, life: 0.6, size: 0.26, grav: 2, shape: 1 });
+          continue;
+        }
+        const col = v.kind === 'spark' ? '#d8ff9a' : '#9aff6a';
         for (let k = 0; k <= 10; k++) {
           const f = k / 10;
           const wob = Math.sin(f * Math.PI) * 0.25;
           const nx = -(v.by - v.ay), ny = v.bx - v.ax;
           const l = Math.hypot(nx, ny) || 1;
-          this.emit(v.ax + (v.bx - v.ax) * f + (nx / l) * wob, v.ay + (v.by - v.ay) * f + (ny / l) * wob, 2, '#9aff6a', { speed: 0.3, life: 0.6, size: 0.22, grav: 0, shape: 1 });
+          this.emit(v.ax + (v.bx - v.ax) * f + (nx / l) * wob, v.ay + (v.by - v.ay) * f + (ny / l) * wob, 2, col, { speed: 0.3, life: 0.6, size: 0.22, grav: 0, shape: 1 });
         }
       }
     }

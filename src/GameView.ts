@@ -96,7 +96,7 @@ export class GameView {
     r.setLevel(level, this.game);
     this.buildHud();
     this.bindInput();
-    audio.playMusic(level.music);
+    audio.playStage();
     audio.setDuck(1);
     audio.setMusicRate(1);
     this.lastCheckpoint = this.game.snapshot();
@@ -399,6 +399,20 @@ export class GameView {
         break;
       case 'vinechain':
         audio.play('spell', { volume: 0.6, rate: 0.8 });
+        break;
+      case 'starfall':
+        audio.play('magic', { volume: 0.7, rate: 0.9 });
+        for (let k = 0; k < 5; k++) setTimeout(() => audio.play('gem', { volume: 0.45, rate: 1.1 + k * 0.12 }), 180 * (k + 1));
+        break;
+      case 'arrow':
+        audio.play('fire', { volume: 0.4, rate: 1.6 });
+        audio.play('tap', { volume: 0.6, rate: 1.4 });
+        break;
+      case 'shadowstep':
+        audio.play('swell', { volume: 0.4, rate: 1.4 });
+        audio.play('magic', { volume: 0.5, rate: 0.7 });
+        this.r.emit(x, y, 40, '#8a5cff', { speed: 3, life: 0.9, size: 0.4, grav: -1 });
+        this.r.emit(x, 15 - 2.2, 40, '#c8a8ff', { speed: 3, life: 0.9, size: 0.4, grav: 1 });
         break;
       default:
         audio.play('spell', { volume: 0.6 });

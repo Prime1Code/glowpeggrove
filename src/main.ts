@@ -72,14 +72,14 @@ function splash() {
     </div>`);
   $('#splash').addEventListener('pointerdown', () => {
     audio.unlock();
-    audio.playMusic('menu');
+    audio.playMenu();
     if (!profile()) profilesScreen(true);
     else title();
   }, { once: true });
 }
 
 function title() {
-  audio.playMusic('menu');
+  audio.playMenu();
   const p = profile();
   // drop a mid-stage save made with an older version of the level layout
   if (p?.inProgress && p.inProgress.pegCount !== Game.playablePegs(LEVELS[p.inProgress.levelId]).length) { p.inProgress = null; persist(); }
@@ -148,7 +148,7 @@ function levelSelect(m: 'adventure' | 'quick') {
       <div class="panel stages">
         <h2>${m === 'adventure' ? 'Adventure' : 'Quick Play'}</h2>
         <div class="levels">${cards}</div>
-        <div class="foot">${m === 'adventure' ? 'The first six stages each introduce a new hero. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.</div>
+        <div class="foot">${m === 'adventure' ? 'New heroes join along the way. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.</div>
       </div>
     </div>`);
   on('#b-back', title);
@@ -162,6 +162,11 @@ function levelSelect(m: 'adventure' | 'quick') {
   );
 }
 
+/** The stage that introduces a hero (its first stage). */
+const heroStage = (id: string) => LEVELS.findIndex((L) => L.heroId === id);
+/** A hero joins once the stage that introduces them is unlocked. */
+const heroUnlocked = (p: SaveSlot | null, id: string) => heroStage(id) <= (p ? p.unlocked : 0);
+
 function heroPick(levelIdx: number) {
   const p = profile()!;
   let sel = LEVELS[levelIdx].heroId;
@@ -169,8 +174,8 @@ function heroPick(levelIdx: number) {
       ${backBtn()}
       <div class="panel">
         <h2>Choose your Hero</h2>
-        <div class="heroes">${HEROES.map((hr, i) => {
-          const locked = i > p.unlocked;
+        <div class="heroes">${HEROES.map((hr) => {
+          const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${hr.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
             <img src="${heroImg(hr)}" alt=""/><div><b>${hr.name}</b><small>${hr.title}</small><span class="pw">${hr.powerName}</span></div></div>`;
         }).join('')}</div>
@@ -544,10 +549,10 @@ function heroesScreen() {
       ${backBtn()}
       <div class="panel">
         <h2>Heroes of the Grove</h2>
-        <div class="heroes">${HEROES.map((hr, i) => {
-          const locked = p ? i > p.unlocked : i > 0;
+        <div class="heroes">${HEROES.map((hr) => {
+          const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${locked ? 'locked' : ''}"><img src="${heroImg(hr)}" alt=""/>
-            <div><b>${locked ? '???' : hr.name}</b><small>${locked ? `Joins in stage ${i + 1}` : hr.title}</small>
+            <div><b>${locked ? '???' : hr.name}</b><small>${locked ? `Joins in stage ${heroStage(hr.id) + 1}` : hr.title}</small>
             <span class="pw">${hr.powerName}</span><small>${hr.description}</small></div></div>`;
         }).join('')}</div>
       </div></div>`);
@@ -595,7 +600,7 @@ function credits() {
           <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
           <h3>Music</h3>
           <ul>
-            <li>"Divertimento K131", "Monkeys Spinning Monkeys", "Dance of the Sugar Plum Fairy", "Glitter Blast", "March of the Spoons", "Teddy Bear Waltz", "Frost Waltz (Alternate)" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License</li>
+            <li>"Divertimento K131", "Monkeys Spinning Monkeys", "Dance of the Sugar Plum Fairy", "Glitter Blast", "March of the Spoons", "Teddy Bear Waltz", "Frost Waltz (Alternate)", "Fairytale Waltz", "Hall of the Mountain King", "Merry Go", "Carefree", "Fluffing a Duck", "Sneaky Snitch", "Scheming Weasel (faster version)", "Galway" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License</li>
             <li>Extreme Fever: Beethoven, Symphony No. 9 (“Freude, schöner Götterfunken”), Pro Musica Orchester &amp; Chor Wien, J. Horenstein, 1956 – Public Domain (archive.org)</li>
           </ul>
           <h3>Sound effects (CC0)</h3>

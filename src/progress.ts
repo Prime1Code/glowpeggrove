@@ -1,5 +1,5 @@
 // Stars, achievements and challenges: definitions and the bookkeeping after each run.
-import { LEVELS, type LevelDef } from './levels';
+import { LEVELS, STAR_GOALS, type LevelDef } from './levels';
 import { HEROES } from './heroes';
 import type { SaveSlot } from './storage';
 import type { Game } from './game/Game';
@@ -55,6 +55,11 @@ export const CHALLENGES: Challenge[] = [
   { id: 'cloudhop', name: 'Cloud Hopper', desc: 'Catch 2 balls in the moving bucket.', level: 7, hero: 'grumble', goal: 'bucket', n: 2 },
   { id: 'heart', name: 'Crystal Heart', desc: 'Hit the purple peg twice.', level: 8, hero: 'ember', goal: 'purple', n: 2 },
   { id: 'icebreaker', name: 'Ice Breaker', desc: 'Score 30,000 points with a single ball.', level: 9, hero: 'thistle', goal: 'shotScore', n: 30000 },
+  { id: 'wish', name: 'Make a Wish', desc: 'Call down Starfall twice.', level: 10, hero: 'starmane', goal: 'powers', n: 2 },
+  { id: 'volley', name: 'Arrow Volley', desc: 'Loose the Piercing Arrow 3 times.', level: 11, hero: 'fennick', goal: 'powers', n: 3 },
+  { id: 'shadows', name: 'Into the Shadows', desc: 'Earn 2 free balls in the drowned arena.', level: 12, hero: 'nyx', goal: 'freeBalls', n: 2 },
+  { id: 'ricochet', name: 'Canyon Ricochet', desc: 'Bank 2 shots off the canyon walls into orange pegs.', level: 13, hero: 'ember', goal: 'bankShots', n: 2 },
+  { id: 'crown', name: 'Nine Ball Crown', desc: 'Clear the summit with only 9 balls.', level: 14, hero: 'starmane', balls: 9, goal: 'win', n: 1 },
   { id: 'spotless', name: 'Spotless', desc: 'Clear the stage and hit every single peg.', level: 0, hero: 'thistle', goal: 'sweep', n: 1 },
 ];
 export const challengeById = (id: string) => CHALLENGES.find((c) => c.id === id);
@@ -105,6 +110,11 @@ const SIGNATURE: Omit<Achievement, 'level'>[] = [
   { id: 'sig-7', name: 'Head in the Clouds', desc: `Earn 3 free balls in one visit to ${lv(7)}.`, check: (_, r) => r.level === 7 && r.stats.freeBalls >= 3 },
   { id: 'sig-8', name: 'Gem Cutter', desc: `Hit 12 pegs with one ball in ${lv(8)}.`, check: (_, r) => r.level === 8 && r.stats.maxCombo >= 12 },
   { id: 'sig-9', name: 'Thaw', desc: `Clear ${lv(9)} with at least 4 balls to spare.`, check: (_, r) => won(r, 9) && r.stats.ballBonus >= 4 * 10000 },
+  { id: 'sig-10', name: 'Wishing Star', desc: `Trigger a hero power twice in one visit to ${lv(10)}.`, check: (_, r) => r.level === 10 && r.stats.powers >= 2 },
+  { id: 'sig-11', name: 'Bullseye', desc: `Make a long shot in ${lv(11)}.`, check: (_, r) => r.level === 11 && r.stats.longShots >= 1 },
+  { id: 'sig-12', name: 'Gladiator', desc: `Hit 15 pegs with one ball in ${lv(12)}.`, check: (_, r) => r.level === 12 && r.stats.maxCombo >= 15 },
+  { id: 'sig-13', name: 'Rockslide', desc: `Score 50,000 with a single ball in ${lv(13)}.`, check: (_, r) => r.level === 13 && r.stats.biggestShot >= 50000 },
+  { id: 'sig-14', name: 'Crown of the Grove', desc: `Earn all 3 stars in ${lv(14)}.`, check: (_, r) => won(r, 14) && r.score >= STAR_GOALS[2] },
 ];
 
 const stageAch: Achievement[] = LEVELS.flatMap((_, i) => [
@@ -134,7 +144,7 @@ const groveAch: Achievement[] = [
   { id: 'power-player', name: 'Power Player', desc: 'Trigger 50 hero powers.', ...count(50, (p) => p.totals.powers) },
   { id: 'peg-popper', name: 'Peg Popper', desc: 'Hit 2,000 pegs.', ...count(2000, (p) => p.totals.pegs) },
   { id: 'jackpot-hunter', name: 'Jackpot Hunter', desc: 'Hit the 100K bowl in 3 different stages.', ...count(3, (p) => p.totals.jackpotStages.length) },
-  { id: 'fellowship', name: 'Fellowship', desc: 'Clear a stage with each of the six heroes.', ...count(HEROES.length, (p) => p.totals.heroWins.length) },
+  { id: 'fellowship', name: 'Fellowship', desc: `Clear a stage with each of the ${HEROES.length} heroes.`, ...count(HEROES.length, (p) => p.totals.heroWins.length) },
   { id: 'challenger', name: 'Challenger', desc: 'Complete a challenge.', ...count(1, (p) => Object.keys(p.challenges).length) },
   { id: 'champion', name: 'Challenge Champion', desc: 'Complete every challenge.', ...count(CHALLENGES.length, (p) => Object.keys(p.challenges).length) },
 ];
