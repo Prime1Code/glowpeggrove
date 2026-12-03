@@ -185,6 +185,11 @@ export class Renderer {
   private lily: THREE.Mesh;
   private binsMat: THREE.ShaderMaterial;
   private bins: THREE.Mesh;
+  private binGroup = new THREE.Group();
+  private binBowls: THREE.Group[] = [];
+  private binPillars: THREE.Mesh[] = [];
+  private binHitT = -1;
+  private binsIn = 0;
   private guide: THREE.Points;
   private guideGeo: THREE.BufferGeometry;
   private guideMat: THREE.ShaderMaterial;
@@ -351,14 +356,44 @@ export class Renderer {
     this.lily.visible = false;
     this.scene.add(this.lily);
 
-    // fever bins
-    const BH = 3.4; // chalices sit on the field's bottom edge; beams rise above them
-    this.binsMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.binsFrag, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: { value: 0 }, uHit: { value: -1 }, uAlpha: { value: 0 }, uSize: { value: new THREE.Vector2(FIELD_W, BH) } } });
+    // fever bins: five enamel bowls in the catch bowl's style, gold pillars between them,
+    // light beams rising behind (shader)
+    const RIM = 1.2, BH = 4.2;
+    this.binsMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.binsFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uHit: { value: -1 }, uAlpha: { value: 0 }, uSize: { value: new THREE.Vector2(FIELD_W, BH) } } });
     this.bins = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W, BH), this.binsMat);
-    this.bins.position.set(FIELD_W / 2, -0.28 + BH / 2, 0.4);
+    this.bins.position.set(FIELD_W / 2, RIM - 0.35 + BH / 2, 0.4);
     this.bins.renderOrder = 5;
     this.bins.visible = false;
     this.scene.add(this.bins);
+    {
+      const PXB = 460 / 3.55;
+      const spriteMat = (f: string) => {
+        const t = this.texLoader.load(`${BASE}sprites/${f}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+        return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
+      };
+      const files = ['bin_10k.png', 'bin_25k.png', 'bin_100k.png', 'bin_25k.png', 'bin_10k.png'];
+      const geo = new THREE.PlaneGeometry(460 / PXB, 250 / PXB);
+      files.forEach((f, i) => {
+        const m = new THREE.Mesh(geo, spriteMat(f));
+        m.material = (m.material as THREE.MeshBasicMaterial).clone();
+        const holder = new THREE.Group();
+        holder.position.set((i + 0.5) * (FIELD_W / 5), RIM + 52 / PXB - 125 / PXB, 0.5);
+        m.renderOrder = 14;
+        holder.add(m);
+        this.binGroup.add(holder);
+        this.binBowls.push(holder);
+      });
+      const pg = new THREE.PlaneGeometry(90 / PXB, 330 / PXB), pm = spriteMat('bin_pillar.png');
+      for (let k = 0; k <= 5; k++) {
+        const p = new THREE.Mesh(pg, pm);
+        p.position.set(k * (FIELD_W / 5), -0.42 + 165 / PXB, 0.55);
+        p.renderOrder = 15;
+        this.binGroup.add(p);
+        this.binPillars.push(p);
+      }
+      this.binGroup.visible = false;
+      this.scene.add(this.binGroup);
+    }
 
     // balls
     this.ballMat = new THREE.MeshStandardMaterial({ color: 0xf2f5fa, metalness: 1, roughness: 0.08 });
@@ -464,8 +499,9 @@ export class Renderer {
     u.uVariant.value = t.variant;
     this.accent.setRGB(...t.accent);
     this.fever = this.feverTarget = 0;
-    this.bins.visible = false;
+    this.bins.visible = this.binGroup.visible = false;
     this.binsMat.uniforms.uHit.value = -1;
+    this.binHitT = -1;
     this.zoom = this.zoomTarget = 1;
     this.particles.length = 0;
     this.lastVineCount = 0;
@@ -669,9 +705,10 @@ export class Renderer {
   }
   setFever(on: boolean) {
     this.feverTarget = on ? 1 : 0;
-    this.bins.visible = on;
+    if (on && !this.bins.visible) this.binsIn = 0;
+    this.bins.visible = this.binGroup.visible = on;
   }
-  feverBinHit(i: number) { this.binsMat.uniforms.uHit.value = i; }
+  feverBinHit(i: number) { this.binsMat.uniforms.uHit.value = i; this.binHitT = 0; }
 
   emit(x: number, y: number, n: number, color: THREE.Color | string, opts: Partial<{ speed: number; life: number; size: number; grav: number; drag: number; shape: number; spread: number; dir: number; grow: number }> = {}) {
     const c = typeof color === 'string' ? new THREE.Color(color) : color;
@@ -692,11 +729,17 @@ export class Renderer {
     }
   }
 
-  firework(x: number, y: number) {
-    const hues = ['#ff5a5a', '#ffd84a', '#5affb0', '#5ab0ff', '#d75aff', '#ffffff'];
+  firework(x: number, y: number, big = false) {
+    const hues = ['#ff5a5a', '#ffd84a', '#5affb0', '#5ab0ff', '#d75aff', '#ff9a3a', '#ffffff'];
     const c = hues[Math.floor(Math.random() * hues.length)];
-    this.emit(x, y, 90, c, { speed: 7, life: 1.6, size: 0.28, grav: 3, drag: 1.6, shape: 1 });
-    this.emit(x, y, 30, '#ffffff', { speed: 3, life: 0.6, size: 0.4, grav: 0, drag: 3 });
+    const c2 = hues[Math.floor(Math.random() * hues.length)];
+    const k = big ? 1.35 : 1;
+    this.emit(x, y, 90 * k, c, { speed: 7.5 * k, life: 1.7, size: big ? 0.42 : 0.32, grav: 2.6, drag: 1.5, shape: 1 });
+    this.emit(x, y, 45 * k, c2, { speed: 4.5 * k, life: 1.4, size: big ? 0.32 : 0.24, grav: 2.6, drag: 1.5, shape: 0 });
+    if (big) this.emit(x, y, 6, c, { speed: 0.5, life: 0.35, size: 1.6, grav: 0, drag: 4 });
+    // glitter that hangs and drifts down
+    this.emit(x, y, 26 * k, '#fff6d0', { speed: 5 * k, life: 2.6, size: 0.14, grav: 1.2, drag: 2.4, shape: 1 });
+    this.emit(x, y, 16, '#ffffff', { speed: 2.5, life: 0.5, size: 0.55, grav: 0, drag: 3 });
   }
 
   // ---------- frame ----------
@@ -772,6 +815,31 @@ export class Renderer {
 
     for (const m of [this.lilyMat, this.binsMat, this.guideMat]) m.uniforms.uTime.value = t;
     this.binsMat.uniforms.uAlpha.value = this.fever;
+    if (this.binGroup.visible) {
+      // bowls rise into place one after another, then bob gently; the hit bowl jumps and glows
+      this.binsIn += dt;
+      if (this.binHitT >= 0) this.binHitT += dt;
+      const hit = this.binsMat.uniforms.uHit.value as number;
+      this.binBowls.forEach((b, i) => {
+        const k = Math.min(1, Math.max(0, (this.binsIn - Math.abs(i - 2) * 0.12) / 0.55));
+        const back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); // ease-out-back
+        let y = (1 - back) * -2.6 + Math.sin(t * 2.2 + i * 1.3) * 0.04, sc = 1;
+        const mat = (b.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        if (i === hit && this.binHitT >= 0) {
+          const h = this.binHitT;
+          y += Math.sin(Math.min(h * 9, Math.PI)) * 0.35;
+          sc = 1 + 0.12 * Math.exp(-h * 3) * Math.abs(Math.sin(h * 14));
+          mat.color.setScalar(1 + 0.9 * Math.exp(-h * 1.2) * (0.6 + 0.4 * Math.sin(h * 20)));
+        } else mat.color.setScalar(i === 2 ? 1 + 0.12 * Math.sin(t * 4) : 1);
+        b.position.y = 1.2 + 52 / (460 / 3.55) - 125 / (460 / 3.55) + y;
+        b.scale.setScalar(sc);
+      });
+      this.binPillars.forEach((p, k) => {
+        const kk = Math.min(1, Math.max(0, (this.binsIn - 0.25 - Math.abs(k - 2.5) * 0.08) / 0.45));
+        p.scale.set(1, kk, 1);
+        p.position.y = -0.42 + (165 / (460 / 3.55)) * kk;
+      });
+    }
     if (this.bins.visible && this.fever > 0.5) {
       // motes of light drift up out of the chalices
       const BC = ['#5fe0ff', '#c88aff', '#ffd45a', '#c88aff', '#5fe0ff'];
@@ -783,7 +851,7 @@ export class Renderer {
 
     const inGame = !!g;
     this.cannonGroup.visible = this.frameGroup.visible = inGame;
-    if (!g) { this.bucket.visible = false; this.lily.visible = false; this.bins.visible = false; for (const b of this.ballMeshes) { b.ball.visible = b.glow.visible = b.shadow.visible = false; } }
+    if (!g) { this.bucket.visible = false; this.lily.visible = false; this.bins.visible = this.binGroup.visible = false; for (const b of this.ballMeshes) { b.ball.visible = b.glow.visible = b.shadow.visible = false; } }
     if (g) this.renderGame(g, dt, t);
 
     this.kick = Math.max(0, this.kick - dt * 4);

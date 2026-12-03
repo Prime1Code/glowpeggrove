@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { ICONS } from './icons';
-import { Game, CANNON, FEVER_BINS, type GameEvents, type Peg } from './game/Game';
+import { Game, CANNON, type GameEvents, type Peg } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroImg } from './heroes';
@@ -38,6 +37,7 @@ export class GameView {
   private winTimer = 0;
   private fireworksLeft = 0;
   private fireworkT = 0;
+  private rockets: { x: number; y: number; vx: number; vy: number; t: number; fuse: number; c: string }[] = [];
   private lastCheckpoint: LevelSnapshot | null = null;
 
   constructor(private r: Renderer, private level: LevelDef, heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot) {
@@ -59,14 +59,7 @@ export class GameView {
       power: (id, x, y) => this.onPower(id, x, y),
       popup: (text, x, y, color, big) => this.popup(text, x, y, color, big),
       extremeFever: (peg) => this.onFever(peg),
-      feverBin: (pts, bin) => {
-        audio.play('bin', { volume: 0.8 });
-        this.r.feverBinHit(bin);
-        this.updateHud();
-        const x = (bin + 0.5) * (FIELD_W / 5);
-        this.popup(`+${pts.toLocaleString()}`, x, 1.6, '#ffffff', true);
-        for (let i = 0; i < 4; i++) this.r.emit(x, 0.5, 30, ['#ff5a5a', '#ffd84a', '#5affb0', '#5ab0ff'][i], { speed: 8, life: 1.2, dir: Math.PI / 2, spread: 1.4, shape: 1 });
-      },
+      feverBin: (pts, bin) => this.onFeverBin(pts, bin),
       slowMo: (on, x, y) => {
         this.r.setSlowMo(on, x, y);
         audio.setMusicRate(on ? 0.8 : 1);
@@ -114,20 +107,20 @@ export class GameView {
   private buildHud() {
     const h = this.game.hero;
     this.hud.innerHTML = `
-      <div class="hud-level" id="h-level">${this.level.name}</div>
-      <div class="hud-score" id="h-score">0</div>
+      <div class="hud-level" id="h-level"><span>${this.level.name}</span></div>
+      <div class="hud-score" id="h-score"><span id="h-scoreval">0</span></div>
       <div class="hud-panel" id="h-left">
-        <div class="hero-badge" id="h-hero"><img src="${heroImg(h)}" alt="${h.name}"/></div>
+        <div class="hero-badge" id="h-hero"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
         <div class="power-chip" id="h-power">${h.powerName}</div>
         <div class="ball-count" id="h-bcount">10</div>
         <div class="ball-tube" id="h-tube"></div>
       </div>
       <div class="hud-panel" id="h-right">
-        <div class="mult" id="h-mult">x1</div>
-        <div class="meter" id="h-meter"><div class="fill-wrap"><div class="fill" id="h-fill"></div></div></div>
+        <div class="mult m1" id="h-mult">x1</div>
+        <div class="tower" id="h-meter"><div class="win"><div class="fill" id="h-fill"><i class="surf"></i></div></div><i class="frame"></i></div>
         <div class="orange-left" id="h-oleft"></div>
       </div>
-      <button class="hud-btn" id="h-pause" aria-label="Pause">${ICONS.pause}</button>
+      <button class="hud-btn" id="h-pause" aria-label="Pause"></button>
       <button class="fire-btn ${isTouch() ? '' : 'hidden'}" id="h-fire">FIRE</button>
     `;
     for (const el of this.hud.querySelectorAll<HTMLElement>('[id]')) this.els[el.id] = el;
@@ -144,40 +137,57 @@ export class GameView {
     const s = f.scale;
     const E = this.els;
     const set = (el: HTMLElement, css: Partial<CSSStyleDeclaration>) => Object.assign(el.style, css);
+    const px = (v: number) => `${Math.round(v)}px`;
     const W = window.innerWidth;
-    E['h-meter'].classList.toggle('horiz', this.r.portrait);
-    E['h-tube'].classList.toggle('horiz', this.r.portrait);
-    if (!this.r.portrait) {
-      set(E['h-level'], { display: '' });
-      set(E['h-mult'], { width: `${2.2 * s}px`, height: `${2.2 * s}px`, fontSize: `${0.7 * s}px` });
-      set(E['h-oleft'], { display: '' });
-      set(E['h-left'], { left: `${f.x - 4.6 * s}px`, top: `${f.y + 0.2 * s}px`, width: `${4.0 * s}px` });
-      set(E['h-hero'], { width: `${3.2 * s}px`, height: `${3.2 * s}px` });
-      set(E['h-right'], { left: `${f.x + f.w + 0.6 * s}px`, top: `${f.y + 0.4 * s}px`, width: `${3.2 * s}px` });
-      set(E['h-meter'], { width: `${0.6 * s}px`, height: `${9.5 * s}px` });
-      set(E['h-score'], { left: `${f.x + f.w * 0.74}px`, top: `${f.y - 2.0 * s}px`, fontSize: `${1.05 * s}px`, minWidth: `${7 * s}px` });
-      set(E['h-level'], { left: `${f.x + f.w * 0.16}px`, top: `${f.y - 1.45 * s}px`, fontSize: `${0.42 * s}px` });
-      set(E['h-pause'], { left: `${f.x + f.w - 0.9 * s}px`, top: `${f.y - 1.9 * s}px` });
-      set(E['h-fire'], { left: `${f.x + f.w + 0.3 * s}px`, top: `${f.y + f.h - 2.4 * s}px` });
+    const port = this.r.portrait;
+    E['h-meter'].classList.toggle('horiz', port);
+    E['h-tube'].classList.toggle('horiz', port);
+    this.hud.classList.toggle('port', port);
+    if (!port) {
+      const plateH = Math.min(1.5 * s, Math.max(40, f.y - 6));
+      set(E['h-level'], { display: '', left: px(f.x + f.w * 0.17), top: px(f.y - 1.45 * s), height: px(1.05 * s), fontSize: px(0.4 * s) });
+      E['h-level'].style.setProperty('--h', px(1.05 * s));
+      set(E['h-score'], { left: px(f.x + f.w * 0.725), top: px(Math.max(2, f.y - 1.75 * s)), height: px(plateH), fontSize: px(plateH * 0.58), minWidth: px(7 * s) });
+      E['h-score'].style.setProperty('--h', px(plateH));
+      set(E['h-pause'], { left: px(f.x + f.w - 1.55 * s), top: px(Math.max(2, f.y - 1.8 * s)), width: px(1.45 * s), height: px(1.45 * s) });
+      set(E['h-left'], { left: px(f.x - 4.6 * s), top: px(f.y + 0.1 * s), width: px(4.0 * s), gap: px(0.25 * s) });
+      set(E['h-hero'], { width: px(3.4 * s), height: px(3.4 * s) });
+      set(E['h-power'], { fontSize: px(Math.max(12, 0.38 * s)), height: px(0.95 * s) });
+      set(E['h-bcount'], { width: px(1.5 * s), height: px(1.5 * s), fontSize: px(0.72 * s) });
+      set(E['h-right'], { left: px(f.x + f.w + 0.55 * s), top: px(f.y + 0.1 * s), width: px(3.4 * s), gap: px(0.1 * s) });
+      set(E['h-mult'], { width: px(2.6 * s), height: px(2.6 * s), fontSize: px(0.78 * s) });
+      const th = Math.min(10.6 * s, f.h - 6.4 * s);
+      set(E['h-meter'], { width: px(th * 160 / 960), height: px(th) });
+      set(E['h-oleft'], { display: '', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
+      set(E['h-fire'], { left: px(f.x + f.w + 0.4 * s), top: px(f.y + f.h - 2.8 * s), width: px(2.7 * s), height: px(2.7 * s), fontSize: px(0.62 * s) });
       E['h-tube'].style.flexDirection = 'column-reverse';
       E['h-left'].style.flexDirection = 'column';
       E['h-right'].style.flexDirection = 'column';
     } else {
-      // portrait: top bar holds score + meter, bottom bar hero + balls
-      set(E['h-score'], { left: `${W / 2}px`, top: `${f.y - 5.9 * s}px`, fontSize: `${1.6 * s}px` });
+      // portrait: top bar holds score + tower, bottom bar hero + balls
+      const plateH = Math.max(44, 2.5 * s);
+      set(E['h-score'], { left: px(W / 2), top: px(f.y - 6.4 * s), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
+      E['h-score'].style.setProperty('--h', px(plateH));
       set(E['h-level'], { display: 'none' });
-      set(E['h-right'], { left: `${f.x + 0.2 * s}px`, top: `${f.y - 3.6 * s}px`, width: `${f.w - 0.4 * s}px` });
-      set(E['h-mult'], { width: '46px', height: '46px', fontSize: '16px' });
+      set(E['h-right'], { left: px(f.x + 0.1 * s), top: px(f.y - 3.5 * s), width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
+      const mw = Math.max(46, 2.6 * s);
+      set(E['h-mult'], { width: px(mw), height: px(mw), fontSize: px(mw * 0.32) });
       set(E['h-oleft'], { display: 'none' });
       E['h-right'].style.flexDirection = 'row';
-      set(E['h-meter'], { width: `${f.w - 7.5 * s}px`, height: `${0.8 * s}px` });
-      set(E['h-left'], { left: `${f.x + 0.2 * s}px`, top: `${f.y + f.h + 0.35 * s}px`, width: `${Math.max(120, f.w - 100)}px` });
+      const tw = f.w - 0.2 * s - mw - 0.3 * s;
+      set(E['h-meter'], { width: px(tw), height: px(tw * 160 / 960) });
+      set(E['h-left'], { left: px(f.x + 0.1 * s), top: px(f.y + f.h + 0.4 * s), width: px(Math.max(120, f.w - 100)), gap: px(6) });
       E['h-left'].style.flexDirection = 'row';
-      set(E['h-hero'], { width: `${2.8 * s}px`, height: `${2.8 * s}px` });
+      set(E['h-hero'], { width: px(3.0 * s), height: px(3.0 * s) });
+      set(E['h-power'], { fontSize: px(Math.max(11, 0.62 * s)), height: px(1.5 * s) });
+      set(E['h-bcount'], { width: px(2.2 * s), height: px(2.2 * s), fontSize: px(1.0 * s) });
       E['h-tube'].style.flexDirection = 'row';
-      set(E['h-pause'], { left: `${Math.min(W - 54, f.x + f.w - 46)}px`, top: `${f.y - 5.2 * s}px` });
-      set(E['h-fire'], { left: `${Math.min(W - 92, f.x + f.w - 88)}px`, top: `${f.y + f.h + 0.3 * s}px` });
+      const pb = Math.max(42, 2.4 * s);
+      set(E['h-pause'], { left: px(Math.min(W - pb - 6, f.x + f.w - pb)), top: px(f.y - 6.4 * s + (plateH - pb) / 2), width: px(pb), height: px(pb) });
+      const fb = Math.max(84, 4.8 * s);
+      set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }
+    E['h-meter'].dataset.ticks = '';
     this.updateHud();
   }
 
@@ -185,35 +195,52 @@ export class GameView {
     const g = this.game;
     const E = this.els;
     if (!E['h-score']) return;
-    E['h-score'].textContent = g.score.toLocaleString();
+    const sc = g.score.toLocaleString();
+    if (E['h-scoreval'].textContent !== sc) {
+      E['h-scoreval'].textContent = sc;
+      E['h-score'].classList.remove('tick');
+      void E['h-score'].offsetWidth;
+      E['h-score'].classList.add('tick');
+    }
     E['h-bcount'].textContent = String(g.ballsLeft);
     const s = this.r.fieldRect.scale;
     const bs = Math.max(8, 0.36 * s);
     const shown = Math.min(g.ballsLeft, this.r.portrait ? 6 : 12);
     E['h-tube'].innerHTML = Array.from({ length: shown }, () => `<i style="width:${bs}px;height:${bs}px"></i>`).join('');
-    // fever meter
+    // score tower: liquid level + threshold gems
     const frac = g.orangeHit / g.orangeTotal;
     const fill = E['h-fill'];
     const meter = E['h-meter'];
-    if (!this.r.portrait) { fill.style.height = `${frac * 100}%`; fill.style.width = ''; fill.style.right = '0'; }
-    else { fill.style.width = `${frac * 100}%`; fill.style.height = '100%'; fill.style.right = 'auto'; fill.style.top = '0'; }
-    if (!meter.dataset.ticks || meter.dataset.ticks !== String(this.r.portrait)) {
-      meter.dataset.ticks = String(this.r.portrait);
-      meter.querySelectorAll('.tick').forEach((t) => t.remove());
-      const steps = Game.multiplierSteps(g.orangeTotal);
+    const port = this.r.portrait;
+    fill.style.height = port ? '100%' : `${frac * 100}%`;
+    fill.style.width = port ? `${frac * 100}%` : '100%';
+    const steps = Game.multiplierSteps(g.orangeTotal);
+    if (meter.dataset.ticks !== String(port)) {
+      meter.dataset.ticks = String(port);
+      meter.querySelectorAll('.gem').forEach((t) => t.remove());
       const labels = ['x2', 'x3', 'x5', 'x10'];
       steps.forEach((st, i) => {
         const t = document.createElement('div');
-        t.className = 'tick';
-        const f = st / g.orangeTotal;
-        if (!this.r.portrait) t.style.bottom = `${f * 100}%`;
-        else Object.assign(t.style, { left: `${f * 100}%`, top: '0', bottom: '0', width: '2px', height: 'auto', right: 'auto' });
-        if (!this.r.portrait) t.innerHTML = `<b>${labels[i]}</b>`;
+        t.className = 'gem';
+        // window spans 11.875%..81.67% of the tower's length (see hud.py geometry)
+        const along = 11.875 + (st / g.orangeTotal) * (100 - 11.875 - 18.333);
+        if (!port) t.style.bottom = `${along}%`;
+        else t.style.left = `${along}%`;
+        t.innerHTML = `<b>${labels[i]}</b>`;
         meter.appendChild(t);
       });
     }
+    meter.querySelectorAll<HTMLElement>('.gem').forEach((t, i) => {
+      const on = g.orangeHit >= steps[i];
+      if (on && !t.classList.contains('on')) {
+        t.classList.add('on', 'pop');
+        setTimeout(() => t.classList.remove('pop'), 700);
+      } else if (!on) t.classList.remove('on');
+    });
+    meter.classList.toggle('hot', g.orangeLeft <= 3);
     const m = g.multiplier;
     E['h-mult'].textContent = `x${m}`;
+    E['h-mult'].className = `mult m${m}${E['h-mult'].classList.contains('bump') ? ' bump' : ''}`;
     if (m !== this.lastMult) {
       E['h-mult'].classList.remove('bump');
       void E['h-mult'].offsetWidth;
@@ -338,33 +365,61 @@ export class GameView {
     // Extreme Fever: the choir bursts into "Freude, schöner Götterfunken".
     audio.play('gong', { volume: 0.6 });
     audio.playMusic('ode', 250);
-    this.banner('EXTREME FEVER!', '', true);
+    this.feverBanner('EXTREME FEVER!');
     this.r.setFever(true);
     this.r.shockwave(peg.x, peg.y, 2);
     this.r.addShake(0.9);
     this.r.firework(peg.x, peg.y);
     this.r.emit(peg.x, peg.y, 120, '#ffffff', { speed: 10, life: 1.2, shape: 1, grav: 0, drag: 2 });
-    // bin labels
     this.binLabels.forEach((b) => b.remove());
-    this.binLabels = FEVER_BINS.map((v, i) => {
-      const el = document.createElement('div');
-      el.className = 'bin-label';
-      el.textContent = v >= 1000 ? `${v / 1000}K` : String(v);
-      el.classList.add(v >= 100000 ? 'gold' : v >= 25000 ? 'violet' : 'teal');
-      (el as any)._big = v >= 100000;
-      this.fx.appendChild(el);
-      (el as any)._wx = (i + 0.5) * (FIELD_W / 5);
-      return el;
-    });
+    this.binLabels = [];
+  }
+
+  private onFeverBin(pts: number, bin: number) {
+    // the jackpot moment: flash, shockwave, gold fountain, rockets out of the bowl, a giant score
+    audio.play('bin', { volume: 0.9 });
+    audio.play('gem', { volume: 0.6, rate: 0.7 });
+    this.r.feverBinHit(bin);
+    this.updateHud();
+    const x = (bin + 0.5) * (FIELD_W / 5);
+    const big = pts >= 100000;
+    this.r.shockwave(x, 0.6, big ? 2.2 : 1.5);
+    this.r.addShake(big ? 1.1 : 0.7);
+    this.flash(big ? 0.85 : 0.55);
+    this.jackpot(`+${pts.toLocaleString()}`, x, big);
+    for (let i = 0; i < 5; i++) this.r.emit(x, 0.6, 34, ['#ffd84a', '#ff5a5a', '#5affb0', '#5ab0ff', '#d75aff'][i], { speed: 11, life: 1.6, dir: Math.PI / 2, spread: 0.9, shape: 1, grav: 7 });
+    this.r.emit(x, 0.6, 70, '#ffe28a', { speed: 13, life: 2.2, dir: Math.PI / 2, spread: 0.5, size: 0.22, grav: 9, drag: 0.6, shape: 0 });
+    for (let i = 0; i < (big ? 5 : 3); i++) setTimeout(() => this.launchRocket(x + (Math.random() - 0.5) * 2), 120 + i * 180);
+  }
+
+  private launchRocket(x: number, y = 0.6) {
+    const hues = ['#ffd84a', '#ff7a5a', '#7affc0', '#7ab8ff', '#e07aff'];
+    this.rockets.push({ x, y, vx: (Math.random() - 0.5) * 3.5, vy: 10.5 + Math.random() * 3, t: 0, fuse: 0.75 + Math.random() * 0.35, c: hues[Math.floor(Math.random() * hues.length)] });
+    audio.play('spring', { volume: 0.18, rate: 1.6 + Math.random() * 0.4, minGap: 0.04 });
+  }
+
+  private stepRockets(dt: number) {
+    for (const k of this.rockets) {
+      k.t += dt;
+      k.vy -= 9 * dt;
+      k.x += k.vx * dt; k.y += k.vy * dt;
+      this.r.emit(k.x, k.y, 3, k.c, { speed: 0.8, life: 0.45, size: 0.2, grav: 1, drag: 2, shape: 0 });
+      if (k.t >= k.fuse) {
+        this.r.firework(k.x, k.y, true);
+        audio.play(Math.random() < 0.5 ? 'firework1' : 'firework2', { volume: 0.5, rate: 0.85 + Math.random() * 0.3, minGap: 0.04 });
+      }
+    }
+    this.rockets = this.rockets.filter((k) => k.t < k.fuse);
   }
 
   private onWon() {
     this.updateHud();
-    this.fireworksLeft = 14;
-    this.fireworkT = 0;
-    this.winTimer = 4.8;
+    this.fireworksLeft = 22;
+    this.fireworkT = 0.5;
+    this.winTimer = 6.2;
     audio.play('win', { volume: 0.35 });
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
+    if (this.game.feverBinHit >= 0) setTimeout(() => { if (!this.ended) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
     if (this.game.pegs.filter((p) => !p.removed).length > 0) {
       // celebratory peg pops
       this.game.pegs.forEach((p, i) => {
@@ -411,6 +466,41 @@ export class GameView {
     setTimeout(() => el.remove(), rainbow ? 3000 : 2200);
   }
 
+  /** Ornate ribbon banner with light rays (fever start / stage clear). */
+  feverBanner(text: string, kind: 'fever' | 'clear' = 'fever') {
+    const el = document.createElement('div');
+    el.className = `fbanner ${kind}`;
+    const sparks = Array.from({ length: 14 }, (_, i) => `<i class="sp" style="--a:${(i / 14) * 360}deg;--d:${0.2 + Math.random() * 0.5}s;--r:${0.8 + Math.random() * 0.5}"></i>`).join('');
+    el.innerHTML = `<i class="rays"></i>${sparks}<div class="plate"><span data-t="${text}">${text}</span><i class="shine"></i></div>`;
+    el.style.setProperty('--w', `${Math.min(window.innerWidth * 0.94, this.r.fieldRect.w * 0.95)}px`);
+    el.style.top = `${this.r.fieldRect.y + this.r.fieldRect.h * 0.32}px`;
+    this.fx.appendChild(el);
+    setTimeout(() => el.remove(), 3300);
+  }
+
+  private flash(a: number) {
+    const el = document.createElement('div');
+    el.className = 'flash';
+    el.style.setProperty('--a', String(a));
+    this.fx.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
+  private jackpot(text: string, wx: number, big: boolean) {
+    const el = document.createElement('div');
+    el.className = `jackpot${big ? ' big' : ''}`;
+    el.innerHTML = `<span>${text}</span>`;
+    const p = this.r.worldToScreen(wx, 1.4);
+    const cx = this.r.fieldRect.x + this.r.fieldRect.w / 2;
+    el.style.left = `${p.x}px`;
+    el.style.top = `${p.y}px`;
+    el.style.setProperty('--dx', `${cx - p.x}px`);
+    el.style.setProperty('--dy', `${this.r.fieldRect.y + this.r.fieldRect.h * 0.55 - p.y}px`);
+    el.style.fontSize = `${Math.max(34, this.r.fieldRect.scale * (big ? 2.1 : 1.6))}px`;
+    this.fx.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
   // ---------------- loop ----------------
   update(dt: number) {
     if (!this.running) return;
@@ -426,9 +516,12 @@ export class GameView {
         this.fireworkT -= dt;
         if (this.fireworksLeft > 0 && this.fireworkT <= 0) {
           this.fireworksLeft--;
-          this.fireworkT = 0.28;
-          this.r.firework(2 + Math.random() * (FIELD_W - 4), 6 + Math.random() * 8);
-          audio.play(Math.random() < 0.5 ? 'firework1' : 'firework2', { volume: 0.45, rate: 0.9 + Math.random() * 0.3, minGap: 0.05 });
+          this.fireworkT = 0.22;
+          if (this.game.feverBinHit >= 0 && this.fireworksLeft % 2 === 0) this.launchRocket((Math.floor(Math.random() * 5) + 0.5) * (FIELD_W / 5));
+          else {
+            this.r.firework(2 + Math.random() * (FIELD_W - 4), 7 + Math.random() * 7);
+            audio.play(Math.random() < 0.5 ? 'firework1' : 'firework2', { volume: 0.45, rate: 0.9 + Math.random() * 0.3, minGap: 0.05 });
+          }
         }
         if (this.winTimer <= 0) this.finish(true);
       }
@@ -440,6 +533,7 @@ export class GameView {
       el.style.top = `${p.y}px`;
       el.style.fontSize = `${Math.max(12, this.r.fieldRect.scale * this.r.camZoom * ((el as any)._big ? 0.78 : 0.56))}px`;
     }
+    if (this.rockets.length && !this.paused) this.stepRockets(dt);
     if (g.state !== 'aim') this.updateHudLight();
     const extended = g.hero.power === 'farsight' && g.powerCharges > 0;
     const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended);

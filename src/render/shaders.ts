@@ -49,87 +49,32 @@ void main(){
 }`;
 
 // ---------------- Fever bins ----------------
-// Five enamel chalices with gold rims and pillars, filled with liquid light; a beam of light rises from
-// each one, and the centre (100K) chalice is gold. Plane covers uSize world units; y=0 is its bottom.
+// Light beams rising out of the five fever bowls (the bowls themselves are sprites). Additive.
 export const binsFrag = /* glsl */ `
 precision highp float;
 varying vec2 vUv; uniform float uTime; uniform float uHit; uniform float uAlpha; uniform vec2 uSize;
 vec3 binCol(float id){
-  if (id > 1.5 && id < 2.5) return vec3(1.0, .74, .22);
-  if (id > .5 && id < 3.5) return vec3(.78, .42, 1.0);
-  return vec3(.25, .85, 1.0);
+  if (id > 1.5 && id < 2.5) return vec3(1.0, .78, .3);
+  if (id > .5 && id < 3.5) return vec3(.8, .45, 1.0);
+  return vec3(.3, .85, 1.0);
 }
-float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 void main(){
   vec2 p = vUv * uSize;
   float bw = uSize.x / 5.;
   float id = clamp(floor(p.x / bw), 0., 4.);
-  float lx = p.x - (id + .5) * bw, y = p.y;
+  float lx = p.x - (id + .5) * bw, y = p.y - .35;   // y = 0 at the bowl rims
   vec3 col = binCol(id);
   bool centre = id > 1.5 && id < 2.5;
   float hit = abs(id - uHit) < .5 ? 1. : 0.;
-  float rimY = 1.42, baseY = .26;
-  float tY = clamp((y - baseY) / (rimY - baseY), 0., 1.);
-  float hw = mix(bw * .5 - .95, bw * .5 - .2, pow(tY, .7));      // chalice silhouette
-  float ax = abs(lx);
-  vec4 o = vec4(0.);
-
-  // light beam above the chalice
-  float bh = centre ? 2.4 : 1.6; bh *= 1. + hit * 1.4;
-  float beamW = (bw * .5 - .25) * (1. - .25 * clamp((y - rimY) / bh, 0., 1.));
-  float beam = smoothstep(beamW, beamW * .35, ax) * step(rimY, y) * exp(-(y - rimY) / bh);
-  float stripes = .65 + .35 * sin(lx * 9. + uTime * 2.) * sin(y * 3. - uTime * 4.);
-  beam *= stripes * (.55 + .45 * sin(uTime * 3. + id * 1.7)) * (1. + hit * (1.5 + sin(uTime * 25.)));
-  o = vec4(mix(col, vec3(1.), .35) * beam * 1.4, beam * .75);
-
-  // body of the chalice: liquid light inside an enamel shell
-  float inside = step(ax, hw) * step(baseY, y) * step(y, rimY);
-  if (inside > 0.) {
-    float surf = rimY - .14 + .045 * sin(lx * 3.5 + uTime * 2.6 + id * 2.);
-    float liquid = step(y, surf);
-    vec3 enamel = mix(vec3(.10, .05, .22), vec3(.24, .12, .42), tY);
-    float caust = .5 + .5 * sin(lx * 5. + uTime * 1.7) * sin(y * 7. - uTime * 2.3);
-    vec3 glow = col * (.38 + .55 * tY + .18 * caust);
-    // bubbles of light rising
-    vec2 cell = vec2(floor(lx * 3.), floor((y - uTime * .5) * 3.));
-    float bub = step(.86, hash(cell + id)) * smoothstep(.18, .05, length(fract(vec2(lx * 3., (y - uTime * .5) * 3.)) - .5));
-    glow += bub * .8;
-    vec3 c = mix(enamel, glow, liquid * .95);
-    float edge = smoothstep(hw - .12, hw, ax);                     // darker glass edge
-    c = mix(c, enamel * .6, edge * .6);
-    c += vec3(1.) * smoothstep(.07, .0, abs(lx + hw * .55)) * .18 * (1. - tY * .5); // gloss streak
-    c += hit * (.6 + .4 * sin(uTime * 25.));
-    o = vec4(c, 1.);
-  }
-  // gold outline + rim + foot
-  float dEdge = abs(ax - hw);
-  float outline = smoothstep(.07, .035, dEdge) * step(baseY - .02, y) * step(y, rimY + .02);
-  float rim = smoothstep(.09, .03, abs(y - rimY)) * step(ax, hw + .12);
-  float base = smoothstep(.08, .03, abs(y - baseY)) * step(ax, hw + .02);
-  float foot = step(ax, bw * .5 - 1.25) * step(.02, y) * step(y, baseY) + smoothstep(.07, .02, abs(y - .06)) * step(ax, bw * .5 - .85);
-  float gold = max(max(outline, rim), max(base, foot));
-  // pillars between chalices, each crowned with a crystal
-  float pd = abs(ax - bw * .5);
-  float pil = smoothstep(.13, .09, pd) * step(y, 1.62);
-  gold = max(gold, pil);
-  if (gold > 0.) {
-    float sh = .55 + .45 * sin((y * 2.2 + lx * 1.3) + uTime * .8);
-    vec3 g = mix(vec3(.55, .32, .06), vec3(1., .88, .45), sh);
-    if (pil > 0. && pd < .13) g = mix(vec3(.5, .3, .05), vec3(1., .9, .5), 1. - pow(pd / .13, 2.));
-    o = vec4(mix(o.rgb, g, gold), max(o.a, gold));
-  }
-  float cr = length(vec2(pd, y - 1.78));
-  float crystal = smoothstep(.17, .12, cr);
-  if (crystal > 0.) {
-    vec3 cc = mix(vec3(.45, .95, 1.), vec3(1.), smoothstep(.12, .0, length(vec2(pd + .04, y - 1.82))));
-    o = vec4(mix(o.rgb, cc, crystal), max(o.a, crystal));
-  }
-  o.rgb += vec3(.5, .95, 1.) * exp(-cr * 7.) * .6 * (.7 + .3 * sin(uTime * 4. + p.x));
-  o.a = max(o.a, exp(-cr * 7.) * .4);
-  o.rgb = pow(max(o.rgb, 0.), vec3(2.2)); // authored in sRGB; the pipeline expects linear
-  o.a *= uAlpha;
-  if (o.a < .01) discard;
-  gl_FragColor = o;
+  float bh = (centre ? 2.2 : 1.5) * (1. + hit * 1.6);
+  float w = (bw * .5 - .35) * (1. - .3 * clamp(y / bh, 0., 1.));
+  float beam = smoothstep(w, w * .2, abs(lx)) * smoothstep(-.3, .1, y) * exp(-max(y, 0.) / bh);
+  float stripes = .6 + .4 * sin(lx * 8. + uTime * 2.) * sin(y * 3. - uTime * 4.5);
+  beam *= stripes * (.5 + .5 * sin(uTime * 3. + id * 1.7)) * (1. + hit * (1.8 + sin(uTime * 25.)));
+  vec3 c = mix(col, vec3(1.), .3) * beam;
+  float a = beam * uAlpha;
+  if (a < .005) discard;
+  gl_FragColor = vec4(pow(c, vec3(2.2)) * uAlpha, a);
 }`;
 
 // ---------------- Particles ----------------
