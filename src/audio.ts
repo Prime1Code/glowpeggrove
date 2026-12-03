@@ -1,10 +1,11 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
-// Music: Scott Buckley (scottbuckley.com.au, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (VSCO 2 CE piano/harp/bell-tree samples, OpenGameArt). See CREDITS.md.
+// Music: Scott Buckley (scottbuckley.com.au, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
 
+const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, '0')}` as const);
 const SFX = [
-  'ding', 'bell', 'glass', 'cannon', 'firework1', 'firework2', 'explode', 'spell', 'fire', 'gem',
-  'coins', 'magic', 'click', 'hover', 'gong', 'plop', 'spring', 'shatter', 'creature', 'whoosh',
-  'win', 'fail', 'freeball', 'extreme', 'victory',
+  ...NOTES, 'tap', 'pop', 'drop', 'swell', 'gong', 'boom', 'fire', 'bin', 'out',
+  'cannon', 'spell', 'gem', 'magic', 'click', 'hover', 'spring', 'firework1', 'firework2',
+  'win', 'fail', 'freeball',
 ] as const;
 export type SfxName = (typeof SFX)[number];
 
@@ -20,8 +21,6 @@ export const MUSIC = {
 } as const;
 export type MusicName = keyof typeof MUSIC;
 
-// Major pentatonic-ish ascending scale (semitones) used for the rising peg-hit chime.
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36];
 
 class AudioManager {
   ctx: AudioContext | null = null;
@@ -91,11 +90,11 @@ class AudioManager {
   }
 
   /** Rising chime: the n-th peg hit in a shot plays one step higher. */
+  /** Each note is its own recorded sample (C major pentatonic, C4..C7), so nothing is pitched far from where it was played. */
   pegHit(n: number, kind: string) {
-    const step = Math.min(29, SCALE[Math.min(n, SCALE.length - 1)] + Math.max(0, n - SCALE.length + 1) * 2);
-    const rate = Math.pow(2, (step - 5) / 12);
-    this.play('ding', { rate, volume: 0.9, minGap: 0.01 });
-    if (kind === 'orange') this.play('bell', { rate: rate * 0.5, volume: 0.25, minGap: 0.01 });
+    const i = Math.min(n, NOTES.length - 1);
+    this.play(NOTES[i], { volume: 0.85, minGap: 0.01 });
+    if (kind === 'orange') this.play(NOTES[Math.max(0, i - 5)], { volume: 0.35, minGap: 0.01 }); // octave below
     if (kind === 'purple') this.play('gem', { rate: 1.1, volume: 0.8 });
     if (kind === 'green') this.play('magic', { volume: 0.8 });
   }

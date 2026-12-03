@@ -55,13 +55,15 @@ export interface GameEvents {
 export const BALL_R = 0.19;
 export const PEG_R = 0.24;
 export const BRICK_T = 0.3;
-export const CANNON = { x: FIELD_W / 2, y: FIELD_H - 0.55 };
+export const CANNON = { x: FIELD_W / 2, y: FIELD_H - 0.3 };
+/** Aim limit either side of straight down: a little above horizontal, so the top corners are reachable. */
+export const AIM_MAX = 1.68;
 export const LAUNCH_SPEED = 15.5;
 export const GRAVITY = 12.5;
 export const BUCKET_Y = 0.42;
 export const BUCKET_HALF = 2.1;
 /** Size of the launcher sprites; the barrel's muzzle sits 1.5 * LAUNCHER_SCALE from the pivot. */
-export const LAUNCHER_SCALE = 1.27;
+export const LAUNCHER_SCALE = 1.15;
 export const FEVER_BINS = [10000, 25000, 100000, 25000, 10000];
 const DT = 1 / 120;
 
@@ -292,12 +294,12 @@ export class Game {
   aimAt(wx: number, wy: number) {
     const dx = wx - CANNON.x;
     const dy = CANNON.y - wy;
-    let a = Math.atan2(dx, Math.max(dy, -3));
-    a = Math.max(-1.45, Math.min(1.45, a));
+    let a = Math.atan2(dx, dy);
+    a = Math.max(-AIM_MAX, Math.min(AIM_MAX, a));
     this.aimAngle = a;
   }
   nudgeAim(d: number) {
-    this.aimAngle = Math.max(-1.45, Math.min(1.45, this.aimAngle + d));
+    this.aimAngle = Math.max(-AIM_MAX, Math.min(AIM_MAX, this.aimAngle + d));
   }
 
   launchVelocity() {

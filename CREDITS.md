@@ -45,16 +45,15 @@ Cut to 46 s with fades and loudness-normalised.
 
 ## Sound effects (CC0)
 
-Peg hits, accents, free ball, power, win and fail stingers are built from upright piano, harp and bell
-tree samples of the **VS Chamber Orchestra: Community Edition** (Versilian Studios, CC0 1.0,
-https://github.com/sgossner/VSCO-2-CE), mixed with a synthetic plate reverb.
+All effects are built from samples of the **VS Chamber Orchestra: Community Edition** (Versilian Studios,
+CC0 1.0, https://github.com/sgossner/VSCO-2-CE), plus a few synthesised sounds (bubble pop, water drop,
+flame and air noise), mixed with a synthetic plate reverb:
 
-Remaining effects (clicks, whoosh, coins, explosion, fire, fireworks, plop) come from OpenGameArt.org (CC0):
-
-- 80 CC0 RPG SFX: https://opengameart.org/content/80-cc0-rpg-sfx
-- 25 CC0 bang / firework SFX: https://opengameart.org/content/25-cc0-bang-firework-sfx
-- 100 CC0 SFX: https://opengameart.org/content/100-cc0-sfx
-- 51 UI sound effects: https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+- Peg hits `note00`–`note15`: C major pentatonic C4–C7, each note from the nearest harp, marimba,
+  upright piano (and, up high, glockenspiel) sample, so nothing is pitched far from its recording.
+- Wall tap: log drum. Slow-mo swell: suspended cymbal and timpani rolls. Gong: gong and timpani.
+  Rumble: bass drum, timpani, cymbal. Fever bucket and fireworks: glockenspiel glissandi, sleigh bells,
+  timpani, bass drum. UI and shot: marimba and harp. Free ball, power, win and fail: piano, harp, bell tree.
 
 Files were re-encoded to MP3 for the web.
 

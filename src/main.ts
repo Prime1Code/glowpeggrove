@@ -421,7 +421,7 @@ function settingsScreen(back: () => void, inGame = false) {
     view?.layoutHud();
   };
   ui.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', apply));
-  $('#s-sfx').addEventListener('change', () => audio.play('ding', { volume: 0.8 }));
+  $('#s-sfx').addEventListener('change', () => audio.play('note05', { volume: 0.8 }));
   on('#s-fs', () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen not available'));
@@ -487,8 +487,7 @@ function credits() {
           </ul>
           <h3>Sound effects (CC0)</h3>
           <ul>
-            <li>Instrument samples from VS Chamber Orchestra: Community Edition (Versilian Studios)</li>
-            <li>"100 CC0 SFX", "80 CC0 RPG SFX", "25 CC0 bang / firework SFX" by rubberduck; "51 UI sound effects" by Kenney (OpenGameArt.org)</li>
+            <li>Built from instrument samples of VS Chamber Orchestra: Community Edition (Versilian Studios, CC0)</li>
           </ul>
           <h3>Libraries</h3>
           <ul><li>three.js (MIT)</li><li>planck.js, a Box2D port (MIT)</li><li>Vite (MIT)</li><li>Fonts: Lilita One and Nunito (SIL Open Font License)</li></ul>

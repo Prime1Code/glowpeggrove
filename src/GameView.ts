@@ -45,8 +45,7 @@ export class GameView {
       pegHit: (peg, pts, idx) => this.onPegHit(peg, pts, idx),
       pegRemoved: (peg) => this.onPegRemoved(peg),
       shoot: (x, y, a) => {
-        audio.play('cannon', { volume: 0.5, rate: 1.1 });
-        audio.play('whoosh', { volume: 0.25, rate: 1.6 });
+        audio.play('cannon', { volume: 0.55 });
         this.r.cannonKick();
         this.r.emit(x, y, 18, '#fff0c0', { speed: 4, life: 0.4, size: 0.25, grav: 0, dir: -Math.PI / 2 + a, spread: 0.9 });
       },
@@ -60,8 +59,7 @@ export class GameView {
       popup: (text, x, y, color, big) => this.popup(text, x, y, color, big),
       extremeFever: (peg) => this.onFever(peg),
       feverBin: (pts, bin) => {
-        audio.play('coins', { volume: 0.9 });
-        audio.play('gong', { volume: 0.6 });
+        audio.play('bin', { volume: 0.8 });
         this.r.feverBinHit(bin);
         this.updateHud();
         const x = (bin + 0.5) * (FIELD_W / 5);
@@ -71,7 +69,7 @@ export class GameView {
       slowMo: (on, x, y) => {
         this.r.setSlowMo(on, x, y);
         audio.setMusicRate(on ? 0.8 : 1);
-        if (on) audio.play('creature', { volume: 0.25, rate: 0.6 });
+        if (on) audio.play('swell', { volume: 0.45 });
       },
       turnStart: () => {
         this.updateHud();
@@ -85,8 +83,8 @@ export class GameView {
         this.r.bucketFlash();
         this.r.emit(x, y + 0.3, 50, '#ffe680', { speed: 5, life: 1, dir: Math.PI / 2, spread: 1.6, shape: 1 });
       },
-      ballOut: () => audio.play('plop', { volume: 0.3, rate: 0.7 }),
-      wallBounce: (_x, _y, sp) => audio.play('click', { volume: Math.min(0.3, sp / 40), rate: 0.6, minGap: 0.08 }),
+      ballOut: () => audio.play('out', { volume: 0.3 }),
+      wallBounce: (_x, _y, sp) => audio.play('tap', { volume: Math.min(0.45, sp / 30), minGap: 0.08 }),
     };
     this.game = new Game(level, heroId, ev, snapshot);
     this.game.settingsSlowMo = settings.slowMo;
@@ -297,7 +295,7 @@ export class GameView {
   private onPegRemoved(peg: Peg) {
     const c = PEG_COLORS[peg.kind];
     this.r.emit(peg.x, peg.y, 10, c, { speed: 3.5, life: 0.7, size: 0.26, grav: 5 });
-    audio.play('glass', { volume: 0.18, rate: 1.4 + Math.random() * 0.4, minGap: 0.03 });
+    audio.play('pop', { volume: 0.22, rate: 0.95 + Math.random() * 0.1, minGap: 0.035 });
   }
 
   private onPower(id: string, x: number, y: number) {
@@ -307,8 +305,7 @@ export class GameView {
     this.r.emit(x, y, 60, col, { speed: 6, life: 1.1, size: 0.3, shape: 1, grav: 1 });
     switch (id) {
       case 'rumble':
-        audio.play('explode', { volume: 0.8 });
-        audio.play('gong', { volume: 0.4, rate: 0.7 });
+        audio.play('boom', { volume: 0.8 });
         this.r.shockwave(x, y, 1.4);
         this.r.addShake(0.7);
         this.r.emit(x, y, 80, '#c8ff6a', { speed: 9, life: 0.7, size: 0.32, grav: 0, drag: 3 });
@@ -324,7 +321,7 @@ export class GameView {
         break;
       case 'lilypad':
         audio.play('spring', { volume: 0.7, rate: 0.8 });
-        audio.play('plop', { volume: 0.6 });
+        audio.play('drop', { volume: 0.6 });
         this.r.emit(x, y, 30, '#8affc0', { speed: 4, life: 0.8, dir: Math.PI / 2, spread: 1.4 });
         break;
       case 'vinechain':
