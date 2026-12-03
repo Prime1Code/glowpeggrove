@@ -200,7 +200,9 @@ export class Renderer {
   private kick = 0;
   private bucketGlow = 0;
   private zoom = 1;
+  get camZoom() { return this.zoom; }
   private zoomTarget = 1;
+  private feverFollow = false;
   private focus = new THREE.Vector2(FIELD_W / 2, FIELD_H / 2);
   private focusTarget = new THREE.Vector2(FIELD_W / 2, FIELD_H / 2);
   private shock = new THREE.Vector4(0, 0, 0, 0);
@@ -350,9 +352,11 @@ export class Renderer {
     this.scene.add(this.lily);
 
     // fever bins
-    this.binsMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.binsFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uHit: { value: -1 }, uAlpha: { value: 0 } } });
-    this.bins = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W, 1.4), this.binsMat);
-    this.bins.position.set(FIELD_W / 2, 0.2, 0.4);
+    const BH = 3.4; // chalices sit on the field's bottom edge; beams rise above them
+    this.binsMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.binsFrag, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: { value: 0 }, uHit: { value: -1 }, uAlpha: { value: 0 }, uSize: { value: new THREE.Vector2(FIELD_W, BH) } } });
+    this.bins = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W, BH), this.binsMat);
+    this.bins.position.set(FIELD_W / 2, -0.28 + BH / 2, 0.4);
+    this.bins.renderOrder = 5;
     this.bins.visible = false;
     this.scene.add(this.bins);
 
@@ -702,11 +706,22 @@ export class Renderer {
     const t = this.time;
 
     // camera
-    this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 4);
-    if (this.zoomTarget === 1) this.focusTarget.copy(this.baseCenter);
+    // after the winning hit the camera stays close and rides along with the ball down to the fever buckets
+    const follow = !!g && g.feverActive && g.balls.length > 0 && !g.slowMoActive;
+    if (follow) this.zoomTarget = 2.1;
+    else if (this.feverFollow) this.zoomTarget = 1;
+    this.feverFollow = follow;
+    this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * (follow ? 2.5 : 4));
+    if (follow) {
+      const b = g!.ballDrawPos(g!.balls[0]);
+      const hw = this.viewW / 2 / this.zoomTarget, hh = this.viewH / 2 / this.zoomTarget;
+      const cx = hw * 2 >= FIELD_W ? FIELD_W / 2 : Math.max(hw - 0.4, Math.min(FIELD_W - hw + 0.4, b.x));
+      const cy = Math.max(-1.6 + hh, Math.min(FIELD_H - hh + 0.4, b.y - 0.6));
+      this.focusTarget.set(cx, cy);
+    } else if (this.zoomTarget === 1) this.focusTarget.copy(this.baseCenter);
     else if (g?.slowMoActive && g.balls.length && g.slowMoTarget) {
       // follow the ball closely as it closes in on the last orange peg
-      const b = g.balls[0].body.getPosition(), pg = g.slowMoTarget;
+      const b = g.ballDrawPos(g.balls[0]), pg = g.slowMoTarget;
       this.focusTarget.set(b.x * 0.7 + pg.x * 0.3, b.y * 0.7 + pg.y * 0.3);
     }
     this.focus.lerp(this.focusTarget, Math.min(1, dt * 4));
@@ -757,6 +772,14 @@ export class Renderer {
 
     for (const m of [this.lilyMat, this.binsMat, this.guideMat]) m.uniforms.uTime.value = t;
     this.binsMat.uniforms.uAlpha.value = this.fever;
+    if (this.bins.visible && this.fever > 0.5) {
+      // motes of light drift up out of the chalices
+      const BC = ['#5fe0ff', '#c88aff', '#ffd45a', '#c88aff', '#5fe0ff'];
+      for (let i = 0; i < 5; i++) if (Math.random() < dt * (i === 2 ? 14 : 8)) {
+        const bw = FIELD_W / 5, x = (i + 0.5) * bw + (Math.random() - 0.5) * (bw - 1.2);
+        this.emit(x, 1.1, 1, BC[i], { speed: 0.6, life: 1.4, size: 0.22, grav: -1.6, drag: 0.5, shape: 1, dir: Math.PI / 2, spread: 0.5 });
+      }
+    }
 
     const inGame = !!g;
     this.cannonGroup.visible = this.frameGroup.visible = inGame;
@@ -908,7 +931,7 @@ export class Renderer {
       m.ball.visible = m.shadow.visible = !!b;
       m.glow.visible = !!b && (b.fire || b.wisp);
       if (!b) return;
-      const p = b.body.getPosition();
+      const p = g.ballDrawPos(b);
       m.ball.position.set(p.x, p.y, 0.6);
       m.ball.rotation.z += dt * 4;
       m.ball.material = b.fire ? this.fireMat : this.ballMat;
@@ -953,7 +976,7 @@ export class Renderer {
 
     // bucket
     this.bucket.visible = !g.feverActive;
-    this.bucket.position.set(g.bucketX, BUCKET_Y + 0.05, 0.2);
+    this.bucket.position.set(g.bucketDrawX, BUCKET_Y + 0.05, 0.2);
     this.bucketGlow = Math.max(0, this.bucketGlow - dt * 1.2);
     this.bucketGlowMat.opacity = Math.min(1, this.bucketGlow * 0.8);
 

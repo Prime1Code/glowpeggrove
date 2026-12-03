@@ -30,6 +30,9 @@ export interface Ball {
   lastHitX: number;
   lastHitY: number;
   hasHit: boolean;
+  /** position before the latest physics step (for render interpolation) */
+  prevX: number;
+  prevY: number;
 }
 
 export type GameState = 'aim' | 'shot' | 'clearing' | 'fever' | 'won' | 'lost';
@@ -99,6 +102,16 @@ export class Game {
   shotIndex = 0;
   time = 0;
   timeScale = 1;
+  /** fraction of a physics step elapsed since the last one, for render interpolation */
+  interp = 0;
+  private feverHold = 0;
+  bucketPrevX = FIELD_W / 2;
+  /** interpolated draw position of a ball */
+  ballDrawPos(b: Ball) {
+    const q = b.body.getPosition(), k = this.interp;
+    return { x: b.prevX + (q.x - b.prevX) * k, y: b.prevY + (q.y - b.prevY) * k };
+  }
+  get bucketDrawX() { return this.bucketPrevX + (this.bucketX - this.bucketPrevX) * this.interp; }
   orangeTotal: number;
   bucketX = FIELD_W / 2;
   bucketBody!: Body;
@@ -153,7 +166,7 @@ export class Game {
     }
     this.orangeTotal = level.orangeCount;
 
-    this.bucketX = Game.bucketTargetX(this.time);
+    this.bucketX = this.bucketPrevX = Game.bucketTargetX(this.time);
     this.updateMovingPegs(0, true);
     const ws = this.buildWorld(this.captureState(), false);
     this.world = ws.world;
@@ -337,7 +350,7 @@ export class Game {
     this.world = ws.world;
     this.bucketBody = ws.bucket;
     this.adoptWorld(ws);
-    this.bucketX = this.bucketBody.getPosition().x;
+    this.bucketX = this.bucketPrevX = this.bucketBody.getPosition().x;
     const ball = this.spawnBall(p.x, p.y, v.x, v.y);
     ball.fire = fire;
     // carry-over powers for this shot
@@ -356,7 +369,7 @@ export class Game {
   }
 
   private spawnBall(x: number, y: number, vx: number, vy: number, wisp = false): Ball {
-    const ball = { fire: false, alive: true, slowTime: 0, age: 0, wisp, lastHitX: x, lastHitY: y, hasHit: false } as Ball;
+    const ball = { fire: false, alive: true, slowTime: 0, age: 0, wisp, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
     ball.body = Game.makeBall(this.world, x, y, vx, vy, { type: 'ball', ball });
     this.balls.push(ball);
     return ball;
@@ -450,6 +463,7 @@ export class Game {
       this.feverActive = true;
       this.state = 'fever';
       this.setSlowMo(false);
+      this.feverHold = 0.8; // linger in slow motion for a moment after the winning hit
       this.ev.extremeFever(peg);
     }
   }
@@ -566,7 +580,8 @@ export class Game {
 
   /** Advance simulation by real dt seconds. */
   update(realDt: number) {
-    const target = this.slowMoActive ? 0.09 : 1;
+    this.feverHold = Math.max(0, this.feverHold - realDt);
+    const target = this.slowMoActive ? 0.09 : this.feverHold > 0 ? 0.22 : 1;
     this.timeScale += (target - this.timeScale) * Math.min(1, realDt * 8);
     const dt = Math.min(realDt, 0.05) * this.timeScale;
     this.acc += dt;
@@ -575,6 +590,9 @@ export class Game {
       this.acc -= DT;
       this.fixedStep();
     }
+    // Physics runs at a fixed 120 Hz of game time; in slow motion that is only every few frames,
+    // so the renderer draws moving things between the last two steps.
+    this.interp = Math.min(1, this.acc / DT);
     // removal sequence
     if (this.state === 'clearing') {
       this.removeTimer -= realDt;
@@ -596,6 +614,8 @@ export class Game {
 
   private fixedStep() {
     this.time += DT;
+    this.bucketPrevX = this.bucketX;
+    for (const b of this.balls) { const q = b.body.getPosition(); b.prevX = q.x; b.prevY = q.y; }
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
     Game.drive(this.time, this.bucketBody, movers, this.feverActive);

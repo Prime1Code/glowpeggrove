@@ -285,28 +285,56 @@ function results(r: GameResult) {
   }
   const nextHero = r.won && i + 1 < LEVELS.length ? heroById(LEVELS[i + 1].heroId) : null;
   const finale = r.won && i === LEVELS.length - 1;
-  h(`<div class="screen results">
-      <div class="panel" style="max-width:540px">
-        <h2>${r.won ? (finale ? 'Grove Saved!' : 'Stage Cleared!') : 'So Close!'}</h2>
-        <div class="stars-row">${[0, 1, 2].map((k) => `<i class="star ${k < (r.won ? 1 + (r.score >= 150000 ? 1 : 0) + (r.aced ? 1 : 0) : 0) ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.25}s"></i>`).join('')}</div>
-        <div class="big-score">${r.score.toLocaleString()}</div>
-        ${newBest ? '<div class="newbest">New Best Score!</div>' : ''}
-        <div class="stats">
-          <span>Pegs hit</span><span>${r.stats.pegsHit}</span>
-          <span>Biggest shot</span><span>${r.stats.biggestShot.toLocaleString()}</span>
-          <span>Long shots</span><span>${r.stats.longShots}</span>
-          <span>Free balls</span><span>${r.stats.freeBalls}</span>
-          <span>Powers used</span><span>${r.stats.powers}</span>
-          ${r.aced ? '<span>Every peg cleared</span><span>✦</span>' : ''}
+  const hero = heroById(currentHero);
+  const starCount = r.won ? 1 + (r.score >= 150000 ? 1 : 0) + (r.aced ? 1 : 0) : 0;
+  const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
+  const confetti = r.won ? Array.from({ length: 46 }, (_, k) => {
+    const shape = k % 3 === 0 ? 'round' : k % 3 === 1 ? 'strip' : 'star';
+    return `<i class="cf ${shape}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`;
+  }).join('') : '';
+  const tile = (cls: string, label: string, value: string) => `<div class="tile ${cls}"><b>${value}</b><span>${label}</span></div>`;
+  h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
+      ${r.won ? `<div class="rays"></div><div class="confetti">${confetti}</div>` : ''}
+      <div class="res-card">
+        <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
+        <div class="ribbon"><span>${r.won ? (finale ? 'Grove Saved!' : 'Stage Cleared!') : 'So Close!'}</span></div>
+        <div class="stage-name">${esc(LEVELS[i].name)}</div>
+        <div class="stars-row">${[0, 1, 2].map((k) => `<i class="star ${k < starCount ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i>`).join('')}</div>
+        <div class="score-label">Score</div>
+        <div class="big-score" id="r-score">0</div>
+        ${newBest ? '<div class="newbest">New Best!</div>' : ''}
+        <div class="tiles">
+          ${tile('t-orange', 'Pegs hit', String(r.stats.pegsHit))}
+          ${tile('t-gold', 'Biggest shot', r.stats.biggestShot.toLocaleString())}
+          ${tile('t-blue', 'Long shots', String(r.stats.longShots))}
+          ${tile('t-green', 'Free balls', String(r.stats.freeBalls))}
+          ${tile('t-violet', 'Powers used', String(r.stats.powers))}
+          ${r.aced ? tile('t-ace', 'Every peg cleared', '✦') : tile('t-teal', 'Hero', esc(hero.name))}
         </div>
-        ${nextHero && mode === 'adventure' ? `<p style="text-align:center">New hero unlocked: <b style="color:var(--gold)">${nextHero.name}</b>!</p>` : ''}
-        ${finale ? '<p style="text-align:center">You\'ve conquered all six stages. Try for higher scores in Quick Play!</p>' : ''}
+        ${nextHero && mode === 'adventure' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
+        ${finale ? '<p class="finale">You\'ve conquered all six stages. Try for higher scores in Quick Play!</p>' : ''}
         <div class="row">
           ${r.won && i + 1 < LEVELS.length ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
           <button class="btn ${r.won ? 'secondary' : 'primary'}" id="b-retry">${r.won ? 'Replay' : 'Try Again'}</button>
           <button class="btn secondary" id="b-menu">Stages</button>
         </div>
       </div></div>`);
+  // count the score up
+  const el = $('#r-score'), t0 = performance.now(), dur = 1600;
+  const tick = () => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(r.score * e).toLocaleString();
+    if (k < 1) requestAnimationFrame(tick); else el.classList.add('done');
+  };
+  setTimeout(tick, 350);
+  // keep fireworks going behind a win
+  if (r.won) {
+    const fw = setInterval(() => {
+      if (!document.querySelector('.results.win')) { clearInterval(fw); return; }
+      renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
+    }, 650);
+  }
   on('#b-next', () => { view?.destroy(); view = null; mode === 'adventure' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode));
   on('#b-menu', () => { view?.destroy(); view = null; renderer.showMenu(); levelSelect(mode); });
@@ -511,5 +539,5 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && view && !view.paused) pause();
 });
 
-if (import.meta.env.DEV) (window as any).__start = startLevel;
+if (import.meta.env.DEV) { (window as any).__start = startLevel; (window as any).__audio = audio; (window as any).__results = results; }
 splash();

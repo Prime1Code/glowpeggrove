@@ -350,6 +350,8 @@ export class GameView {
       const el = document.createElement('div');
       el.className = 'bin-label';
       el.textContent = v >= 1000 ? `${v / 1000}K` : String(v);
+      el.classList.add(v >= 100000 ? 'gold' : v >= 25000 ? 'violet' : 'teal');
+      (el as any)._big = v >= 100000;
       this.fx.appendChild(el);
       (el as any)._wx = (i + 0.5) * (FIELD_W / 5);
       return el;
@@ -433,10 +435,10 @@ export class GameView {
     }
     // bin labels follow camera
     for (const el of this.binLabels) {
-      const p = this.r.worldToScreen((el as any)._wx, 0.25);
+      const p = this.r.worldToScreen((el as any)._wx, 0.62);
       el.style.left = `${p.x}px`;
       el.style.top = `${p.y}px`;
-      el.style.fontSize = `${Math.max(12, this.r.fieldRect.scale * 0.55)}px`;
+      el.style.fontSize = `${Math.max(12, this.r.fieldRect.scale * this.r.camZoom * ((el as any)._big ? 0.78 : 0.56))}px`;
     }
     if (g.state !== 'aim') this.updateHudLight();
     const extended = g.hero.power === 'farsight' && g.powerCharges > 0;

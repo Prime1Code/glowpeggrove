@@ -32,6 +32,11 @@ class AudioManager {
   musicVolume = 0.6;
   sfxVolume = 0.8;
   private duck = 1;
+  // The fever ode plays through Web Audio: it starts without a user gesture (mid-shot), which mobile
+  // browsers refuse for a fresh <audio> element, but an AudioContext unlocked earlier may play any time.
+  private odeBuf: AudioBuffer | null = null;
+  private odeSrc: AudioBufferSourceNode | null = null;
+  private odeGain: GainNode | null = null;
   private lastPlay = new Map<string, number>();
   private base = import.meta.env.BASE_URL;
 
@@ -50,6 +55,7 @@ class AudioManager {
   }
 
   private async loadAll() {
+    void fetch(`${this.base}audio/music/${MUSIC.ode}.mp3`).then((r) => r.arrayBuffer()).then((a) => this.ctx!.decodeAudioData(a)).then((b) => { this.odeBuf = b; }).catch((e) => console.warn('ode failed', e));
     await Promise.all(
       SFX.map(async (n) => {
         try {
@@ -69,6 +75,7 @@ class AudioManager {
     this.sfxVolume = sfx;
     if (this.sfxGain) this.sfxGain.gain.value = sfx;
     if (this.musicEl) this.musicEl.volume = Math.min(1, music * this.duck);
+    if (this.odeGain && this.ctx) this.odeGain.gain.setValueAtTime(music, this.ctx.currentTime);
   }
 
   play(name: SfxName, opts: { rate?: number; volume?: number; detune?: number; minGap?: number } = {}) {
@@ -99,7 +106,43 @@ class AudioManager {
     if (kind === 'green') this.play('magic', { volume: 0.8 });
   }
 
+  private stopOde(fadeMs = 600) {
+    if (!this.odeSrc || !this.ctx || !this.odeGain) return;
+    const now = this.ctx.currentTime, g = this.odeGain.gain, src = this.odeSrc;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + fadeMs / 1000);
+    src.stop(now + fadeMs / 1000 + 0.05);
+    this.odeSrc = null; this.odeGain = null;
+  }
+
+  private fadeOutEl(el: HTMLAudioElement, fadeMs: number) {
+    const v0 = el.volume, start = performance.now();
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - start) / fadeMs);
+      el.volume = Math.max(0, v0 * (1 - t));
+      if (t < 1) requestAnimationFrame(tick); else { el.pause(); el.src = ''; }
+    };
+    tick();
+  }
+
   playMusic(name: MusicName, fadeMs = 800) {
+    if (name === 'ode' && this.ctx && this.odeBuf) {
+      if (this.odeSrc) return;
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      cancelAnimationFrame(this.fadeTimer);
+      if (this.musicEl) this.fadeOutEl(this.musicEl, fadeMs);
+      this.musicEl = null;
+      this.musicName = 'ode';
+      this.duck = 1;
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      src.buffer = this.odeBuf; src.loop = true;
+      const now = this.ctx.currentTime;
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(this.musicVolume, now + fadeMs / 1000);
+      src.connect(g).connect(this.ctx.destination);
+      src.start();
+      this.odeSrc = src; this.odeGain = g;
+      return;
+    }
+    this.stopOde();
     if (this.musicName === name && this.musicEl) {
       if (this.musicEl.paused) void this.musicEl.play().catch(() => {});
       return;
@@ -126,6 +169,7 @@ class AudioManager {
   }
 
   stopMusic() {
+    this.stopOde(200);
     if (this.musicEl) { this.musicEl.pause(); this.musicEl = null; this.musicName = null; }
   }
 
