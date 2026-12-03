@@ -37,6 +37,11 @@ class AudioManager {
   private odeBuf: AudioBuffer | null = null;
   private odeSrc: AudioBufferSourceNode | null = null;
   private odeGain: GainNode | null = null;
+  // Music runs through Web Audio too: mobile browsers often ignore <audio>.volume, so the slider
+  // drives a gain node. `rel` is each element's own level (fades, ducking) on top of musicVolume.
+  private musicGain: GainNode | null = null;
+  private elGain = new WeakMap<HTMLAudioElement, GainNode>();
+  private rel = new WeakMap<HTMLAudioElement, number>();
   private lastPlay = new Map<string, number>();
   private base = import.meta.env.BASE_URL;
 
@@ -48,8 +53,12 @@ class AudioManager {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.sfxVolume;
       this.sfxGain.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = this.musicVolume;
+      this.musicGain.connect(this.ctx.destination);
       void this.loadAll();
     }
+    if (this.musicEl) this.attach(this.musicEl);
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     if (this.musicEl && this.musicEl.paused) void this.musicEl.play().catch(() => {});
   }
@@ -74,8 +83,27 @@ class AudioManager {
     this.musicVolume = music;
     this.sfxVolume = sfx;
     if (this.sfxGain) this.sfxGain.gain.value = sfx;
-    if (this.musicEl) this.musicEl.volume = Math.min(1, music * this.duck);
-    if (this.odeGain && this.ctx) this.odeGain.gain.setValueAtTime(music, this.ctx.currentTime);
+    if (this.musicGain) this.musicGain.gain.value = music;
+    if (this.musicEl) this.setLevel(this.musicEl, this.rel.get(this.musicEl) ?? 1);
+  }
+
+  /** Route a music element through the music gain node (once the AudioContext exists). */
+  private attach(el: HTMLAudioElement) {
+    if (!this.ctx || !this.musicGain || this.elGain.has(el)) return;
+    try {
+      const g = this.ctx.createGain();
+      this.ctx.createMediaElementSource(el).connect(g).connect(this.musicGain);
+      this.elGain.set(el, g);
+      el.volume = 1;
+      g.gain.value = this.rel.get(el) ?? 0;
+    } catch (e) { console.warn('music routing failed', e); }
+  }
+  /** Set an element's own level (0..1, before the music volume). */
+  private setLevel(el: HTMLAudioElement, v: number) {
+    this.rel.set(el, v);
+    const g = this.elGain.get(el);
+    if (g) g.gain.value = v;
+    else el.volume = Math.max(0, Math.min(1, this.musicVolume * v));
   }
 
   play(name: SfxName, opts: { rate?: number; volume?: number; detune?: number; minGap?: number } = {}) {
@@ -115,10 +143,10 @@ class AudioManager {
   }
 
   private fadeOutEl(el: HTMLAudioElement, fadeMs: number) {
-    const v0 = el.volume, start = performance.now();
+    const v0 = this.rel.get(el) ?? 1, start = performance.now();
     const tick = () => {
       const t = Math.min(1, (performance.now() - start) / fadeMs);
-      el.volume = Math.max(0, v0 * (1 - t));
+      this.setLevel(el, v0 * (1 - t));
       if (t < 1) requestAnimationFrame(tick); else { el.pause(); el.src = ''; }
     };
     tick();
@@ -136,8 +164,8 @@ class AudioManager {
       const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
       src.buffer = this.odeBuf; src.loop = true;
       const now = this.ctx.currentTime;
-      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(this.musicVolume, now + fadeMs / 1000);
-      src.connect(g).connect(this.ctx.destination);
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + fadeMs / 1000);
+      src.connect(g).connect(this.musicGain ?? this.ctx.destination);
       src.start();
       this.odeSrc = src; this.odeGain = g;
       return;
@@ -151,17 +179,18 @@ class AudioManager {
     if (name === 'ode') this.duck = 1;
     const el = new Audio(`${this.base}audio/music/${MUSIC[name]}.mp3`);
     el.loop = true;
-    el.volume = 0;
+    this.setLevel(el, 0);
+    this.attach(el);
     this.musicEl = el;
     this.musicName = name;
     void el.play().catch(() => {});
     const start = performance.now();
     cancelAnimationFrame(this.fadeTimer);
-    const oldVol = old ? old.volume : 0;
+    const oldVol = old ? this.rel.get(old) ?? 1 : 0;
     const tick = () => {
       const t = Math.min(1, (performance.now() - start) / fadeMs);
-      el.volume = Math.min(1, this.musicVolume * this.duck * t);
-      if (old) old.volume = Math.max(0, oldVol * (1 - t));
+      this.setLevel(el, this.duck * t);
+      if (old) this.setLevel(old, oldVol * (1 - t));
       if (t < 1) this.fadeTimer = requestAnimationFrame(tick);
       else if (old) { old.pause(); old.src = ''; }
     };
@@ -177,7 +206,7 @@ class AudioManager {
   setDuck(v: number) {
     if (this.musicName === 'ode') v = 1;
     this.duck = v;
-    if (this.musicEl) this.musicEl.volume = Math.min(1, this.musicVolume * v);
+    if (this.musicEl) this.setLevel(this.musicEl, v);
   }
 
   /** Slow-motion also slows music down a bit for drama. */

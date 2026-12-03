@@ -165,8 +165,7 @@ function levelSelect(m: 'adventure' | 'quick') {
 function heroPick(levelIdx: number) {
   const p = profile()!;
   let sel = LEVELS[levelIdx].heroId;
-  const render = () => {
-    h(`<div class="screen">
+  h(`<div class="screen">
       ${backBtn()}
       <div class="panel">
         <h2>Choose your Hero</h2>
@@ -177,17 +176,17 @@ function heroPick(levelIdx: number) {
         }).join('')}</div>
         <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">Play ${LEVELS[levelIdx].name}</button></div>
       </div></div>`);
-    on('#b-back', () => levelSelect('quick'));
-    on('#b-go', () => startLevel(levelIdx, sel, 'quick'));
-    ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) =>
-      el.addEventListener('click', () => {
-        if (el.dataset.locked === 'true') { toast('Unlock this hero in Adventure mode.'); return; }
-        sel = el.dataset.id!;
-        render();
-      }),
-    );
-  };
-  render();
+  on('#b-back', () => levelSelect('quick'));
+  on('#b-go', () => startLevel(levelIdx, sel, 'quick'));
+  // picking a hero only moves the highlight; the screen is not rebuilt
+  const cards = ui.querySelectorAll<HTMLElement>('.hero-card');
+  cards.forEach((el) =>
+    el.addEventListener('click', () => {
+      if (el.dataset.locked === 'true') { toast('Unlock this hero in Adventure mode.'); return; }
+      sel = el.dataset.id!;
+      cards.forEach((c) => c.classList.toggle('sel', c === el));
+    }),
+  );
 }
 
 function levelIntro(i: number, heroId: string) {
@@ -237,8 +236,9 @@ function startLevel(i: number, heroId: string, m: 'adventure' | 'quick' | 'chall
   }
 }
 
-function pause() {
-  if (!view || view.paused) return;
+/** Show the pause menu; `again` re-opens it from a sub-screen (settings) while still paused. */
+function pause(again = false) {
+  if (!view || (view.paused && !again)) return;
   view.paused = true;
   const canSave = !!profile() && mode !== 'challenge';
   h(`<div class="screen">
@@ -255,7 +255,7 @@ function pause() {
       </div></div>`);
   on('#b-cont', resume);
   on('#b-restart', () => startLevel(currentLevel, currentHero, mode));
-  on('#b-settings', () => settingsScreen(pause, true));
+  on('#b-settings', () => settingsScreen(() => pause(true), true));
   on('#b-save', () => {
     const p = profile();
     if (p && view?.checkpoint) {
@@ -491,7 +491,7 @@ function newProfile(i: number) {
   on('#b-cancel', () => profilesScreen(!profile()));
 }
 
-function settingsScreen(back: () => void, inGame = false) {
+function settingsScreen(back: () => void, _inGame = false) {
   const s = settings;
   const tog = (id: keyof Settings, label: string) => `<label for="s-${id}">${label}</label><input type="checkbox" class="toggle" id="s-${id}" ${s[id] ? 'checked' : ''}/>`;
   h(`<div class="screen">
@@ -535,7 +535,7 @@ function settingsScreen(back: () => void, inGame = false) {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen not available'));
   });
-  on('#b-done', () => (inGame ? back() : back()));
+  on('#b-done', back);
 }
 
 function heroesScreen() {
