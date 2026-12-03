@@ -1,5 +1,5 @@
 // Hero roster. Each hero grants a unique power when a green peg is hit.
-// Portraits are cropped from the free CraftPix fairy and wizard sprite packs
+// Portraits are cropped from free CraftPix wizard, fairy, elf, ent and troll sprite packs
 // (see CREDITS.md) and live in public/heroes/<id>.webp.
 
 export type PowerId = 'farsight' | 'twinspark' | 'emberball' | 'rumble' | 'lilypad' | 'vinechain';
@@ -27,7 +27,7 @@ export const HEROES: Hero[] = [
   {
     id: 'lumi',
     name: 'Lumi',
-    title: 'the Frost Sprite',
+    title: 'the Frost Elf',
     power: 'twinspark',
     powerName: 'Twin Spark',
     description: 'Splits the ball into two glowing wisps on the spot.',
@@ -45,7 +45,7 @@ export const HEROES: Hero[] = [
   {
     id: 'grumble',
     name: 'Grumble',
-    title: 'the Fire Sage',
+    title: 'the Mountain Troll',
     power: 'rumble',
     powerName: 'Rumble Burst',
     description: 'The green peg erupts in a shockwave, lighting every nearby peg.',
@@ -54,7 +54,7 @@ export const HEROES: Hero[] = [
   {
     id: 'bog',
     name: 'Bartleby',
-    title: 'the Tide Wizard',
+    title: 'the Tide Mage',
     power: 'lilypad',
     powerName: 'Lily Leap',
     description: 'A magic lily pad floats at the bottom and bounces your ball back up once.',
@@ -62,8 +62,8 @@ export const HEROES: Hero[] = [
   },
   {
     id: 'mossbeard',
-    name: 'Moss',
-    title: 'the Grove Sprite',
+    name: 'Mossbeard',
+    title: 'the Old Ent',
     power: 'vinechain',
     powerName: 'Vine Chain',
     description: 'For one shot, every peg hit sends a vine to light its nearest neighbours.',

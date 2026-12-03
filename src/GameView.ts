@@ -175,6 +175,13 @@ export class GameView {
       E['h-tube'].style.flexDirection = 'column-reverse';
       E['h-left'].style.flexDirection = 'column';
       E['h-right'].style.flexDirection = 'column';
+      // keep clear space between the right column (multiplier, tower, orange count) and FIRE
+      const fireTop = f.y + f.h - 2.8 * s;
+      const over = E['h-right'].getBoundingClientRect().bottom - (fireTop - 0.45 * s);
+      if (over > 0) {
+        const th2 = Math.max(3 * s, th - over);
+        set(E['h-meter'], { width: px(th2 * 160 / 960), height: px(th2) });
+      }
     } else {
       // portrait: top bar holds score + tower, bottom bar hero + balls
       const plateH = Math.max(44, 2.5 * s);

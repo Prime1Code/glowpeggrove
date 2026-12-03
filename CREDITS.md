@@ -19,8 +19,11 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | `public/ui/btn_*` | Buttons PNG |
 | `public/sprites/peg_round.png` | Crystals PNG (recoloured) |
 | `public/sprites/peg_brick.png` | Buttons PNG (recoloured) |
-| `public/heroes/thistle, grumble, bog` (+ `_anim`) | Free Wizard Sprite |
-| `public/heroes/lumi, ember, mossbeard` (+ `_anim`) | Free 2D Fairy Sprite Sheets |
+| `public/heroes/thistle` (+ `_anim`) | Free Wizard Sprite |
+| `public/heroes/ember` (+ `_anim`) | Free 2D Fairy Sprite Sheets |
+| `public/heroes/lumi, mossbeard` (+ `_anim`) | Free Elf Character Sprites |
+| `public/heroes/bog` (+ `_anim`) | Free 2D Elf Sprite Sheets |
+| `public/heroes/grumble` (+ `_anim`) | 2D Trolls Free Sprite |
 | `public/sprites/hub.png` (crystal) | Crystals PNG |
 
 ## Music (Kevin MacLeod, incompetech.com, CC-BY 4.0)

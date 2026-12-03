@@ -590,7 +590,7 @@ function credits() {
             <li>Backgrounds: Free Cartoon Forest 2D Backgrounds, Free Fairy-Tale 2D Backgrounds</li>
             <li>Interface: Free Jungle Cartoon GUI, Buttons PNG</li>
             <li>Pegs: Crystals PNG, Buttons PNG (recoloured)</li>
-            <li>Heroes: Free 2D Fairy Sprite Sheets, Free Wizard Sprite</li>
+            <li>Heroes: Free Wizard Sprite, Free 2D Fairy Sprite Sheets, Free Elf Character Sprites, Free 2D Elf Sprite Sheets, 2D Trolls Free Sprite</li>
           </ul>
           <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
           <h3>Music</h3>
