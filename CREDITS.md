@@ -12,7 +12,9 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | Folder / file | Pack |
 | --- | --- |
 | `public/bg/meadow, ember, cavern, menu` | Free Cartoon Forest 2D Backgrounds |
-| `public/bg/fairy, quarry, lagoon` | Free Fairy-Tale 2D Backgrounds |
+| `public/bg/fairy, quarry, lagoon, frost` | Free Fairy-Tale 2D Backgrounds |
+| `public/bg/falls, peaks` | Free Horizontal Game Backgrounds |
+| `public/bg/grotto` | Underwater World Parallax Game Backgrounds |
 | `public/ui/*` (boards, icon buttons, stars, toggles, bars; recoloured) | Free Jungle Cartoon GUI |
 | `public/ui/btn_*` | Buttons PNG |
 | `public/sprites/peg_round.png` | Crystals PNG (recoloured) |

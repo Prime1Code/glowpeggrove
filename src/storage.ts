@@ -81,6 +81,8 @@ export function normalizeSlot(s: SaveSlot): SaveSlot {
       if (s.cleared[i] && T[i]) s.stars[i] = T[i].filter((t) => best >= t).length;
     }
   }
+  // stages added later: clearing a stage always unlocks the one after it
+  for (const k of Object.keys(s.cleared ?? {})) if (s.cleared[Number(k)]) s.unlocked = Math.max(s.unlocked ?? 0, Number(k) + 1);
   return s;
 }
 

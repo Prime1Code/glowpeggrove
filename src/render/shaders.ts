@@ -168,18 +168,19 @@ void main(){
   vec2 d = w - src; float ang = atan(d.y, d.x);
   float shafts = pow(.5+.5*sin(ang*22. + sin(t*.2)*1.5), 6.) * (.5+.5*vnoise(vec2(ang*30., t*.15)));
   float fall = exp(-length(d)*.045);
-  float shaftAmt = (abs(uVariant-5.)<.5 || abs(uVariant-2.)<.5) ? .03 : .06;
+  float shaftAmt = (abs(uVariant-5.)<.5 || abs(uVariant-2.)<.5 || abs(uVariant-7.)<.5) ? .03 : .06;
+  bool snow = abs(uVariant-6.)<.5;
   col += mix(vec3(1.,.95,.8), uAccent, .3) * shafts * fall * shaftAmt;
-  // floating motes: pollen (meadow/fairy/lagoon), embers (ember), crystal glints (cavern), dust (quarry)
+  // floating motes: pollen (meadow/fairy/lagoon), embers (ember), crystal glints (cavern/grotto), dust (quarry), snow (frost)
   for (int i=0;i<2;i++){
     float fi = float(i);
-    vec2 g = w*(.55+fi*.35) + vec2(fi*7.3, abs(uVariant-2.)<.5 ? -t*(.5+fi*.3) : t*.06*(1.+fi));
+    vec2 g = w*(.55+fi*.35) + vec2(fi*7.3, abs(uVariant-2.)<.5 ? -t*(.5+fi*.3) : snow ? t*(.35+fi*.25) : t*.06*(1.+fi));
     vec2 id = floor(g); vec2 f = fract(g)-.5; float h = hash21(id+fi*13.);
     f -= (hash22(id)-.5)*.7;
     f += vec2(sin(t*.8+h*40.), cos(t*.6+h*23.))*.18;
     float tw = .5+.5*sin(t*(2.+h*3.)+h*60.);
-    float s = smoothstep(.08,.0,length(f))*step(.82,h)*tw;
-    vec3 c = abs(uVariant-2.)<.5 ? vec3(1.,.45,.1)*1.6 : abs(uVariant-5.)<.5 ? vec3(.5,.8,1.)*1.4 : mix(uAccent, vec3(1.,1.,.8), .5);
+    float s = snow ? smoothstep(.09,.0,length(f))*step(.6,h)*(.6+.4*tw) : smoothstep(.08,.0,length(f))*step(.82,h)*tw;
+    vec3 c = abs(uVariant-2.)<.5 ? vec3(1.,.45,.1)*1.6 : abs(uVariant-5.)<.5 ? vec3(.5,.8,1.)*1.4 : snow ? vec3(1.)*1.1 : abs(uVariant-7.)<.5 ? uAccent*1.5 : mix(uAccent, vec3(1.,1.,.8), .5);
     col += c*s*.5;
   }
   // fever rainbow rays

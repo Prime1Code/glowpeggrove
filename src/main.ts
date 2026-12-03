@@ -145,10 +145,10 @@ function levelSelect(m: 'adventure' | 'quick') {
   }).join('');
   h(`<div class="screen">
       ${backBtn()}
-      <div class="panel">
+      <div class="panel stages">
         <h2>${m === 'adventure' ? 'Adventure' : 'Quick Play'}</h2>
         <div class="levels">${cards}</div>
-        <div class="foot">${m === 'adventure' ? 'Each stage introduces a new hero. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.</div>
+        <div class="foot">${m === 'adventure' ? 'The first six stages each introduce a new hero. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.</div>
       </div>
     </div>`);
   on('#b-back', title);
@@ -303,7 +303,8 @@ function results(r: GameResult) {
     persist();
   }
   const happy = chal ? chalDone : r.won;
-  const nextHero = !chal && r.won && i + 1 < LEVELS.length ? heroById(LEVELS[i + 1].heroId) : null;
+  // only announce a hero the first time a stage introduces them
+  const nextHero = !chal && r.won && i + 1 < LEVELS.length && !LEVELS.slice(0, i + 1).some((l) => l.heroId === LEVELS[i + 1].heroId) ? heroById(LEVELS[i + 1].heroId) : null;
   const finale = !chal && r.won && i === LEVELS.length - 1;
   const hero = heroById(currentHero);
   const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
@@ -336,7 +337,7 @@ function results(r: GameResult) {
         </div>
         ${achHtml}
         ${nextHero && mode === 'adventure' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
-        ${finale ? '<p class="finale">You\'ve conquered all six stages. Try for higher scores in Quick Play!</p>' : ''}
+        ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} stages. Try for higher scores in Quick Play!</p>` : ''}
         <div class="row">
           ${!chal && r.won && i + 1 < LEVELS.length ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
           <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Replay' : 'Try Again'}</button>

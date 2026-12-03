@@ -202,9 +202,15 @@ export class GameView {
       const fb = Math.max(84, 4.8 * s);
       set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }
+    // the ball tube always has room for a full set of balls, so it never shrinks as balls are used
+    const bs = Math.max(8, 0.36 * s), cap = port ? GameView.TUBE_PORT : GameView.TUBE_LAND;
+    const run = px(cap * bs + (cap - 1) * 3);
+    set(E['h-tube'], port ? { width: run, height: px(bs) } : { width: px(bs), height: run });
     E['h-meter'].dataset.ticks = '';
     this.updateHud();
   }
+  static readonly TUBE_LAND = 12;
+  static readonly TUBE_PORT = 6;
 
   private updateHud() {
     const g = this.game;
@@ -220,7 +226,7 @@ export class GameView {
     E['h-bcount'].textContent = String(g.ballsLeft);
     const s = this.r.fieldRect.scale;
     const bs = Math.max(8, 0.36 * s);
-    const shown = Math.min(g.ballsLeft, this.r.portrait ? 6 : 12);
+    const shown = Math.min(g.ballsLeft, this.r.portrait ? GameView.TUBE_PORT : GameView.TUBE_LAND);
     E['h-tube'].innerHTML = Array.from({ length: shown }, () => `<i style="width:${bs}px;height:${bs}px"></i>`).join('');
     // score tower: liquid level + threshold gems
     const frac = g.orangeHit / g.orangeTotal;

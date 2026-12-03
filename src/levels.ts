@@ -23,7 +23,7 @@ export interface LevelDef {
   subtitle: string;
   heroId: string;
   music: 'meadow' | 'fairy' | 'ember' | 'glade' | 'lagoon' | 'glimmer';
-  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
+  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern' | 'falls' | 'peaks' | 'grotto' | 'frost'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
   orangeCount: number;
   balls: number;
   /** score needed for 1, 2 and 3 stars (the stage must be cleared) */
@@ -249,6 +249,104 @@ function level6(): PegDef[] {
   return p;
 }
 
+// ---------- Level 7: Moonfall Falls ----------
+// Three flowing cascades of pegs bob up and down above a curved brick pool;
+// two moon rings turn on the cliffs.
+function level7(): PegDef[] {
+  const p: PegDef[] = [];
+  [6.2, 10, 13.8].forEach((x, k) => p.push(...line(x, 4.9, x, 11.0, 6, 'round', { type: 'slide', dx: 0, dy: 0.5, period: 2.8, phase: k * 2.1 })));
+  p.push(...line(7.3, 8.1, 8.9, 7.3, 2, 'brick'), ...mirror(line(7.3, 8.1, 8.9, 7.3, 2, 'brick')));
+  p.push(...line(7.3, 10.6, 8.9, 9.8, 2, 'brick'), ...mirror(line(7.3, 10.6, 8.9, 9.8, 2, 'brick')));
+  p.push(...arc(10, 9.5, 7.2, Math.PI * 1.3, Math.PI * 1.7, 11, 'brick'));
+  for (const [cx, dir] of [[2.6, 1], [17.4, -1]] as const) {
+    p.push(...ring(cx, 10.2, 1.3, 8, 'round', { type: 'orbit', cx, cy: 10.2, speed: 0.6 * dir }));
+    p.push({ x: cx, y: 10.2, shape: 'round' });
+  }
+  p.push(...arc(2.3, 4.2, 1.5, 0.1, Math.PI - 0.1, 6, 'brick'), ...mirror(arc(2.3, 4.2, 1.5, 0.1, Math.PI - 0.1, 6, 'brick')));
+  p.push(...line(4.4, 12.7, 6.4, 12.1, 3, 'brick'), ...mirror(line(4.4, 12.7, 6.4, 12.1, 3, 'brick')));
+  return p;
+}
+
+// ---------- Level 8: Skyreach Peaks ----------
+// Two brick mountains with snowy peg fields inside, a drifting cloud between
+// them and a gusty shelf bobbing at the bottom.
+function level8(): PegDef[] {
+  const p: PegDef[] = [];
+  const peak = (): PegDef[] => [
+    ...line(1.4, 3.0, 5.4, 9.4, 6, 'brick'),
+    ...line(5.4, 9.4, 9.0, 3.6, 5, 'brick'),
+    ...line(3.4, 4.4, 7.2, 4.4, 5),
+    ...line(4.3, 6.0, 6.5, 6.0, 3),
+    { x: 5.4, y: 7.6, shape: 'round' },
+    ...arc(5.4, 9.6, 1.1, Math.PI * 0.15, Math.PI * 0.85, 5),
+  ];
+  p.push(...peak(), ...mirror(peak()));
+  const cloud: Motion = { type: 'slide', dx: 1.6, dy: 0, period: 7 };
+  p.push(...ring(10, 9.0, 1.15, 9, 'round', cloud), { x: 10, y: 9.0, shape: 'round', motion: cloud });
+  p.push(...line(8.6, 6.2, 11.4, 6.2, 4, 'round', { type: 'slide', dx: 0, dy: 0.5, period: 3.5 }));
+  p.push(...line(8.6, 2.0, 11.4, 2.0, 3, 'brick', { type: 'slide', dx: 0, dy: 0.35, period: 3.2, phase: 1 }));
+  p.push(...arc(4.2, 13.4, 1.4, Math.PI * 1.2, Math.PI * 1.8, 5), ...mirror(arc(4.2, 13.4, 1.4, Math.PI * 1.2, Math.PI * 1.8, 5)));
+  p.push(...line(0.9, 11.0, 2.4, 11.6, 2, 'brick'), ...mirror(line(0.9, 11.0, 2.4, 11.6, 2, 'brick')));
+  return p;
+}
+
+// ---------- Level 9: Crystal Grotto ----------
+// A giant brick crystal with a spinning gem core, stalactites hanging from the
+// roof and two gem wheels turning on the cave floor.
+function level9(): PegDef[] {
+  const p: PegDef[] = [];
+  const cx = 10, cy = 7.4;
+  const pts: [number, number][] = [[cx, cy + 3.6], [cx + 3.0, cy], [cx, cy - 3.4], [cx - 3.0, cy]];
+  for (let k = 0; k < 4; k++) {
+    const [x0, y0] = pts[k], [x1, y1] = pts[(k + 1) % 4];
+    p.push(...line(x0 + (x1 - x0) * 0.1, y0 + (y1 - y0) * 0.1, x1 - (x1 - x0) * 0.1, y1 - (y1 - y0) * 0.1, 4, 'brick'));
+  }
+  p.push(...ring(cx, cy, 1.4, 8, 'round', { type: 'orbit', cx, cy, speed: 0.9 }), { x: cx, y: cy, shape: 'round' });
+  for (const [x, len] of [[1.8, 4], [3.6, 3], [5.4, 2]] as const) {
+    p.push(...line(x, 12.9, x, 12.9 - (len - 1) * 0.85, len), ...mirror(line(x, 12.9, x, 12.9 - (len - 1) * 0.85, len)));
+  }
+  for (const [wx, dir] of [[3.6, 1], [16.4, -1]] as const) {
+    const m: Motion = { type: 'orbit', cx: wx, cy: 4.4, speed: 0.7 * dir };
+    p.push(...ring(wx, 4.4, 1.7, 10, 'brick', m), ...ring(wx, 4.4, 0.8, 5, 'round', m));
+  }
+  p.push(...arc(10, -3.6, 6.2, Math.PI * 0.32, Math.PI * 0.68, 8));
+  p.push(...line(6.6, 11.6, 7.6, 12.4, 2, 'brick'), ...mirror(line(6.6, 11.6, 7.6, 12.4, 2, 'brick')));
+  return p;
+}
+
+// ---------- Level 10: Frostthorn Thicket ----------
+// A great snowflake turns in the middle, thorny brick vines curl up both
+// sides, icicles hang from above and two ice shelves glide along the floor.
+function level10(): PegDef[] {
+  const p: PegDef[] = [];
+  const cx = 10, cy = 7.6;
+  const m: Motion = { type: 'orbit', cx, cy, speed: 0.38 };
+  for (let arm = 0; arm < 6; arm++) {
+    const a = arm * (TAU / 6) + 0.26;
+    for (let i = 0; i < 4; i++) {
+      const r = 0.95 + i * 0.75;
+      p.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, shape: 'round', motion: m });
+    }
+    for (const side of [-1, 1]) {
+      const r = 2.6, b = a + side * 0.42;
+      p.push({ x: cx + Math.cos(b) * (r + 0.45), y: cy + Math.sin(b) * (r + 0.45), shape: 'round', motion: m });
+    }
+  }
+  const vine = (): PegDef[] => [
+    ...arc(1.9, 4.2, 1.2, -Math.PI / 2, Math.PI / 2, 4, 'brick'),
+    ...arc(1.9, 6.6, 1.2, Math.PI / 2, Math.PI * 1.5, 4, 'brick').map((q) => ({ ...q, x: q.x + 2.0 })),
+    ...arc(1.9, 9.0, 1.2, -Math.PI / 2, Math.PI / 2, 4, 'brick'),
+  ];
+  p.push(...vine(), ...mirror(vine()));
+  for (const [x, n] of [[5.6, 3], [7.0, 2]] as const) {
+    p.push(...line(x, 12.9, x, 12.9 - (n - 1) * 0.8, n), ...mirror(line(x, 12.9, x, 12.9 - (n - 1) * 0.8, n)));
+  }
+  const shelf: Motion = { type: 'slide', dx: 1.3, dy: 0, period: 5 };
+  p.push(...line(4.6, 2.4, 8.6, 2.4, 4, 'brick', shelf), ...line(11.4, 2.4, 15.4, 2.4, 4, 'brick', shelf));
+  for (const sx of [2.9, 17.1]) p.push(...ring(sx, 12.0, 0.85, 6), { x: sx, y: 12.0, shape: 'round' });
+  return p;
+}
+
 export const LEVELS: LevelDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle', music: 'meadow',
@@ -279,5 +377,25 @@ export const LEVELS: LevelDef[] = [
     id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard', music: 'glimmer',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
     orangeCount: 25, stars: [75000, 160000, 260000], balls: 10, pegs: clean(level6()),
+  },
+  {
+    id: 6, name: 'Moonfall Falls', subtitle: 'Where the river pours into the night', heroId: 'lumi', music: 'lagoon',
+    theme: { bg: 'falls', sky1: [0.12, 0.12, 0.3], sky2: [0.45, 0.6, 0.9], hill: [0.1, 0.16, 0.3], accent: [0.6, 0.85, 1.0], moon: 1, variant: 4 },
+    orangeCount: 25, stars: [80000, 170000, 275000], balls: 10, pegs: clean(level7()),
+  },
+  {
+    id: 7, name: 'Skyreach Peaks', subtitle: 'Above the clouds the wind sings', heroId: 'grumble', music: 'meadow',
+    theme: { bg: 'peaks', sky1: [0.3, 0.7, 0.9], sky2: [0.95, 0.9, 0.85], hill: [0.4, 0.28, 0.35], accent: [1.0, 0.9, 0.75], moon: 0, variant: 0 },
+    orangeCount: 26, stars: [85000, 180000, 290000], balls: 10, pegs: clean(level8()),
+  },
+  {
+    id: 8, name: 'Crystal Grotto', subtitle: 'Old bones, new light', heroId: 'ember', music: 'glimmer',
+    theme: { bg: 'grotto', sky1: [0.15, 0.15, 0.18], sky2: [0.5, 0.45, 0.6], hill: [0.2, 0.2, 0.22], accent: [0.75, 0.55, 1.0], moon: 0, variant: 7 },
+    orangeCount: 27, stars: [90000, 190000, 305000], balls: 10, pegs: clean(level9()),
+  },
+  {
+    id: 9, name: 'Frostthorn Thicket', subtitle: 'The last frost before the bloom', heroId: 'thistle', music: 'fairy',
+    theme: { bg: 'frost', sky1: [0.35, 0.55, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.25, 0.35, 0.5], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
+    orangeCount: 28, stars: [95000, 200000, 320000], balls: 10, pegs: clean(level10()),
   },
 ];

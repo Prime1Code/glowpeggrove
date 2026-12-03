@@ -51,6 +51,10 @@ export const CHALLENGES: Challenge[] = [
   { id: 'free', name: 'Free Spirit', desc: 'Earn 3 free balls.', level: 3, hero: 'grumble', goal: 'freeBalls', n: 3 },
   { id: 'sprint', name: 'Eight Ball Sprint', desc: 'Clear the stage with only 8 balls.', level: 1, hero: 'lumi', balls: 8, goal: 'win', n: 1 },
   { id: 'jackpot', name: 'Jackpot!', desc: 'Clear the stage and land the fever ball in the 100K bowl.', level: 0, hero: 'thistle', goal: 'jackpot', n: 1 },
+  { id: 'cascade', name: 'Cascade', desc: 'Hit 10 pegs with a single ball in the falls.', level: 6, hero: 'lumi', goal: 'combo', n: 10 },
+  { id: 'cloudhop', name: 'Cloud Hopper', desc: 'Catch 2 balls in the moving bucket.', level: 7, hero: 'grumble', goal: 'bucket', n: 2 },
+  { id: 'heart', name: 'Crystal Heart', desc: 'Hit the purple peg twice.', level: 8, hero: 'ember', goal: 'purple', n: 2 },
+  { id: 'icebreaker', name: 'Ice Breaker', desc: 'Score 30,000 points with a single ball.', level: 9, hero: 'thistle', goal: 'shotScore', n: 30000 },
   { id: 'spotless', name: 'Spotless', desc: 'Clear the stage and hit every single peg.', level: 0, hero: 'thistle', goal: 'sweep', n: 1 },
 ];
 export const challengeById = (id: string) => CHALLENGES.find((c) => c.id === id);
@@ -97,6 +101,10 @@ const SIGNATURE: Omit<Achievement, 'level'>[] = [
   { id: 'sig-3', name: 'Bucket Bouncer', desc: `Catch 3 balls in the bucket in one visit to ${lv(3)}.`, check: (_, r) => r.level === 3 && r.stats.bucket >= 3 },
   { id: 'sig-4', name: 'Lagoon Long Shot', desc: `Make 2 long shots in one visit to ${lv(4)}.`, check: (_, r) => r.level === 4 && r.stats.longShots >= 2 },
   { id: 'sig-5', name: 'Firefly Frenzy', desc: `Score 40,000 with a single ball in ${lv(5)}.`, check: (_, r) => r.level === 5 && r.stats.biggestShot >= 40000 },
+  { id: 'sig-6', name: 'Moonlit Ricochet', desc: `Make 3 bank shots in one visit to ${lv(6)}.`, check: (_, r) => r.level === 6 && r.stats.bankShots >= 3 },
+  { id: 'sig-7', name: 'Head in the Clouds', desc: `Earn 3 free balls in one visit to ${lv(7)}.`, check: (_, r) => r.level === 7 && r.stats.freeBalls >= 3 },
+  { id: 'sig-8', name: 'Gem Cutter', desc: `Hit 12 pegs with one ball in ${lv(8)}.`, check: (_, r) => r.level === 8 && r.stats.maxCombo >= 12 },
+  { id: 'sig-9', name: 'Thaw', desc: `Clear ${lv(9)} with at least 4 balls to spare.`, check: (_, r) => won(r, 9) && r.stats.ballBonus >= 4 * 10000 },
 ];
 
 const stageAch: Achievement[] = LEVELS.flatMap((_, i) => [
@@ -112,7 +120,7 @@ const count = (n: number, get: (p: SaveSlot) => number) => ({
 
 const groveAch: Achievement[] = [
   { id: 'first-light', name: 'First Light', desc: 'Clear your first stage.', ...count(1, (p) => Object.values(p.cleared).filter(Boolean).length) },
-  { id: 'grove-saved', name: 'Grove Saved', desc: 'Clear all six stages.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.cleared[i]).length) },
+  { id: 'grove-saved', name: 'Grove Saved', desc: `Clear all ${LEVELS.length} stages.`, ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.cleared[i]).length) },
   { id: 'rising-star', name: 'Rising Star', desc: 'Collect 10 stars.', ...count(10, totalStars) },
   { id: 'constellation', name: 'Constellation', desc: 'Earn all 3 stars on every stage.', ...count(LEVELS.length * 3, totalStars) },
   { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Earn Clean Sweep on every stage.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.ach[`sweep-${i}`] || p.aced[i]).length) },
