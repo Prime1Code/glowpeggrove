@@ -52,6 +52,8 @@ export interface GameEvents {
   lost(): void;
   bucketCatch(x: number, y: number): void;
   ballOut(x: number): void;
+  /** The shot touched no peg: a coin is tossed for a free ball (result already decided). */
+  coinFlip(win: boolean): void;
   wallBounce(x: number, y: number, speed: number): void;
 }
 
@@ -124,7 +126,13 @@ export class Game {
   freeBallThresholdsHit = 0;
   feverActive = false;
   feverBinHit = -1;
-  stats = { pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0 };
+  stats = { pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0 };
+  /** Balls still to be cashed in after a won stage (GameView animates the tally). */
+  ballBonusLeft = 0;
+  static readonly BALL_BONUS = 10000;
+  private shotTouches = 0;
+  private coinHold = 0;
+  private coinWin = false;
   private rng: () => number;
   private seed: number;
   private acc = 0;
@@ -340,6 +348,7 @@ export class Game {
     this.shotIndex++;
     this.shotScore = 0;
     this.shotHits = 0;
+    this.shotTouches = 0;
     this.freeBallThresholdsHit = 0;
     this.state = 'shot';
     const p = this.launchPos();
@@ -408,6 +417,7 @@ export class Game {
     const pos = ball.body.getPosition();
     if (other.type === 'peg') {
       other.peg.touchCount++;
+      this.shotTouches++;
       this.hitPeg(other.peg, ball);
     } else if (other.type === 'bucketSensor') {
       if (ball.alive) {
@@ -601,7 +611,15 @@ export class Game {
         this.removePeg(p);
         this.removeTimer += Math.max(0.025, 0.09 - this.removeQueue.length * 0.004);
       }
-      if (!this.removeQueue.length && this.removeTimer <= -0.25) this.endTurn();
+      if (this.coinHold > 0) {
+        this.coinHold -= realDt;
+        if (this.coinHold <= 0 && this.coinWin) {
+          this.ballsLeft++;
+          this.stats.freeBalls++;
+          this.ev.freeBall('Lucky Coin!', CANNON.x, CANNON.y - 2);
+        }
+      }
+      if (!this.removeQueue.length && this.removeTimer <= -0.25 && this.coinHold <= 0) this.endTurn();
     }
     // dissolve animation
     for (const p of this.pegs) if (p.removing > 0) {
@@ -720,6 +738,7 @@ export class Game {
     this.activePowerShot = null;
     if (this.lilyActive && this.powerCharges <= 0) this.removeLily();
     if (this.shotScore > this.stats.biggestShot) this.stats.biggestShot = this.shotScore;
+    const caught = this.pendingFreeBalls.length > 0;
     for (const f of this.pendingFreeBalls) {
       this.ballsLeft++;
       this.stats.freeBalls++;
@@ -729,11 +748,8 @@ export class Game {
     if (this.feverActive) {
       // Everything left lights up in celebration, then win.
       for (const p of this.pegs) if (!p.removed) p.lit = true;
-      const bonus = this.ballsLeft * 10000;
-      if (bonus) { this.score += bonus; this.ev.popup(`Ball Bonus +${bonus.toLocaleString()}`, FIELD_W / 2, FIELD_H / 2 - 1, '#ffffff', true); }
-      if (this.pegsLeftTotal === this.pegs.filter((p) => p.lit && !p.removed).length) {
-        /* all remaining are lit already */
-      }
+      // every ball left is worth a bonus; GameView cashes them in one by one
+      this.ballBonusLeft = this.ballsLeft;
       this.state = 'won';
       this.ev.won();
       return;
@@ -741,6 +757,22 @@ export class Game {
     this.removeQueue = this.pegs.filter((p) => p.lit && !p.removed).sort((a, b) => a.litAt - b.litAt);
     this.removeTimer = 0.2;
     this.state = 'clearing';
+    // a shot that touched nothing at all gets a coin toss for a free ball
+    if (!caught && this.shotTouches === 0) {
+      this.coinWin = this.rng() < 0.5;
+      this.coinHold = 2.6;
+      this.ev.coinFlip(this.coinWin);
+    }
+  }
+
+  /** Cash in one remaining ball after a won stage; returns the points (0 when none are left). */
+  takeBallBonus() {
+    if (this.ballBonusLeft <= 0) return 0;
+    this.ballBonusLeft--;
+    this.ballsLeft = Math.max(0, this.ballsLeft - 1);
+    this.score += Game.BALL_BONUS;
+    this.stats.ballBonus += Game.BALL_BONUS;
+    return Game.BALL_BONUS;
   }
 
   private endTurn() {

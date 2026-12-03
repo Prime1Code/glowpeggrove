@@ -3,7 +3,7 @@ import { Game, CANNON, type GameEvents, type Peg } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroImg } from './heroes';
-import { audio } from './audio';
+import { audio, type SfxName } from './audio';
 import type { LevelSnapshot, Settings } from './storage';
 
 export interface GameResult {
@@ -37,6 +37,9 @@ export class GameView {
   private winTimer = 0;
   private fireworksLeft = 0;
   private fireworkT = 0;
+  private bonusT = 0;
+  private bonusN = 0;
+  private tally: HTMLElement | null = null;
   private rockets: { x: number; y: number; vx: number; vy: number; t: number; fuse: number; c: string }[] = [];
   private lastCheckpoint: LevelSnapshot | null = null;
 
@@ -60,6 +63,7 @@ export class GameView {
       popup: (text, x, y, color, big) => this.popup(text, x, y, color, big),
       extremeFever: (peg) => this.onFever(peg),
       feverBin: (pts, bin) => this.onFeverBin(pts, bin),
+      coinFlip: (win) => this.coinFlip(win),
       slowMo: (on, x, y) => {
         this.r.setSlowMo(on, x, y);
         audio.setMusicRate(on ? 0.8 : 1);
@@ -416,7 +420,10 @@ export class GameView {
     this.updateHud();
     this.fireworksLeft = 22;
     this.fireworkT = 0.5;
-    this.winTimer = 6.2;
+    const nb = this.game.ballBonusLeft;
+    this.bonusT = 1.6;
+    this.bonusN = 0;
+    this.winTimer = Math.max(6.2, 1.6 + nb * 0.3 + 2.4);
     audio.play('win', { volume: 0.35 });
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
     if (this.game.feverBinHit >= 0) setTimeout(() => { if (!this.ended) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
@@ -440,6 +447,8 @@ export class GameView {
     if (this.ended) return;
     this.ended = true;
     const g = this.game;
+    while (g.takeBallBonus() > 0) { /* cash in whatever the tally did not get to */ }
+    this.tally?.remove();
     this.cb.onEnd({ won, score: g.score, aced: g.pegs.every((p) => p.removed || p.lit) && won, stats: g.stats });
   }
 
@@ -464,6 +473,72 @@ export class GameView {
     el.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
     this.fx.appendChild(el);
     setTimeout(() => el.remove(), rainbow ? 3000 : 2200);
+  }
+
+  /** One remaining ball flies from the tube into the ball-bonus tally: +10,000 each. */
+  private cashBall() {
+    const g = this.game;
+    const tubeBall = this.els['h-tube']?.lastElementChild as HTMLElement | null;
+    const pts = g.takeBallBonus();
+    if (!pts) return;
+    const i = this.bonusN++;
+    const f = this.r.fieldRect;
+    if (!this.tally) {
+      this.tally = document.createElement('div');
+      this.tally.className = 'bonus-tally';
+      this.tally.innerHTML = '<small>Ball Bonus</small><b>+0</b><em></em>';
+      this.tally.style.left = `${f.x + f.w / 2}px`;
+      this.tally.style.top = `${f.y + f.h * 0.62}px`;
+      this.tally.style.fontSize = `${Math.max(26, f.scale * 1.25)}px`;
+      this.fx.appendChild(this.tally);
+    }
+    const tally = this.tally;
+    const from = tubeBall ? tubeBall.getBoundingClientRect() : this.els['h-tube'].getBoundingClientRect();
+    const to = tally.getBoundingClientRect();
+    const fly = document.createElement('div');
+    fly.className = 'bonus-ball';
+    const size = Math.max(14, f.scale * 0.55);
+    Object.assign(fly.style, { left: `${from.left + from.width / 2}px`, top: `${from.top + from.height / 2}px`, width: `${size}px`, height: `${size}px` });
+    fly.style.setProperty('--dx', `${to.left + to.width / 2 - (from.left + from.width / 2)}px`);
+    fly.style.setProperty('--dy', `${to.top + to.height * 0.2 - (from.top + from.height / 2)}px`);
+    this.fx.appendChild(fly);
+    this.updateHud();
+    audio.play('tap', { volume: 0.5, rate: 1.4 });
+    setTimeout(() => {
+      fly.remove();
+      if (!tally.isConnected) return;
+      const n = this.bonusN;
+      (tally.querySelector('b') as HTMLElement).textContent = `+${((i + 1) * pts).toLocaleString()}`;
+      (tally.querySelector('em') as HTMLElement).textContent = `${i + 1} × ${pts.toLocaleString()}`;
+      tally.classList.remove('bump'); void tally.offsetWidth; tally.classList.add('bump');
+      audio.play(`note${String(Math.min(15, 3 + i)).padStart(2, '0')}` as SfxName, { volume: 0.8 });
+      audio.play('gem', { volume: 0.35, rate: 0.9 + Math.min(i, 12) * 0.05, minGap: 0.03 });
+      const w = this.r.screenToWorld(to.left + to.width / 2, to.top + to.height / 2);
+      this.r.emit(w.x, w.y, 24, '#ffe28a', { speed: 5, life: 0.8, shape: 1, grav: 2 });
+      if (n === i + 1 && this.game.ballBonusLeft === 0) setTimeout(() => tally.classList.add('done'), 250);
+    }, 450);
+  }
+
+  /** Animated coin toss for a shot that touched nothing; the outcome was already decided by the game. */
+  private coinFlip(win: boolean) {
+    const f = this.r.fieldRect;
+    const el = document.createElement('div');
+    el.className = `coinflip ${win ? 'win' : 'lose'}`;
+    const size = Math.max(90, f.scale * 3.6);
+    el.style.left = `${f.x + f.w / 2}px`;
+    el.style.top = `${f.y + f.h * 0.55}px`;
+    el.style.setProperty('--s', `${size}px`);
+    el.innerHTML = `<small>Lucky Coin</small><div class="coin"><i class="face front"></i><i class="face back"></i></div><b>${win ? 'Free Ball!' : 'No luck'}</b>`;
+    this.fx.appendChild(el);
+    audio.play('spring', { volume: 0.4, rate: 1.3 });
+    // a few ticks while it spins, then the landing
+    [0.25, 0.45, 0.62, 0.77, 0.9, 1.0, 1.08].forEach((t, k) => setTimeout(() => audio.play('tap', { volume: 0.25, rate: 1.6 + k * 0.08, minGap: 0.02 }), t * 1000));
+    setTimeout(() => {
+      audio.play(win ? 'gem' : 'out', { volume: win ? 0.7 : 0.5 });
+      const w = this.r.screenToWorld(f.x + f.w / 2, f.y + f.h * 0.55);
+      if (win) this.r.emit(w.x, w.y, 50, '#fff0a0', { speed: 6, life: 1, shape: 1 });
+    }, 1250);
+    setTimeout(() => el.remove(), 2700);
   }
 
   /** Ornate ribbon banner with light rays (fever start / stage clear). */
@@ -522,6 +597,10 @@ export class GameView {
             this.r.firework(2 + Math.random() * (FIELD_W - 4), 7 + Math.random() * 7);
             audio.play(Math.random() < 0.5 ? 'firework1' : 'firework2', { volume: 0.45, rate: 0.9 + Math.random() * 0.3, minGap: 0.05 });
           }
+        }
+        if (g.ballBonusLeft > 0) {
+          this.bonusT -= dt;
+          if (this.bonusT <= 0) { this.bonusT = 0.3; this.cashBall(); }
         }
         if (this.winTimer <= 0) this.finish(true);
       }
