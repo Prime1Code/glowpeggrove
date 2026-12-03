@@ -482,7 +482,7 @@ function credits() {
           <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
           <h3>Music</h3>
           <ul>
-            <li>"Enchanted Valley", "Arcadia", "Magic Forest", "Mystic Force", "Magic Scout - Farm", "Frost Waltz", "Spellbound" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0</li>
+            <li>"Born Of The Sky", "Clear Skies", "Luminance", "Discovery", "Pathfinder", "Golden Hour", "Where Stars Fall" by Scott Buckley – www.scottbuckley.com.au, licensed under Creative Commons Attribution 4.0</li>
           </ul>
           <h3>Sound effects (CC0)</h3>
           <ul>

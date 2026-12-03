@@ -161,7 +161,7 @@ export class Game {
   }
 
   /** Radius around the cannon pivot that no peg may ever enter (barrel + ball + margin). */
-  static readonly CANNON_CLEAR = 2.1;
+  static readonly CANNON_CLEAR = 2.3;
 
   /** Level pegs minus those whose (possibly moving) path enters the cannon zone. */
   static playablePegs(level: LevelDef): PegDef[] {
@@ -317,7 +317,8 @@ export class Game {
     // the aim and the moment of the path on screen, a few ms at most.)
     const pv = this.trajCache;
     let st: KinState;
-    if (pv && pv.key === this.previewKey()) { st = pv.state; this.aimAngle = pv.angle; }
+    const recent = pv && pv.key === this.previewKey() && performance.now() - pv.wall < 100 && Math.abs(pv.angle - this.aimAngle) < 0.05;
+    if (pv && recent) { st = pv.state; this.aimAngle = pv.angle; }
     else st = this.captureState();
     this.trajCache = null;
     this.ballsLeft--;

@@ -13,34 +13,34 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | --- | --- |
 | `public/bg/meadow, ember, cavern, menu` | Free Cartoon Forest 2D Backgrounds |
 | `public/bg/fairy, quarry, lagoon` | Free Fairy-Tale 2D Backgrounds |
-| `public/ui/*` (boards, icon buttons, stars, toggles, bars) | Free Jungle Cartoon GUI |
+| `public/ui/*` (boards, icon buttons, stars, toggles, bars; recoloured) | Free Jungle Cartoon GUI |
 | `public/ui/btn_*` | Buttons PNG |
 | `public/sprites/peg_round.png` | Crystals PNG (recoloured) |
 | `public/sprites/peg_brick.png` | Buttons PNG (recoloured) |
-| `public/heroes/thistle, grumble, bog` | Free Wizard Sprite |
-| `public/heroes/lumi, ember, mossbeard` | Free 2D Fairy Sprite Sheets |
+| `public/heroes/thistle, grumble, bog` (+ `_anim`) | Free Wizard Sprite |
+| `public/heroes/lumi, ember, mossbeard` (+ `_anim`) | Free 2D Fairy Sprite Sheets |
+| `public/sprites/hub.png` (crystal) | Crystals PNG |
 
-## Music (Kevin MacLeod, incompetech.com, CC-BY 4.0)
+## Music (Scott Buckley, scottbuckley.com.au, CC-BY 4.0)
 
-All music by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0
+All music by Scott Buckley – www.scottbuckley.com.au, licensed under Creative Commons Attribution 4.0
 (https://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised and re-encoded.
 
 | File | Track |
 | --- | --- |
-| menu.mp3 | "Enchanted Valley" |
-| meadow.mp3 | "Arcadia" |
-| fairy.mp3 | "Magic Forest" |
-| ember.mp3 | "Mystic Force" |
-| glade.mp3 | "Magic Scout - Farm" |
-| lagoon.mp3 | "Frost Waltz" |
-| glimmer.mp3 | "Spellbound" |
+| menu.mp3 | "Born Of The Sky" |
+| meadow.mp3 | "Clear Skies" |
+| fairy.mp3 | "Luminance" |
+| ember.mp3 | "Discovery" |
+| glade.mp3 | "Pathfinder" |
+| lagoon.mp3 | "Golden Hour" |
+| glimmer.mp3 | "Where Stars Fall" |
 
 ## Sound effects (CC0)
 
-Peg hits (marimba), orange/purple/green peg accents (glockenspiel, bell tree), free ball, bucket catch,
-power, fever, win and fail stingers (glockenspiel runs, harp, bell tree, vibraphone) are cut and mixed
-from samples of the **VS Chamber Orchestra: Community Edition** (Versilian Studios, CC0 1.0,
-https://github.com/sgossner/VSCO-2-CE).
+Peg hits, accents, free ball, power, win and fail stingers are built from upright piano, harp and bell
+tree samples of the **VS Chamber Orchestra: Community Edition** (Versilian Studios, CC0 1.0,
+https://github.com/sgossner/VSCO-2-CE), mixed with a synthetic plate reverb.
 
 Remaining effects (clicks, whoosh, coins, explosion, fire, fireworks, plop) come from OpenGameArt.org (CC0):
 
