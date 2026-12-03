@@ -20,27 +20,34 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | `public/heroes/thistle, grumble, bog` | Free Wizard Sprite |
 | `public/heroes/lumi, ember, mossbeard` | Free 2D Fairy Sprite Sheets |
 
-## Music (CC0, from OpenGameArt.org)
+## Music (Kevin MacLeod, incompetech.com, CC-BY 4.0)
 
-| File | Track | Author | Source |
-| --- | --- | --- | --- |
-| menu.mp3 | The Field of Dreams | pauliuw | https://opengameart.org/content/the-field-of-dreams |
-| minstrel.mp3 | Minstrel Dance | RandomMind | https://opengameart.org/content/medieval-minstrel-dance |
-| towerinn.mp3 | The Old Tower Inn | RandomMind | https://opengameart.org/content/medieval-the-old-tower-inn |
-| feast.mp3 | Kings Feast | RandomMind | https://opengameart.org/content/medieval-kings-feast |
-| adventure.mp3 | Adventuring Song | Scribe | https://opengameart.org/content/adventure-time |
-| town.mp3 | Town Theme RPG | cynicmusic | https://opengameart.org/content/town-theme-rpg |
+All music by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised and re-encoded.
 
-## Sound effects (CC0, from OpenGameArt.org)
+| File | Track |
+| --- | --- |
+| menu.mp3 | "Enchanted Valley" |
+| meadow.mp3 | "Arcadia" |
+| fairy.mp3 | "Magic Forest" |
+| ember.mp3 | "Mystic Force" |
+| glade.mp3 | "Magic Scout - Farm" |
+| lagoon.mp3 | "Frost Waltz" |
+| glimmer.mp3 | "Spellbound" |
 
-- 4 Metal Dings/Rings: https://opengameart.org/content/4-metal-dingsrings
-- 85 Short Music Jingles (Kenney): https://opengameart.org/content/85-short-music-jingles
+## Sound effects (CC0)
+
+Peg hits (marimba), orange/purple/green peg accents (glockenspiel, bell tree), free ball, bucket catch,
+power, fever, win and fail stingers (glockenspiel runs, harp, bell tree, vibraphone) are cut and mixed
+from samples of the **VS Chamber Orchestra: Community Edition** (Versilian Studios, CC0 1.0,
+https://github.com/sgossner/VSCO-2-CE).
+
+Remaining effects (clicks, whoosh, coins, explosion, fire, fireworks, plop) come from OpenGameArt.org (CC0):
+
 - 80 CC0 RPG SFX: https://opengameart.org/content/80-cc0-rpg-sfx
 - 25 CC0 bang / firework SFX: https://opengameart.org/content/25-cc0-bang-firework-sfx
 - 100 CC0 SFX: https://opengameart.org/content/100-cc0-sfx
 - 51 UI sound effects: https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
-- Bell Dings/Chimes: https://opengameart.org/content/bell-dingschimes
-- Win Jingle: https://opengameart.org/content/win-jingle
 
 Files were re-encoded to MP3 for the web.
 

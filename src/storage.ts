@@ -35,6 +35,8 @@ export interface LevelSnapshot {
   powerCharges: number;
   shotIndex: number;
   time: number;
+  /** Number of pegs in the layout when saved; a mismatch means the level changed and the save is dropped. */
+  pegCount?: number;
 }
 
 export interface SaveSlot {

@@ -1,5 +1,5 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
-// All audio files are CC0 (see CREDITS.md).
+// Music: Kevin MacLeod (incompetech.com, CC-BY 4.0). SFX: CC0 (VSCO 2 CE samples, OpenGameArt). See CREDITS.md.
 
 const SFX = [
   'ding', 'bell', 'glass', 'cannon', 'firework1', 'firework2', 'explode', 'spell', 'fire', 'gem',
@@ -10,11 +10,12 @@ export type SfxName = (typeof SFX)[number];
 
 export const MUSIC = {
   menu: 'menu',
-  minstrel: 'minstrel',
-  towerinn: 'towerinn',
-  feast: 'feast',
-  adventure: 'adventure',
-  town: 'town',
+  meadow: 'meadow',
+  fairy: 'fairy',
+  ember: 'ember',
+  glade: 'glade',
+  lagoon: 'lagoon',
+  glimmer: 'glimmer',
 } as const;
 export type MusicName = keyof typeof MUSIC;
 
@@ -90,7 +91,7 @@ class AudioManager {
 
   /** Rising chime: the n-th peg hit in a shot plays one step higher. */
   pegHit(n: number, kind: string) {
-    const step = SCALE[Math.min(n, SCALE.length - 1)] + Math.max(0, n - SCALE.length + 1) * 2;
+    const step = Math.min(29, SCALE[Math.min(n, SCALE.length - 1)] + Math.max(0, n - SCALE.length + 1) * 2);
     const rate = Math.pow(2, (step - 5) / 12);
     this.play('ding', { rate, volume: 0.75, minGap: 0.01 });
     if (kind === 'orange') this.play('bell', { rate: rate * 0.5, volume: 0.25, minGap: 0.01 });

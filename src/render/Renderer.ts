@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
-import { BALL_R, BRICK_T, BUCKET_Y, CANNON, PEG_R, type Game, type Peg } from '../game/Game';
+import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
 
 export const PEG_COLORS: Record<string, THREE.Color> = {
@@ -322,6 +322,7 @@ export class Renderer {
     inner.add(basket, bottom, rimTop, rimBot, glowDisc);
     inner.rotation.x = 0.42; // tilt to see inside
     this.bucket.add(inner);
+    this.bucket.scale.set(BUCKET_HALF / 1.15, 1.2, 1.2);
     this.scene.add(this.bucket);
 
     // pegs
@@ -363,7 +364,7 @@ export class Renderer {
     this.guideGeo = new THREE.BufferGeometry();
     this.guideGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
     this.guideGeo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(600), 1));
-    this.guideMat = new THREE.ShaderMaterial({ vertexShader: S.guideVert, fragmentShader: S.guideFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uScale: { value: 1 }, uColor: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 } } });
+    this.guideMat = new THREE.ShaderMaterial({ vertexShader: S.guideVert, fragmentShader: S.guideFrag, transparent: true, depthWrite: false, uniforms: { uScale: { value: 1 }, uColor: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 } } });
     this.guide = new THREE.Points(this.guideGeo, this.guideMat);
     this.guide.renderOrder = 3;
     this.guide.frustumCulled = false;
@@ -711,7 +712,7 @@ export class Renderer {
     let n = 0;
     if (opts.aiming && opts.guide.length) {
       const len = opts.guide.length;
-      for (let i = 0; i < len && n < 600; i += 3) {
+      for (let i = 0; i < len && n < 600; i += 4) {
         const p = opts.guide[i];
         gp.setXYZ(n, p.x, p.y, 0);
         gt.setX(n, opts.guideExtended ? (i / len) * 0.7 : i / len);
@@ -721,7 +722,7 @@ export class Renderer {
     this.guideGeo.setDrawRange(0, n);
     gp.needsUpdate = true;
     gt.needsUpdate = true;
-    (this.guideMat.uniforms.uColor.value as THREE.Color).set(opts.guideExtended ? '#9cd0ff' : '#ffffff');
+    (this.guideMat.uniforms.uColor.value as THREE.Color).set(opts.guideExtended ? '#b8f0ff' : '#ffffff');
 
     // particles
     let pi = 0;

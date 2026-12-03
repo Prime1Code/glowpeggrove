@@ -94,11 +94,15 @@ void main(){
 // ---------------- Aim guide ----------------
 export const guideVert = /* glsl */ `
 attribute float aT; uniform float uScale; varying float vT;
-void main(){ vT = aT; gl_PointSize = uScale*.14*(1.-aT*.5); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+void main(){ vT = aT; gl_PointSize = uScale*.6*(1.-aT*.4); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 export const guideFrag = /* glsl */ `
 precision highp float; varying float vT; uniform vec3 uColor; uniform float uTime;
-void main(){ vec2 p = gl_PointCoord*2.-1.; float a = smoothstep(1.,.5,length(p))*(1.-vT)*.9;
-  gl_FragColor = vec4(uColor*a, a); }`;
+void main(){ vec2 p = gl_PointCoord*2.-1.; float r = length(p);
+  // bright dot with a dark rim so the path reads over light and dark backdrops
+  float dot = smoothstep(.62,.48,r); float rim = smoothstep(1.,.8,r);
+  float fade = 1.-vT*.75;
+  vec3 c = mix(vec3(.08,.05,.02), uColor, dot);
+  gl_FragColor = vec4(c, max(dot, rim*.55)*fade); }`;
 
 // ---------------- Post processing ----------------
 export const postFrag = /* glsl */ `

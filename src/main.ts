@@ -1,6 +1,7 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, type GameResult } from './GameView';
+import { Game } from './game/Game';
 import { LEVELS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
@@ -78,6 +79,8 @@ function splash() {
 function title() {
   audio.playMusic('menu');
   const p = profile();
+  // drop a mid-stage save made with an older version of the level layout
+  if (p?.inProgress && p.inProgress.pegCount !== Game.playablePegs(LEVELS[p.inProgress.levelId]).length) { p.inProgress = null; persist(); }
   const resume = p?.inProgress;
   h(`<div class="screen">
       ${logo()}
@@ -477,20 +480,14 @@ function credits() {
             <li>Heroes: Free 2D Fairy Sprite Sheets, Free Wizard Sprite</li>
           </ul>
           <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
-          <h3>Music (CC0 / Public Domain, OpenGameArt.org)</h3>
+          <h3>Music</h3>
           <ul>
-            <li>"The Field of Dreams" by pauliuw</li>
-            <li>"Minstrel Dance", "The Old Tower Inn", "Kings Feast" by RandomMind</li>
-            <li>"Adventuring Song" by Scribe</li>
-            <li>"Town Theme RPG" by cynicmusic</li>
+            <li>"Enchanted Valley", "Arcadia", "Magic Forest", "Mystic Force", "Magic Scout - Farm", "Frost Waltz", "Spellbound" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0</li>
           </ul>
-          <h3>Sound effects (CC0, OpenGameArt.org)</h3>
+          <h3>Sound effects (CC0)</h3>
           <ul>
-            <li>"100 CC0 SFX", "80 CC0 RPG SFX", "25 CC0 bang / firework SFX" by rubberduck</li>
-            <li>"85 Short Music Jingles" by Kenney</li>
-            <li>"4 Metal Dings/Rings" by StarNinjas</li>
-            <li>"51 UI sound effects" by Kenney</li>
-            <li>"Bell Dings/Chimes", "Win Jingle", "75 CC0 breaking/falling/hit SFX" (CC0)</li>
+            <li>Instrument samples from VS Chamber Orchestra: Community Edition (Versilian Studios)</li>
+            <li>"100 CC0 SFX", "80 CC0 RPG SFX", "25 CC0 bang / firework SFX" by rubberduck; "51 UI sound effects" by Kenney (OpenGameArt.org)</li>
           </ul>
           <h3>Libraries</h3>
           <ul><li>three.js (MIT)</li><li>planck.js, a Box2D port (MIT)</li><li>Vite (MIT)</li><li>Fonts: Lilita One and Nunito (SIL Open Font License)</li></ul>

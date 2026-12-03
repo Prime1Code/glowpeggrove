@@ -22,7 +22,7 @@ export interface LevelDef {
   name: string;
   subtitle: string;
   heroId: string;
-  music: 'minstrel' | 'towerinn' | 'feast' | 'adventure' | 'town';
+  music: 'meadow' | 'fairy' | 'ember' | 'glade' | 'lagoon' | 'glimmer';
   theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
   orangeCount: number;
   balls: number;
@@ -39,7 +39,7 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: numbe
     const p: PegDef = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, shape, motion };
     if (shape === 'brick') {
       p.angle = a + Math.PI / 2;
-      p.len = Math.min(1.0, (Math.abs(a1 - a0) * r) / n * 0.92);
+      p.len = Math.min(1.3, ((Math.abs(a1 - a0) * r) / Math.max(1, n - 1)) * 0.96);
       p.bend = r;
     }
     out.push(p);
@@ -82,21 +82,67 @@ function mirror(pegs: PegDef[]): PegDef[] {
   return pegs.map((p) => ({ ...p, x: FIELD_W - p.x, angle: p.angle !== undefined ? Math.PI - p.angle : undefined, bend: p.bend ? -p.bend : undefined }));
 }
 
+
+// ---------- overlap cleanup ----------
+// Pegs are sampled as discs (round) or chains of discs along the (possibly
+// curved) brick centre line, over the whole motion cycle. Any peg that would
+// come closer than MIN_GAP to an earlier peg is dropped, so layouts never overlap.
+const PEG_R_DEF = 0.24, BRICK_T_DEF = 0.3, MIN_GAP = 0.03;
+function pegDiscs(d: PegDef, t: number): { x: number; y: number; r: number }[] {
+  let x = d.x, y = d.y, ang = d.angle ?? 0;
+  const m = d.motion;
+  if (m?.type === 'orbit') {
+    const a = m.speed * t, dx = d.x - m.cx, dy = d.y - m.cy;
+    x = m.cx + dx * Math.cos(a) - dy * Math.sin(a); y = m.cy + dx * Math.sin(a) + dy * Math.cos(a); ang += a;
+  } else if (m?.type === 'slide') {
+    const k = Math.sin((t / m.period) * TAU + (m.phase ?? 0));
+    x += m.dx * k; y += m.dy * k;
+  }
+  if (d.shape === 'round') return [{ x, y, r: PEG_R_DEF }];
+  const len = d.len ?? 0.8, n = Math.max(3, Math.ceil(len / 0.08));
+  const c = Math.cos(ang), s = Math.sin(ang), bend = d.bend && Math.abs(d.bend) <= 60 ? d.bend : 0;
+  const out: { x: number; y: number; r: number }[] = [];
+  for (let i = 0; i <= n; i++) {
+    const u = Math.max(-len / 2 + BRICK_T_DEF / 2, Math.min(len / 2 - BRICK_T_DEF / 2, -len / 2 + (len * i) / n));
+    let lx = u, ly = 0;
+    if (bend) { const sg = Math.sign(bend), R = Math.abs(bend), phi = u / R; lx = R * Math.sin(phi); ly = sg * R - sg * R * Math.cos(phi); }
+    out.push({ x: x + lx * c - ly * s, y: y + lx * s + ly * c, r: BRICK_T_DEF / 2 });
+  }
+  return out;
+}
+function clean(pegs: PegDef[]): PegDef[] {
+  const times = pegs.some((p) => p.motion) ? Array.from({ length: 24 }, (_, i) => i * 0.75) : [0];
+  const keep: PegDef[] = [];
+  const discs: { x: number; y: number; r: number }[][][] = []; // [peg][time][disc]
+  for (const p of pegs) {
+    const mine = times.map((t) => pegDiscs(p, t));
+    let ok = true;
+    outer: for (let k = 0; k < keep.length; k++) {
+      for (let ti = 0; ti < times.length; ti++) {
+        for (const a of mine[ti]) for (const b of discs[k][ti]) {
+          if (Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r < MIN_GAP) { ok = false; break outer; }
+        }
+      }
+    }
+    if (ok) { keep.push(p); discs.push(mine); }
+  }
+  return keep;
+}
+
 // ---------- Level 1: Mossy Meadow ----------
+// Airy beginner layout: a curved brick smile, two rolling hills, four flowers
+// and a few straight brick ledges. Plenty of space between groups.
 function level1(): PegDef[] {
   const p: PegDef[] = [];
-  // gentle hills of pegs
-  p.push(...arc(10, 1.5, 8.2, Math.PI * 0.18, Math.PI * 0.82, 19));
-  p.push(...arc(10, 1.5, 6.4, Math.PI * 0.2, Math.PI * 0.8, 15));
-  p.push(...arc(10, 1.5, 4.6, Math.PI * 0.25, Math.PI * 0.75, 10));
-  // flowers on the sides
-  for (const [cx, cy] of [[3.2, 10.2], [16.8, 10.2], [3.5, 4.2], [16.5, 4.2]] as const) {
-    p.push(...ring(cx, cy, 1.1, 7));
+  p.push(...arc(10, 10.4, 3.0, Math.PI * 1.15, Math.PI * 1.85, 7, 'brick'));
+  p.push(...arc(10, -2, 7.6, Math.PI * 0.2, Math.PI * 0.8, 15));
+  p.push(...arc(10, -2, 5.8, Math.PI * 0.27, Math.PI * 0.73, 9));
+  for (const [cx, cy] of [[3.3, 10.2], [16.7, 10.2], [3.6, 6.2], [16.4, 6.2]] as const) {
+    p.push(...ring(cx, cy, 1.1, 7, 'round', undefined, Math.PI / 2));
     p.push({ x: cx, y: cy, shape: 'round' });
   }
-  // a sweeping brick smile
-  p.push(...arc(10, 8.6, 3.2, Math.PI * 1.15, Math.PI * 1.85, 9, 'brick'));
-  p.push(...line(7.2, 11.8, 12.8, 11.8, 6));
+  p.push(...line(5.0, 12.4, 7.2, 12.4, 3, 'brick'), ...mirror(line(5.0, 12.4, 7.2, 12.4, 3, 'brick')));
+  p.push(...line(1.2, 3.6, 2.8, 2.6, 2, 'brick'), ...mirror(line(1.2, 3.6, 2.8, 2.6, 2, 'brick')));
   return p;
 }
 
@@ -203,33 +249,33 @@ function level6(): PegDef[] {
 
 export const LEVELS: LevelDef[] = [
   {
-    id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle', music: 'minstrel',
+    id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle', music: 'meadow',
     theme: { bg: 'meadow', sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
-    orangeCount: 22, balls: 10, pegs: level1(),
+    orangeCount: 14, balls: 12, pegs: clean(level1()),
   },
   {
-    id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi', music: 'towerinn',
+    id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi', music: 'fairy',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
-    orangeCount: 24, balls: 10, pegs: level2(),
+    orangeCount: 18, balls: 11, pegs: clean(level2()),
   },
   {
-    id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember', music: 'feast',
+    id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember', music: 'ember',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
-    orangeCount: 25, balls: 10, pegs: level3(),
+    orangeCount: 20, balls: 10, pegs: clean(level3()),
   },
   {
-    id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble', music: 'adventure',
+    id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble', music: 'glade',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
-    orangeCount: 25, balls: 10, pegs: level4(),
+    orangeCount: 22, balls: 10, pegs: clean(level4()),
   },
   {
-    id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog', music: 'town',
+    id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog', music: 'lagoon',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
-    orangeCount: 25, balls: 10, pegs: level5(),
+    orangeCount: 23, balls: 10, pegs: clean(level5()),
   },
   {
-    id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard', music: 'feast',
+    id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard', music: 'glimmer',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
-    orangeCount: 25, balls: 10, pegs: level6(),
+    orangeCount: 25, balls: 10, pegs: clean(level6()),
   },
 ];

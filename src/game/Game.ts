@@ -59,7 +59,7 @@ export const CANNON = { x: FIELD_W / 2, y: FIELD_H - 0.55 };
 export const LAUNCH_SPEED = 15.5;
 export const GRAVITY = 12.5;
 export const BUCKET_Y = 0.42;
-export const BUCKET_HALF = 1.15;
+export const BUCKET_HALF = 1.75;
 export const FEVER_BINS = [10000, 25000, 100000, 25000, 10000];
 const DT = 1 / 120;
 
@@ -121,19 +121,12 @@ export class Game {
     this.ballsLeft = level.balls;
     this.world = new World({ gravity: new Vec2(0, -GRAVITY) });
 
-    // Walls (sides + ceiling)
-    const walls = this.world.createBody();
-    const wf = { restitution: 0.85, friction: 0.02, userData: { type: 'wall' } as Tag };
-    walls.createFixture(new Edge(new Vec2(0, -3), new Vec2(0, FIELD_H + 2)), wf);
-    walls.createFixture(new Edge(new Vec2(FIELD_W, -3), new Vec2(FIELD_W, FIELD_H + 2)), wf);
-    walls.createFixture(new Edge(new Vec2(0, FIELD_H + 0.6), new Vec2(FIELD_W, FIELD_H + 0.6)), wf);
+    Game.addWalls(this.world);
 
     // Bucket
     this.bucketBody = this.world.createBody({ type: 'kinematic', position: new Vec2(this.bucketX, BUCKET_Y) });
-    const rim = { restitution: 0.5, friction: 0.1, userData: { type: 'bucket' } as Tag };
-    this.bucketBody.createFixture(new Box(0.12, 0.42, new Vec2(-BUCKET_HALF, 0), 0), rim);
-    this.bucketBody.createFixture(new Box(0.12, 0.42, new Vec2(BUCKET_HALF, 0), 0), rim);
-    this.bucketBody.createFixture(new Box(BUCKET_HALF - 0.14, 0.18, new Vec2(0, -0.05), 0), { isSensor: true, userData: { type: 'bucketSensor' } as Tag });
+    Game.addBucketFixtures(this.bucketBody);
+    this.bucketBody.createFixture(new Box(BUCKET_HALF - 0.14, 0.22, new Vec2(0, -0.05), 0), { isSensor: true, userData: { type: 'bucketSensor' } as Tag });
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
     Game.playablePegs(level).forEach((def, id) => {
@@ -202,12 +195,62 @@ export class Game {
     return arr;
   }
 
+  /** Bucket x position at game time t (it sweeps side to side). */
+  static bucketTargetX(t: number) {
+    return FIELD_W / 2 + Math.sin(t * 0.55) * (FIELD_W / 2 - BUCKET_HALF - 0.9);
+  }
+
+  /** Bucket walls (shared by the real world and the aim-preview world). */
+  private static addBucketFixtures(body: Body) {
+    const rim = { restitution: 0.5, friction: 0.1, userData: { type: 'bucket' } as Tag };
+    body.createFixture(new Box(0.12, 0.5, new Vec2(-BUCKET_HALF, 0.05), 0), rim);
+    body.createFixture(new Box(0.12, 0.5, new Vec2(BUCKET_HALF, 0.05), 0), rim);
+  }
+
+  /** Position and angle of a (possibly moving) peg at game time t. */
+  static pegPose(def: PegDef, t: number) {
+    const m = def.motion;
+    let x = def.x, y = def.y, a = def.angle ?? 0;
+    if (m?.type === 'orbit') {
+      const r = m.speed * t, dx = def.x - m.cx, dy = def.y - m.cy;
+      x = m.cx + dx * Math.cos(r) - dy * Math.sin(r);
+      y = m.cy + dx * Math.sin(r) + dy * Math.cos(r);
+      a += r;
+    } else if (m) {
+      const k = Math.sin((t / m.period) * Math.PI * 2 + (m.phase ?? 0));
+      x += m.dx * k;
+      y += m.dy * k;
+    }
+    return { x, y, a };
+  }
+
+  /** Side walls and ceiling (shared by the real world and the aim-preview world). */
+  private static addWalls(world: World) {
+    const walls = world.createBody();
+    const wf = { restitution: 0.85, friction: 0.02, userData: { type: 'wall' } as Tag };
+    walls.createFixture(new Edge(new Vec2(0, -3), new Vec2(0, FIELD_H + 2)), wf);
+    walls.createFixture(new Edge(new Vec2(FIELD_W, -3), new Vec2(FIELD_W, FIELD_H + 2)), wf);
+    walls.createFixture(new Edge(new Vec2(0, FIELD_H + 0.6), new Vec2(FIELD_W, FIELD_H + 0.6)), wf);
+  }
+
+  /** Collision shape of a peg. Curved bricks are built from short boxes that follow the arc. */
+  private static addPegFixtures(body: Body, def: PegDef, fd: { restitution: number; friction: number; userData: Tag }) {
+    if (def.shape === 'round') { body.createFixture(new Circle(PEG_R), fd); return; }
+    const len = def.len ?? 0.8;
+    const bend = def.bend && Math.abs(def.bend) <= 60 ? def.bend : 0;
+    if (!bend) { body.createFixture(new Box(len / 2, BRICK_T / 2), fd); return; }
+    const N = 4, sg = Math.sign(bend), R = Math.abs(bend);
+    for (let i = 0; i < N; i++) {
+      const u = -len / 2 + ((i + 0.5) * len) / N, phi = u / R;
+      const c = new Vec2(R * Math.sin(phi), sg * R - sg * R * Math.cos(phi));
+      body.createFixture(new Box(len / N / 2 + 0.01, BRICK_T / 2, c, sg * phi), fd);
+    }
+  }
+
   private createPegBody(peg: Peg) {
     const moving = !!peg.def.motion;
     const body = this.world.createBody({ type: moving ? 'kinematic' : 'static', position: new Vec2(peg.x, peg.y), angle: peg.angle });
-    const fd = { restitution: 0.66, friction: 0.08, userData: { type: 'peg', peg } as Tag };
-    if (peg.def.shape === 'round') body.createFixture(new Circle(PEG_R), fd);
-    else body.createFixture(new Box((peg.def.len ?? 0.8) / 2, BRICK_T / 2), fd);
+    Game.addPegFixtures(body, peg.def, { restitution: 0.66, friction: 0.08, userData: { type: 'peg', peg } as Tag });
     peg.body = body;
   }
 
@@ -224,6 +267,7 @@ export class Game {
       powerCharges: this.powerCharges,
       shotIndex: this.shotIndex,
       time: this.time,
+      pegCount: this.pegs.length,
     };
   }
 
@@ -493,19 +537,7 @@ export class Game {
     for (const peg of this.pegs) {
       const m = peg.def.motion;
       if (!m || peg.removed) continue;
-      let tx = peg.def.x, ty = peg.def.y, ta = peg.def.angle ?? 0;
-      const t = this.time + dt;
-      if (m.type === 'orbit') {
-        const a = m.speed * t;
-        const dx = peg.def.x - m.cx, dy = peg.def.y - m.cy;
-        tx = m.cx + dx * Math.cos(a) - dy * Math.sin(a);
-        ty = m.cy + dx * Math.sin(a) + dy * Math.cos(a);
-        ta = (peg.def.angle ?? 0) + a;
-      } else {
-        const s = Math.sin((t / m.period) * Math.PI * 2 + (m.phase ?? 0));
-        tx += m.dx * s;
-        ty += m.dy * s;
-      }
+      const { x: tx, y: ty, a: ta } = Game.pegPose(peg.def, this.time + dt);
       if (peg.body) {
         if (snap || dt === 0) {
           peg.body.setTransform(new Vec2(tx, ty), ta);
@@ -557,7 +589,7 @@ export class Game {
   private fixedStep() {
     this.time += DT;
     // bucket
-    const bx = FIELD_W / 2 + Math.sin(this.time * 0.55) * (FIELD_W / 2 - 2.2);
+    const bx = Game.bucketTargetX(this.time);
     const bp = this.bucketBody.getPosition();
     if (this.feverActive) {
       if (bp.y > -5) this.bucketBody.setTransform(new Vec2(bx, -10), 0);
@@ -701,48 +733,80 @@ export class Game {
     this.ev.turnStart();
   }
 
-  /** Predicted trajectory for the aim guide. Bounces only with Far Sight. */
-  trajectory(extended: boolean): { x: number; y: number }[] {
-    const pts: { x: number; y: number }[] = [];
-    let { x, y } = this.launchPos();
-    let { x: vx, y: vy } = this.launchVelocity();
-    const h = 1 / 90;
-    let bounces = 0;
-    const maxB = extended ? 4 : 0;
-    const maxT = extended ? 4.5 : 1.6;
-    for (let t = 0; t < maxT; t += h) {
-      vy -= GRAVITY * h;
-      x += vx * h;
-      y += vy * h;
-      if (x < BALL_R) { x = BALL_R; vx = Math.abs(vx) * 0.85; }
-      if (x > FIELD_W - BALL_R) { x = FIELD_W - BALL_R; vx = -Math.abs(vx) * 0.85; }
-      let hit = false;
-      for (const p of this.pegs) {
-        if (p.removed) continue;
-        let nx: number, ny: number, d: number;
-        if (p.def.shape === 'round') {
-          nx = x - p.x; ny = y - p.y; d = Math.hypot(nx, ny);
-          if (d > PEG_R + BALL_R) continue;
-        } else {
-          // closest point on brick segment (treated as capsule)
-          const hl = (p.def.len ?? 0.8) / 2;
-          const cx = Math.cos(p.angle), cy = Math.sin(p.angle);
-          const s = Math.max(-hl, Math.min(hl, (x - p.x) * cx + (y - p.y) * cy));
-          nx = x - (p.x + cx * s); ny = y - (p.y + cy * s); d = Math.hypot(nx, ny);
-          if (d > BRICK_T / 2 + BALL_R) continue;
-        }
-        hit = true;
-        if (!extended) break;
-        nx /= d || 1; ny /= d || 1;
-        const vn = vx * nx + vy * ny;
-        if (vn < 0) { vx -= 1.7 * vn * nx; vy -= 1.7 * vn * ny; }
-        x += nx * 0.03; y += ny * 0.03;
-        break;
-      }
-      pts.push({ x, y });
-      if (hit) { bounces++; if (bounces > maxB) break; }
-      if (y < 0) break;
+  // Aim preview: a second planck world holding copies of the walls and the
+  // remaining pegs. The preview ball is stepped with exactly the same shapes,
+  // materials and time step as the real ball, so the guide matches the shot.
+  private preview: { world: World; pegs: [Peg, Body][]; bucket: Body; key: string; hits: number } | null = null;
+
+  private previewWorld() {
+    const key = `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}`;
+    if (this.preview && this.preview.key === key) return this.preview;
+    const world = new World({ gravity: new Vec2(0, -GRAVITY) });
+    Game.addWalls(world);
+    const bucket = world.createBody({ type: 'kinematic', position: new Vec2(this.bucketX, BUCKET_Y) });
+    Game.addBucketFixtures(bucket);
+    const pv = { world, pegs: [] as [Peg, Body][], bucket, key, hits: 0 };
+    for (const peg of this.pegs) {
+      if (peg.removed) continue;
+      const body = world.createBody({ type: peg.def.motion ? 'kinematic' : 'static', position: new Vec2(peg.x, peg.y), angle: peg.angle });
+      Game.addPegFixtures(body, peg.def, { restitution: 0.66, friction: 0.08, userData: { type: 'peg', peg } as Tag });
+      if (peg.def.motion) pv.pegs.push([peg, body]);
     }
+    world.on('begin-contact', (c) => {
+      const a = c.getFixtureA().getUserData() as Tag, b = c.getFixtureB().getUserData() as Tag;
+      if (a?.type === 'peg' || b?.type === 'peg') pv.hits++;
+    });
+    this.preview = pv;
+    return pv;
+  }
+
+  /** Predicted trajectory for the aim guide. Follows bounces only with Far Sight. */
+  private trajCache: { angle: number; extended: boolean; time: number; key: string; pts: { x: number; y: number }[] } | null = null;
+
+  trajectory(extended: boolean): { x: number; y: number }[] {
+    const pv = this.previewWorld();
+    // Re-simulate only when something changed: the aim, or (on levels with
+    // moving pegs) every ~60 ms of game time. The long Far Sight preview is
+    // also throttled while the aim is being dragged.
+    const c = this.trajCache;
+    if (c && c.extended === extended && c.key === pv.key) {
+      const age = this.time - c.time;
+      const moving = pv.pegs.length > 0;
+      if (c.angle === this.aimAngle && (!moving || age < 0.06)) return c.pts;
+      if (extended && age < 0.05 && age >= 0) return c.pts;
+    }
+    pv.bucket.setTransform(new Vec2(this.feverActive ? -50 : this.bucketX, BUCKET_Y), 0);
+    for (const [peg, body] of pv.pegs) {
+      const q = Game.pegPose(peg.def, this.time + DT);
+      body.setTransform(new Vec2(q.x, q.y), q.a);
+    }
+    const p = this.launchPos(), v = this.launchVelocity();
+    const ball = pv.world.createBody({ type: 'dynamic', position: new Vec2(p.x, p.y), bullet: true, linearDamping: 0.02 });
+    ball.createFixture(new Circle(BALL_R), { density: 1, restitution: 0.72, friction: 0.05, userData: { type: 'wall' } as Tag });
+    ball.setLinearVelocity(new Vec2(v.x, v.y));
+    pv.hits = 0;
+    const pts: { x: number; y: number }[] = [{ x: p.x, y: p.y }];
+    const maxHits = extended ? 6 : 1;
+    const steps = Math.round((extended ? 5 : 1.6) / DT);
+    for (let i = 0; i < steps; i++) {
+      if (this.feverActive) pv.bucket.setLinearVelocity(new Vec2(0, 0));
+      else pv.bucket.setLinearVelocity(new Vec2((Game.bucketTargetX(this.time + (i + 1) * DT) - pv.bucket.getPosition().x) / DT, 0));
+      // moving pegs follow the same kinematic schedule as in the real world
+      for (const [peg, body] of pv.pegs) {
+        const q = Game.pegPose(peg.def, this.time + (i + 2) * DT), b = body.getPosition();
+        body.setLinearVelocity(new Vec2((q.x - b.x) / DT, (q.y - b.y) / DT));
+        let da = q.a - body.getAngle();
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        body.setAngularVelocity(da / DT);
+      }
+      pv.world.step(DT, 8, 3);
+      const q = ball.getPosition();
+      if (i % 2 === 1 || pv.hits > 0) pts.push({ x: q.x, y: q.y });
+      if (pv.hits >= maxHits || q.y < 0) break;
+    }
+    pv.world.destroyBody(ball);
+    this.trajCache = { angle: this.aimAngle, extended, time: this.time, key: pv.key, pts };
     return pts;
   }
 
