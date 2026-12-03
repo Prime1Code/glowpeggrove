@@ -30,6 +30,8 @@ export interface Ball {
   lastHitX: number;
   lastHitY: number;
   hasHit: boolean;
+  /** touched a wall since its last peg hit (for bank shots) */
+  banked?: boolean;
   /** position before the latest physics step (for render interpolation) */
   prevX: number;
   prevY: number;
@@ -126,7 +128,12 @@ export class Game {
   freeBallThresholdsHit = 0;
   feverActive = false;
   feverBinHit = -1;
-  stats = { pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0 };
+  stats = {
+    pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
+    shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
+  };
+  /** every peg was hit before the fever celebration lit the rest */
+  aced = false;
   /** Balls still to be cashed in after a won stage (GameView animates the tally). */
   ballBonusLeft = 0;
   static readonly BALL_BONUS = 10000;
@@ -346,6 +353,7 @@ export class Game {
     this.trajCache = null;
     this.ballsLeft--;
     this.shotIndex++;
+    this.stats.shots++;
     this.shotScore = 0;
     this.shotHits = 0;
     this.shotTouches = 0;
@@ -423,12 +431,14 @@ export class Game {
       if (ball.alive) {
         ball.alive = false;
         this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
+        this.stats.bucket++;
         this.ev.bucketCatch(pos.x, pos.y);
       }
     } else if (other.type === 'lily') {
       this.ev.power('lilypad', pos.x, 0.2);
       this.queueLilyRemoval = true;
     } else if (other.type === 'wall') {
+      if (ball.hasHit || ball.age > 0.3) ball.banked = true;
       this.ev.wallBounce(pos.x, pos.y, ball.body.getLinearVelocity().length());
     }
   }
@@ -443,6 +453,8 @@ export class Game {
     peg.litAt = this.time;
     this.shotHits++;
     this.stats.pegsHit++;
+    if (this.shotHits > this.stats.maxCombo) this.stats.maxCombo = this.shotHits;
+    if (peg.kind === 'purple') this.stats.purple++;
     const base = peg.kind === 'orange' ? 100 : peg.kind === 'purple' ? 500 : 10;
     const mult = this.multiplier; // multiplier before this hit counts
     const pts = base * mult;
@@ -457,6 +469,13 @@ export class Game {
         this.addScore(25000);
         this.ev.popup('Long Shot! +25,000', peg.x, peg.y + 0.8, '#ffe066', true);
       }
+      // Bank shot: off a wall straight into an orange peg.
+      if (ball.banked && peg.kind === 'orange') {
+        this.stats.bankShots++;
+        this.addScore(5000);
+        this.ev.popup('Bank Shot! +5,000', peg.x, peg.y + 0.8, '#9fe8ff', true);
+      }
+      ball.banked = false;
       ball.lastHitX = peg.x;
       ball.lastHitY = peg.y;
       ball.hasHit = true;
@@ -614,6 +633,7 @@ export class Game {
       if (this.coinHold > 0) {
         this.coinHold -= realDt;
         if (this.coinHold <= 0 && this.coinWin) {
+          this.stats.coinWins++;
           this.ballsLeft++;
           this.stats.freeBalls++;
           this.ev.freeBall('Lucky Coin!', CANNON.x, CANNON.y - 2);
@@ -700,6 +720,7 @@ export class Game {
           const bin = Math.max(0, Math.min(4, Math.floor((pos.x / FIELD_W) * 5)));
           this.feverBinHit = bin;
           this.score += FEVER_BINS[bin];
+          this.stats.bin = FEVER_BINS[bin];
           this.ev.feverBin(FEVER_BINS[bin], bin);
         }
       }
@@ -746,6 +767,7 @@ export class Game {
     }
     this.pendingFreeBalls.length = 0;
     if (this.feverActive) {
+      this.aced = this.pegs.every((p) => p.removed || p.lit);
       // Everything left lights up in celebration, then win.
       for (const p of this.pegs) if (!p.removed) p.lit = true;
       // every ball left is worth a bonus; GameView cashes them in one by one

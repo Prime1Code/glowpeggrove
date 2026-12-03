@@ -26,6 +26,8 @@ export interface LevelDef {
   theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
   orangeCount: number;
   balls: number;
+  /** score needed for 1, 2 and 3 stars (the stage must be cleared) */
+  stars: [number, number, number];
   pegs: PegDef[];
 }
 
@@ -251,31 +253,31 @@ export const LEVELS: LevelDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle', music: 'meadow',
     theme: { bg: 'meadow', sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
-    orangeCount: 14, balls: 12, pegs: clean(level1()),
+    orangeCount: 14, stars: [50000, 110000, 180000], balls: 12, pegs: clean(level1()),
   },
   {
     id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi', music: 'fairy',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
-    orangeCount: 18, balls: 11, pegs: clean(level2()),
+    orangeCount: 18, stars: [55000, 120000, 195000], balls: 11, pegs: clean(level2()),
   },
   {
     id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember', music: 'ember',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
-    orangeCount: 20, balls: 10, pegs: clean(level3()),
+    orangeCount: 20, stars: [60000, 130000, 210000], balls: 10, pegs: clean(level3()),
   },
   {
     id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble', music: 'glade',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
-    orangeCount: 22, balls: 10, pegs: clean(level4()),
+    orangeCount: 22, stars: [65000, 140000, 225000], balls: 10, pegs: clean(level4()),
   },
   {
     id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog', music: 'lagoon',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
-    orangeCount: 23, balls: 10, pegs: clean(level5()),
+    orangeCount: 23, stars: [70000, 150000, 240000], balls: 10, pegs: clean(level5()),
   },
   {
     id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard', music: 'glimmer',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
-    orangeCount: 25, balls: 10, pegs: clean(level6()),
+    orangeCount: 25, stars: [75000, 160000, 260000], balls: 10, pegs: clean(level6()),
   },
 ];

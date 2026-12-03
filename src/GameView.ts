@@ -5,12 +5,16 @@ import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroImg } from './heroes';
 import { audio, type SfxName } from './audio';
 import type { LevelSnapshot, Settings } from './storage';
+import { goalProgress, goalLabel, type Challenge } from './progress';
 
 export interface GameResult {
   won: boolean;
   score: number;
   aced: boolean;
   stats: Game['stats'];
+  level: number;
+  hero: string;
+  challenge?: { id: string; done: boolean };
 }
 
 export interface GameViewCallbacks {
@@ -42,8 +46,11 @@ export class GameView {
   private tally: HTMLElement | null = null;
   private rockets: { x: number; y: number; vx: number; vy: number; t: number; fuse: number; c: string }[] = [];
   private lastCheckpoint: LevelSnapshot | null = null;
+  private challengeDone = false;
+  private challengeEndT = 0;
+  private chalTick = 0;
 
-  constructor(private r: Renderer, private level: LevelDef, heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot) {
+  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge) {
     const ev: GameEvents = {
       pegHit: (peg, pts, idx) => this.onPegHit(peg, pts, idx),
       pegRemoved: (peg) => this.onPegRemoved(peg),
@@ -94,6 +101,7 @@ export class GameView {
     audio.setMusicRate(1);
     this.lastCheckpoint = this.game.snapshot();
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
+    if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
   }
@@ -111,7 +119,7 @@ export class GameView {
   private buildHud() {
     const h = this.game.hero;
     this.hud.innerHTML = `
-      <div class="hud-level" id="h-level"><span>${this.level.name}</span></div>
+      <div class="hud-level ${this.challenge ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.level.name}</span></div>
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span></div>
       <div class="hud-panel" id="h-left">
         <div class="hero-badge" id="h-hero"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
@@ -172,7 +180,10 @@ export class GameView {
       const plateH = Math.max(44, 2.5 * s);
       set(E['h-score'], { left: px(W / 2), top: px(f.y - 6.4 * s), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
       E['h-score'].style.setProperty('--h', px(plateH));
-      set(E['h-level'], { display: 'none' });
+      if (this.challenge) {
+        set(E['h-level'], { display: '', left: px(W / 2), top: px(f.y - 6.4 * s - 1.15 * plateH), height: px(Math.max(30, 1.7 * s)), fontSize: px(Math.max(12, 0.68 * s)) });
+        E['h-level'].style.setProperty('--h', px(Math.max(30, 1.7 * s)));
+      } else set(E['h-level'], { display: 'none' });
       set(E['h-right'], { left: px(f.x + 0.1 * s), top: px(f.y - 3.5 * s), width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
       const mw = Math.max(46, 2.6 * s);
       set(E['h-mult'], { width: px(mw), height: px(mw), fontSize: px(mw * 0.32) });
@@ -256,6 +267,23 @@ export class GameView {
     const charges = g.powerCharges;
     E['h-power'].textContent = charges > 0 ? `${g.hero.powerName} ×${charges}` : g.hero.powerName;
     E['h-power'].classList.toggle('on', charges > 0);
+    this.checkChallenge();
+  }
+
+  private checkChallenge() {
+    const c = this.challenge;
+    if (!c || !this.els['h-levelt']) return;
+    const g = this.game;
+    const v = goalProgress(c, g.stats, { shotScore: g.shotScore, won: g.state === 'won', aced: g.aced });
+    this.els['h-levelt'].textContent = `${c.name} · ${goalLabel(c, v)}`;
+    if (!this.challengeDone && v >= c.n) {
+      this.challengeDone = true;
+      this.challengeEndT = 2.6;
+      this.els['h-level'].classList.add('done');
+      audio.play('win', { volume: 0.35 });
+      this.feverBanner('CHALLENGE COMPLETE!', 'clear');
+      this.flash(0.4);
+    }
   }
 
   // ---------------- input ----------------
@@ -426,7 +454,7 @@ export class GameView {
     this.winTimer = Math.max(6.2, 1.6 + nb * 0.3 + 2.4);
     audio.play('win', { volume: 0.35 });
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
-    if (this.game.feverBinHit >= 0) setTimeout(() => { if (!this.ended) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
+    if (this.game.feverBinHit >= 0) setTimeout(() => { if (!this.ended && !this.challengeDone) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
     if (this.game.pegs.filter((p) => !p.removed).length > 0) {
       // celebratory peg pops
       this.game.pegs.forEach((p, i) => {
@@ -449,7 +477,11 @@ export class GameView {
     const g = this.game;
     while (g.takeBallBonus() > 0) { /* cash in whatever the tally did not get to */ }
     this.tally?.remove();
-    this.cb.onEnd({ won, score: g.score, aced: g.pegs.every((p) => p.removed || p.lit) && won, stats: g.stats });
+    if (this.challenge) this.checkChallenge();
+    this.cb.onEnd({
+      won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId,
+      challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
+    });
   }
 
   // ---------------- fx helpers ----------------
@@ -549,6 +581,7 @@ export class GameView {
     el.innerHTML = `<i class="rays"></i>${sparks}<div class="plate"><span data-t="${text}">${text}</span><i class="shine"></i></div>`;
     el.style.setProperty('--w', `${Math.min(window.innerWidth * 0.94, this.r.fieldRect.w * 0.95)}px`);
     el.style.top = `${this.r.fieldRect.y + this.r.fieldRect.h * 0.32}px`;
+    el.style.setProperty('--fs', String(Math.min(1, 14 / text.length)));
     this.fx.appendChild(el);
     setTimeout(() => el.remove(), 3300);
   }
@@ -604,6 +637,11 @@ export class GameView {
         }
         if (this.winTimer <= 0) this.finish(true);
       }
+      // a challenge met mid-stage ends the run once the current shot has played out
+      if (this.challengeDone && !this.ended && g.state !== 'won' && g.state !== 'lost') {
+        this.challengeEndT -= dt;
+        if (this.challengeEndT <= 0 && g.state === 'aim') this.finish(false);
+      }
     }
     // bin labels follow camera
     for (const el of this.binLabels) {
@@ -614,6 +652,7 @@ export class GameView {
     }
     if (this.rockets.length && !this.paused) this.stepRockets(dt);
     if (g.state !== 'aim') this.updateHudLight();
+    if (this.challenge && !this.ended && ++this.chalTick % 10 === 0) this.checkChallenge();
     const extended = g.hero.power === 'farsight' && g.powerCharges > 0;
     const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended);
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended, guideHits: extended ? g.trajHits : [] });

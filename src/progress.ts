@@ -1,0 +1,170 @@
+// Stars, achievements and challenges: definitions and the bookkeeping after each run.
+import { LEVELS, type LevelDef } from './levels';
+import { HEROES } from './heroes';
+import type { SaveSlot } from './storage';
+import type { Game } from './game/Game';
+
+export type RunStats = Game['stats'];
+
+export interface RunResult {
+  level: number;
+  hero: string;
+  won: boolean;
+  score: number;
+  /** every peg was hit before the fever celebration */
+  aced: boolean;
+  stats: RunStats;
+  challenge?: { id: string; done: boolean };
+}
+
+// ---------------- stars ----------------
+/** Stars come from the score alone (the stage has to be cleared). */
+export function starsFor(L: LevelDef, score: number, won: boolean) {
+  return won ? L.stars.filter((t) => score >= t).length : 0;
+}
+export const totalStars = (p: SaveSlot) => Object.values(p.stars).reduce((a, b) => a + b, 0);
+
+// ---------------- challenges ----------------
+export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'sweep' | 'freeBalls';
+
+export interface Challenge {
+  id: string;
+  name: string;
+  desc: string;
+  level: number;
+  hero: string;
+  /** override the stage's number of balls */
+  balls?: number;
+  goal: GoalType;
+  n: number;
+}
+
+export const CHALLENGES: Challenge[] = [
+  { id: 'bank', name: 'Off the Wall', desc: 'Bank 3 shots off a side wall straight into an orange peg.', level: 0, hero: 'thistle', goal: 'bankShots', n: 3 },
+  { id: 'chain', name: 'Chain Reaction', desc: 'Hit 12 pegs with a single ball.', level: 1, hero: 'lumi', goal: 'combo', n: 12 },
+  { id: 'coin', name: 'Heads or Tails', desc: 'Miss every peg on purpose, then win the lucky coin toss.', level: 0, hero: 'thistle', goal: 'coinWin', n: 1 },
+  { id: 'purple', name: 'Violet Streak', desc: 'Hit the purple peg 3 times.', level: 2, hero: 'ember', goal: 'purple', n: 3 },
+  { id: 'bucket', name: 'Bucket Juggler', desc: 'Catch 3 balls in the moving bucket.', level: 3, hero: 'grumble', goal: 'bucket', n: 3 },
+  { id: 'bigshot', name: 'Big Shot', desc: 'Score 25,000 points with a single ball.', level: 2, hero: 'ember', goal: 'shotScore', n: 25000 },
+  { id: 'long', name: 'Long Shot', desc: 'Fly across the field and hit an orange peg far from your last hit.', level: 4, hero: 'bog', goal: 'longShots', n: 1 },
+  { id: 'power', name: 'Power Surge', desc: 'Trigger your hero power 4 times.', level: 5, hero: 'mossbeard', goal: 'powers', n: 4 },
+  { id: 'free', name: 'Free Spirit', desc: 'Earn 3 free balls.', level: 3, hero: 'grumble', goal: 'freeBalls', n: 3 },
+  { id: 'sprint', name: 'Eight Ball Sprint', desc: 'Clear the stage with only 8 balls.', level: 1, hero: 'lumi', balls: 8, goal: 'win', n: 1 },
+  { id: 'jackpot', name: 'Jackpot!', desc: 'Clear the stage and land the fever ball in the 100K bowl.', level: 0, hero: 'thistle', goal: 'jackpot', n: 1 },
+  { id: 'spotless', name: 'Spotless', desc: 'Clear the stage and hit every single peg.', level: 0, hero: 'thistle', goal: 'sweep', n: 1 },
+];
+export const challengeById = (id: string) => CHALLENGES.find((c) => c.id === id);
+
+/** Current progress towards a challenge goal from the live run. */
+export function goalProgress(c: Challenge, s: RunStats, live: { shotScore: number; won: boolean; aced: boolean }) {
+  switch (c.goal) {
+    case 'combo': return s.maxCombo;
+    case 'shotScore': return Math.max(s.biggestShot, live.shotScore);
+    case 'longShots': return s.longShots;
+    case 'bucket': return s.bucket;
+    case 'coinWin': return s.coinWins;
+    case 'purple': return s.purple;
+    case 'powers': return s.powers;
+    case 'bankShots': return s.bankShots;
+    case 'freeBalls': return s.freeBalls;
+    case 'jackpot': return live.won && s.bin >= 100000 ? 1 : 0;
+    case 'win': return live.won ? 1 : 0;
+    case 'sweep': return live.won && live.aced ? 1 : 0;
+  }
+}
+export const goalLabel = (c: Challenge, v: number) => c.goal === 'shotScore' ? `${Math.min(v, c.n).toLocaleString()} / ${c.n.toLocaleString()}` : `${Math.min(v, c.n)} / ${c.n}`;
+
+// ---------------- achievements ----------------
+export interface Achievement {
+  id: string;
+  name: string;
+  desc: string;
+  /** stage index for stage achievements, undefined for grove-wide ones */
+  level?: number;
+  /** whether this run (with the totals already updated) unlocks it */
+  check(p: SaveSlot, r: RunResult): boolean;
+  /** progress for counter achievements: [current, goal] */
+  progress?(p: SaveSlot): [number, number];
+}
+
+const lv = (i: number) => LEVELS[i].name;
+const won = (r: RunResult, i: number) => r.won && r.level === i;
+
+const SIGNATURE: Omit<Achievement, 'level'>[] = [
+  { id: 'sig-0', name: 'Meadow Sprint', desc: `Clear ${lv(0)} with at most 6 shots.`, check: (_, r) => won(r, 0) && r.stats.shots <= 6 },
+  { id: 'sig-1', name: 'Ring Dancer', desc: `Hit 15 pegs with one ball in ${lv(1)}.`, check: (_, r) => r.level === 1 && r.stats.maxCombo >= 15 },
+  { id: 'sig-2', name: 'Lantern Lighter', desc: `Hit the purple peg 3 times in one visit to ${lv(2)}.`, check: (_, r) => r.level === 2 && r.stats.purple >= 3 },
+  { id: 'sig-3', name: 'Bucket Bouncer', desc: `Catch 3 balls in the bucket in one visit to ${lv(3)}.`, check: (_, r) => r.level === 3 && r.stats.bucket >= 3 },
+  { id: 'sig-4', name: 'Lagoon Long Shot', desc: `Make 2 long shots in one visit to ${lv(4)}.`, check: (_, r) => r.level === 4 && r.stats.longShots >= 2 },
+  { id: 'sig-5', name: 'Firefly Frenzy', desc: `Score 40,000 with a single ball in ${lv(5)}.`, check: (_, r) => r.level === 5 && r.stats.biggestShot >= 40000 },
+];
+
+const stageAch: Achievement[] = LEVELS.flatMap((_, i) => [
+  { id: `sweep-${i}`, level: i, name: 'Clean Sweep', desc: `Hit every peg in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.aced },
+  { id: `jackpot-${i}`, level: i, name: 'Jackpot', desc: `Land the fever ball in the 100K bowl in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.stats.bin >= 100000 },
+  { ...SIGNATURE[i], level: i },
+]);
+
+const count = (n: number, get: (p: SaveSlot) => number) => ({
+  check: (p: SaveSlot) => get(p) >= n,
+  progress: (p: SaveSlot): [number, number] => [Math.min(n, get(p)), n],
+});
+
+const groveAch: Achievement[] = [
+  { id: 'first-light', name: 'First Light', desc: 'Clear your first stage.', ...count(1, (p) => Object.values(p.cleared).filter(Boolean).length) },
+  { id: 'grove-saved', name: 'Grove Saved', desc: 'Clear all six stages.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.cleared[i]).length) },
+  { id: 'rising-star', name: 'Rising Star', desc: 'Collect 10 stars.', ...count(10, totalStars) },
+  { id: 'constellation', name: 'Constellation', desc: 'Earn all 3 stars on every stage.', ...count(LEVELS.length * 3, totalStars) },
+  { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Earn Clean Sweep on every stage.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.ach[`sweep-${i}`] || p.aced[i]).length) },
+  { id: 'chain-20', name: 'Chain Lightning', desc: 'Hit 20 pegs with a single ball.', check: (_, r) => r.stats.maxCombo >= 20 },
+  { id: 'big-75k', name: 'Big Shot', desc: 'Score 75,000 with a single ball.', check: (_, r) => r.stats.biggestShot >= 75000 },
+  { id: 'eagle-eye', name: 'Eagle Eye', desc: 'Make 10 long shots.', ...count(10, (p) => p.totals.longShots) },
+  { id: 'banker', name: 'Banker', desc: 'Make 25 bank shots off the walls.', ...count(25, (p) => p.totals.bankShots) },
+  { id: 'bucket-brigade', name: 'Bucket Brigade', desc: 'Catch 25 balls in the bucket.', ...count(25, (p) => p.totals.bucket) },
+  { id: 'lucky-charm', name: 'Lucky Charm', desc: 'Win 5 lucky coin tosses.', ...count(5, (p) => p.totals.coinWins) },
+  { id: 'violet-hour', name: 'Violet Hour', desc: 'Hit 25 purple pegs.', ...count(25, (p) => p.totals.purple) },
+  { id: 'power-player', name: 'Power Player', desc: 'Trigger 50 hero powers.', ...count(50, (p) => p.totals.powers) },
+  { id: 'peg-popper', name: 'Peg Popper', desc: 'Hit 2,000 pegs.', ...count(2000, (p) => p.totals.pegs) },
+  { id: 'jackpot-hunter', name: 'Jackpot Hunter', desc: 'Hit the 100K bowl in 3 different stages.', ...count(3, (p) => p.totals.jackpotStages.length) },
+  { id: 'fellowship', name: 'Fellowship', desc: 'Clear a stage with each of the six heroes.', ...count(HEROES.length, (p) => p.totals.heroWins.length) },
+  { id: 'challenger', name: 'Challenger', desc: 'Complete a challenge.', ...count(1, (p) => Object.keys(p.challenges).length) },
+  { id: 'champion', name: 'Challenge Champion', desc: 'Complete every challenge.', ...count(CHALLENGES.length, (p) => Object.keys(p.challenges).length) },
+];
+
+export const ACHIEVEMENTS: Achievement[] = [...groveAch, ...stageAch];
+
+/** Fold a finished run into the profile; returns the achievements it unlocked. */
+export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
+  const t = p.totals, s = r.stats;
+  t.pegs += s.pegsHit; t.longShots += s.longShots; t.bucket += s.bucket; t.coinWins += s.coinWins;
+  t.purple += s.purple; t.powers += s.powers; t.bankShots += s.bankShots; t.freeBalls += s.freeBalls;
+  if (r.won) {
+    t.wins++;
+    if (!t.heroWins.includes(r.hero)) t.heroWins.push(r.hero);
+    if (s.bin >= 100000 && !t.jackpotStages.includes(r.level)) t.jackpotStages.push(r.level);
+    if (r.aced) p.aced[r.level] = true;
+  }
+  if (r.challenge?.done && !p.challenges[r.challenge.id]) p.challenges[r.challenge.id] = Date.now();
+  const fresh: Achievement[] = [];
+  // two passes: grove-wide achievements can depend on stage ones unlocked by this very run
+  for (let pass = 0; pass < 2; pass++) {
+    for (const a of ACHIEVEMENTS) {
+      if (p.ach[a.id]) continue;
+      if (a.check(p, r)) { p.ach[a.id] = Date.now(); fresh.push(a); }
+    }
+  }
+  return fresh;
+}
+
+/** Unlock counter achievements the profile already qualifies for (e.g. progress made before they existed). */
+export function syncAchievements(p: SaveSlot): Achievement[] {
+  const fresh: Achievement[] = [];
+  for (let pass = 0; pass < 2; pass++) {
+    for (const a of ACHIEVEMENTS) {
+      if (p.ach[a.id] || !a.progress) continue;
+      const [c, n] = a.progress(p);
+      if (c >= n) { p.ach[a.id] = Date.now(); fresh.push(a); }
+    }
+  }
+  return fresh;
+}

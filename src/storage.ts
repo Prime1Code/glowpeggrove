@@ -47,8 +47,41 @@ export interface SaveSlot {
   highscores: Record<number, number>;
   cleared: Record<number, boolean>;
   aced: Record<number, boolean>; // cleared all pegs
+  /** best star rating per stage (0-3) */
+  stars: Record<number, number>;
+  /** achievement id -> time unlocked */
+  ach: Record<string, number>;
+  /** challenge id -> time completed */
+  challenges: Record<string, number>;
+  /** lifetime counters for the achievements */
+  totals: Totals;
   totalScore: number;
   inProgress: LevelSnapshot | null;
+}
+
+export interface Totals {
+  pegs: number; longShots: number; bucket: number; coinWins: number; purple: number; powers: number;
+  bankShots: number; freeBalls: number; wins: number; jackpotStages: number[]; heroWins: string[];
+}
+export const emptyTotals = (): Totals => ({ pegs: 0, longShots: 0, bucket: 0, coinWins: 0, purple: 0, powers: 0, bankShots: 0, freeBalls: 0, wins: 0, jackpotStages: [], heroWins: [] });
+
+/** Fill in fields added in later versions so older saves keep working. */
+export function normalizeSlot(s: SaveSlot): SaveSlot {
+  s.aced ??= {};
+  s.ach ??= {};
+  s.challenges ??= {};
+  s.totals = { ...emptyTotals(), ...(s.totals ?? {}) };
+  if (!s.stars) {
+    // older saves: derive stars from the best score of cleared stages
+    s.stars = {};
+    s.aced = {}; // the old 'every peg' flag was set on every win, so it is reset
+    const T = [[50000, 110000, 180000], [55000, 120000, 195000], [60000, 130000, 210000], [65000, 140000, 225000], [70000, 150000, 240000], [75000, 160000, 260000]];
+    for (const k of Object.keys(s.cleared ?? {})) {
+      const i = Number(k), best = s.highscores?.[i] ?? 0;
+      if (s.cleared[i] && T[i]) s.stars[i] = T[i].filter((t) => best >= t).length;
+    }
+  }
+  return s;
 }
 
 const SETTINGS_KEY = 'glowpeg.settings.v1';
@@ -82,14 +115,14 @@ export function saveSettings(s: Settings) {
 
 export function loadSlots(): (SaveSlot | null)[] {
   const s = read<(SaveSlot | null)[]>(SLOTS_KEY, []);
-  return Array.from({ length: SLOT_COUNT }, (_, i) => s[i] ?? null);
+  return Array.from({ length: SLOT_COUNT }, (_, i) => (s[i] ? normalizeSlot(s[i]!) : null));
 }
 export function writeSlots(slots: (SaveSlot | null)[]) {
   write(SLOTS_KEY, slots);
 }
 export function newSlot(name: string): SaveSlot {
   const now = Date.now();
-  return { name, created: now, updated: now, unlocked: 0, highscores: {}, cleared: {}, aced: {}, totalScore: 0, inProgress: null };
+  return { name, created: now, updated: now, unlocked: 0, highscores: {}, cleared: {}, aced: {}, stars: {}, ach: {}, challenges: {}, totals: emptyTotals(), totalScore: 0, inProgress: null };
 }
 export function getActiveIndex(): number {
   return read<number>(ACTIVE_KEY, -1);
@@ -119,7 +152,7 @@ export function importSlotFile(): Promise<SaveSlot | null> {
       try {
         const data = JSON.parse(await f.text());
         if (typeof data?.name !== 'string' || typeof data?.unlocked !== 'number') return resolve(null);
-        resolve({ ...newSlot(data.name), ...data });
+        resolve(normalizeSlot({ ...newSlot(data.name), ...data }));
       } catch {
         resolve(null);
       }

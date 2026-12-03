@@ -6,6 +6,7 @@ import { LEVELS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
+import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
   exportSlot, importSlotFile, SLOT_COUNT, type SaveSlot, type Settings, type LevelSnapshot,
@@ -26,7 +27,8 @@ audio.setVolumes(settings.musicVolume, settings.sfxVolume);
 let view: GameView | null = null;
 let currentLevel = 0;
 let currentHero = 'thistle';
-let mode: 'adventure' | 'quick' = 'adventure';
+let mode: 'adventure' | 'quick' | 'challenge' = 'adventure';
+let currentChallenge: Challenge | null = null;
 
 const profile = (): SaveSlot | null => (active >= 0 ? slots[active] : null);
 function persist() {
@@ -81,6 +83,7 @@ function title() {
   const p = profile();
   // drop a mid-stage save made with an older version of the level layout
   if (p?.inProgress && p.inProgress.pegCount !== Game.playablePegs(LEVELS[p.inProgress.levelId]).length) { p.inProgress = null; persist(); }
+  if (p && syncAchievements(p).length) persist();
   const resume = p?.inProgress;
   h(`<div class="screen">
       ${logo()}
@@ -89,6 +92,8 @@ function title() {
         ${resume ? `<button class="btn primary" id="b-resume">Continue: ${esc(LEVELS[resume.levelId].name)}</button>` : ''}
         <button class="btn ${resume ? '' : 'primary'}" id="b-adv">Adventure</button>
         <button class="btn" id="b-quick">Quick Play</button>
+        <button class="btn" id="b-chal">Challenges</button>
+        <button class="btn secondary" id="b-ach">Achievements</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>
         <button class="btn secondary" id="b-profiles">Save / Load</button>
       </div>
@@ -98,12 +103,14 @@ function title() {
         <button class="ibtn" id="b-credits" title="Credits" aria-label="Credits">${ICONS.scroll}</button>
         <button class="ibtn" id="b-mute" title="Music on/off" aria-label="Music on/off">${settings.musicVolume > 0 ? ICONS.music : ICONS.musicOff}</button>
       </div>
-      <div class="foot">Total score: ${(p?.totalScore ?? 0).toLocaleString()}</div>
+      <div class="foot">Total score: ${(p?.totalScore ?? 0).toLocaleString()} · ★ ${p ? totalStars(p) : 0} / ${LEVELS.length * 3} · Achievements ${p ? Object.keys(p.ach).length : 0} / ${ACHIEVEMENTS.length}</div>
     </div>`);
   on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.levelId === resume.levelId ? 'adventure' : 'quick', resume));
   on('#b-adv', () => levelSelect('adventure'));
   on('#b-quick', () => levelSelect('quick'));
   on('#b-heroes', () => heroesScreen());
+  on('#b-chal', () => challengesScreen());
+  on('#b-ach', () => achievementsScreen());
   on('#b-howto', () => howTo());
   on('#b-profiles', () => profilesScreen(false));
   on('#b-settings', () => settingsScreen(title));
@@ -124,7 +131,7 @@ function levelSelect(m: 'adventure' | 'quick') {
     const locked = i > p.unlocked;
     const best = p.highscores[i];
     const hero = heroById(L.heroId);
-    const nStars = (p.cleared[i] ? 1 : 0) + ((best ?? 0) >= 150000 ? 1 : 0) + (p.aced[i] ? 1 : 0);
+    const nStars = p.stars[i] ?? 0;
     const stars = [0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('');
     return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div>
@@ -132,7 +139,7 @@ function levelSelect(m: 'adventure' | 'quick') {
       <div class="name">${L.name}</div>
       <div class="sub">${L.subtitle}</div>
       <div class="best">${best ? `Best: ${best.toLocaleString()}` : locked ? 'Locked' : 'New!'}</div>
-      <div class="stars">${stars}</div>
+      <div class="stars" title="Stars at ${L.stars.map((t) => t.toLocaleString()).join(' / ')} points">${stars}</div>
       ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}
     </div>`;
   }).join('');
@@ -141,7 +148,7 @@ function levelSelect(m: 'adventure' | 'quick') {
       <div class="panel">
         <h2>${m === 'adventure' ? 'Adventure' : 'Quick Play'}</h2>
         <div class="levels">${cards}</div>
-        <div class="foot">${m === 'adventure' ? 'Each stage introduces a new hero. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'}</div>
+        <div class="foot">${m === 'adventure' ? 'Each stage introduces a new hero. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.</div>
       </div>
     </div>`);
   on('#b-back', title);
@@ -197,6 +204,7 @@ function levelIntro(i: number, heroId: string) {
             <h3>${hero.name}, ${hero.title}</h3>
             <p>Hit a <span class="peg-dot" style="background:var(--green)"></span><b>green peg</b> to unleash <b style="color:var(--green)">${hero.powerName}</b>:<br/>${hero.description}</p>
             <p>Clear all <b style="color:var(--orange)">${L.orangeCount} orange pegs</b> with ${L.balls} balls.</p>
+            <p class="star-goals">${L.stars.map((t, k) => `<span>${'<i class="star on"></i>'.repeat(k + 1)} ${t.toLocaleString()}</span>`).join('')}</p>
           </div>
         </div>
         <div class="row" style="margin-top:12px">
@@ -204,22 +212,24 @@ function levelIntro(i: number, heroId: string) {
           <button class="btn primary" id="b-go">Begin</button>
         </div>
       </div></div>`);
-  on('#b-back', () => levelSelect(mode));
+  on('#b-back', () => levelSelect(mode === 'quick' ? 'quick' : 'adventure'));
   on('#b-go', () => startLevel(i, heroId, 'adventure'));
 }
 
-function startLevel(i: number, heroId: string, m: 'adventure' | 'quick', snap?: LevelSnapshot) {
+function startLevel(i: number, heroId: string, m: 'adventure' | 'quick' | 'challenge', snap?: LevelSnapshot, chal?: Challenge) {
   mode = m;
   currentLevel = i;
   currentHero = heroId;
+  currentChallenge = m === 'challenge' ? chal ?? currentChallenge : null;
   view?.destroy();
   ui.innerHTML = '';
   renderer.setTheme(LEVELS[i]);
-  view = new GameView(renderer, LEVELS[i], heroId, settings, {
+  const L = currentChallenge?.balls ? { ...LEVELS[i], balls: currentChallenge.balls } : LEVELS[i];
+  view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
     onCheckpoint: () => {},
-  }, snap);
+  }, snap, currentChallenge ?? undefined);
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
@@ -230,7 +240,7 @@ function startLevel(i: number, heroId: string, m: 'adventure' | 'quick', snap?: 
 function pause() {
   if (!view || view.paused) return;
   view.paused = true;
-  const canSave = !!profile();
+  const canSave = !!profile() && mode !== 'challenge';
   h(`<div class="screen">
       <div class="panel" style="max-width:380px">
         <h2>Paused</h2>
@@ -271,54 +281,69 @@ function quitToMenu() {
 function results(r: GameResult) {
   const p = profile();
   const i = currentLevel;
-  let newBest = false;
+  const L = LEVELS[i];
+  const chal = mode === 'challenge' ? currentChallenge : null;
+  const chalDone = !!r.challenge?.done;
+  // stars and highscores only count for the stage as designed, not for challenge variants
+  const starCount = chal ? 0 : starsFor(L, r.score, r.won);
+  let newBest = false, newStars = false;
+  let fresh: Achievement[] = [];
   if (p) {
     if (r.won) {
       p.cleared[i] = true;
-      if (r.aced) p.aced[i] = true;
       if (mode === 'adventure' && i + 1 < LEVELS.length) p.unlocked = Math.max(p.unlocked, i + 1);
     }
-    if ((p.highscores[i] ?? 0) < r.score) { p.highscores[i] = r.score; newBest = true; }
+    if (!chal) {
+      if ((p.highscores[i] ?? 0) < r.score) { p.highscores[i] = r.score; newBest = true; }
+      if ((p.stars[i] ?? 0) < starCount) { p.stars[i] = starCount; newStars = true; }
+    }
     p.totalScore = Object.values(p.highscores).reduce((a, b) => a + b, 0);
     p.inProgress = null;
+    fresh = recordRun(p, { level: i, hero: currentHero, won: r.won, score: r.score, aced: r.aced, stats: r.stats, challenge: r.challenge });
     persist();
   }
-  const nextHero = r.won && i + 1 < LEVELS.length ? heroById(LEVELS[i + 1].heroId) : null;
-  const finale = r.won && i === LEVELS.length - 1;
+  const happy = chal ? chalDone : r.won;
+  const nextHero = !chal && r.won && i + 1 < LEVELS.length ? heroById(LEVELS[i + 1].heroId) : null;
+  const finale = !chal && r.won && i === LEVELS.length - 1;
   const hero = heroById(currentHero);
-  const starCount = r.won ? 1 + (r.score >= 150000 ? 1 : 0) + (r.aced ? 1 : 0) : 0;
   const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
-  const confetti = r.won ? Array.from({ length: 46 }, (_, k) => {
+  const confetti = happy ? Array.from({ length: 46 }, (_, k) => {
     const shape = k % 3 === 0 ? 'round' : k % 3 === 1 ? 'strip' : 'star';
     return `<i class="cf ${shape}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`;
   }).join('') : '';
   const tile = (cls: string, label: string, value: string) => `<div class="tile ${cls}"><b>${value}</b><span>${label}</span></div>`;
-  h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
-      ${r.won ? `<div class="rays"></div><div class="confetti">${confetti}</div>` : ''}
+  const ribbon = chal ? (chalDone ? 'Challenge Complete!' : 'Challenge Failed') : r.won ? (finale ? 'Grove Saved!' : 'Stage Cleared!') : 'So Close!';
+  const starsRow = chal ? `<div class="chal-goal ${chalDone ? 'ok' : ''}"><b>${esc(chal.name)}</b><span>${esc(chal.desc)}</span></div>`
+    : `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < starCount ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(L.stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>`;
+  const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
+  h(`<div class="screen results ${happy ? 'win' : 'lose'}">
+      ${happy ? `<div class="rays"></div><div class="confetti">${confetti}</div>` : ''}
       <div class="res-card">
         <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
-        <div class="ribbon"><span>${r.won ? (finale ? 'Grove Saved!' : 'Stage Cleared!') : 'So Close!'}</span></div>
-        <div class="stage-name">${esc(LEVELS[i].name)}</div>
-        <div class="stars-row">${[0, 1, 2].map((k) => `<i class="star ${k < starCount ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i>`).join('')}</div>
+        <div class="ribbon"><span>${ribbon}</span></div>
+        <div class="stage-name">${esc(L.name)}</div>
+        ${starsRow}
         <div class="score-label">Score</div>
         <div class="big-score" id="r-score">0</div>
-        ${newBest ? '<div class="newbest">New Best!</div>' : ''}
+        ${newBest ? '<div class="newbest">New Best!</div>' : newStars ? '<div class="newbest">New Stars!</div>' : ''}
         <div class="tiles">
           ${tile('t-orange', 'Pegs hit', String(r.stats.pegsHit))}
           ${tile('t-gold', 'Biggest shot', r.stats.biggestShot.toLocaleString())}
-          ${tile('t-blue', 'Long shots', String(r.stats.longShots))}
+          ${tile('t-blue', 'Best combo', String(r.stats.maxCombo))}
           ${tile('t-green', 'Free balls', String(r.stats.freeBalls))}
-          ${tile('t-violet', 'Powers used', String(r.stats.powers))}
-          ${r.aced ? tile('t-ace', 'Every peg cleared', '✦') : tile('t-teal', 'Hero', esc(hero.name))}
+          ${tile('t-violet', 'Trick shots', String(r.stats.longShots + r.stats.bankShots))}
+          ${r.stats.ballBonus ? tile('t-teal', 'Ball bonus', r.stats.ballBonus.toLocaleString()) : tile('t-teal', 'Powers used', String(r.stats.powers))}
         </div>
+        ${achHtml}
         ${nextHero && mode === 'adventure' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
         ${finale ? '<p class="finale">You\'ve conquered all six stages. Try for higher scores in Quick Play!</p>' : ''}
         <div class="row">
-          ${r.won && i + 1 < LEVELS.length ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
-          <button class="btn ${r.won ? 'secondary' : 'primary'}" id="b-retry">${r.won ? 'Replay' : 'Try Again'}</button>
-          <button class="btn secondary" id="b-menu">Stages</button>
+          ${!chal && r.won && i + 1 < LEVELS.length ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
+          <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Replay' : 'Try Again'}</button>
+          <button class="btn secondary" id="b-menu">${chal ? 'Challenges' : 'Stages'}</button>
         </div>
       </div></div>`);
+  if (fresh.length) setTimeout(() => audio.play('gem', { volume: 0.6, rate: 1.2 }), 1400);
   // count the score up
   const el = $('#r-score'), t0 = performance.now(), dur = 1600;
   const tick = () => {
@@ -329,15 +354,70 @@ function results(r: GameResult) {
   };
   setTimeout(tick, 350);
   // keep fireworks going behind a win
-  if (r.won) {
+  if (happy) {
     const fw = setInterval(() => {
       if (!document.querySelector('.results.win')) { clearInterval(fw); return; }
       renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
     }, 650);
   }
   on('#b-next', () => { view?.destroy(); view = null; mode === 'adventure' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
-  on('#b-retry', () => startLevel(i, currentHero, mode));
-  on('#b-menu', () => { view?.destroy(); view = null; renderer.showMenu(); levelSelect(mode); });
+  on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
+  on('#b-menu', () => {
+    view?.destroy(); view = null; renderer.showMenu();
+    if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'adventure');
+  });
+}
+
+/** Round medallion badge for an achievement (locked ones are greyed, counters show progress). */
+function achBadge(a: Achievement, got: boolean, prog?: [number, number], k = 0) {
+  const pr = !got && prog ? `<div class="ach-prog"><i style="width:${(prog[0] / prog[1]) * 100}%"></i><span>${prog[0].toLocaleString()} / ${prog[1].toLocaleString()}</span></div>` : '';
+  return `<div class="ach ${got ? 'got' : ''}" style="--k:${k}" title="${esc(a.desc)}"><div class="ach-medal ${a.level === undefined ? 'grove' : `lv${a.level}`}"><i>${got ? '✦' : '?'}</i></div><div class="ach-txt"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span>${pr}</div></div>`;
+}
+
+function achievementsScreen() {
+  const p = profile()!;
+  const got = Object.keys(p.ach).length;
+  const sec = (title: string, list: Achievement[]) => `<h3 class="ach-sec">${title} <small>${list.filter((a) => p.ach[a.id]).length} / ${list.length}</small></h3>
+    <div class="ach-grid">${list.map((a) => achBadge(a, !!p.ach[a.id], a.progress?.(p))).join('')}</div>`;
+  const grove = ACHIEVEMENTS.filter((a) => a.level === undefined);
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel wide">
+        <h2>Achievements</h2>
+        <p class="foot" style="margin:-6px 0 10px">${got} of ${ACHIEVEMENTS.length} unlocked · ★ ${totalStars(p)} / ${LEVELS.length * 3} stars</p>
+        <div class="ach-scroll">
+          ${sec('The Grove', grove)}
+          ${LEVELS.map((L, i) => sec(`Stage ${i + 1} · ${esc(L.name)}`, ACHIEVEMENTS.filter((a) => a.level === i))).join('')}
+        </div>
+      </div></div>`);
+  on('#b-back', title);
+}
+
+function challengesScreen() {
+  const p = profile()!;
+  mode = 'challenge';
+  const done = CHALLENGES.filter((c) => p.challenges[c.id]).length;
+  const cards = CHALLENGES.map((c) => {
+    const L = LEVELS[c.level], hr = heroById(c.hero);
+    const ok = !!p.challenges[c.id];
+    return `<div class="chal-card ${ok ? 'ok' : ''}" data-id="${c.id}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
+      <img class="hero" src="${heroImg(hr)}" alt=""/>
+      <div class="chal-txt"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span><small>${esc(L.name)} · ${esc(hr.name)}${c.balls ? ` · ${c.balls} balls` : ''}</small></div>
+      <div class="chal-state">${ok ? '✓' : '▶'}</div>
+    </div>`;
+  }).join('');
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel wide">
+        <h2>Challenges</h2>
+        <p class="foot" style="margin:-6px 0 10px">${done} of ${CHALLENGES.length} completed · Pull off special shots, combos and catches. The run ends as soon as the goal is met.</p>
+        <div class="chal-list">${cards}</div>
+      </div></div>`);
+  on('#b-back', title);
+  ui.querySelectorAll<HTMLElement>('.chal-card').forEach((el) => el.addEventListener('click', () => {
+    const c = challengeById(el.dataset.id!)!;
+    startLevel(c.level, c.hero, 'challenge', undefined, c);
+  }));
 }
 
 function profilesScreen(first: boolean) {
@@ -488,6 +568,10 @@ function howTo() {
           <li>Catch the ball in the <b>moving basket</b> for a free ball. Scoring 25,000, 75,000 and 125,000 in a single shot also earns free balls.</li>
           <li>Hitting the last orange peg sets off <b>Extreme Fever</b>. Land the ball in a bonus bin for up to 100,000 points. Every ball you have left adds 10,000.</li>
           <li>A <b>Long Shot</b> (an orange peg hit far from the previous peg) adds 25,000.</li>
+          <li>A <b>Bank Shot</b> (off a side wall straight into an orange peg) adds 5,000.</li>
+          <li>If a ball touches no peg at all, a <b>Lucky Coin</b> is tossed: heads gives you the ball back.</li>
+          <li>Each stage awards up to <b>3 stars</b> for your score when you clear it. The stage card and intro show the targets.</li>
+          <li><b>Achievements</b> reward feats on each stage and across the whole grove. <b>Challenges</b> set you one special goal: a combo, a trick shot, a catch or a jackpot.</li>
         </ul>
       </div></div>`);
   on('#b-back', title);
