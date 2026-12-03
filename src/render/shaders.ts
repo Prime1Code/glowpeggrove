@@ -94,11 +94,15 @@ void main(){
 // ---------------- Aim guide ----------------
 export const guideVert = /* glsl */ `
 attribute float aT; uniform float uScale; varying float vT;
-void main(){ vT = aT; gl_PointSize = uScale*.6*(1.-aT*.4); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+void main(){ vT = aT; gl_PointSize = aT < 0. ? uScale*1.25 : uScale*.6*(1.-aT*.4); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 export const guideFrag = /* glsl */ `
 precision highp float; varying float vT; uniform vec3 uColor; uniform float uTime;
 void main(){ vec2 p = gl_PointCoord*2.-1.; float r = length(p);
   // bright dot with a dark rim so the path reads over light and dark backdrops
+  if (vT < 0.) { // contact marker: bright ring with a dark outline
+    float ring = smoothstep(.16,.04,abs(r-.66)); float edge = smoothstep(.34,.2,abs(r-.66));
+    vec3 rc = mix(vec3(.05,.04,.02), uColor, ring);
+    gl_FragColor = vec4(rc, max(ring, edge*.6)*(.8+.2*sin(uTime*6.))); return; }
   float dot = smoothstep(.62,.48,r); float rim = smoothstep(1.,.8,r);
   float fade = 1.-vT*.75;
   vec3 c = mix(vec3(.08,.05,.02), uColor, dot);
@@ -231,38 +235,50 @@ varying vec2 vUv;
 uniform vec2 uSize; uniform vec2 uPad; uniform float uTime; uniform float uFever;
 float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
-// Chunky cartoon wood frame around the play field, with green gem studs.
+// Enamel-and-gold frame matching the launcher: violet enamel band between two
+// gold rails, small glowing runes, cyan crystals in gold settings.
 void main(){
   vec2 p = (vUv-.5)*(uSize+uPad*2.);
   vec2 hb = uSize*.5;
   float d = sdRoundBox(p, hb, .35);
   float aa = fwidth(d)*1.2;
-  float W = .38;                                   // frame width (outside the field)
+  float W = .46;                                   // frame width (outside the field)
   float band = smoothstep(aa, -aa, abs(d - W*.5) - W*.5);
   float t = clamp(d / W, 0., 1.);
-  // wood plank: lighter bevel on the inner edge, grain streaks along the frame
   float along = abs(p.x) > hb.x - .1 ? p.y : p.x;
-  float grain = sin(along*9. + sin(along*2.3)*2. + t*14.)*.5+.5;
-  vec3 wood = mix(vec3(.62,.33,.12), vec3(.86,.53,.24), smoothstep(.95, .2, t));
-  wood *= .9 + grain*.14;
-  wood = mix(wood, vec3(1., .82, .55), smoothstep(.3, .0, t) * .5);   // inner highlight
-  wood *= 1. - smoothstep(.55, 1., t) * .35;                          // darker outer edge
-  float outline = smoothstep(aa, -aa, abs(d) - .022) + smoothstep(aa, -aa, abs(d - W) - .022);
-  vec3 c = mix(wood, vec3(.25,.11,.03), clamp(outline, 0., 1.));
+  // cross-section: gold rail | enamel | gold rail, each with a rounded bevel
+  float rail = 1. - smoothstep(.2, .24, t) * smoothstep(.8, .76, t);
+  float tr = t < .5 ? t / .22 : (1. - t) / .22;           // 0..1 across a rail
+  float te = (t - .22) / .56;                             // 0..1 across the enamel
+  vec3 gold = mix(vec3(.55,.33,.08), vec3(1.,.82,.4), sin(clamp(tr,0.,1.)*3.1416));
+  gold += smoothstep(.5,.2,abs(tr-.35)) * .25;
+  vec3 enamel = mix(vec3(.16,.13,.42), vec3(.33,.3,.75), sin(clamp(te,0.,1.)*3.1416));
+  enamel += smoothstep(.12,.0,abs(te-.3)) * vec3(.12,.12,.25);
+  // runes: little glowing diamonds along the enamel
+  float k = fract(along * .9) - .5;
+  float rune = smoothstep(.07, .04, abs(k)*1.4 + abs(te-.5)*.9) * step(.0, te) * step(te, 1.);
+  enamel = mix(enamel, vec3(.55,.9,1.), rune * (.75 + .25*sin(uTime*2. + along)));
+  vec3 c = mix(enamel, gold, rail);
+  float outline = smoothstep(aa, -aa, abs(d) - .022) + smoothstep(aa, -aa, abs(d - W) - .022)
+                + smoothstep(aa, -aa, abs(t - .22)*W - .012) * band + smoothstep(aa, -aa, abs(t - .78)*W - .012) * band;
+  c = mix(c, vec3(.13,.07,.17), clamp(outline, 0., 1.));
   float a = max(band, clamp(outline, 0., 1.));
-  // gem studs at the corners and edge midpoints
+  // crystal studs at the corners and edge midpoints
   vec2 q = abs(p);
   vec2 st[3]; st[0] = hb + vec2(W*.5) - vec2(.1); st[1] = vec2(hb.x + W*.5, 0.); st[2] = vec2(0., hb.y + W*.5);
   for (int i = 0; i < 3; i++) {
     vec2 o = (i == 2 && p.y > 0.) ? vec2(99.) : st[i];
     float r = length(q - o);
-    float R = i == 0 ? .34 : .24;
-    float ring = smoothstep(aa, -aa, r - R);
-    vec2 g = (q - o) / R; g.x *= sign(p.x); g.y *= sign(p.y);
-    vec3 gem = mix(vec3(.15,.55,.08), vec3(.55,.95,.3), smoothstep(.8, -.6, g.y + g.x*.3));
-    gem += smoothstep(.35, .1, length(g - vec2(-.3, .35))) * .7;     // glint
-    gem = mix(gem, vec3(.12,.25,.04), smoothstep(.75, .95, length(g)));
-    c = mix(c, gem, ring); a = max(a, ring);
+    float R = i == 0 ? .42 : .3;
+    float setting = smoothstep(aa, -aa, r - R);
+    float stone = smoothstep(aa, -aa, r - R*.68);
+    vec2 g = (q - o) / (R*.68); g.x *= sign(p.x); g.y *= sign(p.y);
+    vec3 ring = mix(vec3(.6,.38,.1), vec3(1.,.85,.45), smoothstep(-1., 1., -g.y - g.x*.4));
+    vec3 gem = mix(vec3(.05,.35,.75), vec3(.45,.95,1.), smoothstep(.9, -.7, g.y + g.x*.3));
+    gem += smoothstep(.35, .1, length(g - vec2(-.3, .35))) * .8;      // glint
+    vec3 sc = mix(ring, gem, stone);
+    sc = mix(sc, vec3(.13,.07,.17), smoothstep(aa, -aa, abs(r - R) - .02) + smoothstep(aa, -aa, abs(r - R*.68) - .015));
+    c = mix(c, sc, setting); a = max(a, setting);
   }
   c = mix(c, c*vec3(1.1,1.05,1.2), uFever);
   // soft shadows: outside the frame and just inside the field

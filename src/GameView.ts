@@ -156,7 +156,7 @@ export class GameView {
       set(E['h-hero'], { width: `${3.2 * s}px`, height: `${3.2 * s}px` });
       set(E['h-right'], { left: `${f.x + f.w + 0.6 * s}px`, top: `${f.y + 0.4 * s}px`, width: `${3.2 * s}px` });
       set(E['h-meter'], { width: `${0.6 * s}px`, height: `${9.5 * s}px` });
-      set(E['h-score'], { left: `${f.x + f.w / 2}px`, top: `${f.y - 2.25 * s}px`, fontSize: `${1.15 * s}px`, minWidth: `${7 * s}px` });
+      set(E['h-score'], { left: `${f.x + f.w * 0.74}px`, top: `${f.y - 2.0 * s}px`, fontSize: `${1.05 * s}px`, minWidth: `${7 * s}px` });
       set(E['h-level'], { left: `${f.x + f.w * 0.16}px`, top: `${f.y - 1.45 * s}px`, fontSize: `${0.42 * s}px` });
       set(E['h-pause'], { left: `${f.x + f.w - 0.9 * s}px`, top: `${f.y - 1.9 * s}px` });
       set(E['h-fire'], { left: `${f.x + f.w + 0.3 * s}px`, top: `${f.y + f.h - 2.4 * s}px` });
@@ -165,9 +165,9 @@ export class GameView {
       E['h-right'].style.flexDirection = 'column';
     } else {
       // portrait: top bar holds score + meter, bottom bar hero + balls
-      set(E['h-score'], { left: `${W / 2}px`, top: `${f.y - 4.9 * s}px`, fontSize: `${1.6 * s}px` });
+      set(E['h-score'], { left: `${W / 2}px`, top: `${f.y - 5.9 * s}px`, fontSize: `${1.6 * s}px` });
       set(E['h-level'], { display: 'none' });
-      set(E['h-right'], { left: `${f.x + 0.2 * s}px`, top: `${f.y - 2.55 * s}px`, width: `${f.w - 0.4 * s}px` });
+      set(E['h-right'], { left: `${f.x + 0.2 * s}px`, top: `${f.y - 3.6 * s}px`, width: `${f.w - 0.4 * s}px` });
       set(E['h-mult'], { width: '46px', height: '46px', fontSize: '16px' });
       set(E['h-oleft'], { display: 'none' });
       E['h-right'].style.flexDirection = 'row';
@@ -176,7 +176,7 @@ export class GameView {
       E['h-left'].style.flexDirection = 'row';
       set(E['h-hero'], { width: `${2.8 * s}px`, height: `${2.8 * s}px` });
       E['h-tube'].style.flexDirection = 'row';
-      set(E['h-pause'], { left: `${Math.min(W - 54, f.x + f.w - 46)}px`, top: `${f.y - 4.1 * s}px` });
+      set(E['h-pause'], { left: `${Math.min(W - 54, f.x + f.w - 46)}px`, top: `${f.y - 5.2 * s}px` });
       set(E['h-fire'], { left: `${Math.min(W - 92, f.x + f.w - 88)}px`, top: `${f.y + f.h + 0.3 * s}px` });
     }
     this.updateHud();
@@ -444,7 +444,7 @@ export class GameView {
     if (g.state !== 'aim') this.updateHudLight();
     const extended = g.hero.power === 'farsight' && g.powerCharges > 0;
     const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended);
-    this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
+    this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended, guideHits: extended ? g.trajHits : [] });
   }
 
   private hudTick = 0;

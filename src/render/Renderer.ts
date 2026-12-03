@@ -6,8 +6,9 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
+import { HERO_ANIM, type HeroAnim } from './heroAnim';
 import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
-import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, PEG_R, type Game, type Peg } from '../game/Game';
+import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
 
 export const PEG_COLORS: Record<string, THREE.Color> = {
@@ -171,7 +172,13 @@ export class Renderer {
   private bucketGlowMat: THREE.MeshBasicMaterial;
   private barrel = new THREE.Group();
   private cannonGroup = new THREE.Group();
-  private cannonGemMat: THREE.MeshPhysicalMaterial;
+  private heroMat!: THREE.MeshBasicMaterial;
+  private heroMesh!: THREE.Mesh;
+  private heroAnim: HeroAnim | null = null;
+  private heroId = '';
+  private heroT = 0;
+  private heroAttack = -1; // time since the attack animation started, -1 = idle
+  private heroFacing = 1;
   private lilyMat: THREE.ShaderMaterial;
   private lily: THREE.Mesh;
   private binsMat: THREE.ShaderMaterial;
@@ -270,60 +277,51 @@ export class Renderer {
     this.frameGroup.add(panel);
     this.scene.add(this.frameGroup);
 
-    // ---------- cannon: antique bronze launcher with gold fittings and a jewel ----------
-    const gold = new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 1, roughness: 0.3, envMapIntensity: 1 });
-    const bronze = new THREE.MeshStandardMaterial({ color: 0x5a3e26, metalness: 0.85, roughness: 0.38, envMapIntensity: 0.9 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x15111a, metalness: 0.6, roughness: 0.5 });
-    this.cannonGemMat = new THREE.MeshPhysicalMaterial({ color: 0x40c8ff, roughness: 0.05, clearcoat: 1, emissive: 0x0a3050 });
-    const prof: THREE.Vector2[] = [];
-    // barrel profile along -Y (pivot at origin, muzzle at y=-1.45)
-    const pts = [[0.0, 0.0], [0.3, 0.0], [0.31, -0.08], [0.25, -0.2], [0.21, -1.0], [0.23, -1.06], [0.21, -1.12], [0.22, -1.3], [0.3, -1.38], [0.28, -1.46], [0.16, -1.46], [0.15, -1.3]];
-    for (const [r, y] of pts) prof.push(new THREE.Vector2(r, y));
-    const barrel = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), bronze);
-    const bore = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24).rotateX(Math.PI / 2), dark);
-    bore.position.y = -1.44;
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.03, 12, 48).rotateX(Math.PI / 2), gold);
-    lip.position.y = -1.42;
-    const band1 = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.028, 12, 48).rotateX(Math.PI / 2), gold);
-    band1.position.y = -0.62;
-    const band2 = band1.clone();
-    band2.position.y = -1.08;
-    this.barrel.add(barrel, bore, lip, band1, band2);
-    this.barrel.rotation.x = 0.35; // tilt muzzle slightly toward viewer for depth
-    const pivot = new THREE.Group();
-    pivot.add(this.barrel);
-    this.barrel.userData.pivot = pivot;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), bronze);
-    dome.scale.z = 0.6;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.045, 16, 64), gold);
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.02, 12, 48), gold);
-    ring2.position.z = 0.3;
-    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 16), this.cannonGemMat);
-    gem.position.z = 0.34;
-    gem.scale.z = 0.6;
-    this.cannonGroup.add(pivot, dome, ring, ring2, gem);
-    this.cannonGroup.position.set(CANNON.x, CANNON.y, 1);
-    this.scene.add(this.cannonGroup);
+    // ---------- launcher: painted barrel on a crystal hub, the hero rides on top ----------
+    {
+      const PX = 250; // sprite pixels per world unit
+      const tex = (f: string) => {
+        const t = this.texLoader.load(`${BASE}sprites/${f}`);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      };
+      const mat = (map: THREE.Texture | null) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
+      // barrel: 220x470 px, pivot at (110, 50)
+      const barrel = new THREE.Mesh(new THREE.PlaneGeometry(220 / PX, 470 / PX), mat(tex('barrel.png')));
+      barrel.position.y = -(235 - 50) / PX;
+      barrel.renderOrder = 7;
+      this.barrel.add(barrel);
+      const pivot = new THREE.Group();
+      pivot.add(this.barrel);
+      this.barrel.userData.pivot = pivot;
+      const hub = new THREE.Mesh(new THREE.PlaneGeometry(420 / PX, 300 / PX), mat(tex('hub.png')));
+      hub.renderOrder = 8;
+      this.heroMat = mat(null);
+      this.heroMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.heroMat);
+      this.heroMesh.renderOrder = 6;
+      this.cannonGroup.add(this.heroMesh, pivot, hub);
+      this.cannonGroup.position.set(CANNON.x, CANNON.y, 1);
+      this.cannonGroup.scale.setScalar(LAUNCHER_SCALE);
+      this.scene.add(this.cannonGroup);
+    }
 
-    // ---------- bucket: woven basket with brass rims ----------
-    const wood = new THREE.MeshStandardMaterial({ color: 0x9a6330, roughness: 0.75, metalness: 0, side: THREE.DoubleSide, map: this.wickerTexture() });
-    const bprof = [[0.92, -0.3], [1.0, -0.12], [1.12, 0.2], [1.2, 0.38]].map(([r, y]) => new THREE.Vector2(r, y));
-    const basket = new THREE.Mesh(new THREE.LatheGeometry(bprof, 48), wood);
-    const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.92, 32).rotateX(-Math.PI / 2), wood);
-    bottom.position.y = -0.3;
-    const rimTop = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.06, 12, 60).rotateX(Math.PI / 2), gold);
-    rimTop.position.y = 0.38;
-    const rimBot = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.05, 12, 60).rotateX(Math.PI / 2), gold);
-    rimBot.position.y = -0.3;
-    this.bucketGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-    const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40).rotateX(-Math.PI / 2), this.bucketGlowMat);
-    glowDisc.position.y = 0.36;
-    const inner = new THREE.Group();
-    inner.add(basket, bottom, rimTop, rimBot, glowDisc);
-    inner.rotation.x = 0.42; // tilt to see inside
-    this.bucket.add(inner);
-    this.bucket.scale.set(BUCKET_HALF / 1.15, 1.2, 1.2);
-    this.scene.add(this.bucket);
+    // ---------- bucket: enamel catch bowl (sprite, same style as the launcher) ----------
+    {
+      const PX = 296 / (BUCKET_HALF + 0.12); // sprite px per world unit: outer rim = physical rim
+      const t = this.texLoader.load(`${BASE}sprites/bucket.png`);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      const bowl = new THREE.Mesh(new THREE.PlaneGeometry(600 / PX, 230 / PX), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
+      bowl.position.y = 0.75 - (BUCKET_Y + 0.05) - (115 - 62) / PX; // rim ellipse centre at y 0.75 (rim posts reach 0.97)
+      bowl.renderOrder = 9;
+      this.bucketGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, map: this.glowTex });
+      const glowDisc = new THREE.Mesh(new THREE.PlaneGeometry(BUCKET_HALF * 2.6, 1.6), this.bucketGlowMat);
+      glowDisc.position.y = bowl.position.y + (115 - 62) / PX;
+      glowDisc.renderOrder = 10;
+      this.bucket.add(bowl, glowDisc);
+      this.scene.add(this.bucket);
+    }
 
     // pegs
     this.pegMatRound = spriteMaterial(true, false);
@@ -407,32 +405,6 @@ export class Renderer {
     this.resize();
   }
 
-  private wickerTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 64;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#7a4a1e';
-    g.fillRect(0, 0, 256, 64);
-    for (let row = 0; row < 8; row++) {
-      for (let k = 0; k < 16; k++) {
-        const x = k * 16 + (row % 2) * 8;
-        const grd = g.createLinearGradient(x, row * 8, x + 16, row * 8 + 8);
-        grd.addColorStop(0, '#c48a4a');
-        grd.addColorStop(0.5, '#e0aa62');
-        grd.addColorStop(1, '#8a5626');
-        g.fillStyle = grd;
-        g.beginPath();
-        g.ellipse(x + 8, row * 8 + 4, 7.5, 3.4, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(3, 1);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
-
   private tex(url: string) {
     let t = this.texCache.get(url);
     if (!t) {
@@ -471,8 +443,6 @@ export class Renderer {
     (u.uAccent.value as THREE.Color).setRGB(...t.accent);
     u.uVariant.value = t.variant;
     this.accent.setRGB(...t.accent);
-    this.cannonGemMat.color.setRGB(...t.accent);
-    this.cannonGemMat.emissive.setRGB(t.accent[0] * 0.08, t.accent[1] * 0.08, t.accent[2] * 0.08);
     this.fever = this.feverTarget = 0;
     this.bins.visible = false;
     this.binsMat.uniforms.uHit.value = -1;
@@ -566,7 +536,7 @@ export class Renderer {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     const aspect = w / h;
     this.portrait = aspect < 1.05;
-    const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -3.6, y1: FIELD_H + 4.8 } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.6 };
+    const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -3.6, y1: FIELD_H + 5.6 } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.6 };
     let vw = req.x1 - req.x0, vh = req.y1 - req.y0;
     if (vw / vh > aspect) vh = vw / aspect; else vw = vh * aspect;
     this.viewW = vw; this.viewH = vh;
@@ -601,7 +571,45 @@ export class Renderer {
     const s = this.worldToScreen(x, y);
     this.shock.set(s.x / this.canvas.clientWidth, 1 - s.y / this.canvas.clientHeight, 0, strength);
   }
-  cannonKick() { this.kick = 1; }
+  cannonKick() { this.kick = 1; this.heroAttack = 0; }
+
+  private setHero(id: string) {
+    if (id === this.heroId) return;
+    this.heroId = id;
+    this.heroAnim = HERO_ANIM[id] ?? null;
+    const t = this.texLoader.load(`${BASE}heroes/${id}_anim.webp`);
+    t.colorSpace = THREE.SRGBColorSpace;
+    this.heroMat.map?.dispose();
+    this.heroMat.map = t;
+    this.heroMat.needsUpdate = true;
+  }
+
+  /** Picks the hero's animation frame and places it standing on the launcher hub. */
+  private updateHero(dt: number, aim: number) {
+    const a = this.heroAnim, tex = this.heroMat.map;
+    if (!a || !tex) return;
+    this.heroT += dt;
+    let r: number[];
+    if (this.heroAttack >= 0) {
+      this.heroAttack += dt;
+      const f = Math.floor(this.heroAttack * 16);
+      if (f >= a.attack.length) { this.heroAttack = -1; r = a.idle[0]; }
+      else r = a.attack[f];
+    } else {
+      const n = a.idle.length, f = Math.floor(this.heroT * 7) % (n * 2 - 2 || 1);
+      r = a.idle[f < n ? f : n * 2 - 2 - f]; // ping-pong idle loop
+    }
+    if (aim < -0.2) this.heroFacing = -1; else if (aim > 0.2) this.heroFacing = 1;
+    const k = 1.8 / a.px; // atlas px -> launcher units (idle frame 1.8 units tall)
+    const [x, y, w, h] = r;
+    tex.repeat.set(w / a.w, h / a.h);
+    tex.offset.set(x / a.w, 1 - (y + h) / a.h);
+    const flip = this.heroFacing;
+    this.heroMesh.scale.set(w * k * flip, h * k, 1);
+    // bottom-left registered frames: put the feet anchor on the hub's top edge
+    const left = -a.anchor * k;
+    this.heroMesh.position.set(flip * (left + (w * k) / 2), 0.3 + (h * k) / 2 + Math.sin(this.heroT * 2.2) * 0.03, -0.1);
+  }
   bucketFlash() { this.bucketGlow = 1.5; }
   setSlowMo(on: boolean, x: number, y: number) {
     this.zoomTarget = on ? 2.1 : 1;
@@ -640,7 +648,7 @@ export class Renderer {
   }
 
   // ---------- frame ----------
-  render(dt: number, opts: { aiming: boolean; guide: { x: number; y: number }[]; guideExtended: boolean }) {
+  render(dt: number, opts: { aiming: boolean; guide: { x: number; y: number }[]; guideExtended: boolean; guideHits?: { x: number; y: number }[] }) {
     this.time += dt;
     const g = this.game;
     const t = this.time;
@@ -704,7 +712,6 @@ export class Renderer {
 
     this.kick = Math.max(0, this.kick - dt * 4);
     this.barrel.position.y = this.kick * 0.18;
-    this.cannonGemMat.emissiveIntensity = 1 + this.kick * 12;
 
     // guide
     const gp = this.guideGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -712,12 +719,14 @@ export class Renderer {
     let n = 0;
     if (opts.aiming && opts.guide.length) {
       const len = opts.guide.length;
-      for (let i = 0; i < len && n < 600; i += 4) {
+      for (let i = 0; i < len && n < 590; i += 6) {
         const p = opts.guide[i];
         gp.setXYZ(n, p.x, p.y, 0);
-        gt.setX(n, opts.guideExtended ? (i / len) * 0.7 : i / len);
+        gt.setX(n, opts.guideExtended ? (i / len) * 0.6 : i / len);
         n++;
       }
+      // contact markers (rings) where the predicted path touches a peg
+      for (const h of opts.guideHits ?? []) { gp.setXYZ(n, h.x, h.y, 0); gt.setX(n, -1); n++; }
     }
     this.guideGeo.setDrawRange(0, n);
     gp.needsUpdate = true;
@@ -886,6 +895,8 @@ export class Renderer {
 
     // cannon aim
     (this.barrel.userData.pivot as THREE.Group).rotation.z = g.aimAngle;
+    this.setHero(g.hero.id);
+    this.updateHero(dt, g.aimAngle);
   }
 
   dispose() {
