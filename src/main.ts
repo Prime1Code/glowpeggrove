@@ -2,7 +2,7 @@ import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, type GameResult } from './GameView';
 import { Game } from './game/Game';
-import { LEVELS } from './levels';
+import { LEVELS, STAR_GOALS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
@@ -571,7 +571,7 @@ function howTo() {
           <li>A <b>Long Shot</b> (an orange peg hit far from the previous peg) adds 25,000.</li>
           <li>A <b>Bank Shot</b> (off a side wall straight into an orange peg) adds 5,000.</li>
           <li>If a ball touches no peg at all, a <b>Lucky Coin</b> is tossed: heads gives you the ball back.</li>
-          <li>Each stage awards up to <b>3 stars</b> for your score when you clear it. The stage card and intro show the targets.</li>
+          <li>Clear a stage to earn <b>stars</b> for your score: ${STAR_GOALS.map((t, k) => `${'★'.repeat(k + 1)} ${t.toLocaleString()}`).join(' · ')} points, the same on every stage.</li>
           <li><b>Achievements</b> reward feats on each stage and across the whole grove. <b>Challenges</b> set you one special goal: a combo, a trick shot, a catch or a jackpot.</li>
         </ul>
       </div></div>`);

@@ -1,4 +1,8 @@
 // Settings + save slots, persisted in localStorage (with safe fallbacks).
+import { STAR_GOALS } from './levels';
+
+/** bump when STAR_GOALS change so saved stars are recounted */
+const STARS_VERSION = 2;
 
 export interface Settings {
   musicVolume: number;
@@ -49,6 +53,8 @@ export interface SaveSlot {
   aced: Record<number, boolean>; // cleared all pegs
   /** best star rating per stage (0-3) */
   stars: Record<number, number>;
+  /** version of the star goals the stars were earned under */
+  starsV?: number;
   /** achievement id -> time unlocked */
   ach: Record<string, number>;
   /** challenge id -> time completed */
@@ -71,15 +77,15 @@ export function normalizeSlot(s: SaveSlot): SaveSlot {
   s.ach ??= {};
   s.challenges ??= {};
   s.totals = { ...emptyTotals(), ...(s.totals ?? {}) };
-  if (!s.stars) {
-    // older saves: derive stars from the best score of cleared stages
+  if (!s.stars) s.aced = {}; // saves from before stars: the old 'every peg' flag was set on every win, so it is reset
+  if ((s.starsV ?? 0) < STARS_VERSION) {
+    // star goals changed: derive stars from the best score of each cleared stage
     s.stars = {};
-    s.aced = {}; // the old 'every peg' flag was set on every win, so it is reset
-    const T = [[50000, 110000, 180000], [55000, 120000, 195000], [60000, 130000, 210000], [65000, 140000, 225000], [70000, 150000, 240000], [75000, 160000, 260000]];
     for (const k of Object.keys(s.cleared ?? {})) {
       const i = Number(k), best = s.highscores?.[i] ?? 0;
-      if (s.cleared[i] && T[i]) s.stars[i] = T[i].filter((t) => best >= t).length;
+      if (s.cleared[i]) s.stars[i] = STAR_GOALS.filter((t) => best >= t).length;
     }
+    s.starsV = STARS_VERSION;
   }
   // stages added later: clearing a stage always unlocks the one after it
   for (const k of Object.keys(s.cleared ?? {})) if (s.cleared[Number(k)]) s.unlocked = Math.max(s.unlocked ?? 0, Number(k) + 1);
@@ -124,7 +130,7 @@ export function writeSlots(slots: (SaveSlot | null)[]) {
 }
 export function newSlot(name: string): SaveSlot {
   const now = Date.now();
-  return { name, created: now, updated: now, unlocked: 0, highscores: {}, cleared: {}, aced: {}, stars: {}, ach: {}, challenges: {}, totals: emptyTotals(), totalScore: 0, inProgress: null };
+  return { name, created: now, updated: now, unlocked: 0, highscores: {}, cleared: {}, aced: {}, stars: {}, starsV: STARS_VERSION, ach: {}, challenges: {}, totals: emptyTotals(), totalScore: 0, inProgress: null };
 }
 export function getActiveIndex(): number {
   return read<number>(ACTIVE_KEY, -1);

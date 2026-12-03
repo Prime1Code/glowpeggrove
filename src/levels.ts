@@ -31,6 +31,9 @@ export interface LevelDef {
   pegs: PegDef[];
 }
 
+/** Score needed for 1, 2 and 3 stars, the same on every stage. */
+export const STAR_GOALS: [number, number, number] = [60000, 130000, 220000];
+
 const TAU = Math.PI * 2;
 
 function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: number, shape: 'round' | 'brick' = 'round', motion?: Motion): PegDef[] {
@@ -351,51 +354,51 @@ export const LEVELS: LevelDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle', music: 'meadow',
     theme: { bg: 'meadow', sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
-    orangeCount: 14, stars: [50000, 110000, 180000], balls: 12, pegs: clean(level1()),
+    orangeCount: 14, stars: STAR_GOALS, balls: 12, pegs: clean(level1()),
   },
   {
     id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi', music: 'fairy',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
-    orangeCount: 18, stars: [55000, 120000, 195000], balls: 11, pegs: clean(level2()),
+    orangeCount: 18, stars: STAR_GOALS, balls: 11, pegs: clean(level2()),
   },
   {
     id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember', music: 'ember',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
-    orangeCount: 20, stars: [60000, 130000, 210000], balls: 10, pegs: clean(level3()),
+    orangeCount: 20, stars: STAR_GOALS, balls: 10, pegs: clean(level3()),
   },
   {
     id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble', music: 'glade',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
-    orangeCount: 22, stars: [65000, 140000, 225000], balls: 10, pegs: clean(level4()),
+    orangeCount: 22, stars: STAR_GOALS, balls: 10, pegs: clean(level4()),
   },
   {
     id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog', music: 'lagoon',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
-    orangeCount: 23, stars: [70000, 150000, 240000], balls: 10, pegs: clean(level5()),
+    orangeCount: 23, stars: STAR_GOALS, balls: 10, pegs: clean(level5()),
   },
   {
     id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard', music: 'glimmer',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
-    orangeCount: 25, stars: [75000, 160000, 260000], balls: 10, pegs: clean(level6()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level6()),
   },
   {
     id: 6, name: 'Moonfall Falls', subtitle: 'Where the river pours into the night', heroId: 'lumi', music: 'lagoon',
     theme: { bg: 'falls', sky1: [0.12, 0.12, 0.3], sky2: [0.45, 0.6, 0.9], hill: [0.1, 0.16, 0.3], accent: [0.6, 0.85, 1.0], moon: 1, variant: 4 },
-    orangeCount: 25, stars: [80000, 170000, 275000], balls: 10, pegs: clean(level7()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level7()),
   },
   {
     id: 7, name: 'Skyreach Peaks', subtitle: 'Above the clouds the wind sings', heroId: 'grumble', music: 'meadow',
     theme: { bg: 'peaks', sky1: [0.3, 0.7, 0.9], sky2: [0.95, 0.9, 0.85], hill: [0.4, 0.28, 0.35], accent: [1.0, 0.9, 0.75], moon: 0, variant: 0 },
-    orangeCount: 26, stars: [85000, 180000, 290000], balls: 10, pegs: clean(level8()),
+    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: clean(level8()),
   },
   {
     id: 8, name: 'Crystal Grotto', subtitle: 'Old bones, new light', heroId: 'ember', music: 'glimmer',
     theme: { bg: 'grotto', sky1: [0.15, 0.15, 0.18], sky2: [0.5, 0.45, 0.6], hill: [0.2, 0.2, 0.22], accent: [0.75, 0.55, 1.0], moon: 0, variant: 7 },
-    orangeCount: 27, stars: [90000, 190000, 305000], balls: 10, pegs: clean(level9()),
+    orangeCount: 27, stars: STAR_GOALS, balls: 10, pegs: clean(level9()),
   },
   {
     id: 9, name: 'Frostthorn Thicket', subtitle: 'The last frost before the bloom', heroId: 'thistle', music: 'fairy',
     theme: { bg: 'frost', sky1: [0.35, 0.55, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.25, 0.35, 0.5], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
-    orangeCount: 28, stars: [95000, 200000, 320000], balls: 10, pegs: clean(level10()),
+    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: clean(level10()),
   },
 ];
