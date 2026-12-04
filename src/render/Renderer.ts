@@ -516,6 +516,7 @@ export class Renderer {
       this.pathGeo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(N * 2).map((_, i) => (i % 2 ? 1 : -1)), 1));
       this.pathGeo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(N * 2), 1));
       this.pathGeo.setAttribute('aDist', new THREE.BufferAttribute(new Float32Array(N * 2), 1));
+      this.pathGeo.setAttribute('aAlong', new THREE.BufferAttribute(new Float32Array(N * 2), 1));
       const idx: number[] = [];
       for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       this.pathGeo.setIndex(idx);
@@ -908,21 +909,35 @@ export class Renderer {
     if (!pts || pts.length < 2) return;
     // every 2nd simulation sample is smooth enough (the path is sampled at 120 Hz)
     const src: { x: number; y: number }[] = [];
-    for (let i = 0; i < pts.length; i += 2) src.push(pts[i]);
-    if (src[src.length - 1] !== pts[pts.length - 1]) src.push(pts[pts.length - 1]);
-    const m = Math.min(src.length, PATH_MAX);
+    // (points closer than 0.03 are dropped: their direction would be noise and could look like a bounce)
+    const add = (q: { x: number; y: number }) => {
+      const l = src[src.length - 1];
+      if (!l || Math.hypot(q.x - l.x, q.y - l.y) > 0.03) src.push(q);
+    };
+    for (let i = 0; i < pts.length; i += 2) add(pts[i]);
+    add(pts[pts.length - 1]);
+    let m = Math.min(src.length, PATH_MAX - 2);
+    // the path stops at the last contact; a bounce in its very last step would leave a stub
+    if (m >= 3) {
+      const [a, b, c] = [src[m - 3], src[m - 2], src[m - 1]];
+      const ux = b.x - a.x, uy = b.y - a.y, wx = c.x - b.x, wy = c.y - b.y;
+      if (ux * wx + uy * wy < 0.7 * Math.hypot(ux, uy) * Math.hypot(wx, wy)) m--;
+    }
     const pos = this.pathGeo.getAttribute('position') as THREE.BufferAttribute;
     const at = this.pathGeo.getAttribute('aT') as THREE.BufferAttribute;
     const ad = this.pathGeo.getAttribute('aDist') as THREE.BufferAttribute;
+    const al = this.pathGeo.getAttribute('aAlong') as THREE.BufferAttribute;
     // half width in field units, glow included (the ball's radius is 0.19); the core is much thinner
-    const W = 0.26;
+    const W = 0.4;
     let dist = 0, v = 0;
-    const put = (x: number, y: number, nx: number, ny: number, k: number, t: number) => {
+    // `along` > 0 marks the rounded end cap: the shader measures the distance from the end point
+    const put = (x: number, y: number, nx: number, ny: number, k: number, t: number, along = 0) => {
       if (v >= PATH_MAX) return;
       pos.setXYZ(v * 2, x - nx * W * k, y - ny * W * k, 0);
       pos.setXYZ(v * 2 + 1, x + nx * W * k, y + ny * W * k, 0);
       at.setX(v * 2, t); at.setX(v * 2 + 1, t);
       ad.setX(v * 2, dist); ad.setX(v * 2 + 1, dist);
+      al.setX(v * 2, along); al.setX(v * 2 + 1, along);
       v++;
     };
     for (let i = 0; i < m; i++) {
@@ -935,11 +950,22 @@ export class Renderer {
       if (l0 < 1e-6) { d0x = d1x; d0y = d1y; } else { d0x /= l0; d0y /= l0; }
       if (l1 < 1e-6) { d1x = d0x; d1y = d0y; } else { d1x /= l1; d1y /= l1; }
       const t = i / (m - 1);
-      if (d0x * d1x + d0y * d1y < 0.7) {
-        // a bounce: end the band square on the way in and start it again on the way out
-        // (a mitre would shoot out a long spike); the soft halo covers the joint
+      if (i === m - 1 && i > 0) {
+        // the end: a round cap one half width beyond the last point
         put(p.x, p.y, -d0y, d0x, 1, t);
-        put(p.x, p.y, -d1y, d1x, 1, t);
+        put(p.x + d0x * W, p.y + d0y * W, -d0y, d0x, 1, t, 1);
+        continue;
+      }
+      if (d0x * d1x + d0y * d1y < 0.7) {
+        // a bounce: a round join, the band's cross-section swung around the bounce point in
+        // small steps (a mitre would shoot out a long spike)
+        const n0x = -d0y, n0y = d0x, n1x = -d1y, n1y = d1x;
+        const turn = Math.atan2(n0x * n1y - n0y * n1x, n0x * n1x + n0y * n1y);
+        const steps = Math.max(1, Math.ceil(Math.abs(turn) / 0.2));
+        for (let k = 0; k <= steps; k++) {
+          const ang = (turn * k) / steps, c = Math.cos(ang), sn = Math.sin(ang);
+          put(p.x, p.y, n0x * c - n0y * sn, n0x * sn + n0y * c, 1, t);
+        }
         continue;
       }
       let nx = -(d0y + d1y), ny = d0x + d1x;
@@ -951,6 +977,7 @@ export class Renderer {
     pos.needsUpdate = true;
     at.needsUpdate = true;
     ad.needsUpdate = true;
+    al.needsUpdate = true;
   }
 
   render(dt: number, opts: { aiming: boolean; guide: { x: number; y: number }[]; guideExtended: boolean; guideHits?: { x: number; y: number }[] }) {

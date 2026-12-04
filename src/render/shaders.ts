@@ -108,21 +108,22 @@ export const guideVert = /* glsl */ `
 attribute float aT; uniform float uScale; varying float vT;
 void main(){ vT = aT; gl_PointSize = aT < 0. ? uScale*1.25 : uScale*.6*(1.-aT*.4); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 export const pathVert = /* glsl */ `
-attribute float aSide; attribute float aT; attribute float aDist; varying float vSide; varying float vT; varying float vDist;
-void main(){ vSide = aSide; vT = aT; vDist = aDist; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
-/** Far Sight path: a magic beam. A soft halo, a bright core, a colour drift from ice blue to
- *  violet along the path and light pulses that flow from the cannon to the last contact. */
+attribute float aSide; attribute float aT; attribute float aDist; attribute float aAlong;
+varying float vSide; varying float vT; varying float vDist; varying float vAlong;
+void main(){ vSide = aSide; vT = aT; vDist = aDist; vAlong = aAlong; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+/** Far Sight path: a magic beam with a bright core, a soft halo, a round end and a gentle colour
+ *  drift (ice blue, violet, mint) that slowly flows along it. */
 export const pathFrag = /* glsl */ `
-precision highp float; varying float vSide; varying float vT; varying float vDist; uniform float uTime;
-void main(){ float d = abs(vSide);
-  float core = exp(-pow(d/.16, 2.));
-  float halo = exp(-pow(d/.5, 2.));
-  float flow = pow(.5+.5*sin(vDist*3.2 - uTime*7.), 6.);
-  vec3 tint = mix(vec3(.55,.92,1.), vec3(.78,.6,1.), smoothstep(0.,1.,vT));
-  vec3 c = mix(tint, vec3(1.), clamp(core*(.7+.6*flow), 0., 1.));
-  float ends = smoothstep(0.,.03,vT) * (1. - smoothstep(.82,1.,vT)*.85);
-  float a = (core*(.85+.15*flow) + halo*(.32+.25*flow)) * ends * (1. - vT*.35);
-  gl_FragColor = vec4(c, clamp(a, 0., 1.)); }`;
+precision highp float; varying float vSide; varying float vT; varying float vDist; varying float vAlong; uniform float uTime;
+void main(){ float d = length(vec2(vSide, vAlong)); // the end cap is round
+  if (d > 1.) discard;
+  float core = smoothstep(.4,.24,d);
+  float halo = exp(-pow(d/.6, 2.)) * smoothstep(1.,.75,d);
+  float ph = vDist*.45 - uTime*1.6;
+  vec3 ice = vec3(.6,.93,1.), vio = vec3(.8,.66,1.), mint = vec3(.62,1.,.86);
+  vec3 tint = mix(mix(ice, vio, .5+.5*sin(ph)), mint, .25+.25*sin(ph*.7+1.7));
+  vec3 c = mix(tint*.9, mix(tint, vec3(1.), .4), core);
+  gl_FragColor = vec4(c, clamp(core*.95 + halo*.42, 0., 1.)); }`;
 export const guideFrag = /* glsl */ `
 precision highp float; varying float vT; uniform vec3 uColor; uniform float uTime;
 void main(){ vec2 p = gl_PointCoord*2.-1.; float r = length(p);
