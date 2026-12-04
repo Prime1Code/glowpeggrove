@@ -83,10 +83,12 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 
 ### Game modes and progress
 
+- The main menu's **Play** button opens all game modes.
 - **Adventure**: play through the stages in order, each with its own hero.
 - **Quick Play**: any unlocked stage with any unlocked hero.
 - **Challenges**: 24 special tasks with fixed heroes. Examples: chain 12 pegs, bank shots, the 100K bowl, or clear a stage with fewer balls.
 - **Endless**: random unlocked stages wave after wave with one hero. Start with 10 balls, get +3 for every cleared wave; score and spare balls carry over. Best run and most waves are saved.
+- **Duel**: two players on one device, one shared field. Each picks a hero (the same one is allowed) and has 5 balls plus the free balls they earn; players take turns shot by shot, and whoever is out of balls sits out. Every shot scores for its shooter; charged powers belong to the player who charged them. A round ends when the last orange peg falls (fever fireworks and music, but no bowls and no ball bonus) or both players are out of balls. Two rounds on the same stage, the other player starts round 2; the higher total wins, equal totals are a draw. Duels do not count for high scores or achievements.
 - **Achievements**: overall milestones plus a set of achievements for every stage (e.g. One-Ball Wonder).
 - **Statistics**: totals per profile (stages played and won, balls shot, pegs hit, best shot and combo, trick shots, shields, perfect clears, Endless records, favourite hero).
 - **Save slots**

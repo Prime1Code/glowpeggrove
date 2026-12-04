@@ -740,3 +740,49 @@ select {
 .st-row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px dashed rgba(255, 230, 180, 0.18); font-size: 15px; }
 .st-row:first-of-type { border-top: 0; }
 .st-row b { color: #fff3d6; white-space: nowrap; }
+
+/* ---------- duel HUD ---------- */
+.duel-bar {
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; display: flex; gap: 6px;
+  font-family: var(--body); font-size: max(11px, 0.36em); line-height: 1; pointer-events: none;
+}
+.duel-bar .dp {
+  display: flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; color: #fff3d6; white-space: nowrap;
+  background: rgba(20, 10, 40, 0.78); border: 2px solid color-mix(in srgb, var(--pc) 45%, transparent); opacity: 0.72;
+  transition: opacity .2s, transform .2s, box-shadow .2s;
+}
+.duel-bar .dp b { color: var(--pc); font-weight: 800; }
+.duel-bar .dp i { font-style: normal; color: #ffe08a; }
+.duel-bar .dp.on { opacity: 1; transform: scale(1.08); border-color: var(--pc); box-shadow: 0 0 12px color-mix(in srgb, var(--pc) 70%, transparent); }
+
+/* ---------- play modes ---------- */
+.modes-panel { max-width: 460px; }
+.menu.modes { gap: 2px; margin: auto; }
+.menu.modes .btn { margin-top: 8px; }
+.mode-desc { display: block; text-align: center; font-size: 13px; color: #f3dcb4; opacity: 0.85; margin: 2px 0 4px; }
+
+/* ---------- duel setup ---------- */
+.duel-slots { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.duel-slots .vs { font-family: var(--display); font-size: 22px; color: #ffe08a; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); }
+.duel-slot {
+  display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 200px; max-width: 280px; padding: 8px 12px; border-radius: 16px; text-align: left;
+  font: inherit; color: #fff3d6; background: rgba(60, 24, 2, 0.35); border: 3px solid transparent; box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.22);
+}
+.duel-slot img { width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--pc); object-fit: cover; background: rgba(0, 0, 0, 0.25); }
+.duel-slot b { display: block; color: var(--pc); font-size: 17px; }
+.duel-slot small { display: block; font-size: 13px; opacity: 0.9; }
+.duel-slot.sel { border-color: var(--pc); box-shadow: 0 0 14px color-mix(in srgb, var(--pc) 60%, transparent); }
+
+/* ---------- duel results ---------- */
+.duel-table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; color: #fff3d6; font-size: 15px; }
+.duel-table thead th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #cdb8ff; padding: 4px 6px; }
+.duel-table tbody th { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 6px 2px; }
+.duel-table tbody th img { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--pc); object-fit: cover; }
+.duel-table tbody th b { display: block; color: var(--pc); }
+.duel-table tbody th small { display: block; font-size: 12px; opacity: 0.8; font-weight: 400; }
+.duel-table td { text-align: center; padding: 8px 6px 2px; font-weight: 700; }
+.duel-table td.tot { font-family: var(--display); font-size: 20px; color: #ffe08a; }
+.duel-table tr.win td.tot { color: #fff; text-shadow: 0 0 12px var(--pc); }
+.duel-table tr.sub td { font-size: 12px; font-weight: 400; opacity: 0.75; padding: 0 6px 8px; text-align: left; border-bottom: 1px dashed rgba(255, 230, 180, 0.18); }
+#hud.port .duel-bar { top: auto; bottom: 100%; margin: 0 0 6px; }
+.duel-table tbody th b { white-space: nowrap; }

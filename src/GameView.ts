@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { Game, CANNON, LUCKY_WHEEL, type GameEvents, type Peg } from './game/Game';
+import { Game, CANNON, LUCKY_WHEEL, type GameEvents, type Peg, type DuelSide } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroImg, powerName } from './heroes';
 import { audio, type SfxName } from './audio';
 import type { LevelSnapshot, Settings } from './storage';
 import { goalProgress, goalLabel, type Challenge } from './progress';
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export interface GameResult {
   won: boolean;
@@ -17,7 +19,20 @@ export interface GameResult {
   challenge?: { id: string; done: boolean };
   /** balls still in hand (Endless carries them into the next wave) */
   balls: number;
+  /** Duel: both players' results for this round */
+  duel?: DuelSide[];
 }
+
+/** Duel: one round on one field, two players taking turns. */
+export interface DuelSetup {
+  heroes: [string, string];
+  names: [string, string];
+  /** player who shoots first this round */
+  first: number;
+  round: number;
+}
+export const DUEL_BALLS = 5;
+export const DUEL_COLORS = ['#5fd0ff', '#ff8a5a'];
 
 /** Endless mode: this stage is one wave of a longer run. */
 export interface EndlessRun {
@@ -43,6 +58,8 @@ export class GameView {
   paused = false;
   private lastMult = 1;
   private ended = false;
+  /** Duel: whose turn the HUD last showed */
+  private duelTurn = 0;
   private keys = new Set<string>();
   private pointerDown = false;
   private downPos = { x: 0, y: 0 };
@@ -59,7 +76,7 @@ export class GameView {
   private challengeEndT = 0;
   private chalTick = 0;
 
-  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge, private endless?: EndlessRun) {
+  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge, private endless?: EndlessRun, private duel?: DuelSetup) {
     const ev: GameEvents = {
       pegHit: (peg, pts, idx) => this.onPegHit(peg, pts, idx),
       pegRemoved: (peg) => this.onPegRemoved(peg),
@@ -86,6 +103,7 @@ export class GameView {
         if (on) audio.play('swell', { volume: 0.45 });
       },
       turnStart: () => {
+        if (this.duel && this.game.duel && this.game.duel.turn !== this.duelTurn) this.announceTurn();
         this.updateHud();
         this.lastCheckpoint = this.game.snapshot();
         this.cb.onCheckpoint(this.lastCheckpoint);
@@ -134,6 +152,7 @@ export class GameView {
     };
     this.game = new Game(level, heroId, ev, snapshot);
     this.game.settingsSlowMo = settings.slowMo;
+    if (duel) { this.game.startDuel(duel.heroes, DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
     if (endless) {
       this.game.score = endless.score;
       this.game.ballsLeft = endless.balls;
@@ -149,6 +168,7 @@ export class GameView {
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
     if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
+    if (duel) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${esc(duel.names[duel.first])} shoots first`); }, 400);
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
   }
@@ -166,8 +186,8 @@ export class GameView {
   private buildHud() {
     const h = this.game.hero;
     this.hud.innerHTML = `
-      <div class="hud-level ${this.challenge || this.endless ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.endless ? `Endless · Wave ${this.endless.wave}` : this.level.name}</span></div>
-      <div class="hud-score" id="h-score"><span id="h-scoreval">0</span></div>
+      <div class="hud-level ${this.challenge || this.endless || this.duel ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
+      <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
       <div class="hud-panel" id="h-left">
         <div class="hero-badge" id="h-hero"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
         <div class="power-chip" id="h-power">${h.powerName}</div>
@@ -332,6 +352,13 @@ export class GameView {
     const charges = g.powerCharges;
     E['h-power'].textContent = charges > 0 ? `${powerName(g.chargePower)} ×${charges}` : g.hero.powerName;
     E['h-power'].classList.toggle('on', charges > 0);
+    // the badge follows the active hero (Duel: the players' heroes take turns)
+    const img = E['h-hero'].querySelector('img')!, want = heroImg(g.hero);
+    if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = g.hero.name; }
+    if (this.duel && E['h-duel']) {
+      const turn = g.duel?.turn ?? 0;
+      E['h-duel'].innerHTML = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<i>●${d.balls}</i></span>`).join('');
+    }
     this.checkChallenge();
   }
 
@@ -492,7 +519,7 @@ export class GameView {
     audio.play('gong', { volume: 0.6 });
     audio.playMusic('ode', 250);
     this.feverBanner('EXTREME FEVER!');
-    this.r.setFever(true);
+    this.r.setFever(true, !this.game.duel); // a duel has no fever bowls
     this.r.shockwave(peg.x, peg.y, 2);
     this.r.addShake(0.9);
     this.r.firework(peg.x, peg.y);
@@ -538,6 +565,17 @@ export class GameView {
     this.rockets = this.rockets.filter((k) => k.t < k.fuse);
   }
 
+  /** Duel: the other player steps up to the cannon. */
+  private announceTurn() {
+    const d = this.duel!, t = this.game.duel!.turn;
+    this.duelTurn = t;
+    this.aimBalls = this.game.ballsLeft;
+    this.banner(`${esc(d.names[t])}'s turn`, `${esc(this.game.hero.name)} · ${this.game.ballsLeft} ball${this.game.ballsLeft === 1 ? '' : 's'} left`);
+    audio.play('gem', { volume: 0.5, rate: 1.3 });
+    const hb = this.els['h-hero'];
+    hb.classList.remove('glow'); void hb.offsetWidth; hb.classList.add('glow');
+  }
+
   private onWon() {
     this.updateHud();
     this.fireworksLeft = 22;
@@ -561,7 +599,8 @@ export class GameView {
   private onLost() {
     audio.play('fail', { volume: 0.8 });
     audio.setDuck(0.5);
-    this.banner('Out of Balls', `${this.game.orangeLeft} orange pegs remained`);
+    if (this.duel) this.banner('Round Over', 'Both players are out of balls');
+    else this.banner('Out of Balls', `${this.game.orangeLeft} orange pegs remained`);
     setTimeout(() => this.finish(false), 2300);
   }
 
@@ -575,6 +614,7 @@ export class GameView {
     this.cb.onEnd({
       won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId, balls: g.ballsLeft,
       challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
+      duel: this.duel ? g.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })) : undefined,
     });
   }
 
@@ -772,7 +812,7 @@ export class GameView {
       g.update(dt);
       // back at the cannon with only three balls to go: a big warning at the top of the field
       if (g.state === 'aim' && g.ballsLeft !== this.aimBalls) {
-        if (this.aimBalls > 3 && g.ballsLeft === 3 && !this.ended && !this.challengeDone) this.ballsWarn(3);
+        if (this.aimBalls > 3 && g.ballsLeft === 3 && !this.ended && !this.challengeDone && !this.duel) this.ballsWarn(3);
         this.aimBalls = g.ballsLeft;
       }
       if (g.state === 'won' && !this.ended) {

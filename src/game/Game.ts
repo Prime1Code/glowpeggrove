@@ -117,6 +117,24 @@ type BuiltWorld = { world: World; bucket: Body; bodies: Map<Peg, Body>; movers: 
 
 type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'wall' } | { type: 'bucket' } | { type: 'bucketSensor' } | { type: 'lily' } | { type: 'flipper' };
 
+const newStats = () => ({
+  pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
+  shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
+  shields: 0, perfect: 0, sharpshooter: 0,
+});
+export type GameStats = ReturnType<typeof newStats>;
+
+/** Duel: one side of the table. The active side's values live in the Game's own fields. */
+export interface DuelSide {
+  heroId: string;
+  score: number;
+  balls: number;
+  charges: number;
+  spun: PowerId | null;
+  lily: boolean;
+  stats: GameStats;
+}
+
 export class Game {
   world!: World;
   level: LevelDef;
@@ -168,11 +186,9 @@ export class Game {
   freeBallThresholdsHit = 0;
   feverActive = false;
   feverBinHit = -1;
-  stats = {
-    pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
-    shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
-    shields: 0, perfect: 0, sharpshooter: 0,
-  };
+  stats: GameStats = newStats();
+  /** Duel mode: two players take turns on one field (null in every other mode) */
+  duel: { sides: DuelSide[]; turn: number } | null = null;
   /** every peg was hit before the fever celebration lit the rest */
   aced = false;
   /** Balls still to be cashed in after a won stage (GameView animates the tally). */
@@ -343,6 +359,38 @@ export class Game {
       const c = new Vec2(R * Math.sin(phi), sg * R - sg * R * Math.cos(phi));
       body.createFixture(new Box(len / N / 2 + 0.01, BRICK_T / 2, c, sg * phi), fd);
     }
+  }
+
+  // ---------- duel ----------
+  /** Two players, each with their own hero, balls, score and charges; `first` shoots first. */
+  startDuel(heroIds: [string, string], balls: number, first: number) {
+    this.duel = {
+      sides: heroIds.map((heroId) => ({ heroId, score: 0, balls, charges: 0, spun: null, lily: false, stats: newStats() })),
+      turn: first,
+    };
+    this.loadSide(first);
+  }
+  /** The duel sides with the active player's live values. */
+  get duelSides(): DuelSide[] {
+    if (!this.duel) return [];
+    this.saveSide();
+    return this.duel.sides;
+  }
+  private saveSide() {
+    const d = this.duel!, s = d.sides[d.turn];
+    s.score = this.score; s.balls = this.ballsLeft; s.charges = this.powerCharges;
+    s.spun = this.spunPower; s.lily = this.lilyActive; s.stats = this.stats;
+  }
+  private loadSide(i: number) {
+    const d = this.duel!, s = d.sides[i];
+    d.turn = i;
+    this.hero = heroById(s.heroId);
+    this.score = s.score; this.ballsLeft = s.balls; this.powerCharges = s.charges;
+    this.spunPower = s.spun; this.stats = s.stats;
+    // a lily pad or flippers belong to the player who charged them
+    if (this.lilyActive && !s.lily) this.removeLily();
+    else if (!this.lilyActive && s.lily) this.spawnLily();
+    if (this.flipperBodies.length && !(this.chargePower === 'flippers' && this.powerCharges > 0)) this.removeFlippers();
   }
 
   snapshot(): LevelSnapshot {
@@ -610,7 +658,7 @@ export class Game {
       this.state = 'fever';
       this.setSlowMo(false);
       this.feverHold = 0.8; // linger in slow motion for a moment after the winning hit
-      this.postStep.push(() => Game.addFeverPillars(this.world));
+      if (!this.duel) this.postStep.push(() => Game.addFeverPillars(this.world)); // no bowls in a duel
       // the flippers fold away so the ball can drop into the bowls
       if (this.flippersOn || this.flipperBodies.length) this.postStep.push(() => this.removeFlippers());
       if (this.chargePower === 'flippers') this.powerCharges = 0;
@@ -946,7 +994,7 @@ export class Game {
       if (pos.y < -1.2) {
         ball.alive = false;
         this.ev.ballOut(pos.x);
-        if (this.feverActive && this.feverBinHit < 0) {
+        if (this.feverActive && this.feverBinHit < 0 && !this.duel) {
           const bin = Math.max(0, Math.min(4, Math.floor((pos.x / FIELD_W) * 5)));
           this.feverBinHit = bin;
           this.score += FEVER_BINS[bin];
@@ -1001,14 +1049,14 @@ export class Game {
     this.pendingFreeBalls.length = 0;
     if (this.feverActive) {
       this.aced = this.pegs.every((p) => p.removed || p.lit);
-      if (this.aced) {
+      if (this.aced && !this.duel) {
         // Perfect Clear: not a single peg was left for the celebration
         this.score += PERFECT_BONUS;
         this.stats.perfect = PERFECT_BONUS;
         this.ev.perfectClear(PERFECT_BONUS);
       }
       // the fewer balls it took, the bigger the bonus
-      const sharp = SHARPSHOOTER[this.stats.shots - 1] ?? 0;
+      const sharp = this.duel ? 0 : SHARPSHOOTER[this.stats.shots - 1] ?? 0;
       if (sharp) {
         this.score += sharp;
         this.stats.sharpshooter = sharp;
@@ -1017,7 +1065,7 @@ export class Game {
       // Everything left lights up in celebration, then win.
       for (const p of this.pegs) if (!p.removed) p.lit = true;
       // every ball left is worth a bonus; GameView cashes them in one by one (Endless carries them on)
-      this.ballBonusLeft = this.carryBalls ? 0 : this.ballsLeft;
+      this.ballBonusLeft = this.carryBalls || this.duel ? 0 : this.ballsLeft;
       this.state = 'won';
       this.ev.won();
       return;
@@ -1045,7 +1093,18 @@ export class Game {
 
   private endTurn() {
     if (this.state !== 'clearing') return;
-    if (this.ballsLeft <= 0) {
+    if (this.duel) {
+      // players alternate; whoever is out of balls sits out; the round ends when both are out
+      this.saveSide();
+      const cur = this.duel.turn, other = 1 - cur;
+      const next = this.duel.sides[other].balls > 0 ? other : this.duel.sides[cur].balls > 0 ? cur : -1;
+      if (next < 0) {
+        this.state = 'lost';
+        this.ev.lost();
+        return;
+      }
+      if (next !== cur) this.loadSide(next);
+    } else if (this.ballsLeft <= 0) {
       this.state = 'lost';
       this.ev.lost();
       return;

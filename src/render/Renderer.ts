@@ -783,10 +783,10 @@ export class Renderer {
     this.zoomTarget = on ? 3.4 : 1;
     this.focusTarget.set(on ? x : this.baseCenter.x, on ? y : this.baseCenter.y);
   }
-  setFever(on: boolean) {
+  setFever(on: boolean, bowls = true) {
     this.feverTarget = on ? 1 : 0;
-    if (on && !this.bins.visible) this.binsIn = 0;
-    this.bins.visible = this.binGroup.visible = on;
+    if (on && bowls && !this.bins.visible) this.binsIn = 0;
+    this.bins.visible = this.binGroup.visible = on && bowls;
   }
   feverBinHit(i: number) { this.binsMat.uniforms.uHit.value = i; this.binHitT = 0; }
 
