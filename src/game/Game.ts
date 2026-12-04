@@ -478,12 +478,13 @@ export class Game {
   }
   /** Orange hits that count towards the multiplier, and how many reach the top step.
    *  In a duel each player builds their own multiplier from their own hits, with the steps
-   *  set on half the orange pegs (players share the field, so each gets about half). */
+   *  set on two thirds of the orange pegs (players share the field, so the top step takes
+   *  more than a fair half). */
   get multHits() {
     return this.duel ? this.stats.orange : this.orangeHit;
   }
   get multTotal() {
-    return this.duel ? Math.ceil(this.orangeTotal / 2) : this.orangeTotal;
+    return this.duel ? Math.ceil((this.orangeTotal * 2) / 3) : this.orangeTotal;
   }
   get multiplier() {
     return Game.multiplierFor(this.multHits, this.multTotal);
