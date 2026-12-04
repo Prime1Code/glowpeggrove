@@ -236,6 +236,9 @@ export class Renderer {
   private shadowTex = shadowTexture();
   private glowTex = glowTexture();
   private ballMeshes: { ball: THREE.Mesh; glow: THREE.Sprite; shadow: THREE.Mesh; px: number; py: number }[] = [];
+  /** Extreme Fever: a short animated rainbow ribbon behind each ball */
+  private trails: { mesh: THREE.Mesh; geo: THREE.BufferGeometry; hist: { x: number; y: number; t: number }[] }[] = [];
+  private trailMat: THREE.ShaderMaterial | null = null;
   // the ball waiting in the muzzle, dressed up when a hero power is charged for this shot
   private loaded!: { ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.MeshStandardMaterial };
   private ballGeo = new THREE.SphereGeometry(BALL_R, 32, 24);
@@ -903,6 +906,54 @@ export class Renderer {
   }
 
   // ---------- frame ----------
+  /** Extreme Fever rainbow trail for ball `i`: the last 0.4 s of its flight as a tapering ribbon
+   *  whose colours cycle along it (null clears and hides it). */
+  private updateTrail(i: number, p: { x: number; y: number } | null, t: number) {
+    const MAX = 64;
+    if (!this.trailMat) {
+      this.trailMat = new THREE.ShaderMaterial({ vertexShader: S.trailVert, fragmentShader: S.trailFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } } });
+    }
+    while (this.trails.length <= i) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 2 * 3), 3));
+      geo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(MAX * 2).map((_, k) => (k % 2 ? 1 : -1)), 1));
+      geo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(MAX * 2), 1));
+      const idx: number[] = [];
+      for (let k = 0; k < MAX - 1; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(geo, this.trailMat);
+      mesh.renderOrder = 4; mesh.frustumCulled = false; mesh.position.z = 0.5; mesh.visible = false;
+      this.scene.add(mesh);
+      this.trails.push({ mesh, geo, hist: [] });
+    }
+    const tr = this.trails[i];
+    if (!p) { tr.hist.length = 0; tr.mesh.visible = false; return; }
+    const h = tr.hist;
+    // a jump (shadow step, a new ball in this slot) starts a fresh trail
+    if (h.length && Math.hypot(h[0].x - p.x, h[0].y - p.y) > 2) h.length = 0;
+    if (!h.length || Math.hypot(h[0].x - p.x, h[0].y - p.y) > 0.02) h.unshift({ x: p.x, y: p.y, t });
+    else h[0].t = t;
+    while (h.length > MAX || (h.length > 1 && t - h[h.length - 1].t > 0.4)) h.pop();
+    tr.mesh.visible = h.length > 1;
+    if (h.length < 2) return;
+    this.trailMat.uniforms.uTime.value = t;
+    const pos = tr.geo.getAttribute('position') as THREE.BufferAttribute, at = tr.geo.getAttribute('aT') as THREE.BufferAttribute;
+    const n = h.length;
+    for (let k = 0; k < n; k++) {
+      const a = h[Math.max(0, k - 1)], b = h[Math.min(n - 1, k + 1)];
+      let tx = b.x - a.x, ty = b.y - a.y;
+      const l = Math.hypot(tx, ty) || 1;
+      tx /= l; ty /= l;
+      const f = k / (n - 1), w = BALL_R * 0.85 * Math.pow(1 - f, 0.6);
+      pos.setXYZ(k * 2, h[k].x + ty * w, h[k].y - tx * w, 0);
+      pos.setXYZ(k * 2 + 1, h[k].x - ty * w, h[k].y + tx * w, 0);
+      at.setX(k * 2, f); at.setX(k * 2 + 1, f);
+    }
+    tr.geo.setDrawRange(0, (n - 1) * 6);
+    pos.needsUpdate = true;
+    at.needsUpdate = true;
+  }
+
   /** Far Sight path: a ribbon of constant width along the predicted path (null hides it). */
   private updatePath(pts: { x: number; y: number }[] | null) {
     this.pathMesh.visible = !!pts && pts.length > 1;
@@ -1257,11 +1308,12 @@ export class Renderer {
         }
         if (Math.random() < 0.5) this.emit(p.x, p.y, 1, '#ffe080', { speed: 2.5, life: 0.5, size: 0.16, grav: 3, drag: 1, shape: 1 });
       }
-      else if (b.wisp) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
-      else if (Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
+      this.updateTrail(i, g.feverActive ? p : null, t);
+      if (b.wisp) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
+      else if (!b.fire && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
       m.px = p.x; m.py = p.y;
     });
-    for (let i = g.balls.length; i < this.ballMeshes.length; i++) this.ballMeshes[i].px = this.ballMeshes[i].py = NaN;
+    for (let i = g.balls.length; i < this.ballMeshes.length; i++) { this.ballMeshes[i].px = this.ballMeshes[i].py = NaN; this.updateTrail(i, null, t); }
     this.updateLoadedBall(g, t);
 
     // vine links -> particle strands

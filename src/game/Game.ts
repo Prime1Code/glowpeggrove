@@ -54,6 +54,8 @@ export interface GameEvents {
   popup(text: string, x: number, y: number, color: string, big?: boolean): void;
   extremeFever(peg: Peg): void;
   feverBin(points: number, binIndex: number): void;
+  /** a style shot (Orange Rush, Whirlwind ...) */
+  styleShot(name: string, points: number, x: number, y: number): void;
   slowMo(on: boolean, x: number, y: number): void;
   turnStart(): void;
   won(): void;
@@ -99,6 +101,21 @@ export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bu
 export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers'];
 export const LUCKY_JACKPOT = 25000;
+/** Many orange pegs in one shot (any way they light); each step pays its own bonus once per shot.
+ *  In random play 5+ oranges happen in about 4% of shots, 7+ in 0.8%, 10+ in 0.1%. */
+export const ORANGE_RUSH = [
+  { n: 5, name: 'Orange Rush', pts: 10000 },
+  { n: 7, name: 'Orange Frenzy', pts: 15000 },
+  { n: 10, name: 'Orange Avalanche', pts: 25000 },
+];
+/** Many pegs hit by the ball itself within a blink (whirling through a wheel, rattling down a
+ *  column); powers and the fireball do not count. 5 hits in the window happen in under 1% of shots. */
+export const WHIRL_WINDOW = 0.45;
+export const WHIRLWIND = [
+  { n: 5, name: 'Whirlwind', pts: 7500 },
+  { n: 7, name: 'Tornado', pts: 12500 },
+  { n: 9, name: 'Hurricane', pts: 20000 },
+];
 /** Length of the plain aim guide (field units; the field is 20 × 15). */
 export const GUIDE_LEN = 5;
 /** Bonus for hitting every peg before the fever celebration lights the rest. */
@@ -129,7 +146,7 @@ type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'w
 const newStats = () => ({
   pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
   shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
-  shields: 0, perfect: 0, sharpshooter: 0,
+  shields: 0, perfect: 0, sharpshooter: 0, rushes: 0, whirls: 0,
   /** orange pegs this player lit (Duel: drives their own multiplier) */
   orange: 0,
 });
@@ -158,6 +175,11 @@ export class Game {
   score = 0;
   shotScore = 0;
   shotHits = 0;
+  /** this shot: oranges lit, ball hits in the last blink, style steps already paid */
+  private shotOrange = 0;
+  private rapid: number[] = [];
+  private rushStep = 0;
+  private whirlStep = 0;
   shotIndex = 0;
   time = 0;
   timeScale = 1;
@@ -548,6 +570,7 @@ export class Game {
     this.shotScore = 0;
     this.shotHits = 0;
     this.shotTouches = 0;
+    this.shotOrange = 0; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
     this.freeBallThresholdsHit = 0;
     this.state = 'shot';
     const p = this.launchPos();
@@ -710,6 +733,7 @@ export class Game {
     this.addScore(pts);
     if (peg.kind === 'orange') this.stats.orange++;
     this.ev.pegHit(peg, pts, this.shotHits);
+    this.styleShots(peg, ball, chained);
 
     // Long shot: big distance between consecutive hits with a lit orange.
     if (ball && !chained) {
@@ -903,7 +927,36 @@ export class Game {
     }
   }
 
-  /** Style shots (long shot, bank shot) are easy to repeat in a duel, so there they count a tenth. */
+  /** Orange Rush (many oranges in one shot) and Whirlwind (many ball hits in a blink). */
+  private styleShots(peg: Peg, ball: Ball | null, chained: boolean) {
+    if (this.feverActive) return;
+    if (peg.kind === 'orange') {
+      this.shotOrange++;
+      const st = ORANGE_RUSH[this.rushStep];
+      if (st && this.shotOrange >= st.n) {
+        this.rushStep++;
+        this.stats.rushes++;
+        const pts = this.styleBonus(st.pts);
+        this.addScore(pts);
+        this.ev.styleShot(st.name, pts, peg.x, peg.y);
+      }
+    }
+    if (ball && !chained && !ball.fire) {
+      const r = this.rapid;
+      r.push(this.time);
+      while (r.length && this.time - r[0] > WHIRL_WINDOW) r.shift();
+      const st = WHIRLWIND[this.whirlStep];
+      if (st && r.length >= st.n) {
+        this.whirlStep++;
+        this.stats.whirls++;
+        const pts = this.styleBonus(st.pts);
+        this.addScore(pts);
+        this.ev.styleShot(st.name, pts, peg.x, peg.y);
+      }
+    }
+  }
+
+  /** Style shots (long shot, bank shot, orange rush, whirlwind) are easy to repeat in a duel, so there they count a tenth. */
   private styleBonus(pts: number) {
     return this.duel ? pts / 10 : pts;
   }

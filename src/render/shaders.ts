@@ -124,6 +124,17 @@ void main(){ float d = length(vec2(vSide, vAlong)); // the end cap is round
   vec3 tint = mix(mix(ice, vio, .5+.5*sin(ph)), mint, .25+.25*sin(ph*.7+1.7));
   vec3 c = mix(tint*.9, mix(tint, vec3(1.), .4), core);
   gl_FragColor = vec4(c, clamp(core*.95 + halo*.42, 0., 1.)); }`;
+/** Extreme Fever ball trail: rainbow colours that run along the ribbon, fading to the tail. */
+export const trailVert = /* glsl */ `
+attribute float aSide; attribute float aT; varying float vSide; varying float vT;
+void main(){ vSide = aSide; vT = aT; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+export const trailFrag = /* glsl */ `
+precision highp float; varying float vSide; varying float vT; uniform float uTime;
+void main(){ float h = fract(vT*1.3 - uTime*1.2);
+  vec3 rgb = clamp(abs(mod(h*6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
+  vec3 c = mix(rgb, vec3(1.), .18 + .4*(1.-smoothstep(0.,.25,vT)));
+  float a = smoothstep(1.,.45,abs(vSide)) * (1.-vT) * .9;
+  gl_FragColor = vec4(c, a); }`;
 export const guideFrag = /* glsl */ `
 precision highp float; varying float vT; uniform vec3 uColor; uniform float uTime;
 void main(){ vec2 p = gl_PointCoord*2.-1.; float r = length(p);

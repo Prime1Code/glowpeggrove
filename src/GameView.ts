@@ -99,6 +99,7 @@ export class GameView {
       popup: (text, x, y, color, big) => this.popup(text, x, y, color, big),
       extremeFever: (peg) => this.onFever(peg),
       feverBin: (pts, bin) => this.onFeverBin(pts, bin),
+      styleShot: (name, pts, x, y) => this.onStyleShot(name, pts, x, y),
       coinFlip: (win) => this.coinFlip(win),
       slowMo: (on, x, y) => {
         this.r.setSlowMo(on, x, y);
@@ -471,6 +472,22 @@ export class GameView {
     this.r.emit(peg.x, peg.y, 4, '#ffffff', { speed: 1.2, life: 0.35, size: 0.3, grav: 0, shape: 1 });
     if (peg.kind !== 'purple') this.popup(`${pts}`, peg.x, peg.y + 0.45, peg.kind === 'orange' ? '#ffb070' : peg.kind === 'green' ? '#8aff9a' : '#a8d0ff');
     if (peg.kind === 'orange') this.r.addShake(0.12);
+    this.updateHud();
+  }
+
+  /** Orange Rush / Whirlwind: a banner, the bonus over the peg and a burst of sparkles. */
+  private onStyleShot(name: string, pts: number, x: number, y: number) {
+    const whirl = /Whirl|Tornado|Hurricane/.test(name);
+    // its own slot above the centre banners (multiplier, fever); a newer style shot replaces it
+    this.fx.querySelector('.banner.style')?.remove();
+    const el = document.createElement('div');
+    el.className = 'banner rainbow style';
+    el.innerHTML = `${name}!<small>+${pts.toLocaleString('en-US')} style</small>`;
+    this.fx.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+    this.popup(`+${pts.toLocaleString('en-US')}`, x, y + 0.9, whirl ? '#9ff7ff' : '#ffb35c', true);
+    this.r.emit(x, y, 40, whirl ? '#bff8ff' : '#ffc070', { speed: 6, life: 0.8, size: 0.26, grav: 1, shape: 1 });
+    audio.play('gem', { volume: 0.7, rate: whirl ? 1.25 : 1.05 });
     this.updateHud();
   }
 

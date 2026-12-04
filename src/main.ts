@@ -660,7 +660,7 @@ function results(r: GameResult) {
           ${tile('t-gold', 'Biggest shot', r.stats.biggestShot.toLocaleString())}
           ${tile('t-blue', 'Best combo', String(r.stats.maxCombo))}
           ${tile('t-green', 'Free balls', String(r.stats.freeBalls))}
-          ${tile('t-violet', 'Trick shots', String(r.stats.longShots + r.stats.bankShots))}
+          ${tile('t-violet', 'Trick shots', String(r.stats.longShots + r.stats.bankShots + (r.stats.rushes ?? 0) + (r.stats.whirls ?? 0)))}
           ${r.stats.ballBonus ? tile('t-teal', 'Ball bonus', r.stats.ballBonus.toLocaleString()) : tile('t-teal', 'Powers used', String(r.stats.powers))}
         </div>
         ${achHtml}
@@ -891,7 +891,7 @@ function statsScreen() {
         + row('Every peg hit', `${Object.keys(p.aced).length} stages`) + row('Achievements', `${Object.keys(p.ach).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${Object.keys(p.challenges).length} / ${CHALLENGES.length}`))}
       ${group('Play', row('Stages played', n(t.runs)) + row('Stages won', n(t.wins)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
         + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
-      ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))
+      ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Orange rushes', n(t.rushes)) + row('Whirlwinds', n(t.whirls)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))
         + row('Lucky coins won', n(t.coinWins)) + row('Purple pegs', n(t.purple)) + row('Powers used', n(t.powers)) + row('Shields shattered', n(t.shields))
         + row('Perfect clears', n(t.perfect)) + row('100K bowl stages', n(t.jackpotStages.length)))}
       ${group('Endless &amp; Heroes', row('Best Endless run', n(p.endless?.best)) + row('Most waves', n(p.endless?.waves))

@@ -173,6 +173,7 @@ export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
   t.pegs += s.pegsHit; t.longShots += s.longShots; t.bucket += s.bucket; t.coinWins += s.coinWins;
   t.purple += s.purple; t.powers += s.powers; t.bankShots += s.bankShots; t.freeBalls += s.freeBalls;
   t.runs++; t.shots += s.shots; t.shields += s.shields ?? 0; t.perfect += s.perfect ?? 0;
+  t.rushes += s.rushes ?? 0; t.whirls += s.whirls ?? 0;
   t.bestShot = Math.max(t.bestShot, s.biggestShot); t.bestCombo = Math.max(t.bestCombo, s.maxCombo);
   t.heroRuns[r.hero] = (t.heroRuns[r.hero] ?? 0) + 1;
   if (r.won) {

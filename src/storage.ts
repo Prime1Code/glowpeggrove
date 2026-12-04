@@ -86,11 +86,13 @@ export interface Totals {
   bankShots: number; freeBalls: number; wins: number; jackpotStages: number[]; heroWins: string[];
   /** stages played (won or lost), balls shot, best single shot and combo, shields broken, perfect clears */
   runs: number; shots: number; bestShot: number; bestCombo: number; shields: number; perfect: number;
+  /** Orange Rush and Whirlwind steps reached */
+  rushes: number; whirls: number;
   /** stages played per hero id */
   heroRuns: Record<string, number>;
 }
 export const emptyTotals = (): Totals => ({ pegs: 0, longShots: 0, bucket: 0, coinWins: 0, purple: 0, powers: 0, bankShots: 0, freeBalls: 0, wins: 0, jackpotStages: [], heroWins: [],
-  runs: 0, shots: 0, bestShot: 0, bestCombo: 0, shields: 0, perfect: 0, heroRuns: {} });
+  runs: 0, shots: 0, bestShot: 0, bestCombo: 0, shields: 0, perfect: 0, rushes: 0, whirls: 0, heroRuns: {} });
 
 /** Fill in fields added in later versions so older saves keep working. */
 export function normalizeSlot(s: SaveSlot): SaveSlot {
