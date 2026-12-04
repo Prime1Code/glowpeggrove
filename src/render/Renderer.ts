@@ -239,6 +239,7 @@ export class Renderer {
   /** Extreme Fever: a short animated rainbow ribbon behind each ball */
   private trails: { mesh: THREE.Mesh; geo: THREE.BufferGeometry; hist: { x: number; y: number; t: number }[] }[] = [];
   private trailMat: THREE.ShaderMaterial | null = null;
+  private rainbowCol = new THREE.Color();
   // the ball waiting in the muzzle, dressed up when a hero power is charged for this shot
   private loaded!: { ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.MeshStandardMaterial };
   private ballGeo = new THREE.SphereGeometry(BALL_R, 32, 24);
@@ -1309,6 +1310,13 @@ export class Renderer {
         if (Math.random() < 0.5) this.emit(p.x, p.y, 1, '#ffe080', { speed: 2.5, life: 0.5, size: 0.16, grav: 3, drag: 1, shape: 1 });
       }
       this.updateTrail(i, g.feverActive ? p : null, t);
+      if (g.feverActive) {
+        // rainbow sparkles spraying off the trail, their hue running through the colours
+        for (let k = 0; k < 2; k++) {
+          this.rainbowCol.setHSL((t * 0.9 + k * 0.5 + Math.random() * 0.15) % 1, 1, 0.66);
+          this.emit(p.x, p.y, 1, this.rainbowCol, { speed: 1.8, life: 0.75, size: 0.2, grav: 1.6, drag: 1.2, shape: 1 });
+        }
+      }
       if (b.wisp) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
       else if (!b.fire && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
       m.px = p.x; m.py = p.y;
