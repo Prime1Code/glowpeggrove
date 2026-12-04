@@ -126,6 +126,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 - **Settings**
   - Music and effect volumes.
   - Graphics quality, anti-aliasing and bloom.
+  - Frame rate limit (30, 60 or 120 FPS; 60 by default) and an optional FPS meter.
   - Screen shake, slow motion and the aim guide.
   - Colour-blind peg marks.
   - Fullscreen.

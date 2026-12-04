@@ -605,19 +605,21 @@ export class Renderer {
    *  keeps up again gets one careful step back up. */
   private resScale = 1;
   private perf = { sum: 0, n: 0, holdUntil: 0, upFailed: false, lastUp: 0 };
-  adapt(ms: number) {
+  adapt(ms: number, targetMs = 1000 / 60) {
     const P = this.perf, now = performance.now();
     if (ms > 1000 || now < P.holdUntil || (window as { __fixedRes?: boolean }).__fixedRes) return; // hidden tab or just resized
     P.sum += Math.min(ms, 100); P.n++; // a single hitch (loading, GC) must not count for much
     if (P.n < 60 && P.sum < 1500) return;
     const avg = P.sum / P.n;
     P.sum = 0; P.n = 0;
-    if (avg > 20 && this.resScale > 0.5) {
+    // too slow: under ~50 FPS, or clearly under a lower frame rate limit (30 FPS)
+    const slow = Math.max(20, targetMs * 1.2), fine = Math.max(17.4, targetMs * 1.05);
+    if (avg > slow && this.resScale > 0.5) {
       if (now - P.lastUp < 6000) P.upFailed = true; // the last step up was too much
       this.resScale = Math.max(0.5, this.resScale * 0.8);
       this.resize();
       P.holdUntil = now + 1500;
-    } else if (avg < 17.4 && this.resScale < 1 && !P.upFailed && now - P.lastUp > 15000) {
+    } else if (avg < fine && this.resScale < 1 && !P.upFailed && now - P.lastUp > 15000) {
       this.resScale = Math.min(1, this.resScale * 1.15);
       P.lastUp = now;
       this.resize();

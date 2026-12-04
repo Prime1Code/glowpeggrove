@@ -16,6 +16,10 @@ export interface Settings {
   slowMo: boolean;
   aimGuide: boolean;
   colorblind: boolean;
+  /** show the frame rate in a corner */
+  showFps: boolean;
+  /** frame rate cap: 30, 60 or 120 frames per second */
+  fpsLimit: 30 | 60 | 120;
 }
 
 export const defaultSettings: Settings = {
@@ -28,6 +32,8 @@ export const defaultSettings: Settings = {
   slowMo: true,
   aimGuide: true,
   colorblind: false,
+  showFps: false,
+  fpsLimit: 60,
 };
 
 /** Snapshot of a level in progress, so a player can save & quit mid-level. */

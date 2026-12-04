@@ -7,6 +7,7 @@ import { LEVELS, STAR_GOALS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
+import { VERSION } from './version';
 import { initPWA, canInstall, promptInstall, onInstallChange } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
@@ -113,6 +114,7 @@ function title() {
         <button class="ibtn" id="b-credits" title="Credits" aria-label="Credits">${ICONS.scroll}</button>
         <button class="ibtn" id="b-mute" title="Music on/off" aria-label="Music on/off">${settings.musicVolume > 0 ? ICONS.music : ICONS.musicOff}</button>
       </div>
+      <div class="version" title="Build ${VERSION}">${VERSION}</div>
       <div class="foot">Total score: ${(p?.totalScore ?? 0).toLocaleString()} · ★ ${p ? totalStars(p) : 0} / ${LEVELS.length * 3} · Achievements ${p ? Object.keys(p.ach).length : 0} / ${ACHIEVEMENTS.length}</div>
     </div>`);
   on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.levelId === resume.levelId ? 'adventure' : 'quick', resume));
@@ -835,11 +837,15 @@ function settingsScreen(back: () => void, _inGame = false) {
           ${tog('slowMo', 'Final-peg slow motion')}
           ${tog('aimGuide', 'Aiming guide')}
           ${tog('colorblind', 'Colour-blind peg marks')}
+          <label for="s-fpsLimit">Frame rate limit</label>
+          <select id="s-fpsLimit"><option value="30">30 FPS (saves battery)</option><option value="60">60 FPS</option><option value="120">120 FPS</option></select>
+          ${tog('showFps', 'Show frame rate (FPS)')}
           <label>Fullscreen</label><button class="btn small secondary" id="s-fs">Toggle</button>
         </div>
         <div class="row" style="margin-top:18px"><button class="btn primary" id="b-done">Done</button></div>
       </div></div>`);
   $<HTMLSelectElement>('#s-quality').value = s.quality;
+  $<HTMLSelectElement>('#s-fpsLimit').value = String(s.fpsLimit);
   const apply = () => {
     settings = {
       musicVolume: Number($<HTMLInputElement>('#s-music').value),
@@ -852,7 +858,10 @@ function settingsScreen(back: () => void, _inGame = false) {
       slowMo: $<HTMLInputElement>('#s-slowMo').checked,
       aimGuide: $<HTMLInputElement>('#s-aimGuide').checked,
       colorblind: $<HTMLInputElement>('#s-colorblind').checked,
+      showFps: $<HTMLInputElement>('#s-showFps').checked,
+      fpsLimit: Number($<HTMLSelectElement>('#s-fpsLimit').value) as Settings['fpsLimit'],
     };
+    fpsMeter.hidden = !settings.showFps;
     saveSettings(settings);
     audio.setVolumes(settings.musicVolume, settings.sfxVolume);
     renderer.applySettings(settings);
@@ -988,11 +997,27 @@ function installHelp() {
 }
 
 // ---------------- main loop ----------------
+// FPS meter (Settings: "Show frame rate"), updated twice a second
+const fpsMeter = document.createElement('div');
+fpsMeter.className = 'fps-meter';
+fpsMeter.hidden = !settings.showFps;
+document.body.appendChild(fpsMeter);
+let fpsFrames = 0, fpsSince = performance.now();
+
 let last = performance.now();
 function frame(now: number) {
-  renderer.adapt(now - last);
+  // frame rate limit: skip display refreshes until the next frame is due (a little slack keeps
+  // a 60 FPS limit on a 120 Hz screen at every second refresh instead of drifting)
+  const minMs = 1000 / settings.fpsLimit;
+  if (now - last < minMs - 2) { requestAnimationFrame(frame); return; }
+  renderer.adapt(now - last, minMs);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  fpsFrames++;
+  if (now - fpsSince >= 500) {
+    if (settings.showFps) fpsMeter.textContent = `${Math.round((fpsFrames * 1000) / (now - fpsSince))} FPS`;
+    fpsFrames = 0; fpsSince = now;
+  }
   if (view) view.update(dt);
   else renderer.render(dt, { aiming: false, guide: [], guideExtended: false });
   requestAnimationFrame(frame);
