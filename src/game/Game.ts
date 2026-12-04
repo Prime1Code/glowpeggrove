@@ -94,6 +94,8 @@ export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'f
 export const LUCKY_JACKPOT = 25000;
 /** Bonus for hitting every peg before the fever celebration lights the rest. */
 export const PERFECT_BONUS = 50000;
+/** Vine Chain: vines per ball hit and pegs vines may light in one shot */
+export const VINE_PER_HIT = 2, VINE_MAX = 10;
 /** Sharpshooter bonus by balls shot to clear a stage (1 ball, 2 balls, ...) */
 export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 const DT = 1 / 120;
@@ -443,6 +445,7 @@ export class Game {
     this.flippersOn = flippers;
     if (flippers && cp === 'flippers' && this.powerCharges > 0) this.powerCharges--;
     if (cp === 'farsight' && this.powerCharges > 0) this.powerCharges--;
+    this.vineCount = 0;
     if (cp === 'vinechain' && this.powerCharges > 0) {
       this.powerCharges--;
       this.activePowerShot = 'vinechain';
@@ -599,7 +602,8 @@ export class Game {
       this.ev.popup(`+${pts}`, peg.x, peg.y + 0.5, '#e7a6ff', true);
     }
     if (peg.kind === 'green') this.triggerPower(peg, ball);
-    if (this.activePowerShot === 'vinechain') this.vineFrom(peg);
+    // vines only grow from pegs the ball itself hits, so they never set off further vines
+    if (this.activePowerShot === 'vinechain' && !chained) this.vineFrom(peg);
 
     // Last orange lit → Extreme Fever finale
     if (peg.kind === 'orange' && this.orangeLeft === 0 && !this.feverActive) {
@@ -615,14 +619,20 @@ export class Game {
     }
   }
 
+  /** pegs vines have reached during this shot (capped at VINE_MAX) */
+  private vineCount = 0;
   private vineFrom(peg: Peg) {
-    // light up to two closest unlit pegs within reach
+    // light up to two closest unlit pegs within reach, VINE_MAX per shot at most
+    const room = Math.min(VINE_PER_HIT, VINE_MAX - this.vineCount);
+    if (room <= 0) return;
+    const queued = new Set(this.chainQueue.map((c) => c.peg));
     const cands = this.pegs
-      .filter((p) => !p.removed && !p.lit && p !== peg)
+      .filter((p) => !p.removed && !p.lit && p !== peg && !queued.has(p))
       .map((p) => ({ p, d: Math.hypot(p.x - peg.x, p.y - peg.y) }))
       .filter((o) => o.d < 2.4)
       .sort((a, b) => a.d - b.d)
-      .slice(0, 2);
+      .slice(0, room);
+    this.vineCount += cands.length;
     cands.forEach((o, i) => {
       this.chainQueue.push({ peg: o.p, from: peg, t: this.time + 0.12 * (i + 1) });
     });
