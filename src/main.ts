@@ -432,6 +432,9 @@ function duelHeroes(levelIdx: number) {
   const pick: [string, string] = prev ? [...prev] : [LEVELS[levelIdx].heroId, LEVELS[levelIdx].heroId];
   const names: [string, string] = ['Player 1', 'Player 2'];
   let slot = 0;
+  // Player 1 picks first; "Next: Player 2" hands over, after that the button starts the duel
+  let p2Seen = !!prev;
+  const goLabel = () => (slot === 0 && !p2Seen ? 'Next: Player 2' : 'Start Duel');
   const slotInner = (k: number) => {
     const hr = heroById(pick[k]);
     return `<img src="${heroImg(hr)}" alt=""/><span><b>${names[k]}</b><small>${esc(hr.name)} · ${esc(hr.powerName)}</small></span>`;
@@ -440,34 +443,42 @@ function duelHeroes(levelIdx: number) {
       ${backBtn()}
       <div class="panel">
         <h2>Duel · Choose Heroes</h2>
-        <p class="foot" style="margin:-8px 0 12px">${esc(LEVELS[levelIdx].name)} · tap a player, then a hero. Both may pick the same one.</p>
+        <p class="foot" style="margin:-8px 0 12px">${esc(LEVELS[levelIdx].name)} · tap a player above to switch between them. Both may pick the same hero.</p>
         <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join('<span class="vs">VS</span>')}</div>
         <div class="heroes">${HEROES.map((hr) => {
           const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${hr.id === pick[slot] ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
             <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
         }).join('')}</div>
-        <div class="row" style="margin-top:16px"><button class="btn primary" id="b-go">Start Duel</button></div>
+        <div class="row" style="margin-top:16px"><button class="btn primary" id="b-go">${goLabel()}</button></div>
       </div></div>`);
   on('#b-back', () => levelSelect('duel'));
   on('#b-go', () => {
+    if (slot === 0 && !p2Seen) {
+      slot = 1; p2Seen = true; refresh();
+      // bring the player slots back into view so Player 2 sees it is their turn to choose
+      ui.querySelector('.duel-slots')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      ui.querySelector('.screen')?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     duelRun = { level: levelIdx, heroes: [...pick], names, round: 1, rounds: [] };
     startDuelRound();
   });
   // choosing only moves highlights and updates the two player slots; the screen is not rebuilt
   const slots = ui.querySelectorAll<HTMLElement>('.duel-slot');
   const cards = ui.querySelectorAll<HTMLElement>('.hero-card');
+  const go = $('#b-go');
   const refresh = () => {
     slots.forEach((el, k) => el.classList.toggle('sel', k === slot));
     cards.forEach((c) => c.classList.toggle('sel', c.dataset.id === pick[slot]));
+    go.textContent = goLabel();
   };
-  slots.forEach((el) => el.addEventListener('click', () => { slot = Number(el.dataset.k); refresh(); }));
+  slots.forEach((el) => el.addEventListener('click', () => { slot = Number(el.dataset.k); if (slot === 1) p2Seen = true; refresh(); }));
   cards.forEach((el) =>
     el.addEventListener('click', () => {
       if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
       pick[slot] = el.dataset.id!;
       slots[slot].innerHTML = slotInner(slot);
-      if (slot === 0) slot = 1; // player 2 picks next
       refresh();
     }),
   );
