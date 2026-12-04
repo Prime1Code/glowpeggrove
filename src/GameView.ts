@@ -44,6 +44,8 @@ export interface EndlessRun {
 export interface GameViewCallbacks {
   onEnd(result: GameResult): void;
   onPause(): void;
+  /** the hero badge was tapped: explain the active hero's power */
+  onHeroInfo(): void;
   onCheckpoint(snap: LevelSnapshot): void;
 }
 
@@ -191,7 +193,7 @@ export class GameView {
       <div class="hud-level ${this.challenge || this.endless || this.duel ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
       <div class="hud-panel" id="h-left">
-        <div class="hero-badge" id="h-hero"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
+        <div class="hero-badge" id="h-hero" role="button" aria-label="Hero info" title="Hero info"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
         <div class="power-chip" id="h-power">${h.powerName}</div>
         <div class="ball-count" id="h-bcount">10</div>
         <div class="ball-tube" id="h-tube"></div>
@@ -206,6 +208,7 @@ export class GameView {
     `;
     for (const el of this.hud.querySelectorAll<HTMLElement>('[id]')) this.els[el.id] = el;
     this.els['h-pause'].onclick = () => this.cb.onPause();
+    this.els['h-hero'].onclick = () => this.cb.onHeroInfo();
     const fire = this.els['h-fire'];
     fire.addEventListener('pointerdown', (e) => {
       e.stopPropagation();

@@ -37,7 +37,7 @@ const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
 /** the Duel being played: stage, heroes, round (1 or 2) and the finished rounds */
 /** `picks` keeps what the players chose ('random' included), `heroes` who actually plays (a random pick is drawn
  *  when the duel starts, and drawn again for a rematch). */
-let duelRun: { level: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][] } | null = null;
+let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][] } | null = null;
 let currentChallenge: Challenge | null = null;
 
 const profile = (): SaveSlot | null => (active >= 0 ? slots[active] : null);
@@ -177,11 +177,16 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
       ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}
     </div>`;
   }).join('');
+  const rnd = m === 'adventure' ? '' : `<div class="level-card random" data-i="${RANDOM_LEVEL}">
+      <div class="rnd-face">?</div>
+      <div class="name">Random Stage</div>
+      <div class="sub">Any unlocked stage, revealed when you start</div>
+    </div>`;
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel stages">
         <h2>${m === 'adventure' ? 'Adventure' : m === 'duel' ? 'Duel · Choose a Stage' : 'Quick Play'}</h2>
-        <div class="levels">${cards}</div>
+        <div class="levels">${rnd}${cards}</div>
         <div class="foot">${m === 'duel' ? `Both rounds are played on this stage. Each player has ${5} balls per round plus the free balls they earn.` : `${m === 'adventure' ? 'New heroes join along the way. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.`}</div>
       </div>
     </div>`);
@@ -190,12 +195,18 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
     el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
       if (i > p.unlocked) { toast('Clear the previous stage first!'); return; }
+      // (RANDOM_LEVEL is negative, so it is never locked)
       if (m === 'adventure') levelIntro(i, LEVELS[i].heroId);
       else if (m === 'duel') duelHeroes(i);
       else heroPick(i);
     }),
   );
 }
+
+/** "Random Stage" in Quick Play and Duel: the stage is drawn (from the unlocked ones) when the game starts. */
+const RANDOM_LEVEL = -1;
+const resolveLevel = (i: number) => (i !== RANDOM_LEVEL ? i : Math.floor(Math.random() * ((profile()?.unlocked ?? 0) + 1)));
+const levelLabel = (i: number) => (i === RANDOM_LEVEL ? 'a Random Stage' : LEVELS[i].name);
 
 /** The stage that introduces a hero (its first stage). */
 const heroStage = (id: string) => LEVELS.findIndex((L) => L.heroId === id);
@@ -220,7 +231,7 @@ const revealHero = (heroId: string, delay: number) => {
 let lastEndlessPick: string | null = null;
 function heroPick(levelIdx: number, endless = false) {
   const p = profile();
-  let sel = endless ? (lastEndlessPick ?? run?.heroId ?? 'thistle') : LEVELS[levelIdx].heroId;
+  let sel = endless ? (lastEndlessPick ?? run?.heroId ?? 'thistle') : levelIdx === RANDOM_LEVEL ? RANDOM : LEVELS[levelIdx].heroId;
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel">
@@ -231,12 +242,12 @@ function heroPick(levelIdx: number, endless = false) {
           return `<div class="hero-card ${hr.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
             <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
         }).join('')}</div>
-        <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">${endless ? 'Start Endless Run' : `Play ${LEVELS[levelIdx].name}`}</button></div>
+        <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">${endless ? 'Start Endless Run' : `Play ${levelLabel(levelIdx)}`}</button></div>
       </div></div>`);
   on('#b-back', () => (endless ? modesScreen() : levelSelect('quick')));
   on('#b-go', () => {
     const hero = resolveHero(sel);
-    if (!endless) startLevel(levelIdx, hero, 'quick');
+    if (!endless) startLevel(resolveLevel(levelIdx), hero, 'quick');
     else {
       run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: hero, last: -1 };
       lastEndlessPick = sel;
@@ -312,6 +323,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
+    onHeroInfo: () => heroInfo(),
     onCheckpoint: () => {},
   }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined,
   m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round } : undefined);
@@ -356,6 +368,27 @@ function pause(again = false) {
     quitToMenu();
   });
   on('#b-quit', quitToMenu);
+}
+/** Tapping the hero badge in a game: pause and explain the active hero's power. */
+function heroInfo() {
+  if (!view || view.paused) return;
+  view.paused = true;
+  const g = view.game, hr = g.hero;
+  const spun = g.spunPower && g.spunPower !== hr.power ? HEROES.find((x) => x.power === g.spunPower) : undefined;
+  const charges = g.powerCharges;
+  const status = charges > 0 ? `<p class="hi-status">${esc(spun ? spun.powerName : hr.powerName)} is charged${charges > 1 ? ` ×${charges}` : ''}: it works on your next shot.</p>`
+    : '<p class="hi-status off">Hit a <b class="gr">green peg</b> to use this power.</p>';
+  h(`<div class="screen hero-info">
+      <div class="panel" style="max-width:440px">
+        <div class="hi-head"><img src="${heroImg(hr)}" alt=""/><div><h2>${esc(hr.name)}</h2><small>${esc(hr.title)}</small></div></div>
+        <h3 class="hi-power">${esc(hr.powerName)}</h3>
+        <p>${esc(hr.description)}</p>
+        ${spun ? `<h3 class="hi-power">Spun: ${esc(spun.powerName)}</h3><p>${esc(spun.description)}</p>` : ''}
+        ${status}
+        <div class="row" style="margin-top:14px"><button class="btn primary" id="b-cont">Got it</button></div>
+      </div></div>`);
+  on('#b-cont', resume);
+  ui.querySelector('.hero-info')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) resume(); });
 }
 function resume() {
   ui.innerHTML = '';
@@ -450,8 +483,9 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
 /** Both players pick a hero (the same one is allowed). */
 function duelHeroes(levelIdx: number) {
   const p = profile();
-  const prev = duelRun?.level === levelIdx ? duelRun.picks : null;
-  const pick: [string, string] = prev ? [...prev] : [LEVELS[levelIdx].heroId, LEVELS[levelIdx].heroId];
+  const prev = duelRun?.levelPick === levelIdx ? duelRun.picks : null;
+  const def = levelIdx === RANDOM_LEVEL ? RANDOM : LEVELS[levelIdx].heroId;
+  const pick: [string, string] = prev ? [...prev] : [def, def];
   const names: [string, string] = ['Player 1', 'Player 2'];
   let slot = 0;
   // Player 1 picks first; "Next: Player 2" hands over, after that the button starts the duel
@@ -466,7 +500,7 @@ function duelHeroes(levelIdx: number) {
       ${backBtn()}
       <div class="panel">
         <h2>Duel · Choose Heroes</h2>
-        <p class="foot" style="margin:-8px 0 12px">${esc(LEVELS[levelIdx].name)} · tap a player above to switch between them. Both may pick the same hero.</p>
+        <p class="foot" style="margin:-8px 0 12px">${levelIdx === RANDOM_LEVEL ? 'Random stage' : esc(LEVELS[levelIdx].name)} · tap a player above to switch between them. Both may pick the same hero.</p>
         <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join('<span class="vs">VS</span>')}</div>
         <div class="heroes">${randomCard(pick[slot] === RANDOM)}${HEROES.map((hr) => {
           const locked = !heroUnlocked(p, hr.id);
@@ -484,7 +518,7 @@ function duelHeroes(levelIdx: number) {
       ui.querySelector('.screen')?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    duelRun = { level: levelIdx, picks: [...pick], heroes: [resolveHero(pick[0]), resolveHero(pick[1])], names, round: 1, rounds: [] };
+    duelRun = { level: resolveLevel(levelIdx), levelPick: levelIdx, picks: [...pick], heroes: [resolveHero(pick[0]), resolveHero(pick[1])], names, round: 1, rounds: [] };
     startDuelRound();
   });
   // choosing only moves highlights and updates the two player slots; the screen is not rebuilt
@@ -559,7 +593,7 @@ function duelRoundEnd(r: GameResult) {
   }
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
   on('#b-next', () => { leave(); d.round = 2; startDuelRound(); });
-  on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
+  on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; d.level = resolveLevel(d.levelPick); startDuelRound(); });
   on('#b-setup', () => { leave(); renderer.showMenu(); duelHeroes(d.level); });
   on('#b-menu', () => { leave(); duelRun = null; renderer.showMenu(); title(); });
 }
