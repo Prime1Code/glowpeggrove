@@ -77,6 +77,10 @@ export interface GameEvents {
 }
 
 export const BALL_R = 0.19;
+/** Emberball: a big meteor that can burn through several pegs side by side */
+export const FIRE_R = 0.19;
+/** Piercing Arrow flight speed (field units per second) */
+export const ARROW_SPEED = 28;
 export const PEG_R = 0.24;
 export const BRICK_T = 0.3;
 export type LinkKind = 'vine' | 'star' | 'arrow' | 'spark';
@@ -587,8 +591,7 @@ export class Game {
     this.bucketBody = ws.bucket;
     this.adoptWorld(ws);
     this.bucketX = this.bucketPrevX = this.bucketBody.getPosition().x;
-    const ball = this.spawnBall(p.x, p.y, v.x, v.y);
-    ball.fire = fire;
+    const ball = this.spawnBall(p.x, p.y, v.x, v.y, false, fire);
     // carry-over powers for this shot
     const cp = this.chargePower;
     this.flippersOn = flippers;
@@ -611,9 +614,9 @@ export class Game {
     return true;
   }
 
-  private spawnBall(x: number, y: number, vx: number, vy: number, wisp = false): Ball {
-    const ball = { fire: false, alive: true, slowTime: 0, age: 0, wisp, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
-    ball.body = Game.makeBall(this.world, x, y, vx, vy, { type: 'ball', ball });
+  private spawnBall(x: number, y: number, vx: number, vy: number, wisp = false, fire = false): Ball {
+    const ball = { fire, alive: true, slowTime: 0, age: 0, wisp, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
+    ball.body = Game.makeBall(this.world, x, y, vx, vy, { type: 'ball', ball }, fire ? FIRE_R : BALL_R);
     this.balls.push(ball);
     return ball;
   }
@@ -832,7 +835,8 @@ export class Game {
       .sort((a, b) => a.t - b.t);
     this.vineLinks.push({ ax: x, ay: y, bx: x + dx * tMax, by: y + dy * tMax, t: this.time, kind: 'arrow' });
     const from = { x, y };
-    hits.forEach((o) => this.chainQueue.push({ peg: o.p, from, t: this.time + 0.015 * o.t, kind: 'spark' }));
+    // pegs go off as the arrow (drawn by the renderer) flies past them
+    hits.forEach((o) => this.chainQueue.push({ peg: o.p, from, t: this.time + o.t / ARROW_SPEED, kind: 'spark' }));
   }
 
   private triggerPower(peg: Peg, ball: Ball | null) {
@@ -1123,7 +1127,7 @@ export class Game {
         for (const p of this.pegs) {
           if (p.removed || p.lit) continue;
           const r = p.def.shape === 'round' ? PEG_R : (p.def.len ?? 0.8) / 2;
-          if (Math.hypot(p.x - pos.x, p.y - pos.y) < r + BALL_R) this.hitPeg(p, ball);
+          if (Math.hypot(p.x - pos.x, p.y - pos.y) < r + FIRE_R) this.hitPeg(p, ball);
         }
       }
       // a flipper swing can be very fast: keep the ball at a speed the physics handles well
@@ -1335,9 +1339,10 @@ export class Game {
     return body;
   }
 
-  private static makeBall(world: World, x: number, y: number, vx: number, vy: number, tag: Tag) {
+  private static makeBall(world: World, x: number, y: number, vx: number, vy: number, tag: Tag, r = BALL_R) {
     const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: true, linearDamping: 0.02 });
-    body.createFixture(new Circle(BALL_R), { density: 1, restitution: 0.72, friction: 0.05, filterGroupIndex: -1, userData: tag });
+    // a bigger ball keeps the same mass, so it bounces off the bucket and flippers the same way
+    body.createFixture(new Circle(r), { density: (BALL_R / r) ** 2, restitution: 0.72, friction: 0.05, filterGroupIndex: -1, userData: tag });
     body.setLinearVelocity(new Vec2(vx, vy));
     return body;
   }
@@ -1415,7 +1420,7 @@ export class Game {
       if (a?.type === 'peg' || b?.type === 'peg') ct.setEnabled(false);
     });
     const p = this.launchPos(), v = this.launchVelocity();
-    const ball = Game.makeBall(ws.world, p.x, p.y, v.x, v.y, { type: 'ball', ball: null as unknown as Ball });
+    const ball = Game.makeBall(ws.world, p.x, p.y, v.x, v.y, { type: 'ball', ball: null as unknown as Ball }, fire ? FIRE_R : BALL_R);
     const pts = [{ x: p.x, y: p.y }];
     const hitPts: { x: number; y: number }[] = [];
     const maxHits = extended ? 3 : 1;

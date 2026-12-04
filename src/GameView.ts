@@ -544,8 +544,8 @@ export class GameView {
       case 'shadowstep':
         audio.play('swell', { volume: 0.4, rate: 1.4 });
         audio.play('magic', { volume: 0.5, rate: 0.7 });
-        this.r.emit(x, y, 40, '#8a5cff', { speed: 3, life: 0.9, size: 0.4, grav: -1 });
-        this.r.emit(x, 15 - 2.2, 40, '#c8a8ff', { speed: 3, life: 0.9, size: 0.4, grav: 1 });
+        // the ball sinks into a rift at the bottom and drops out of one at the top (see Game: Shadow Step)
+        this.r.shadowStep(x, 0.45, Math.max(1, Math.min(FIELD_W - 1, x)), FIELD_H - 2.2);
         break;
       default:
         audio.play('spell', { volume: 0.6 });

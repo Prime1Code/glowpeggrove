@@ -8,8 +8,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { HERO_ANIM, type HeroAnim } from './heroAnim';
 import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
-import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
+import { ARROW_SPEED, BALL_R, FIRE_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
+
 
 export const PEG_COLORS: Record<string, THREE.Color> = {
   blue: new THREE.Color('#2a5cff'),
@@ -241,10 +242,16 @@ export class Renderer {
   private trailMat: THREE.ShaderMaterial | null = null;
   private rainbowCol = new THREE.Color();
   // the ball waiting in the muzzle, dressed up when a hero power is charged for this shot
-  private loaded!: { ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.MeshStandardMaterial };
+  private loaded!: { ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.ShaderMaterial };
   private ballGeo = new THREE.SphereGeometry(BALL_R, 32, 24);
   private ballMat: THREE.MeshStandardMaterial;
-  private fireMat: THREE.MeshStandardMaterial;
+  private fireMat: THREE.ShaderMaterial;
+  /** Piercing Arrow: glowing arrows flying along their line (animated on game time) */
+  private arrowMat!: THREE.ShaderMaterial;
+  private arrows: { mesh: THREE.Mesh; ax: number; ay: number; dx: number; dy: number; len: number; t0: number; sparked: number }[] = [];
+  /** Shadow Step: swirling rifts where the ball sinks in and drops out again */
+  private portals: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; t0: number; x: number; y: number; out: boolean }[] = [];
+  private shadowFx = 0;
   private bucket = new THREE.Group();
   private bucketGlowMat: THREE.MeshBasicMaterial;
   private barrel = new THREE.Group();
@@ -487,9 +494,11 @@ export class Renderer {
 
     // balls
     this.ballMat = new THREE.MeshStandardMaterial({ color: 0xf2f5fa, metalness: 1, roughness: 0.08 });
-    this.fireMat = new THREE.MeshStandardMaterial({ color: 0xffa030, emissive: 0xff5a00, emissiveIntensity: 2.2, roughness: 0.4 });
+    this.fireMat = new THREE.ShaderMaterial({ vertexShader: S.meteorVert, fragmentShader: S.meteorFrag, toneMapped: false, uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 } } });
+    this.arrowMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.arrowFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 } } });
     {
       const plain = this.ballMat.clone(), fire = this.fireMat.clone();
+      fire.uniforms = this.fireMat.uniforms;
       for (const m of [plain, fire]) { m.transparent = true; m.depthTest = false; }
       const ball = new THREE.Mesh(this.ballGeo, plain);
       ball.renderOrder = 12;
@@ -863,6 +872,76 @@ export class Renderer {
     else if (power === 'vinechain') this.emit(p.x, p.y, 1, '#b6ff8a', { speed: 0.9, life: 0.7, size: 0.2, grav: 0.8, drag: 2, shape: 1 });
     else if (power === 'arrow') this.emit(p.x, p.y, 1, '#e8ffb0', { speed: 1.4, life: 0.5, size: 0.16, grav: 0, drag: 3, shape: 1 });
   }
+  /** Piercing Arrow: an arrow shoots from (ax, ay) to (bx, by), starting at game time t0. */
+  private spawnArrow(ax: number, ay: number, bx: number, by: number, t0: number) {
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), this.arrowMat);
+    mesh.renderOrder = 20; mesh.frustumCulled = false;
+    mesh.rotation.z = Math.atan2(by - ay, bx - ax);
+    this.scene.add(mesh);
+    this.arrows.push({ mesh, ax, ay, dx: (bx - ax) / len, dy: (by - ay) / len, len, t0, sparked: 0 });
+    // the bow twangs: a ring of green sparks where the ball touched
+    this.emit(ax, ay, 22, '#d8ff9a', { speed: 4, life: 0.4, size: 0.18, grav: 0, drag: 4, shape: 1 });
+    this.emit(ax, ay, 1, '#ffffff', { speed: 0, life: 0.18, size: 1.6, grav: 0, shape: 0 });
+  }
+  private updateArrows(g: Game) {
+    for (let i = this.arrows.length - 1; i >= 0; i--) {
+      const a = this.arrows[i];
+      // flies as fast as the pegs it lights go off (see Game.arrowFrom), then fades at the wall
+      const age = g.time - a.t0, dist = Math.min(a.len, age * ARROW_SPEED);
+      const fade = age * ARROW_SPEED > a.len ? 1 - (age - a.len / ARROW_SPEED) / 0.18 : 1;
+      if (fade <= 0) { this.scene.remove(a.mesh); a.mesh.geometry.dispose(); this.arrows.splice(i, 1); continue; }
+      const hx = a.ax + a.dx * dist, hy = a.ay + a.dy * dist;
+      a.mesh.position.set(hx - a.dx * 1.15, hy - a.dy * 1.15, 1.2);
+      this.arrowMat.uniforms.uAlpha.value = fade;
+      // a streak of sparks left in the air behind the arrow
+      while (a.sparked < dist) {
+        const f = a.sparked;
+        this.emit(a.ax + a.dx * f, a.ay + a.dy * f, 1, '#d8ff9a', { speed: 0.35, life: 0.45, size: 0.2, grav: 0, shape: 1 });
+        a.sparked += 0.3;
+      }
+      if (dist >= a.len && fade === 1) this.emit(hx, hy, 14, '#eaffb8', { speed: 3, life: 0.4, size: 0.16, grav: 0, drag: 3, shape: 1 });
+    }
+  }
+  /** Shadow Step: the ball sinks into a rift at (x0, y0) and drops out of another at (x1, y1). */
+  shadowStep(x0: number, y0: number, x1: number, y1: number) {
+    const mk = (x: number, y: number, out: boolean) => {
+      const mat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.portalFrag, transparent: true, depthWrite: false, depthTest: false, toneMapped: false,
+        uniforms: { uTime: { value: 0 }, uOpen: { value: 0 }, uAlpha: { value: 1 }, uDir: { value: out ? -1 : 1 } } });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), mat);
+      mesh.renderOrder = out ? 3 : 14; mesh.position.set(x, y, out ? 0.3 : 1.0);
+      this.scene.add(mesh);
+      this.portals.push({ mesh, mat, t0: this.time, x, y, out });
+    };
+    mk(x0, y0, false);
+    mk(x1, y1, true);
+    // sucked in at the bottom ...
+    for (let k = 0; k < 26; k++) {
+      const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * 0.8;
+      this.emit(x0 + Math.cos(a) * r, y0 + Math.sin(a) * r * 0.5, 1, '#a07aff', { speed: r * 2.4, dir: a + Math.PI, spread: 0.2, life: 0.4, size: 0.3, grav: 0, drag: 0, shape: 0 });
+    }
+    // ... and burst out at the top
+    this.emit(x1, y1, 46, '#c8a8ff', { speed: 4.5, life: 0.8, size: 0.32, grav: 1.5, drag: 1.5 });
+    this.emit(x1, y1, 16, '#ffffff', { speed: 6, life: 0.35, size: 0.16, grav: 0, drag: 2, shape: 1 });
+    this.shockwave(x1, y1, 0.6);
+    this.shadowFx = 1;
+  }
+  private updatePortals(t: number) {
+    for (let i = this.portals.length - 1; i >= 0; i--) {
+      const p = this.portals[i], age = t - p.t0, life = 0.95;
+      if (age > life) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mat.dispose(); this.portals.splice(i, 1); continue; }
+      const open = Math.min(1, age / 0.14), close = Math.max(0, (age - (life - 0.35)) / 0.35);
+      const e = 1 - Math.pow(1 - open, 3);
+      p.mat.uniforms.uOpen.value = e * (1 - close * close) * (1 + 0.05 * Math.sin(t * 20));
+      p.mat.uniforms.uAlpha.value = 1 - close;
+      p.mat.uniforms.uTime.value = t;
+      // the rifts breathe dark violet sparks
+      if (Math.random() < 0.7 && close < 0.5) {
+        const a = Math.random() * Math.PI * 2;
+        this.emit(p.x + Math.cos(a) * 0.9, p.y + Math.sin(a) * 0.45, 1, '#b48cff', { speed: 0.8, dir: p.out ? a : a + Math.PI, spread: 0.3, life: 0.4, size: 0.2, grav: 0, shape: 1 });
+      }
+    }
+  }
   setSlowMo(on: boolean, x: number, y: number) {
     this.zoomTarget = on ? 3.4 : 1;
     this.focusTarget.set(on ? x : this.baseCenter.x, on ? y : this.baseCenter.y);
@@ -1102,7 +1181,7 @@ export class Renderer {
     this.panelMat.uniforms.uTime.value = t;
     this.panelMat.uniforms.uFever.value = this.fever;
 
-    for (const m of [this.lilyMat, this.binsMat, this.guideMat, this.pathMat]) m.uniforms.uTime.value = t;
+    for (const m of [this.lilyMat, this.binsMat, this.guideMat, this.pathMat, this.fireMat, this.arrowMat]) m.uniforms.uTime.value = t;
     this.binsMat.uniforms.uAlpha.value = this.fever;
     if (this.binGroup.visible) {
       // bowls rise into place one after another, then bob gently; the hit bowl jumps and glows
@@ -1292,22 +1371,28 @@ export class Renderer {
       m.ball.position.set(p.x, p.y, 0.6);
       m.ball.rotation.z += dt * 4;
       m.ball.material = b.fire ? this.fireMat : this.ballMat;
-      m.ball.scale.setScalar(b.fire ? 1.35 : 1);
+      m.ball.scale.setScalar(b.fire ? FIRE_R / BALL_R : 1);
+      m.shadow.scale.setScalar(b.fire ? FIRE_R / BALL_R : 1);
       m.shadow.position.set(p.x + 0.12, p.y - 0.16, -1.9);
       m.glow.position.set(p.x, p.y, 0.4);
-      m.glow.scale.setScalar(b.fire ? 3.2 + Math.sin(t * 30) * 0.3 : 1.6);
+      m.glow.scale.setScalar(b.fire ? 3.4 + Math.sin(t * 30) * 0.25 : 1.6);
+      (m.glow.material as THREE.SpriteMaterial).opacity = b.fire ? 0.4 : 1;
       (m.glow.material as THREE.SpriteMaterial).color.set(b.fire ? 0xff7a1a : 0xfff0a0);
       if (b.fire) {
         // comet: a dense flame tail laid along the path travelled this frame
         const fx0 = Number.isNaN(m.px) ? p.x : m.px, fy0 = Number.isNaN(m.py) ? p.y : m.py;
-        const seg = Math.hypot(p.x - fx0, p.y - fy0), n = Math.min(12, 1 + Math.floor(seg / 0.07));
+        const seg = Math.hypot(p.x - fx0, p.y - fy0), n = Math.min(6, 1 + Math.floor(seg / 0.12));
+        // flames stream off the back half of the meteor so its molten face stays visible
+        const hx = seg > 1e-4 ? (fx0 - p.x) / seg : 0, hy = seg > 1e-4 ? (fy0 - p.y) / seg : -1;
         for (let k = 0; k < n; k++) {
-          const f = k / n, x = fx0 + (p.x - fx0) * f, y = fy0 + (p.y - fy0) * f;
-          this.emit(x, y, 1, '#fff0b0', { speed: 0.2, life: 0.25, size: 0.42, grav: 0, drag: 4, shape: 0 });
-          this.emit(x, y, 1, Math.random() < 0.5 ? '#ff9a1a' : '#ffcf40', { speed: 0.6, life: 0.6, size: 0.7, grav: -1.5, drag: 3, shape: 0, grow: -0.6 });
-          this.emit(x, y, 1, '#ff4a0a', { speed: 0.9, life: 0.85, size: 0.6, grav: -2.5, drag: 2.5, shape: 0, grow: -0.4 });
+          const f = k / n, x = fx0 + (p.x - fx0) * f + hx * FIRE_R, y = fy0 + (p.y - fy0) * f + hy * FIRE_R;
+          const a = Math.atan2(hy, hx) + (Math.random() - 0.5) * 2.4, rx = x + Math.cos(a) * FIRE_R * 0.5, ry = y + Math.sin(a) * FIRE_R * 0.5;
+          this.emit(x, y, 1, '#ff9a30', { speed: 0.2, life: 0.2, size: 0.5, grav: 0, drag: 4, shape: 0 });
+          this.emit(rx, ry, 1, Math.random() < 0.5 ? '#e8560a' : '#f08a14', { speed: 0.7, life: 0.55, size: 0.75, grav: -1.5, drag: 3, shape: 0, grow: -0.6 });
+          this.emit(rx, ry, 1, '#b02a06', { speed: 1.0, life: 0.85, size: 0.65, grav: -2.5, drag: 2.5, shape: 0, grow: -0.4 });
+          if (Math.random() < 0.35) this.emit(rx, ry, 1, '#5a2410', { speed: 0.5, life: 1.1, size: 0.7, grav: -1.2, drag: 2, shape: 0, grow: 0.5 });
         }
-        if (Math.random() < 0.5) this.emit(p.x, p.y, 1, '#ffe080', { speed: 2.5, life: 0.5, size: 0.16, grav: 3, drag: 1, shape: 1 });
+        if (Math.random() < 0.8) this.emit(p.x, p.y, 1, '#ffe080', { speed: 3, life: 0.55, size: 0.18, grav: 3, drag: 1, shape: 1 });
       }
       this.updateTrail(i, g.feverActive ? p : null, t);
       if (g.feverActive) {
@@ -1317,19 +1402,28 @@ export class Renderer {
           this.emit(p.x, p.y, 1, this.rainbowCol, { speed: 1.8, life: 0.75, size: 0.2, grav: 1.6, drag: 1.2, shape: 1 });
         }
       }
+      if (this.shadowFx > 0) {
+        // fresh out of the rift: violet smoke curls off the ball for a moment
+        const k = this.shadowFx;
+        this.emit(p.x, p.y, 2, Math.random() < 0.5 ? '#9a6cff' : '#d6b8ff', { speed: 0.9 * k, life: 0.6, size: 0.45 * k + 0.1, grav: 0.6, drag: 2, shape: 0, grow: 0.4 });
+        if (Math.random() < 0.4) this.emit(p.x, p.y, 1, '#f0e0ff', { speed: 2, life: 0.4, size: 0.14, grav: 0, drag: 2, shape: 1 });
+      }
       if (b.wisp) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
       else if (!b.fire && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
       m.px = p.x; m.py = p.y;
     });
     for (let i = g.balls.length; i < this.ballMeshes.length; i++) { this.ballMeshes[i].px = this.ballMeshes[i].py = NaN; this.updateTrail(i, null, t); }
     this.updateLoadedBall(g, t);
+    this.updateArrows(g);
+    this.updatePortals(t);
 
     // vine links -> particle strands
     if (g.vineLinks.length > this.lastVineCount) {
       for (let i = this.lastVineCount; i < g.vineLinks.length; i++) {
         const v = g.vineLinks[i];
         const len = Math.hypot(v.bx - v.ax, v.by - v.ay);
-        if (v.kind === 'star' || v.kind === 'arrow') {
+        if (v.kind === 'arrow') { this.spawnArrow(v.ax, v.ay, v.bx, v.by, v.t); continue; }
+        if (v.kind === 'star') {
           // Starfall streak from the sky / Piercing Arrow trail: a straight line of sparks
           const n = Math.max(8, Math.round(len * 3));
           const col = v.kind === 'star' ? '#fff1a0' : '#d8ff9a';
@@ -1351,6 +1445,7 @@ export class Renderer {
       }
     }
     this.lastVineCount = g.vineLinks.length;
+    this.shadowFx = Math.max(0, this.shadowFx - dt * 1.4);
 
     // bucket
     this.bucket.visible = !g.feverActive;

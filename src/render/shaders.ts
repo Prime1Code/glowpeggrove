@@ -328,3 +328,76 @@ void main(){
   col = mix(col, vec4(c, 1.), a);
   gl_FragColor = col;
 }`;
+
+// ---------------- Emberball meteor ----------------
+// a molten rock: dark crust broken by flowing lava cracks, white-hot core light and a fiery rim
+export const meteorVert = /* glsl */ `
+varying vec3 vP; varying vec3 vN;
+void main(){ vP = normalize(position); vN = normalize(normalMatrix*normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+export const meteorFrag = /* glsl */ `
+precision highp float;
+varying vec3 vP; varying vec3 vN; uniform float uTime; uniform float uAlpha;
+float h31(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x), f.y),
+             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x), f.y), f.z); }
+void main(){
+  vec3 p = vP*2.6 + vec3(0., uTime*0.9, uTime*0.4);
+  float n = n3(p)*0.6 + n3(p*2.1+7.3)*0.3 + n3(p*4.3-3.1)*0.1;
+  // ridged noise: thin glowing cracks where the noise crosses its middle
+  float crack = 1. - smoothstep(0.0, 0.11, abs(n-0.5));
+  float facing = clamp(vN.z, 0., 1.);
+  float pulse = 0.85 + 0.15*sin(uTime*13. + n*9.);
+  vec3 crust = mix(vec3(0.16,0.035,0.02), vec3(0.42,0.1,0.03), n3(p*3.3));
+  vec3 lava = mix(vec3(1.0,0.36,0.04), vec3(1.0,0.86,0.42), crack*crack);
+  vec3 col = mix(crust, lava*1.35*pulse, crack);
+  col += vec3(1.0,0.45,0.1) * pow(facing, 3.) * 0.12;           // hot core showing through
+  col += vec3(1.0,0.38,0.05) * pow(1.-facing, 2.2) * 1.0;        // fiery rim
+  gl_FragColor = vec4(col, uAlpha);
+}`;
+
+// ---------------- Piercing Arrow ----------------
+// a glowing arrow drawn as a distance field on a quad (x: tail -> tip)
+export const arrowFrag = /* glsl */ `
+precision highp float;
+varying vec2 vUv; uniform float uTime; uniform float uAlpha;
+float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h); }
+void main(){
+  vec2 p = (vUv - 0.5) * vec2(4.0, 1.0);          // quad is 4:1
+  float d = seg(p, vec2(-1.75, 0.), vec2(1.35, 0.)) - 0.035;           // shaft
+  // head: a filled triangle
+  vec2 q = p - vec2(1.35, 0.);
+  float head = max(-q.x, max(q.x - 0.55, abs(q.y) - (0.55 - q.x) * 0.5));
+  d = min(d, head);
+  // fletching: two swept vanes at the tail
+  for (int k = 0; k < 2; k++) {
+    float s = k == 0 ? 1. : -1.;
+    d = min(d, seg(p, vec2(-1.2, 0.), vec2(-1.75, 0.3*s)) - 0.05);
+    d = min(d, seg(p, vec2(-0.95, 0.), vec2(-1.5, 0.3*s)) - 0.05);
+  }
+  float core = 1. - smoothstep(0.0, 0.03, d);
+  float glow = exp(-max(d, 0.) * 9.);
+  float shimmer = 0.75 + 0.25 * sin(p.x * 6. - uTime * 30.);
+  // gold arrow wrapped in a green magic glow
+  vec3 col = vec3(1.0, 0.82, 0.3) * core * 1.5 + vec3(0.35, 1.0, 0.3) * glow * 0.85 * shimmer;
+  gl_FragColor = vec4(col * uAlpha, 1.);
+}`;
+
+// ---------------- Shadow Step portal ----------------
+// a swirling violet rift: dark heart, spiral arms and a bright rim; uOpen grows it from a point
+export const portalFrag = /* glsl */ `
+precision highp float;
+varying vec2 vUv; uniform float uTime; uniform float uOpen; uniform float uAlpha; uniform float uDir;
+void main(){
+  vec2 p = (vUv - 0.5) * 2.0;
+  p.y *= 1.9;                                       // seen at a slant: an ellipse
+  float r = length(p) / max(uOpen, 0.001), a = atan(p.y, p.x);
+  if (r > 1.25) discard;
+  float arms = 0.5 + 0.5 * sin(a * 3. + r * 9. - uTime * 9. * uDir);
+  float rim = exp(-pow((r - 0.86) * 9., 2.));
+  float body = smoothstep(1.0, 0.55, r);
+  vec3 col = mix(vec3(0.05, 0.0, 0.12), vec3(0.55, 0.25, 1.0), arms * smoothstep(0.15, 0.9, r) * 0.8);
+  col += vec3(0.85, 0.65, 1.0) * rim * 1.8;
+  float alpha = max(body * (0.75 + 0.25 * arms), rim) * uAlpha;
+  gl_FragColor = vec4(col, alpha);
+}`;
