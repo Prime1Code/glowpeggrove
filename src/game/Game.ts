@@ -1329,10 +1329,17 @@ export class Game {
     const ws = this.buildWorld(st, this.shotLily(), this.shotFlippers());
     const fire = this.shotFire();
     let hits = 0, newHit = false, caught = false, lilyHit = false;
+    // a contact is a visible bounce, not a fixture contact: a curved brick is made of several
+    // fixtures, and touching two of them (or two bricks where they meet) is one bounce
+    let lastPeg: Peg | null = null, lastHitStep = -99, stepNo = 0;
     ws.world.on('begin-contact', (ct) => {
       const a = ct.getFixtureA().getUserData() as Tag, b = ct.getFixtureB().getUserData() as Tag;
       const o = a?.type === 'ball' ? b : b?.type === 'ball' ? a : null;
-      if (o?.type === 'peg') { hits++; newHit = true; }
+      if (o?.type === 'peg') {
+        if (o.peg === lastPeg && stepNo - lastHitStep < 30) return;
+        lastPeg = o.peg; lastHitStep = stepNo;
+        newHit = true; // counted once per step: touching two bricks where they meet is one bounce
+      }
       else if (o?.type === 'bucketSensor') caught = true;
       else if (o?.type === 'lily') lilyHit = true;
     });
@@ -1349,6 +1356,7 @@ export class Game {
     let t = st.time, slow = 0, len = 0;
     for (let i = 0; i < steps; i++) {
       t += DT;
+      stepNo = i;
       Game.drive(t, ws.bucket, ws.movers, this.feverActive, ws.flippers.length ? this.flip.bucketMin : 0);
       ws.world.step(DT, 8, 3);
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }
@@ -1357,7 +1365,7 @@ export class Game {
       pts.push({ x: q.x, y: q.y });
       // the plain guide only hints at the direction; Far Sight shows the whole path
       if (!extended && len > GUIDE_LEN) break;
-      if (newHit) { hitPts.push({ x: q.x, y: q.y }); newHit = false; }
+      if (newHit) { hits++; hitPts.push({ x: q.x, y: q.y }); newHit = false; }
       // the real game nudges a stuck ball at random; nothing to predict past that
       if (ball.getLinearVelocity().length() < 1.2) slow += DT; else slow = Math.max(0, slow - DT * 2);
       if (hits >= maxHits || caught || q.y < -1.2 || slow > 1.6) break;
