@@ -776,7 +776,7 @@ export class Renderer {
     L.ball.material = power === 'emberball' ? L.fire : L.plain;
     L.ball.scale.setScalar(power === 'emberball' ? 1.6 : 1);
     L.halo.visible = !!power;
-    const style: Record<string, [string, number]> = { emberball: ['#ff6a10', 4.4], farsight: ['#7fd8ff', 2.4], lilypad: ['#6ef0b0', 2.4], vinechain: ['#9aff6a', 2.4] };
+    const style: Record<string, [string, number]> = { emberball: ['#ff6a10', 4.4], farsight: ['#7fd8ff', 2.4], lilypad: ['#6ef0b0', 2.4], vinechain: ['#9aff6a', 2.4], arrow: ['#d8ff8a', 2.4] };
     const [col, size] = power && style[power] ? style[power] : ['#fff0c0', 1.0];
     gm.color.set(col); gm.opacity = power ? 0.75 + pulse * 0.25 : 0.35;
     L.glow.scale.setScalar(size * (power ? 1 + pulse * 0.12 : 1));
@@ -789,6 +789,7 @@ export class Renderer {
     } else if (power === 'farsight') this.emit(p.x, p.y, 1, '#bfeaff', { speed: 1.1, life: 0.6, size: 0.18, grav: 0, drag: 2, shape: 1 });
     else if (power === 'lilypad') this.emit(p.x, p.y, 1, '#a8ffe0', { speed: 0.6, life: 0.8, size: 0.2, grav: -1.2, drag: 1.5, shape: 0 });
     else if (power === 'vinechain') this.emit(p.x, p.y, 1, '#b6ff8a', { speed: 0.9, life: 0.7, size: 0.2, grav: 0.8, drag: 2, shape: 1 });
+    else if (power === 'arrow') this.emit(p.x, p.y, 1, '#e8ffb0', { speed: 1.4, life: 0.5, size: 0.16, grav: 0, drag: 3, shape: 1 });
   }
   setSlowMo(on: boolean, x: number, y: number) {
     this.zoomTarget = on ? 3.4 : 1;

@@ -84,7 +84,7 @@ export const HEROES: Hero[] = [
     title: 'the Elf Ranger',
     power: 'arrow',
     powerName: 'Piercing Arrow',
-    description: 'An arrow flies on in the ball\'s direction and lights every peg in its path.',
+    description: 'Charges the next shot: at the ball\'s first peg contact an arrow flies on in its direction and lights every peg in its path.',
     color: '#b6e86a',
   },
   {

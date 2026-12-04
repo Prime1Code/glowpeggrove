@@ -36,6 +36,8 @@ export interface Ball {
   flipped?: boolean;
   /** touched a wall since its last peg hit (for bank shots) */
   banked?: boolean;
+  /** carries a charged Piercing Arrow, loosed at its first peg contact */
+  arrow?: boolean;
   /** position before the latest physics step (for render interpolation) */
   prevX: number;
   prevY: number;
@@ -97,6 +99,8 @@ export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bu
 export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers'];
 export const LUCKY_JACKPOT = 25000;
+/** Length of the plain aim guide (field units; the field is 20 × 15). */
+export const GUIDE_LEN = 5;
 /** Bonus for hitting every peg before the fever celebration lights the rest. */
 export const PERFECT_BONUS = 50000;
 /** Vine Chain: each peg the ball hits sprouts 2 to 4 vines (at random) */
@@ -568,6 +572,10 @@ export class Game {
       this.activePowerShot = 'emberball';
     }
     if (cp === 'lilypad' && this.powerCharges > 0) this.powerCharges--;
+    if (cp === 'arrow' && this.powerCharges > 0) {
+      this.powerCharges--;
+      ball.arrow = true;
+    }
     this.ev.shoot(p.x, p.y, this.aimAngle);
     return true;
   }
@@ -638,6 +646,14 @@ export class Game {
     if (!other) return;
     const pos = ball.body.getPosition();
     if (other.type === 'peg') {
+      if (ball.arrow) {
+        // charged Piercing Arrow: flies on along the ball's heading from its first peg contact
+        ball.arrow = false;
+        const v = ball.body.getLinearVelocity(), l = v.length();
+        this.ev.power('arrow', pos.x, pos.y);
+        this.arrowFrom(pos.x, pos.y, l > 0.5 ? v.x / l : 0, l > 0.5 ? v.y / l : -1, other.peg);
+        this.ev.popup('Piercing Arrow!', pos.x, pos.y + 0.7, '#c8ff9a', true);
+      }
       other.peg.touchCount++;
       this.shotTouches++;
       if (other.peg.shield > 0 && !other.peg.lit && !ball.fire) {
@@ -764,21 +780,20 @@ export class Game {
     pick.forEach((p, i) => this.chainQueue.push({ peg: p, from: { x: p.x + (this.rng() - 0.5) * 6, y: FIELD_H + 1 }, t: this.time + 0.18 * (i + 1), kind: 'star' }));
   }
 
-  /** Piercing Arrow: an arrow flies on from the green peg along the ball's heading and lights every peg on its line. */
-  private arrowFrom(peg: Peg, ball: Ball | null) {
-    let dx = 0, dy = -1;
-    if (ball) { const v = ball.body.getLinearVelocity(); const l = v.length(); if (l > 0.5) { dx = v.x / l; dy = v.y / l; } }
+  /** Piercing Arrow: an arrow flies from (x, y) along (dx, dy) and lights every peg on its line. */
+  private arrowFrom(x: number, y: number, dx: number, dy: number, skip: Peg) {
     // length of the ray inside the field
     let tMax = 40;
-    if (dx > 1e-6) tMax = Math.min(tMax, (FIELD_W - peg.x) / dx); else if (dx < -1e-6) tMax = Math.min(tMax, -peg.x / dx);
-    if (dy > 1e-6) tMax = Math.min(tMax, (FIELD_H - peg.y) / dy); else if (dy < -1e-6) tMax = Math.min(tMax, (peg.y + 0.5) / -dy);
+    if (dx > 1e-6) tMax = Math.min(tMax, (FIELD_W - x) / dx); else if (dx < -1e-6) tMax = Math.min(tMax, -x / dx);
+    if (dy > 1e-6) tMax = Math.min(tMax, (FIELD_H - y) / dy); else if (dy < -1e-6) tMax = Math.min(tMax, (y + 0.5) / -dy);
     const hits = this.pegs
-      .filter((p) => !p.removed && !p.lit && p !== peg)
-      .map((p) => { const rx = p.x - peg.x, ry = p.y - peg.y, t = rx * dx + ry * dy; return { p, t, d: Math.abs(rx * dy - ry * dx) }; })
+      .filter((p) => !p.removed && !p.lit && p !== skip)
+      .map((p) => { const rx = p.x - x, ry = p.y - y, t = rx * dx + ry * dy; return { p, t, d: Math.abs(rx * dy - ry * dx) }; })
       .filter((o) => o.t > 0 && o.t < tMax && o.d < 0.6)
       .sort((a, b) => a.t - b.t);
-    this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: peg.x + dx * tMax, by: peg.y + dy * tMax, t: this.time, kind: 'arrow' });
-    hits.forEach((o) => this.chainQueue.push({ peg: o.p, from: peg, t: this.time + 0.015 * o.t, kind: 'spark' }));
+    this.vineLinks.push({ ax: x, ay: y, bx: x + dx * tMax, by: y + dy * tMax, t: this.time, kind: 'arrow' });
+    const from = { x, y };
+    hits.forEach((o) => this.chainQueue.push({ peg: o.p, from, t: this.time + 0.015 * o.t, kind: 'spark' }));
   }
 
   private triggerPower(peg: Peg, ball: Ball | null) {
@@ -813,7 +828,7 @@ export class Game {
       this.ev.popup(`Jackpot! +${LUCKY_JACKPOT.toLocaleString('en-US')}`, peg.x, peg.y + 0.7, '#ffe066', true);
       return;
     }
-    const charged: PowerId[] = ['farsight', 'emberball', 'lilypad', 'vinechain', 'shadowstep', 'flippers'];
+    const charged: PowerId[] = ['farsight', 'emberball', 'lilypad', 'vinechain', 'shadowstep', 'flippers', 'arrow'];
     if (charged.includes(outcome) && this.spunPower !== outcome) { this.powerCharges = 0; this.spunPower = outcome; }
     this.ev.power(outcome, peg.x, peg.y);
     this.applyPower(outcome, peg, ball);
@@ -866,8 +881,9 @@ export class Game {
         this.ev.popup('Starfall!', peg.x, peg.y + 0.7, '#fff1a0', true);
         break;
       case 'arrow':
-        this.arrowFrom(peg, ball);
-        this.ev.popup('Piercing Arrow!', peg.x, peg.y + 0.7, '#c8ff9a', true);
+        // charges the NEXT shot: its first peg contact looses the arrow (see onBeginContact)
+        this.powerCharges += 1;
+        this.ev.popup('Piercing Arrow ready!', peg.x, peg.y + 0.7, '#c8ff9a', true);
         break;
       case 'flippers':
         // charges the NEXT shot: the flippers rise for exactly that one shot (see shotFlippers)
@@ -1329,14 +1345,17 @@ export class Game {
     const hitPts: { x: number; y: number }[] = [];
     const maxHits = extended ? 3 : 1;
     const steps = Math.round((extended ? 8 : 2) / DT);
-    let t = st.time, slow = 0;
+    let t = st.time, slow = 0, len = 0;
     for (let i = 0; i < steps; i++) {
       t += DT;
       Game.drive(t, ws.bucket, ws.movers, this.feverActive, ws.flippers.length ? this.flip.bucketMin : 0);
       ws.world.step(DT, 8, 3);
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }
-      const q = ball.getPosition();
+      const q = ball.getPosition(), last = pts[pts.length - 1];
+      len += Math.hypot(q.x - last.x, q.y - last.y);
       pts.push({ x: q.x, y: q.y });
+      // the plain guide only hints at the direction; Far Sight shows the whole path
+      if (!extended && len > GUIDE_LEN) break;
       if (newHit) { hitPts.push({ x: q.x, y: q.y }); newHit = false; }
       // the real game nudges a stuck ball at random; nothing to predict past that
       if (ball.getLinearVelocity().length() < 1.2) slow += DT; else slow = Math.max(0, slow - DT * 2);
