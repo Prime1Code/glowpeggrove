@@ -369,7 +369,7 @@ export class GameView {
       // the big number is the active player's score: it wears their colour
       E['h-score'].classList.add('duel');
       E['h-score'].style.setProperty('--pc', DUEL_COLORS[turn]);
-      E['h-duel'].innerHTML = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<i>●${d.balls}</i></span>`).join('');
+      E['h-duel'].innerHTML = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<em>×${Game.multiplierFor(d.stats.orange ?? 0, g.multTotal)}</em><i>●${d.balls}</i></span>`).join('');
     }
     this.checkChallenge();
   }

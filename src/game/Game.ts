@@ -482,7 +482,11 @@ export class Game {
     return this.duel ? Math.ceil(this.orangeTotal / 2) : this.orangeTotal;
   }
   get multiplier() {
-    const f = this.multHits / this.multTotal;
+    return Game.multiplierFor(this.multHits, this.multTotal);
+  }
+  /** The multiplier for `hits` of `total` orange pegs (Duel: one player's own hits). */
+  static multiplierFor(hits: number, total: number) {
+    const f = hits / total;
     if (f >= 0.88) return 10;
     if (f >= 0.75) return 5;
     if (f >= 0.6) return 3;

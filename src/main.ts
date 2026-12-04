@@ -531,7 +531,7 @@ function duelRoundEnd(r: GameResult) {
     const best = (f: (s: DuelSide['stats']) => number) => st.reduce((a, x) => Math.max(a, f(x)), 0);
     return `<tr class="${winner === k ? 'win' : ''}" style="--pc:${DUEL_COLORS[k]}">
       <th><img src="${heroImg(hr)}" alt=""/><span><b>${d.names[k]}</b><small>${esc(hr.name)}</small></span></th>${cells}<td class="tot">${total(k).toLocaleString()}</td></tr>
-      <tr class="sub"><td colspan="4"><b class="or">Orange ${sum((s) => s.orange ?? 0)}</b> · Pegs ${sum((s) => s.pegsHit)} · Best shot ${best((s) => s.biggestShot).toLocaleString()} · Best combo ${best((s) => s.maxCombo)} · Free balls ${sum((s) => s.freeBalls)}</td></tr>`;
+      <tr class="sub"><td colspan="4"><b class="or">Orange ${sum((s) => s.orange ?? 0)}</b> · Pegs ${sum((s) => s.pegsHit)} · Best shot ${best((s) => s.biggestShot).toLocaleString()} · Best combo ${best((s) => s.maxCombo)} · Free balls ${sum((s) => s.freeBalls)}${sum((s) => s.longShots) + sum((s) => s.bankShots) ? ` · <b class="or">Long shots ${sum((s) => s.longShots)} · Bank shots ${sum((s) => s.bankShots)}</b>` : ''}</td></tr>`;
   }).join('');
   const happy = final && winner !== 2;
   h(`<div class="screen results ${final ? 'win' : 'lose'}">
