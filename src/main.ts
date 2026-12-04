@@ -369,10 +369,11 @@ function results(r: GameResult) {
       renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
     }, 650);
   }
-  on('#b-next', () => { view?.destroy(); view = null; mode === 'adventure' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
+  // the fever ode belongs to the stage just played: leaving the results returns to the menu music
+  on('#b-next', () => { view?.destroy(); view = null; audio.playMenu(); mode === 'adventure' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
   on('#b-menu', () => {
-    view?.destroy(); view = null; renderer.showMenu();
+    view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
     if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'adventure');
   });
 }
