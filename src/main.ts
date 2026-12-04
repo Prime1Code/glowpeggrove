@@ -953,6 +953,7 @@ function installHelp() {
 // ---------------- main loop ----------------
 let last = performance.now();
 function frame(now: number) {
+  renderer.adapt(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (view) view.update(dt);

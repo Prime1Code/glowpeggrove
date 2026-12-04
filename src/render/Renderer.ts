@@ -295,7 +295,9 @@ export class Renderer {
 
   constructor(private canvas: HTMLCanvasElement, settings: Settings) {
     this.settings = settings;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    // no canvas antialiasing: the scene is drawn into the composer's multisampled targets, and a
+    // multisampled canvas would only add a full-screen resolve every frame
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x0b0716, 1);
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -552,16 +554,52 @@ export class Renderer {
 
   applySettings(s: Settings) {
     this.settings = s;
-    const dpr = Math.min(window.devicePixelRatio || 1, s.quality === 'high' ? 2 : s.quality === 'medium' ? 1.5 : 1);
-    this.renderer.setPixelRatio(dpr);
     this.bloom.enabled = s.bloom && s.quality !== 'low';
-    // anti-aliasing: 4x MSAA on the scene targets (off on low quality to spare weak GPUs)
-    const samples = s.antialias !== false && s.quality !== 'low' ? 4 : 0;
+    this.bloom.strength = s.quality === 'high' ? 0.6 : 0.45;
+    this.resScale = 1;
+    this.perf = { sum: 0, n: 0, holdUntil: 0, upFailed: false, lastUp: 0 };
+    this.resize();
+  }
+
+  /** Render resolution: the device pixel ratio, capped by quality and by a pixel budget
+   *  (a big high-density tablet screen in fullscreen is 4+ megapixels), times the adaptive scale. */
+  private applyResolution(w: number, h: number) {
+    const s = this.settings;
+    const cap = s.quality === 'high' ? 2 : s.quality === 'medium' ? 1.5 : 1;
+    const budget = s.quality === 'high' ? 3.2e6 : s.quality === 'medium' ? 2e6 : 1.1e6;
+    let dpr = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(budget / Math.max(1, w * h)));
+    dpr = Math.max(0.5, dpr * this.resScale);
+    this.renderer.setPixelRatio(dpr);
+    // anti-aliasing: 4x MSAA on the scene targets (off on low quality, or once the adaptive
+    // scale had to step down a lot, to spare weak GPUs)
+    const samples = s.antialias !== false && s.quality !== 'low' && this.resScale > 0.7 ? 4 : 0;
     for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) {
       if (t.samples !== samples) { t.samples = samples; t.dispose(); }
     }
-    this.bloom.strength = s.quality === 'high' ? 0.6 : 0.45;
-    this.resize();
+  }
+
+  /** Adaptive resolution: frames that take too long lower the render scale; a device that
+   *  keeps up again gets one careful step back up. */
+  private resScale = 1;
+  private perf = { sum: 0, n: 0, holdUntil: 0, upFailed: false, lastUp: 0 };
+  adapt(ms: number) {
+    const P = this.perf, now = performance.now();
+    if (ms > 1000 || now < P.holdUntil || (window as { __fixedRes?: boolean }).__fixedRes) return; // hidden tab or just resized
+    P.sum += Math.min(ms, 100); P.n++; // a single hitch (loading, GC) must not count for much
+    if (P.n < 60 && P.sum < 1500) return;
+    const avg = P.sum / P.n;
+    P.sum = 0; P.n = 0;
+    if (avg > 20 && this.resScale > 0.5) {
+      if (now - P.lastUp < 6000) P.upFailed = true; // the last step up was too much
+      this.resScale = Math.max(0.5, this.resScale * 0.8);
+      this.resize();
+      P.holdUntil = now + 1500;
+    } else if (avg < 17.4 && this.resScale < 1 && !P.upFailed && now - P.lastUp > 15000) {
+      this.resScale = Math.min(1, this.resScale * 1.15);
+      P.lastUp = now;
+      this.resize();
+      P.holdUntil = now + 1500;
+    }
   }
 
   /** Set up level visuals (theme + peg meshes). */
@@ -678,9 +716,13 @@ export class Renderer {
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
+    this.applyResolution(w, h);
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    // the glow is soft anyway: its blur chain starts at a quarter of the render size
+    const bpr = this.renderer.getPixelRatio();
+    this.bloom.setSize(Math.round((w * bpr) / 2), Math.round((h * bpr) / 2));
     const aspect = w / h;
     this.portrait = aspect < 1.05;
     const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -5.5, y1: FIELD_H + 7.8 } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.6 };
