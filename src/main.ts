@@ -6,6 +6,7 @@ import { LEVELS, STAR_GOALS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
+import { initPWA, canInstall, promptInstall, onInstallChange } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
@@ -96,6 +97,7 @@ function title() {
         <button class="btn secondary" id="b-ach">Achievements</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>
         <button class="btn secondary" id="b-profiles">Save / Load</button>
+        <button class="btn secondary" id="b-install"${canInstall() ? '' : ' hidden'}>Install App</button>
       </div>
       <div class="menu-icons">
         <button class="ibtn" id="b-settings" title="Settings" aria-label="Settings">${ICONS.gear}</button>
@@ -115,6 +117,7 @@ function title() {
   on('#b-profiles', () => profilesScreen(false));
   on('#b-settings', () => settingsScreen(title));
   on('#b-credits', () => credits());
+  on('#b-install', () => { void promptInstall().then((shown) => { if (!shown) installHelp(); }); });
   on('#b-mute', () => {
     settings.musicVolume = settings.musicVolume > 0 ? 0 : 0.55;
     saveSettings(settings);
@@ -616,6 +619,24 @@ function credits() {
   on('#b-back', title);
 }
 
+/** iPhone/iPad Safari cannot show an install dialog, so explain the Share menu route. */
+function installHelp() {
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel" style="max-width:440px">
+        <h2>Install App</h2>
+        <div class="howto">
+          <p>Play Glowpeg Grove like an app: full screen, from your home screen, even offline.</p>
+          <ol>
+            <li>Open this page in <b>Safari</b>.</li>
+            <li>Tap the <b>Share</b> button (the square with the arrow).</li>
+            <li>Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>
+          </ol>
+        </div>
+      </div></div>`);
+  on('#b-back', title);
+}
+
 // ---------------- main loop ----------------
 let last = performance.now();
 function frame(now: number) {
@@ -629,6 +650,12 @@ requestAnimationFrame(frame);
 window.addEventListener('resize', () => { if (!view) renderer.resize(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && view && !view.paused) pause();
+});
+
+initPWA();
+onInstallChange(() => {
+  const b = ui.querySelector<HTMLButtonElement>('#b-install');
+  if (b) b.hidden = !canInstall();
 });
 
 if (import.meta.env.DEV) { (window as any).__start = startLevel; (window as any).__audio = audio; (window as any).__results = results; }

@@ -6,6 +6,15 @@ An original fantasy peg-shooter for the browser. It is built with **three.js** (
 
 The game is a fully static site: no server, no login, no external requests. Everything runs in the browser and progress is stored in `localStorage`.
 
+### Install as an app
+
+Glowpeg Grove is a Progressive Web App. It can be installed and then starts full screen from the home screen or app list, also offline.
+
+- **Chrome / Edge (Android, Windows, macOS, Linux, ChromeOS):** use **Install App** in the main menu, or the install icon in the address bar.
+- **iPhone / iPad:** open the page in Safari, tap **Share**, then **Add to Home Screen**. The **Install App** button in the menu shows these steps.
+- **Offline:** a service worker caches the game on the first visit. Music tracks are cached the first time they play; the installed app downloads all of them in the background.
+- **Updates:** a new version is picked up on the next start after it has been deployed.
+
 ## Development
 
 ```bash
@@ -118,6 +127,7 @@ There are **9 heroes**. A green peg triggers the hero's power. In Adventure, new
 ## Deployment (GitHub Pages)
 
 `.github/workflows/pages.yml` builds the game and publishes `dist/` to GitHub Pages on every push.
+The build also writes `dist/sw.js` (from `pwa/sw.js`, see the `glowpeg-pwa` plugin in `vite.config.ts`) with the list of files to cache offline. The app manifest and icons are in `public/`.
 It needs **Settings → Pages → Source** set to **GitHub Actions**. That is already done for this repository.
 
 ## Code layout
@@ -131,5 +141,6 @@ It needs **Settings → Pages → Source** set to **GitHub Actions**. That is al
 - `src/levels.ts`, `src/heroes.ts`: stages and heroes
 - `src/progress.ts`: stars, achievements and challenges
 - `src/audio.ts`, `src/storage.ts`: audio manager, settings and save slots
+- `src/pwa.ts`, `pwa/sw.js`: app install prompt and the offline service worker
 
 See [CREDITS.md](CREDITS.md) for asset licences.
