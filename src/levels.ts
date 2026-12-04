@@ -158,7 +158,7 @@ function level2(): PegDef[] {
   p.push(...ring(10, 7.2, 1.6, 8));
   p.push(...ring(10, 7.2, 3.1, 16, 'round', undefined, 0.2));
   p.push(...arc(10, 7.2, 4.7, -Math.PI * 0.15, Math.PI * 1.15, 22, 'brick'));
-  for (const [cx, cy] of [[2.8, 11.2], [17.2, 11.2], [2.6, 3.2], [17.4, 3.2]] as const) {
+  for (const [cx, cy] of [[2.8, 11.2], [17.2, 11.2], [2.6, 3.7], [17.4, 3.7]] as const) {
     p.push(...ring(cx, cy, 1.25, 8, 'round', { type: 'orbit', cx, cy, speed: cx < 10 ? 0.7 : -0.7 }));
   }
   p.push(...line(1.5, 7.2, 3.6, 7.2, 3), ...line(16.4, 7.2, 18.5, 7.2, 3));
@@ -402,8 +402,8 @@ function level13(): PegDef[] {
   p.push(...arc(10, 3.6, 5.1, Math.PI * 0.1, Math.PI * 0.9, 12));
   for (const x of [5.6, 7.9, 12.1, 14.4]) p.push(...line(x, 2.4, x, 4.2, 3, 'round'));
   p.push(...ring(10, 6.0, 1.2, 7, 'round', { type: 'orbit', cx: 10, cy: 6.0, speed: -0.7 }), { x: 10, y: 6.0, shape: 'round' });
-  p.push(...line(1.1, 3.0, 1.1, 9.0, 4, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 3.4 }));
-  p.push(...mirror(line(1.1, 3.0, 1.1, 9.0, 4, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 3.4, phase: Math.PI })));
+  p.push(...line(1.1, 3.6, 1.1, 9.3, 4, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 3.4 }));
+  p.push(...mirror(line(1.1, 3.6, 1.1, 9.3, 4, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 3.4, phase: Math.PI })));
   p.push(...line(2.6, 12.4, 5.0, 11.6, 3, 'brick'), ...mirror(line(2.6, 12.4, 5.0, 11.6, 3, 'brick')));
   return p;
 }
@@ -434,7 +434,7 @@ function level15(): PegDef[] {
   p.push(...ring(cx, cy, 4.3, 22, 'brick', { type: 'orbit', cx, cy, speed: 0.22 }));
   p.push(...ring(cx, cy, 2.7, 12, 'round', { type: 'orbit', cx, cy, speed: -0.4 }));
   p.push({ x: cx, y: cy, shape: 'round' }, { x: cx - 0.8, y: cy - 0.5, shape: 'round' }, { x: cx + 0.8, y: cy - 0.5, shape: 'round' }, { x: cx, y: cy + 0.9, shape: 'round' });
-  for (const [fx, fy, dir] of [[2.4, 11.7, 1], [17.6, 11.7, -1], [2.4, 3.0, -1], [17.6, 3.0, 1]] as const) {
+  for (const [fx, fy, dir] of [[2.4, 11.7, 1], [17.6, 11.7, -1], [2.4, 3.5, -1], [17.6, 3.5, 1]] as const) {
     p.push(...ring(fx, fy, 1.0, 7, 'round', { type: 'orbit', cx: fx, cy: fy, speed: 0.8 * dir }), { x: fx, y: fy, shape: 'round' });
   }
   p.push(...line(1.0, 7.3, 3.6, 7.3, 3, 'brick', { type: 'slide', dx: 0, dy: 1.2, period: 4.5 }));

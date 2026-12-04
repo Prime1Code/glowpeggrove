@@ -90,6 +90,8 @@ export const AIM_MAX = 1.68;
 export const LAUNCH_SPEED = 15.5;
 export const GRAVITY = 12.5;
 export const BUCKET_Y = 0.42;
+/** top of the bucket's rim posts */
+export const BUCKET_TOP = 0.97;
 export const BUCKET_HALF = 2.1;
 /** The bucket's top speed (its normal sweep peaks at about 3.9): it glides aside for the flippers and back. */
 const BUCKET_MAX_V = 6;
@@ -99,7 +101,7 @@ export const FEVER_BINS = [10000, 25000, 100000, 25000, 10000];
 /** Captain Brine's flippers: tapering paddles in the bottom corners, pivot right on the side wall (so no ball can
  *  rest in a pocket next to it); angles of the left one (the right is mirrored). Height and length are worked out per
  *  stage (see flipperGeom) so the paddles never cover a peg, not even at the top of their swing. */
-export const FLIPPER = { px: 0, r0: 0.3, r1: 0.14, rest: -0.3, up: 0.32 };
+export const FLIPPER = { px: 0, r0: 0.3, r1: 0.14, rest: -0.12, up: 0.36 };
 export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bucket keeps its centre this far from the walls */ bucketMin: number };
 /** Lucky Spin wheel, clockwise from the top. */
 export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
@@ -347,8 +349,8 @@ export class Game {
         }
       }
     }
-    const clear = (len: number, py: number) => {
-      for (let a = F.rest; a <= F.up + 1e-6; a += 0.04) {
+    const clear = (len: number, py: number, up: number) => {
+      for (let a = F.rest; a <= up + 1e-6; a += 0.04) {
         const dx = Math.cos(a) * len, dy = Math.sin(a) * len;
         for (const [x, y, r] of pts) {
           if (x > len + 1.5 || y > py + len) continue;
@@ -358,14 +360,20 @@ export class Game {
       }
       return true;
     };
-    let best = { len: 2.2, py: 0.8 };
-    search: for (const len of [3.4, 3.1, 2.8, 2.5, 2.2])
-      for (let k = 0; k <= 15; k++) {
-        const py = 1.5 - k * 0.05;
-        if (clear(len, py)) { best = { len, py }; break search; }
-      }
+    // the paddles always hang above the bucket: even the tip of a resting paddle clears its rim
+    const lowest = (len: number) => BUCKET_TOP + 0.1 + Math.max(F.r0, F.r1 - Math.sin(F.rest) * len);
+    const LENS = [3.4, 3.1, 2.8, 2.5, 2.2, 1.9, 1.6];
+    let best = { len: LENS[LENS.length - 1], py: lowest(LENS[LENS.length - 1]), up: 0.24 };
+    // longest paddle first; where pegs sit close above, a shorter swing keeps it long
+    search: for (const len of LENS)
+      for (const up of [F.up, 0.3, 0.24])
+        for (let k = 0; k <= 12; k++) {
+          const py = lowest(len) + k * 0.05;
+          if (clear(len, py, up)) { best = { len, py, up }; break search; }
+        }
     const tipX = F.px + best.len * Math.max(Math.cos(F.rest), Math.cos(F.up)) + F.r1;
-    const g: FlipperGeom = { ...F, ...best, bucketMin: tipX + BALL_R * 2 + 0.2 + BUCKET_HALF };
+    // the bucket sweeps in until its rim is right under the paddle's tip
+    const g: FlipperGeom = { ...F, ...best, bucketMin: tipX + BUCKET_HALF + 0.12 };
     Game.flipMemo.set(level, g);
     return g;
   }
