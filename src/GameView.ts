@@ -183,15 +183,17 @@ export class GameView {
         set(E['h-meter'], { width: px(th2 * 160 / 960), height: px(th2) });
       }
     } else {
-      // portrait: top bar holds score + tower, bottom bar hero + balls
+      // portrait: top bar holds score + tower, bottom bar hero + balls. The tower ends 1.9 units
+      // above the field so the hero standing on the launcher stays in view below it.
       const plateH = Math.max(44, 2.5 * s);
-      set(E['h-score'], { left: px(W / 2), top: px(f.y - 6.4 * s), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
+      const top = f.y - 7.6 * s;
+      set(E['h-score'], { left: px(W / 2), top: px(top), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
       E['h-score'].style.setProperty('--h', px(plateH));
       if (this.challenge) {
-        set(E['h-level'], { display: '', left: px(W / 2), top: px(f.y - 6.4 * s - 1.15 * plateH), height: px(Math.max(30, 1.7 * s)), fontSize: px(Math.max(12, 0.68 * s)) });
+        set(E['h-level'], { display: '', left: px(W / 2), top: px(top - 1.15 * plateH), height: px(Math.max(30, 1.7 * s)), fontSize: px(Math.max(12, 0.68 * s)) });
         E['h-level'].style.setProperty('--h', px(Math.max(30, 1.7 * s)));
       } else set(E['h-level'], { display: 'none' });
-      set(E['h-right'], { left: px(f.x + 0.1 * s), top: px(f.y - 3.5 * s), width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
+      set(E['h-right'], { left: px(f.x + 0.1 * s), top: px(f.y - 4.7 * s), width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
       const mw = Math.max(46, 2.6 * s);
       set(E['h-mult'], { width: px(mw), height: px(mw), fontSize: px(mw * 0.32) });
       set(E['h-oleft'], { display: 'none' });
@@ -205,7 +207,7 @@ export class GameView {
       set(E['h-bcount'], { width: px(2.2 * s), height: px(2.2 * s), fontSize: px(1.0 * s) });
       E['h-tube'].style.flexDirection = 'row';
       const pb = Math.max(42, 2.4 * s);
-      set(E['h-pause'], { left: px(Math.min(W - pb - 6, f.x + f.w - pb)), top: px(f.y - 6.4 * s + (plateH - pb) / 2), width: px(pb), height: px(pb) });
+      set(E['h-pause'], { left: px(Math.min(W - pb - 6, f.x + f.w - pb)), top: px(top + (plateH - pb) / 2), width: px(pb), height: px(pb) });
       const fb = Math.max(84, 4.8 * s);
       set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }

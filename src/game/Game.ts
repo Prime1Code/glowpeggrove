@@ -264,6 +264,18 @@ export class Game {
     walls.createFixture(new Edge(new Vec2(0, FIELD_H + 0.6), new Vec2(FIELD_W, FIELD_H + 0.6)), wf);
   }
 
+  /** Solid pillars between the five fever bowls (matching the drawn gold pillars), so a ball
+   *  that drops into a bowl stays in it and the bowl it falls through is the one that scores. */
+  private static addFeverPillars(world: World) {
+    const body = world.createBody();
+    const fd = { restitution: 0.5, friction: 0.05, userData: { type: 'wall' } as Tag };
+    for (let k = 1; k < FEVER_BINS.length; k++) {
+      const x = k * (FIELD_W / FEVER_BINS.length), top = 1.85, bottom = -3;
+      body.createFixture(new Box(0.15, (top - bottom) / 2, new Vec2(x, (top + bottom) / 2), 0), fd);
+      body.createFixture(new Circle(new Vec2(x, top), 0.18), fd);
+    }
+  }
+
   /** Collision shape of a peg. Curved bricks are built from short boxes that follow the arc. */
   private static addPegFixtures(body: Body, def: PegDef, fd: { restitution: number; friction: number; userData: Tag }) {
     if (def.shape === 'round') { body.createFixture(new Circle(PEG_R), fd); return; }
@@ -428,7 +440,10 @@ export class Game {
       other.peg.touchCount++;
       this.shotTouches++;
       this.hitPeg(other.peg, ball);
+      // touching any peg, also one that is already lit, means the next hit is no longer a bank shot
+      ball.banked = false;
     } else if (other.type === 'bucketSensor') {
+      ball.banked = false;
       if (ball.alive) {
         ball.alive = false;
         this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
@@ -494,6 +509,7 @@ export class Game {
       this.state = 'fever';
       this.setSlowMo(false);
       this.feverHold = 0.8; // linger in slow motion for a moment after the winning hit
+      this.postStep.push(() => Game.addFeverPillars(this.world));
       this.ev.extremeFever(peg);
     }
   }
