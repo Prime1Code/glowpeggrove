@@ -34,11 +34,14 @@ img { -webkit-user-drag: none; }
 
 /* ---------- screens ---------- */
 .screen {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); overflow-y: auto;
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.45));
   animation: fadeIn 0.35s ease;
 }
+/* centred when there is room, but content taller than the screen starts at the top and scrolls
+   (plain justify-content: center would push its top out of reach) */
+.screen::before, .screen::after { content: ''; flex: 1 1 0; min-height: 0; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.7); } 70% { transform: scale(1.04); } 100% { opacity: 1; transform: none; } }
 
@@ -627,7 +630,15 @@ select {
 .chal-goal span { font-size: 14px; color: #e4dcff; }
 
 .panel.wide { max-width: min(900px, 100%); }
-/* ten stages: five per row on wide screens */
+/* fifteen stages: four per row on mid-size screens, five on wide ones, so the grid fits the height */
+@media (min-width: 700px) and (max-width: 979.98px) {
+  .panel.stages .levels { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .panel.stages .level-card .sub { display: none; }
+  .panel.stages .level-card .name { font-size: 16px; }
+  .panel.stages .level-card .hero { width: 38px; height: 38px; }
+  .panel.stages .level-card .num { width: 32px; height: 32px; font-size: 15px; }
+  .panel.stages .level-card .star { width: 17px; height: 17px; }
+}
 @media (min-width: 980px) {
   .panel.stages { max-width: min(1180px, 100%); }
   .panel.stages .levels { grid-template-columns: repeat(5, 1fr); gap: 14px; }
