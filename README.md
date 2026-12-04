@@ -50,7 +50,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 
 | Hero | Power | Effect |
 | --- | --- | --- |
-| Thistlewick the Stargazer | Far Sight | Full bounce preview for the next 3 shots |
+| Thistlewick the Stargazer | Far Sight | The next 3 shots show their path up to the third bounce as a glowing line |
 | Lumi the Frost Elf | Twin Spark | Splits the ball in two |
 | Ember the Flame Sprite | Emberball | A comet ball that burns through pegs |
 | Grumble the Mountain Troll | Rumble Burst | A shockwave that lights nearby pegs |
@@ -59,23 +59,28 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 | Starmane the Moon Unicorn | Starfall | Eight shooting stars light unlit pegs, four or five of them orange |
 | Fennick the Elf Ranger | Piercing Arrow | Charges the next shot: at its first peg contact an arrow flies on and lights every peg in its path |
 | Nyx the Night Elf | Shadow Step | A lost ball drops in again from the top |
-| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot; flip with click/tap, Space or the FLIP button |
+| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot; flip up to 5 times with click/tap, Space or the FLIP button |
 | Roxy the Lucky Corsair | Lucky Spin | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot |
 
 ### Rules and scoring
 
 - Clear all orange pegs to win.
 - The score multiplier rises to x10 as orange pegs fall.
+- The plain aim guide shows a short dotted hint of the direction.
 - A purple bonus peg moves every turn.
 - **Free balls**
-  - The moving bucket catches a ball for a free ball.
+  - The moving bucket (it swings from wall to wall) catches a ball for a free ball.
   - Big single-shot scores also earn free balls.
   - When a shot hits nothing, a lucky coin toss can give one.
-- **Bonuses**: Long Shot bonus and bank shots off the walls (a tenth in a duel).
+- **Style shots** (a tenth in a duel):
+  - **Long Shot** (+25,000): an orange peg hit far from the previous peg.
+  - **Bank Shot** (+5,000): off a side wall straight into an orange peg.
+  - **Orange Rush**: 5 / 7 / 10 orange pegs in one shot pay +10,000 / +15,000 / +25,000 (Orange Rush, Orange Frenzy, Orange Avalanche).
+  - **Whirlwind**: 5 / 7 / 9 pegs hit by the ball itself within 0.45 s pay +7,500 / +12,500 / +20,000 (Whirlwind, Tornado, Hurricane); powers and the fireball do not count.
 - **Shot effects**
   - Slow-motion zoom on the final orange peg.
   - A big animated warning when only 3 balls are left.
-- **Extreme Fever** finale: rainbow rays, bonus bowls (up to 100,000) and fireworks.
+- **Extreme Fever** finale: rainbow rays, a rainbow trail behind the ball, bonus bowls (up to 100,000) and fireworks.
 - **Stage-clear bonuses**
   - Every ball left over: 10,000.
   - **Perfect Clear** (every single peg hit before the finale): 50,000.
@@ -130,6 +135,8 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
   - Screen shake, slow motion and the aim guide.
   - Colour-blind peg marks.
   - Fullscreen.
+- **Performance**: the render resolution has a pixel budget per quality setting, and it lowers itself when frames take too long (e.g. a high-density tablet in fullscreen).
+- The main menu shows the build version (bottom right), matching the published test build.
 - The game works with mouse/keyboard and touch, in portrait, landscape and near-square screens.
 - With a mouse, the game uses its own arrow cursor.
 
@@ -141,6 +148,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 | Fire | click | Space / Enter | FIRE button |
 | Flip (Flippers) | click / hold | Space / Enter (hold) | FLIP button / tap |
 | Pause | ❚❚ button | Esc / P | ❚❚ button |
+| Hero info | click the hero badge | – | tap the hero badge |
 
 ## Deployment (GitHub Pages)
 
