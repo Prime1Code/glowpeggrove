@@ -343,7 +343,9 @@ export class Game {
 
   /** Bucket x position at game time t (it sweeps side to side). */
   static bucketTargetX(t: number) {
-    return FIELD_W / 2 + Math.sin(t * 0.55) * (FIELD_W / 2 - BUCKET_HALF - 0.9);
+    // it swings right up to the walls: the gap left there (0.15 minus the rim) is far too narrow
+    // for the ball to drop through
+    return FIELD_W / 2 + Math.sin(t * 0.55) * (FIELD_W / 2 - BUCKET_HALF - 0.15);
   }
 
   /** Bucket walls (shared by the real world and the aim-preview world). */
