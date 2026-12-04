@@ -83,11 +83,16 @@ export const LAUNCH_SPEED = 15.5;
 export const GRAVITY = 12.5;
 export const BUCKET_Y = 0.42;
 export const BUCKET_HALF = 2.1;
+/** The bucket's top speed (its normal sweep peaks at about 3.9): it glides aside for the flippers and back. */
+const BUCKET_MAX_V = 6;
 /** Size of the launcher sprites; the barrel's muzzle sits 1.5 * LAUNCHER_SCALE from the pivot. */
 export const LAUNCHER_SCALE = 1.15;
 export const FEVER_BINS = [10000, 25000, 100000, 25000, 10000];
-/** Captain Brine's flippers: pivot near each side wall, tapering paddle, angles of the left one (the right is mirrored). */
-export const FLIPPER = { px: 0.32, py: 4.3, len: 5.2, r0: 0.3, r1: 0.14, rest: -0.46, up: 0.4 };
+/** Captain Brine's flippers: tapering paddles in the bottom corners, pivot right on the side wall (so no ball can
+ *  rest in a pocket next to it); angles of the left one (the right is mirrored). Height and length are worked out per
+ *  stage (see flipperGeom) so the paddles never cover a peg, not even at the top of their swing. */
+export const FLIPPER = { px: 0, r0: 0.3, r1: 0.14, rest: -0.3, up: 0.32 };
+export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bucket keeps its centre this far from the walls */ bucketMin: number };
 /** Lucky Spin wheel, clockwise from the top. */
 export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers'];
@@ -175,6 +180,8 @@ export class Game {
   /** flippers are up for the current shot */
   flippersOn = false;
   flipperBodies: Body[] = [];
+  /** this stage's flipper size and position */
+  readonly flip: FlipperGeom;
   /** player holds the flip button */
   flipHeld = false;
   /** Lucky Spin: real seconds the wheel still turns (the game nearly stands still meanwhile) */
@@ -212,6 +219,7 @@ export class Game {
   constructor(level: LevelDef, heroId: string, private ev: GameEvents, snapshot?: LevelSnapshot) {
     this.level = level;
     this.hero = heroById(heroId);
+    this.flip = Game.flipperGeom(level);
     this.seed = snapshot?.seed ?? Math.floor(Math.random() * 1e9);
     this.rng = mulberry32(this.seed);
     this.ballsLeft = level.balls;
@@ -286,6 +294,49 @@ export class Game {
     return arr;
   }
 
+  /** Flipper height and length for a stage: as long and as high as possible in the bottom corners while
+   *  staying clear of every peg (moving ones over their whole path) through the full swing. */
+  static flipperGeom(level: LevelDef): FlipperGeom {
+    const memo = Game.flipMemo.get(level);
+    if (memo) return memo;
+    const F = FLIPPER, pts: [number, number, number][] = [];
+    for (const def of Game.playablePegs(level)) {
+      const m = def.motion, n = m ? 64 : 1;
+      for (let i = 0; i < n; i++) {
+        const t = !m ? 0 : m.type === 'orbit' ? ((i / n) * Math.PI * 2) / Math.max(1e-3, Math.abs(m.speed)) : (i / n) * m.period;
+        const q = Game.pegPose(def, t);
+        const add = (x: number, y: number, r: number) => { pts.push([x, y, r], [FIELD_W - x, y, r]); };
+        if (def.shape === 'round') add(q.x, q.y, PEG_R);
+        else {
+          const len = def.len ?? 0.8;
+          for (let u = -len / 2; u <= len / 2 + 1e-6; u += 0.15) add(q.x + Math.cos(q.a) * u, q.y + Math.sin(q.a) * u, BRICK_T / 2 + (def.bend ? 0.08 : 0));
+        }
+      }
+    }
+    const clear = (len: number, py: number) => {
+      for (let a = F.rest; a <= F.up + 1e-6; a += 0.04) {
+        const dx = Math.cos(a) * len, dy = Math.sin(a) * len;
+        for (const [x, y, r] of pts) {
+          if (x > len + 1.5 || y > py + len) continue;
+          const u = Math.max(0, Math.min(1, ((x - F.px) * dx + (y - py) * dy) / (len * len)));
+          if (Math.hypot(x - (F.px + dx * u), y - (py + dy * u)) < F.r0 + (F.r1 - F.r0) * u + r + 0.12) return false;
+        }
+      }
+      return true;
+    };
+    let best = { len: 2.2, py: 0.8 };
+    search: for (const len of [3.4, 3.1, 2.8, 2.5, 2.2])
+      for (let k = 0; k <= 15; k++) {
+        const py = 1.5 - k * 0.05;
+        if (clear(len, py)) { best = { len, py }; break search; }
+      }
+    const tipX = F.px + best.len * Math.max(Math.cos(F.rest), Math.cos(F.up)) + F.r1;
+    const g: FlipperGeom = { ...F, ...best, bucketMin: tipX + BALL_R * 2 + 0.2 + BUCKET_HALF };
+    Game.flipMemo.set(level, g);
+    return g;
+  }
+  private static flipMemo = new WeakMap<LevelDef, FlipperGeom>();
+
   /** Bucket x position at game time t (it sweeps side to side). */
   static bucketTargetX(t: number) {
     return FIELD_W / 2 + Math.sin(t * 0.55) * (FIELD_W / 2 - BUCKET_HALF - 0.9);
@@ -337,8 +388,8 @@ export class Game {
   }
 
   /** Captain Brine's two flippers (kinematic, so the player can swing them); index 0 = left. */
-  private static addFlippers(world: World, angleL = FLIPPER.rest) {
-    const F = FLIPPER, fd = { restitution: 0.35, friction: 0.25, userData: { type: 'flipper' } as Tag };
+  private static addFlippers(world: World, F: FlipperGeom, angleL = F.rest) {
+    const fd = { restitution: 0.35, friction: 0.25, userData: { type: 'flipper' } as Tag };
     return [1, -1].map((side) => {
       const body = world.createBody({ type: 'kinematic', position: new Vec2(side > 0 ? F.px : FIELD_W - F.px, F.py), angle: side * angleL });
       const L = F.len * side;
@@ -546,10 +597,10 @@ export class Game {
   }
   /** Current angle of the left flipper (the right one mirrors it). */
   get flipperAngle() {
-    return this.flipperBodies[0]?.getAngle() ?? FLIPPER.rest;
+    return this.flipperBodies[0]?.getAngle() ?? this.flip.rest;
   }
   private driveFlippers() {
-    const F = FLIPPER, target = this.flipHeld ? F.up : F.rest, max = this.flipHeld ? 7 : 4.5;
+    const F = this.flip, target = this.flipHeld ? F.up : F.rest, max = this.flipHeld ? 7 : 4.5;
     this.flipperBodies.forEach((b, i) => {
       const side = i === 0 ? 1 : -1;
       const w = Math.max(-max, Math.min(max, (side * target - b.getAngle()) / DT));
@@ -815,7 +866,7 @@ export class Game {
       case 'flippers':
         // up for the rest of this shot and the next two
         this.powerCharges += 2;
-        if (!this.flippersOn) { this.flippersOn = true; this.postStep.push(() => { if (!this.flipperBodies.length) this.flipperBodies = Game.addFlippers(this.world); }); }
+        if (!this.flippersOn) { this.flippersOn = true; this.postStep.push(() => { if (!this.flipperBodies.length) this.flipperBodies = Game.addFlippers(this.world, this.flip); }); }
         this.ev.popup('Flippers!', peg.x, peg.y + 0.7, '#8ae0ff', true);
         break;
       case 'luckyspin':
@@ -932,7 +983,7 @@ export class Game {
     for (const b of this.balls) { const q = b.body.getPosition(); b.prevX = q.x; b.prevY = q.y; }
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
-    Game.drive(this.time, this.bucketBody, movers, this.feverActive);
+    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.flipperBodies.length ? this.flip.bucketMin : 0);
     if (this.flipperBodies.length) this.driveFlippers();
     this.world.step(DT, 8, 3);
     this.bucketX = this.bucketBody.getPosition().x;
@@ -1171,7 +1222,7 @@ export class Game {
       Game.addPegFixtures(body, peg.def, { restitution: 0.66, friction: 0.08, userData: { type: 'peg', peg } as Tag });
       bodies.set(peg, body);
     }
-    return { world, bucket, bodies, movers, lily: lily ? Game.addLily(world) : null, flippers: flippers ? Game.addFlippers(world) : [] };
+    return { world, bucket, bodies, movers, lily: lily ? Game.addLily(world) : null, flippers: flippers ? Game.addFlippers(world, this.flip) : [] };
   }
 
   private adoptWorld(ws: BuiltWorld) {
@@ -1198,12 +1249,15 @@ export class Game {
   }
 
   /** Sets the velocities of the bucket and moving pegs for the step that ends at game time `time`. */
-  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean) {
-    const bx = Game.bucketTargetX(time), bp = bucket.getPosition();
+  /** `bucketMin` > 0 (flippers up): the bucket stays that far from the walls, and glides there and back. */
+  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0) {
+    let bx = Game.bucketTargetX(time);
+    const bp = bucket.getPosition();
+    if (bucketMin > 0) bx = Math.max(bucketMin, Math.min(FIELD_W - bucketMin, bx));
     if (fever) {
       if (bp.y > -5) bucket.setTransform(new Vec2(bx, -10), 0);
       bucket.setLinearVelocity(new Vec2(0, 0));
-    } else bucket.setLinearVelocity(new Vec2((bx - bp.x) / DT, 0));
+    } else bucket.setLinearVelocity(new Vec2(Math.max(-BUCKET_MAX_V, Math.min(BUCKET_MAX_V, (bx - bp.x) / DT)), 0));
     for (const [def, body] of movers) {
       const q = Game.pegPose(def, time + DT), b = body.getPosition();
       body.setLinearVelocity(new Vec2((q.x - b.x) / DT, (q.y - b.y) / DT));
@@ -1268,7 +1322,7 @@ export class Game {
     let t = st.time, slow = 0;
     for (let i = 0; i < steps; i++) {
       t += DT;
-      Game.drive(t, ws.bucket, ws.movers, this.feverActive);
+      Game.drive(t, ws.bucket, ws.movers, this.feverActive, ws.flippers.length ? this.flip.bucketMin : 0);
       ws.world.step(DT, 8, 3);
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }
       const q = ball.getPosition();

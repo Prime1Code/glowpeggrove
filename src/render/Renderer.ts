@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { HERO_ANIM, type HeroAnim } from './heroAnim';
 import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
-import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, FLIPPER, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
+import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
 
 export const PEG_COLORS: Record<string, THREE.Color> = {
@@ -78,8 +78,8 @@ function shieldTexture() {
 }
 
 /** Outline of a flipper paddle pointing along +x (pivot at the origin). */
-function flipperShape(grow = 0) {
-  const F = FLIPPER, r0 = F.r0 + grow, r1 = F.r1 + grow, L = F.len;
+function flipperShape(F: FlipperGeom, grow = 0) {
+  const r0 = F.r0 + grow, r1 = F.r1 + grow, L = F.len;
   const sh = new THREE.Shape();
   const a = Math.asin((r0 - r1) / L); // tangent angle between the two end circles
   sh.absarc(0, 0, r0, Math.PI / 2 - a, Math.PI * 1.5 + a, false);
@@ -191,6 +191,34 @@ export class Renderer {
   private shieldPegs: Peg[] = [];
   private shieldMat = new THREE.MeshBasicMaterial({ map: shieldTexture(), transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
   private flippers: THREE.Group[] = [];
+  private flipGeom: FlipperGeom | null = null;
+  /** The paddles' size and place differ per stage: (re)build them for this one. */
+  private buildFlippers(F: FlipperGeom) {
+    for (const g of this.flippers) {
+      this.scene.remove(g);
+      g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    }
+    this.flippers = [];
+    this.flipGeom = F;
+    const [rim, gold, wood, stripe] = this.flipMats;
+    const outline = flipperShape(F, 0.07), trim = flipperShape(F, 0.025), body = flipperShape(F, -0.035);
+    for (const side of [1, -1]) {
+      const grp = new THREE.Group();
+      const o = new THREE.Mesh(outline, rim), t2 = new THREE.Mesh(trim, gold), b = new THREE.Mesh(body, wood);
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(F.len * 0.62, 0.07), stripe);
+      st.position.set(F.len * 0.52, 0, 0.03);
+      const cap = new THREE.Mesh(new THREE.CircleGeometry(F.r0 * 0.62, 24), gold);
+      cap.position.z = 0.04;
+      o.renderOrder = 3; t2.renderOrder = 4; b.renderOrder = 4; st.renderOrder = 4; cap.renderOrder = 4;
+      o.position.z = -0.02; t2.position.z = 0; b.position.z = 0.01;
+      grp.add(o, t2, b, st, cap);
+      grp.position.set(side > 0 ? F.px : FIELD_W - F.px, F.py, 0.7);
+      grp.scale.set(side, 1, 1);
+      grp.visible = false;
+      this.scene.add(grp);
+      this.flippers.push(grp);
+    }
+  }
   private flipAlpha = 0;
   private flipMats: THREE.Material[] = [];
   private brickGroups: { gem: THREE.InstancedMesh; bezel: THREE.InstancedMesh; pegs: Peg[] }[] = [];
@@ -403,23 +431,6 @@ export class Renderer {
       const wood = new THREE.MeshStandardMaterial({ color: 0xb8692a, metalness: 0.15, roughness: 0.45, transparent: true, depthWrite: false, emissive: 0x2a0e00 });
       const stripe = new THREE.MeshBasicMaterial({ color: 0x5fd0ff, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
       this.flipMats = [rim, gold, wood, stripe];
-      const outline = flipperShape(0.07), trim = flipperShape(0.025), body = flipperShape(-0.035);
-      for (const side of [1, -1]) {
-        const grp = new THREE.Group();
-        const o = new THREE.Mesh(outline, rim), t2 = new THREE.Mesh(trim, gold), b = new THREE.Mesh(body, wood);
-        const st = new THREE.Mesh(new THREE.PlaneGeometry(FLIPPER.len * 0.62, 0.07), stripe);
-        st.position.set(FLIPPER.len * 0.52, 0, 0.03);
-        const cap = new THREE.Mesh(new THREE.CircleGeometry(FLIPPER.r0 * 0.62, 24), gold);
-        cap.position.z = 0.04;
-        o.renderOrder = 3; t2.renderOrder = 4; b.renderOrder = 4; st.renderOrder = 4; cap.renderOrder = 4;
-        o.position.z = -0.02; t2.position.z = 0; b.position.z = 0.01;
-        grp.add(o, t2, b, st, cap);
-        grp.position.set(side > 0 ? FLIPPER.px : FIELD_W - FLIPPER.px, FLIPPER.py, 0.7);
-        grp.scale.set(side, 1, 1);
-        grp.visible = false;
-        this.scene.add(grp);
-        this.flippers.push(grp);
-      }
     }
 
     // fever bins: five enamel bowls in the catch bowl's style, gold pillars between them,
@@ -1157,6 +1168,7 @@ export class Renderer {
     }
 
     // flippers
+    if (this.flipGeom !== g.flip) this.buildFlippers(g.flip);
     this.flipAlpha += ((g.flippersVisible ? 1 : 0) - this.flipAlpha) * Math.min(1, dt * 7);
     const fa = g.flipperAngle;
     this.flippers.forEach((f, i) => {
