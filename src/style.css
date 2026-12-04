@@ -318,6 +318,7 @@ select {
   -webkit-text-stroke: 3px #6a2c04; paint-order: stroke fill;
   filter: drop-shadow(0 6px 0 #4a1c02) drop-shadow(0 0 30px rgba(255, 200, 80, 0.6)); animation: banner 2.2s ease forwards;
 }
+.fire-btn.spent { filter: grayscale(0.9) brightness(0.75); }
 .banner.style { top: 26%; font-size: clamp(30px, 5.6vw, 64px); }
 /* portrait: the top of the screen holds the score and tower; below the centre banners instead */
 @media (max-aspect-ratio: 21/20) { .banner.style { top: 60%; font-size: clamp(30px, 9vw, 52px); } }

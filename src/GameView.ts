@@ -153,7 +153,12 @@ export class GameView {
           this.updateHud();
         }, this.game.stats.perfect ? 5300 : 2900);
       },
-      flipper: () => audio.play('tap', { volume: 0.55, rate: 0.7, minGap: 0.05 }),
+      flipper: () => {
+        audio.play('tap', { volume: 0.55, rate: 0.7, minGap: 0.05 });
+        // flips are limited per shot: show what is left between the paddles
+        const n = this.game.flipsLeft;
+        this.popup(n ? `${n} flip${n > 1 ? 's' : ''} left` : 'No flips left', FIELD_W / 2, 1.4, n ? '#8ae0ff' : '#ff9a8a');
+      },
     };
     this.game = new Game(level, heroId, ev, snapshot);
     this.game.settingsSlowMo = settings.slowMo;
@@ -912,7 +917,9 @@ export class GameView {
     const fire = this.els['h-fire'];
     if (fire) {
       const flip = this.flipping();
-      if (fire.classList.contains('flip') !== flip) { fire.classList.toggle('flip', flip); fire.textContent = flip ? 'FLIP' : 'FIRE'; }
+      const label = flip ? `FLIP ${this.game.flipsLeft}` : 'FIRE';
+      if (fire.classList.contains('flip') !== flip || fire.textContent !== label) { fire.classList.toggle('flip', flip); fire.textContent = label; }
+      fire.classList.toggle('spent', flip && this.game.flipsLeft <= 0);
     }
   }
 

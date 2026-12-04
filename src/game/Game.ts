@@ -101,6 +101,8 @@ export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bu
 export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers'];
 export const LUCKY_JACKPOT = 25000;
+/** Brine's flippers swing at most this many times per shot. */
+export const MAX_FLIPS = 5;
 /** Many orange pegs in one shot (any way they light); each step pays its own bonus once per shot.
  *  In random play 5+ oranges happen in about 4% of shots, 7+ in 0.8%, 10+ in 0.1%. */
 export const ORANGE_RUSH = [
@@ -210,6 +212,8 @@ export class Game {
   readonly flip: FlipperGeom;
   /** player holds the flip button */
   flipHeld = false;
+  /** flips left in this shot (the flippers swing at most MAX_FLIPS times per shot) */
+  flipsLeft = MAX_FLIPS;
   /** Lucky Spin: real seconds the wheel still turns (the game nearly stands still meanwhile) */
   spinHold = 0;
   private spinPending: { outcome: LuckyOutcome; peg: Peg; ball: Ball | null } | null = null;
@@ -571,6 +575,7 @@ export class Game {
     this.shotHits = 0;
     this.shotTouches = 0;
     this.shotOrange = 0; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
+    this.flipsLeft = MAX_FLIPS;
     this.freeBallThresholdsHit = 0;
     this.state = 'shot';
     const p = this.launchPos();
@@ -647,7 +652,11 @@ export class Game {
   }
   /** Press / release the flippers (any key, click or tap while they are up). */
   setFlip(held: boolean) {
-    if (held && !this.flipHeld && this.flipperBodies.length) this.ev.flipper();
+    if (held && !this.flipHeld) {
+      if (!this.flipperBodies.length || this.flipsLeft <= 0) return; // all flips of this shot used
+      this.flipsLeft--;
+      this.ev.flipper();
+    }
     this.flipHeld = held;
   }
 
