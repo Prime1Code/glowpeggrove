@@ -318,6 +318,22 @@ select {
   -webkit-text-stroke: 3px #6a2c04; paint-order: stroke fill;
   filter: drop-shadow(0 6px 0 #4a1c02) drop-shadow(0 0 30px rgba(255, 200, 80, 0.6)); animation: banner 2.2s ease forwards;
 }
+/* flip gauge on the bottom rail (Brine's flippers) */
+.flips {
+  position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 0.5em; pointer-events: none; white-space: nowrap;
+  padding: 0.3em 0.8em; border-radius: 999px; background: rgba(14, 8, 34, 0.86); border: 2px solid #8ae0ff;
+  box-shadow: 0 0 14px rgba(138, 224, 255, 0.55), 0 3px 0 #0a0620; font-family: var(--body); color: #dff7ff; line-height: 1;
+}
+.flips b { font-family: var(--display); font-weight: 400; letter-spacing: 0.06em; color: #8ae0ff; text-shadow: 0 1px 0 #0a0620; }
+.flips span { display: flex; gap: 0.3em; }
+.flips i { width: 1.5em; height: 0.55em; border-radius: 999px; background: #2a2450; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); transform: rotate(-14deg); transition: background .25s, box-shadow .25s; }
+.flips i:nth-child(n+4) { transform: rotate(14deg); }
+.flips i.on { background: linear-gradient(180deg, #d8f6ff, #5cc8f0); box-shadow: 0 0 8px rgba(138, 224, 255, 0.9); }
+.flips i.pop { animation: flipPop .45s ease-out; }
+@keyframes flipPop { 0% { background: #fff; box-shadow: 0 0 16px #fff; transform: scale(1.5); } 100% { } }
+.flips em { font-style: normal; font-weight: 800; font-size: 0.85em; color: #bfefff; min-width: 4.2em; }
+.flips.out { border-color: #ff8a7a; box-shadow: 0 0 14px rgba(255, 120, 100, 0.5), 0 3px 0 #0a0620; }
+.flips.out b, .flips.out em { color: #ffb0a4; }
 .fire-btn.spent { filter: grayscale(0.9) brightness(0.75); }
 .banner.style { top: 26%; font-size: clamp(30px, 5.6vw, 64px); }
 /* portrait: the top of the screen holds the score and tower; below the centre banners instead */

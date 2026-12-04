@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Game, CANNON, LUCKY_WHEEL, type GameEvents, type Peg, type DuelSide } from './game/Game';
+import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, type GameEvents, type Peg, type DuelSide } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroImg, powerName } from './heroes';
@@ -155,9 +155,9 @@ export class GameView {
       },
       flipper: () => {
         audio.play('tap', { volume: 0.55, rate: 0.7, minGap: 0.05 });
-        // flips are limited per shot: show what is left between the paddles
-        const n = this.game.flipsLeft;
-        this.popup(n ? `${n} flip${n > 1 ? 's' : ''} left` : 'No flips left', FIELD_W / 2, 1.4, n ? '#8ae0ff' : '#ff9a8a');
+        // the flip gauge on the bottom rail shows what is left; the last one gets a word of its own
+        if (this.game.flipsLeft === 0) this.popup('Last flip!', FIELD_W / 2, 1.4, '#ff9a8a');
+        this.updateFlips(true);
       },
     };
     this.game = new Game(level, heroId, ev, snapshot);
@@ -209,6 +209,7 @@ export class GameView {
         <div class="tower" id="h-meter"><div class="win"><div class="fill" id="h-fill"><i class="surf"></i></div></div><i class="frame"></i></div>
         <div class="orange-left" id="h-oleft"></div>
       </div>
+      <div class="flips hidden" id="h-flips"><b>FLIPS</b><span>${'<i></i>'.repeat(MAX_FLIPS)}</span><em></em></div>
       <button class="hud-btn" id="h-pause" aria-label="Pause"></button>
       <button class="fire-btn ${isTouch() ? '' : 'hidden'}" id="h-fire">FIRE</button>
     `;
@@ -381,6 +382,7 @@ export class GameView {
       E['h-duel'].innerHTML = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<em>×${Game.multiplierFor(d.stats.orange ?? 0, g.multTotal)}</em><i>●${d.balls}</i></span>`).join('');
     }
     this.checkChallenge();
+    this.updateFlips();
   }
 
   private checkChallenge() {
@@ -911,8 +913,34 @@ export class GameView {
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
   }
 
+  /** Flip gauge: on the bottom rail while the flippers are up (or charged for the next shot),
+   *  one paddle per flip left; a used one flashes and goes dark. */
+  private flipsShown = -1;
+  private updateFlips(used = false) {
+    const el = this.els['h-flips'], g = this.game;
+    if (!el) return;
+    const show = g.flippersVisible;
+    el.classList.toggle('hidden', !show);
+    if (!show) { this.flipsShown = -1; return; }
+    const n = g.state === 'aim' ? MAX_FLIPS : g.flipsLeft;
+    const p = this.r.worldToScreen(FIELD_W / 2, -0.32);
+    el.style.left = `${p.x}px`;
+    el.style.top = `${p.y}px`;
+    el.style.fontSize = `${Math.max(11, Math.min(22, this.r.fieldRect.scale * 0.42))}px`;
+    if (n === this.flipsShown && !used) return;
+    this.flipsShown = n;
+    el.querySelectorAll('i').forEach((pip, k) => {
+      const on = k < n;
+      if (used && k === n) { pip.classList.remove('pop'); void (pip as HTMLElement).offsetWidth; pip.classList.add('pop'); }
+      pip.classList.toggle('on', on);
+    });
+    el.classList.toggle('out', n === 0);
+    el.querySelector('em')!.textContent = n === 0 ? 'none left' : `${n} left`;
+  }
+
   private hudTick = 0;
   private updateHudLight() {
+    this.updateFlips();
     if (++this.hudTick % 6 === 0) this.updateHud();
     const fire = this.els['h-fire'];
     if (fire) {
