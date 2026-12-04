@@ -697,14 +697,16 @@ export class Game {
       const d = Math.hypot(peg.x - ball.lastHitX, peg.y - ball.lastHitY);
       if (ball.hasHit && d > 8.5 && peg.kind === 'orange') {
         this.stats.longShots++;
-        this.addScore(25000);
-        this.ev.popup('Long Shot! +25,000', peg.x, peg.y + 0.8, '#ffe066', true);
+        const pts = this.styleBonus(25000);
+        this.addScore(pts);
+        this.ev.popup(`Long Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#ffe066', true);
       }
       // Bank shot: off a wall straight into an orange peg.
       if (ball.banked && peg.kind === 'orange') {
         this.stats.bankShots++;
-        this.addScore(5000);
-        this.ev.popup('Bank Shot! +5,000', peg.x, peg.y + 0.8, '#9fe8ff', true);
+        const pts = this.styleBonus(5000);
+        this.addScore(pts);
+        this.ev.popup(`Bank Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#9fe8ff', true);
       }
       ball.banked = false;
       ball.lastHitX = peg.x;
@@ -880,6 +882,11 @@ export class Game {
         this.ev.popup('Shadow Step ready!', peg.x, peg.y + 0.7, '#d0a8ff', true);
         break;
     }
+  }
+
+  /** Style shots (long shot, bank shot) are easy to repeat in a duel, so there they count a tenth. */
+  private styleBonus(pts: number) {
+    return this.duel ? pts / 10 : pts;
   }
 
   private addScore(pts: number) {

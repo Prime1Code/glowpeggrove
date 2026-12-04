@@ -892,7 +892,7 @@ function howTo() {
           <li>Catch the ball in the <b>moving basket</b> for a free ball. Scoring 25,000, 75,000 and 125,000 in a single shot also earns free balls.</li>
           <li>Hitting the last orange peg sets off <b>Extreme Fever</b>. Land the ball in a bonus bin for up to 100,000 points. Every ball you have left adds 10,000.</li>
           <li>A <b>Long Shot</b> (an orange peg hit far from the previous peg) adds 25,000.</li>
-          <li>A <b>Bank Shot</b> (off a side wall straight into an orange peg) adds 5,000.</li>
+          <li>A <b>Bank Shot</b> (off a side wall straight into an orange peg) adds 5,000. In a duel both count a tenth.</li>
           <li>If a ball touches no peg at all, a <b>Lucky Coin</b> is tossed: heads gives you the ball back.</li>
           <li>Clear a stage to earn <b>stars</b> for your score: ${STAR_GOALS.map((t, k) => `${'★'.repeat(k + 1)} ${t.toLocaleString()}`).join(' · ')} points, the same on every stage.</li>
           <li><b>Achievements</b> reward feats on each stage and across the whole grove. <b>Challenges</b> set you one special goal: a combo, a trick shot, a catch or a jackpot.</li>

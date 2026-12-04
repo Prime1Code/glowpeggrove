@@ -71,7 +71,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
   - The moving bucket catches a ball for a free ball.
   - Big single-shot scores also earn free balls.
   - When a shot hits nothing, a lucky coin toss can give one.
-- **Bonuses**: Long Shot bonus and bank shots off the walls.
+- **Bonuses**: Long Shot bonus and bank shots off the walls (a tenth in a duel).
 - **Shot effects**
   - Slow-motion zoom on the final orange peg.
   - A big animated warning when only 3 balls are left.
