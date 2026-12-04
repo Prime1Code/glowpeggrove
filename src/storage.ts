@@ -9,6 +9,7 @@ export interface Settings {
   sfxVolume: number;
   quality: 'low' | 'medium' | 'high';
   bloom: boolean;
+  antialias: boolean;
   screenShake: boolean;
   slowMo: boolean;
   aimGuide: boolean;
@@ -20,6 +21,7 @@ export const defaultSettings: Settings = {
   sfxVolume: 0.8,
   quality: 'high',
   bloom: true,
+  antialias: true,
   screenShake: true,
   slowMo: true,
   aimGuide: true,

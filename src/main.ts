@@ -507,6 +507,7 @@ function settingsScreen(back: () => void, _inGame = false) {
           <label for="s-sfx">Sound effects</label><input type="range" id="s-sfx" min="0" max="1" step="0.05" value="${s.sfxVolume}"/>
           <label for="s-quality">Graphics quality</label>
           <select id="s-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+          ${tog('antialias', 'Anti-aliasing (smooth edges)')}
           ${tog('bloom', 'Bloom glow')}
           ${tog('screenShake', 'Screen shake')}
           ${tog('slowMo', 'Final-peg slow motion')}
@@ -523,6 +524,7 @@ function settingsScreen(back: () => void, _inGame = false) {
       sfxVolume: Number($<HTMLInputElement>('#s-sfx').value),
       quality: $<HTMLSelectElement>('#s-quality').value as Settings['quality'],
       bloom: $<HTMLInputElement>('#s-bloom').checked,
+      antialias: $<HTMLInputElement>('#s-antialias').checked,
       screenShake: $<HTMLInputElement>('#s-screenShake').checked,
       slowMo: $<HTMLInputElement>('#s-slowMo').checked,
       aimGuide: $<HTMLInputElement>('#s-aimGuide').checked,

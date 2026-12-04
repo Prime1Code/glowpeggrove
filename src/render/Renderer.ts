@@ -441,7 +441,9 @@ export class Renderer {
     this.scene.add(points);
 
     // post processing
-    this.composer = new EffectComposer(this.renderer);
+    // The scene is drawn into the composer's own render targets, where the canvas' built-in
+    // antialiasing does not apply, so the targets themselves are multisampled (MSAA).
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.55, 0.4, 1.0);
     this.composer.addPass(this.bloom);
@@ -476,6 +478,11 @@ export class Renderer {
     const dpr = Math.min(window.devicePixelRatio || 1, s.quality === 'high' ? 2 : s.quality === 'medium' ? 1.5 : 1);
     this.renderer.setPixelRatio(dpr);
     this.bloom.enabled = s.bloom && s.quality !== 'low';
+    // anti-aliasing: 4x MSAA on the scene targets (off on low quality to spare weak GPUs)
+    const samples = s.antialias !== false && s.quality !== 'low' ? 4 : 0;
+    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (t.samples !== samples) { t.samples = samples; t.dispose(); }
+    }
     this.bloom.strength = s.quality === 'high' ? 0.6 : 0.45;
     this.resize();
   }
