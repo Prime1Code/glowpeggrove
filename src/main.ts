@@ -35,7 +35,9 @@ let mode: Mode = 'adventure';
 let run: (EndlessRun & { last: number; heroId: string }) | null = null;
 const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
 /** the Duel being played: stage, heroes, round (1 or 2) and the finished rounds */
-let duelRun: { level: number; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][] } | null = null;
+/** `picks` keeps what the players chose ('random' included), `heroes` who actually plays (a random pick is drawn
+ *  when the duel starts, and drawn again for a rematch). */
+let duelRun: { level: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][] } | null = null;
 let currentChallenge: Challenge | null = null;
 
 const profile = (): SaveSlot | null => (active >= 0 ? slots[active] : null);
@@ -200,16 +202,31 @@ const heroStage = (id: string) => LEVELS.findIndex((L) => L.heroId === id);
 /** A hero joins once the stage that introduces them is unlocked. */
 const heroUnlocked = (p: SaveSlot | null, id: string) => heroStage(id) <= (p ? p.unlocked : 0);
 const joinsText = (id: string) => `Joins in stage ${heroStage(id) + 1}`;
+/** "Random" in a hero pick: the hero is drawn (from the unlocked ones) only when the game starts. */
+const RANDOM = 'random';
+const randomCard = (sel: boolean) => `<div class="hero-card random ${sel ? 'sel' : ''}" data-id="${RANDOM}" data-locked="false">
+  <div class="rnd-face">?</div><div><b>Random</b><small>A surprise from your heroes</small><span class="pw">Revealed when you start</span></div></div>`;
+const resolveHero = (id: string) => {
+  if (id !== RANDOM) return id;
+  const p = profile(), pool = HEROES.filter((hr) => heroUnlocked(p, hr.id));
+  return pool[Math.floor(Math.random() * pool.length)].id;
+};
+/** Shows who a random pick turned out to be, once the stage is up. */
+const revealHero = (heroId: string, delay: number) => {
+  const hr = heroById(heroId), v = view;
+  setTimeout(() => { if (view === v && v) v.banner(esc(hr.name), `Random hero · ${esc(hr.powerName)}`); }, delay);
+};
 
+let lastEndlessPick: string | null = null;
 function heroPick(levelIdx: number, endless = false) {
   const p = profile();
-  let sel = endless ? (run?.heroId ?? 'thistle') : LEVELS[levelIdx].heroId;
+  let sel = endless ? (lastEndlessPick ?? run?.heroId ?? 'thistle') : LEVELS[levelIdx].heroId;
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel">
         <h2>Choose your Hero</h2>
         ${endless ? `<p class="foot" style="margin:-8px 0 14px">Endless: random stages, wave after wave. Start with ${ENDLESS_BALLS} balls, +${ENDLESS_REFILL} for every cleared wave. Your score and spare balls carry over.${p?.endless ? `<br/>Best run: <b>${p.endless.best.toLocaleString()}</b> · ${p.endless.waves} waves` : ''}</p>` : ''}
-        <div class="heroes">${HEROES.map((hr) => {
+        <div class="heroes">${randomCard(sel === RANDOM)}${HEROES.map((hr) => {
           const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${hr.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
             <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
@@ -218,9 +235,14 @@ function heroPick(levelIdx: number, endless = false) {
       </div></div>`);
   on('#b-back', () => (endless ? modesScreen() : levelSelect('quick')));
   on('#b-go', () => {
-    if (!endless) { startLevel(levelIdx, sel, 'quick'); return; }
-    run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: sel, last: -1 };
-    nextWave();
+    const hero = resolveHero(sel);
+    if (!endless) startLevel(levelIdx, hero, 'quick');
+    else {
+      run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: hero, last: -1 };
+      lastEndlessPick = sel;
+      nextWave();
+    }
+    if (sel === RANDOM) revealHero(hero, endless ? 2700 : 400);
   });
   // picking a hero only moves the highlight; the screen is not rebuilt
   const cards = ui.querySelectorAll<HTMLElement>('.hero-card');
@@ -428,7 +450,7 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
 /** Both players pick a hero (the same one is allowed). */
 function duelHeroes(levelIdx: number) {
   const p = profile();
-  const prev = duelRun?.level === levelIdx ? duelRun.heroes : null;
+  const prev = duelRun?.level === levelIdx ? duelRun.picks : null;
   const pick: [string, string] = prev ? [...prev] : [LEVELS[levelIdx].heroId, LEVELS[levelIdx].heroId];
   const names: [string, string] = ['Player 1', 'Player 2'];
   let slot = 0;
@@ -436,6 +458,7 @@ function duelHeroes(levelIdx: number) {
   let p2Seen = !!prev;
   const goLabel = () => (slot === 0 && !p2Seen ? 'Next: Player 2' : 'Start Duel');
   const slotInner = (k: number) => {
+    if (pick[k] === RANDOM) return `<div class="rnd-face">?</div><span><b>${names[k]}</b><small>Random hero</small></span>`;
     const hr = heroById(pick[k]);
     return `<img src="${heroImg(hr)}" alt=""/><span><b>${names[k]}</b><small>${esc(hr.name)} · ${esc(hr.powerName)}</small></span>`;
   };
@@ -445,7 +468,7 @@ function duelHeroes(levelIdx: number) {
         <h2>Duel · Choose Heroes</h2>
         <p class="foot" style="margin:-8px 0 12px">${esc(LEVELS[levelIdx].name)} · tap a player above to switch between them. Both may pick the same hero.</p>
         <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join('<span class="vs">VS</span>')}</div>
-        <div class="heroes">${HEROES.map((hr) => {
+        <div class="heroes">${randomCard(pick[slot] === RANDOM)}${HEROES.map((hr) => {
           const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${hr.id === pick[slot] ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
             <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
@@ -461,7 +484,7 @@ function duelHeroes(levelIdx: number) {
       ui.querySelector('.screen')?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    duelRun = { level: levelIdx, heroes: [...pick], names, round: 1, rounds: [] };
+    duelRun = { level: levelIdx, picks: [...pick], heroes: [resolveHero(pick[0]), resolveHero(pick[1])], names, round: 1, rounds: [] };
     startDuelRound();
   });
   // choosing only moves highlights and updates the two player slots; the screen is not rebuilt
@@ -536,7 +559,7 @@ function duelRoundEnd(r: GameResult) {
   }
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
   on('#b-next', () => { leave(); d.round = 2; startDuelRound(); });
-  on('#b-again', () => { leave(); d.round = 1; d.rounds = []; startDuelRound(); });
+  on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
   on('#b-setup', () => { leave(); renderer.showMenu(); duelHeroes(d.level); });
   on('#b-menu', () => { leave(); duelRun = null; renderer.showMenu(); title(); });
 }
