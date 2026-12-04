@@ -287,6 +287,13 @@ export class GameView {
     set(E['h-tube'], port ? { width: run, height: px(bs) } : { width: px(bs), height: run });
     E['h-meter'].dataset.ticks = '';
     this.updateHud();
+    // Duel bar: below the score plate in landscape; in portrait above it, or beside it when the
+    // plate sits too close to the top edge (near-square screens)
+    const db = E['h-duel'];
+    if (db) {
+      db.classList.remove('side');
+      if (port && E['h-score'].getBoundingClientRect().top < db.offsetHeight + 8) db.classList.add('side');
+    }
   }
   static readonly TUBE_LAND = 12;
   static readonly TUBE_PORT = 6;
@@ -308,13 +315,13 @@ export class GameView {
     const shown = Math.min(g.ballsLeft, this.r.portrait ? GameView.TUBE_PORT : GameView.TUBE_LAND);
     E['h-tube'].innerHTML = Array.from({ length: shown }, () => `<i style="width:${bs}px;height:${bs}px"></i>`).join('');
     // score tower: liquid level + threshold gems
-    const frac = g.orangeHit / g.orangeTotal;
+    const frac = Math.min(1, g.multHits / g.multTotal);
     const fill = E['h-fill'];
     const meter = E['h-meter'];
     const port = this.r.portrait;
     fill.style.height = port ? '100%' : `${frac * 100}%`;
     fill.style.width = port ? `${frac * 100}%` : '100%';
-    const steps = Game.multiplierSteps(g.orangeTotal);
+    const steps = Game.multiplierSteps(g.multTotal);
     if (meter.dataset.ticks !== String(port)) {
       meter.dataset.ticks = String(port);
       meter.querySelectorAll('.gem').forEach((t) => t.remove());
@@ -323,7 +330,7 @@ export class GameView {
         const t = document.createElement('div');
         t.className = 'gem';
         // window spans 11.875%..81.67% of the tower's length (see hud.py geometry)
-        const along = 11.875 + (st / g.orangeTotal) * (100 - 11.875 - 18.333);
+        const along = 11.875 + (st / g.multTotal) * (100 - 11.875 - 18.333);
         if (!port) t.style.bottom = `${along}%`;
         else t.style.left = `${along}%`;
         t.innerHTML = `<b>${labels[i]}</b>`;
@@ -331,7 +338,7 @@ export class GameView {
       });
     }
     meter.querySelectorAll<HTMLElement>('.gem').forEach((t, i) => {
-      const on = g.orangeHit >= steps[i];
+      const on = g.multHits >= steps[i];
       if (on && !t.classList.contains('on')) {
         t.classList.add('on', 'pop');
         setTimeout(() => t.classList.remove('pop'), 700);
@@ -570,6 +577,7 @@ export class GameView {
     const d = this.duel!, t = this.game.duel!.turn;
     this.duelTurn = t;
     this.aimBalls = this.game.ballsLeft;
+    this.lastMult = this.game.multiplier; // each player has their own multiplier: no "x3!" fanfare on a switch
     this.banner(`${esc(d.names[t])}'s turn`, `${esc(this.game.hero.name)} · ${this.game.ballsLeft} ball${this.game.ballsLeft === 1 ? '' : 's'} left`);
     audio.play('gem', { volume: 0.5, rate: 1.3 });
     const hb = this.els['h-hero'];

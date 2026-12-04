@@ -121,6 +121,8 @@ const newStats = () => ({
   pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
   shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
   shields: 0, perfect: 0, sharpshooter: 0,
+  /** orange pegs this player lit (Duel: drives their own multiplier) */
+  orange: 0,
 });
 export type GameStats = ReturnType<typeof newStats>;
 
@@ -419,8 +421,17 @@ export class Game {
   get orangeHit() {
     return this.orangeTotal - this.orangeLeft;
   }
+  /** Orange hits that count towards the multiplier, and how many reach the top step.
+   *  In a duel each player builds their own multiplier from their own hits, with the steps
+   *  set on half the orange pegs (players share the field, so each gets about half). */
+  get multHits() {
+    return this.duel ? this.stats.orange : this.orangeHit;
+  }
+  get multTotal() {
+    return this.duel ? Math.ceil(this.orangeTotal / 2) : this.orangeTotal;
+  }
   get multiplier() {
-    const f = this.orangeHit / this.orangeTotal;
+    const f = this.multHits / this.multTotal;
     if (f >= 0.88) return 10;
     if (f >= 0.75) return 5;
     if (f >= 0.6) return 3;
@@ -623,6 +634,7 @@ export class Game {
     const mult = this.multiplier; // multiplier before this hit counts
     const pts = base * mult;
     this.addScore(pts);
+    if (peg.kind === 'orange') this.stats.orange++;
     this.ev.pegHit(peg, pts, this.shotHits);
 
     // Long shot: big distance between consecutive hits with a lit orange.

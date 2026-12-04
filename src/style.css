@@ -77,6 +77,8 @@ h1.logo {
   background: linear-gradient(180deg, #fffbe0 0%, #ffe25a 38%, #ffad1a 70%, #ff7d10 100%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   -webkit-text-stroke: 3px #6a2c04; paint-order: stroke fill;
+  /* room below the baseline: the gradient is only painted inside the box, and p/g reach below it */
+  padding: 0 0.08em 0.16em; margin-bottom: -0.16em;
   filter: drop-shadow(0 6px 0 #4a1c02) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
 }
 .logo-wrap .divider-lg { display: none; }
@@ -785,4 +787,6 @@ select {
 .duel-table tr.win td.tot { color: #fff; text-shadow: 0 0 12px var(--pc); }
 .duel-table tr.sub td { font-size: 12px; font-weight: 400; opacity: 0.75; padding: 0 6px 8px; text-align: left; border-bottom: 1px dashed rgba(255, 230, 180, 0.18); }
 #hud.port .duel-bar { top: auto; bottom: 100%; margin: 0 0 6px; }
+#hud.port .duel-bar.side { top: 50%; bottom: auto; left: auto; right: 100%; transform: translateY(-50%); margin: 0 calc(var(--h) * 0.985 + 6px) 0 0; flex-direction: column; align-items: flex-end; gap: 3px; }
 .duel-table tbody th b { white-space: nowrap; }
+.duel-table tr.sub b.or { color: #ffa14a; font-weight: 800; }

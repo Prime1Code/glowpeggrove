@@ -432,39 +432,45 @@ function duelHeroes(levelIdx: number) {
   const pick: [string, string] = prev ? [...prev] : [LEVELS[levelIdx].heroId, LEVELS[levelIdx].heroId];
   const names: [string, string] = ['Player 1', 'Player 2'];
   let slot = 0;
-  const draw = () => {
-    h(`<div class="screen">
-        ${backBtn()}
-        <div class="panel">
-          <h2>Duel · Choose Heroes</h2>
-          <p class="foot" style="margin:-8px 0 12px">${esc(LEVELS[levelIdx].name)} · tap a player, then a hero. Both may pick the same one.</p>
-          <div class="duel-slots">${[0, 1].map((k) => {
-            const hr = heroById(pick[k]);
-            return `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}"><img src="${heroImg(hr)}" alt=""/><span><b>${names[k]}</b><small>${esc(hr.name)} · ${esc(hr.powerName)}</small></span></button>`;
-          }).join('<span class="vs">VS</span>')}</div>
-          <div class="heroes">${HEROES.map((hr) => {
-            const locked = !heroUnlocked(p, hr.id);
-            return `<div class="hero-card ${hr.id === pick[slot] ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
-              <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
-          }).join('')}</div>
-          <div class="row" style="margin-top:16px"><button class="btn primary" id="b-go">Start Duel</button></div>
-        </div></div>`);
-    on('#b-back', () => levelSelect('duel'));
-    on('#b-go', () => {
-      duelRun = { level: levelIdx, heroes: [...pick], names, round: 1, rounds: [] };
-      startDuelRound();
-    });
-    ui.querySelectorAll<HTMLElement>('.duel-slot').forEach((el) => el.addEventListener('click', () => { slot = Number(el.dataset.k); draw(); }));
-    ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) =>
-      el.addEventListener('click', () => {
-        if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
-        pick[slot] = el.dataset.id!;
-        if (slot === 0) slot = 1; // player 2 picks next
-        draw();
-      }),
-    );
+  const slotInner = (k: number) => {
+    const hr = heroById(pick[k]);
+    return `<img src="${heroImg(hr)}" alt=""/><span><b>${names[k]}</b><small>${esc(hr.name)} · ${esc(hr.powerName)}</small></span>`;
   };
-  draw();
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel">
+        <h2>Duel · Choose Heroes</h2>
+        <p class="foot" style="margin:-8px 0 12px">${esc(LEVELS[levelIdx].name)} · tap a player, then a hero. Both may pick the same one.</p>
+        <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join('<span class="vs">VS</span>')}</div>
+        <div class="heroes">${HEROES.map((hr) => {
+          const locked = !heroUnlocked(p, hr.id);
+          return `<div class="hero-card ${hr.id === pick[slot] ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
+            <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
+        }).join('')}</div>
+        <div class="row" style="margin-top:16px"><button class="btn primary" id="b-go">Start Duel</button></div>
+      </div></div>`);
+  on('#b-back', () => levelSelect('duel'));
+  on('#b-go', () => {
+    duelRun = { level: levelIdx, heroes: [...pick], names, round: 1, rounds: [] };
+    startDuelRound();
+  });
+  // choosing only moves highlights and updates the two player slots; the screen is not rebuilt
+  const slots = ui.querySelectorAll<HTMLElement>('.duel-slot');
+  const cards = ui.querySelectorAll<HTMLElement>('.hero-card');
+  const refresh = () => {
+    slots.forEach((el, k) => el.classList.toggle('sel', k === slot));
+    cards.forEach((c) => c.classList.toggle('sel', c.dataset.id === pick[slot]));
+  };
+  slots.forEach((el) => el.addEventListener('click', () => { slot = Number(el.dataset.k); refresh(); }));
+  cards.forEach((el) =>
+    el.addEventListener('click', () => {
+      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
+      pick[slot] = el.dataset.id!;
+      slots[slot].innerHTML = slotInner(slot);
+      if (slot === 0) slot = 1; // player 2 picks next
+      refresh();
+    }),
+  );
 }
 
 function startDuelRound() {
@@ -491,7 +497,7 @@ function duelRoundEnd(r: GameResult) {
     const best = (f: (s: DuelSide['stats']) => number) => st.reduce((a, x) => Math.max(a, f(x)), 0);
     return `<tr class="${winner === k ? 'win' : ''}" style="--pc:${DUEL_COLORS[k]}">
       <th><img src="${heroImg(hr)}" alt=""/><span><b>${d.names[k]}</b><small>${esc(hr.name)}</small></span></th>${cells}<td class="tot">${total(k).toLocaleString()}</td></tr>
-      <tr class="sub"><td colspan="4">Pegs ${sum((s) => s.pegsHit)} · Best shot ${best((s) => s.biggestShot).toLocaleString()} · Best combo ${best((s) => s.maxCombo)} · Free balls ${sum((s) => s.freeBalls)}</td></tr>`;
+      <tr class="sub"><td colspan="4"><b class="or">Orange ${sum((s) => s.orange ?? 0)}</b> · Pegs ${sum((s) => s.pegsHit)} · Best shot ${best((s) => s.biggestShot).toLocaleString()} · Best combo ${best((s) => s.maxCombo)} · Free balls ${sum((s) => s.freeBalls)}</td></tr>`;
   }).join('');
   const happy = final && winner !== 2;
   h(`<div class="screen results ${final ? 'win' : 'lose'}">
