@@ -107,6 +107,16 @@ void main(){
 export const guideVert = /* glsl */ `
 attribute float aT; uniform float uScale; varying float vT;
 void main(){ vT = aT; gl_PointSize = aT < 0. ? uScale*1.25 : uScale*.6*(1.-aT*.4); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+export const pathVert = /* glsl */ `
+attribute float aSide; attribute float aT; varying float vSide; varying float vT;
+void main(){ vSide = aSide; vT = aT; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+export const pathFrag = /* glsl */ `
+precision highp float; varying float vSide; varying float vT; uniform vec3 uColor;
+void main(){ float d = abs(vSide);
+  // bright core with a dark rim so the line reads over light and dark backdrops
+  float core = smoothstep(.62,.45,d); float edge = smoothstep(1.,.82,d);
+  vec3 c = mix(vec3(.05,.04,.08), uColor, core);
+  gl_FragColor = vec4(c, max(core, edge*.6)*(1.-vT*.55)); }`;
 export const guideFrag = /* glsl */ `
 precision highp float; varying float vT; uniform vec3 uColor; uniform float uTime;
 void main(){ vec2 p = gl_PointCoord*2.-1.; float r = length(p);

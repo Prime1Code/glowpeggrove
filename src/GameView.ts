@@ -886,7 +886,7 @@ export class GameView {
     if (g.state === 'aim' && this.els['h-fire']?.classList.contains('flip')) { this.els['h-fire'].classList.remove('flip'); this.els['h-fire'].textContent = 'FIRE'; }
     const extended = g.chargePower === 'farsight' && g.powerCharges > 0;
     const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended);
-    this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended, guideHits: extended ? g.trajHits : [] });
+    this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
   }
 
   private hudTick = 0;

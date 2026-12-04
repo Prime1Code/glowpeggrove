@@ -167,6 +167,9 @@ function brickStrip(len: number, bend: number, thick: number, capU: number) {
   return g;
 }
 
+/** Far Sight path: most ribbon points (2 vertices each) */
+const PATH_MAX = 1200;
+
 export class Renderer {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -259,6 +262,9 @@ export class Renderer {
   private binHitT = -1;
   private binsIn = 0;
   private guide: THREE.Points;
+  /** Far Sight: the predicted path as one continuous line (a ribbon in field units) */
+  private pathGeo!: THREE.BufferGeometry;
+  private pathMesh!: THREE.Mesh;
   private guideGeo: THREE.BufferGeometry;
   private guideMat: THREE.ShaderMaterial;
   private particles: Particle[] = [];
@@ -502,6 +508,23 @@ export class Renderer {
     this.guide.frustumCulled = false;
     this.guide.position.z = 2;
     this.scene.add(this.guide);
+    {
+      const N = PATH_MAX;
+      this.pathGeo = new THREE.BufferGeometry();
+      this.pathGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3));
+      this.pathGeo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(N * 2).map((_, i) => (i % 2 ? 1 : -1)), 1));
+      this.pathGeo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(N * 2), 1));
+      const idx: number[] = [];
+      for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      this.pathGeo.setIndex(idx);
+      const mat = new THREE.ShaderMaterial({ vertexShader: S.pathVert, fragmentShader: S.pathFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uColor: { value: new THREE.Color('#b8f0ff') } } });
+      this.pathMesh = new THREE.Mesh(this.pathGeo, mat);
+      this.pathMesh.renderOrder = 3;
+      this.pathMesh.frustumCulled = false;
+      this.pathMesh.position.z = 2;
+      this.pathMesh.visible = false;
+      this.scene.add(this.pathMesh);
+    }
 
     // particles
     this.pGeo = new THREE.BufferGeometry();
@@ -877,6 +900,34 @@ export class Renderer {
   }
 
   // ---------- frame ----------
+  /** Far Sight path: a ribbon of constant width along the predicted path (null hides it). */
+  private updatePath(pts: { x: number; y: number }[] | null) {
+    this.pathMesh.visible = !!pts && pts.length > 1;
+    if (!pts || pts.length < 2) return;
+    // every 2nd simulation sample is smooth enough (the path is sampled at 120 Hz)
+    const src: { x: number; y: number }[] = [];
+    for (let i = 0; i < pts.length; i += 2) src.push(pts[i]);
+    if (src[src.length - 1] !== pts[pts.length - 1]) src.push(pts[pts.length - 1]);
+    const m = Math.min(src.length, PATH_MAX);
+    const pos = this.pathGeo.getAttribute('position') as THREE.BufferAttribute;
+    const at = this.pathGeo.getAttribute('aT') as THREE.BufferAttribute;
+    const W = 0.09; // half width in field units (the ball's radius is 0.19)
+    for (let i = 0; i < m; i++) {
+      const a = src[Math.max(0, i - 1)], b = src[Math.min(m - 1, i + 1)];
+      let tx = b.x - a.x, ty = b.y - a.y;
+      const l = Math.hypot(tx, ty) || 1;
+      tx /= l; ty /= l;
+      const p = src[i];
+      pos.setXYZ(i * 2, p.x + ty * W, p.y - tx * W, 0);
+      pos.setXYZ(i * 2 + 1, p.x - ty * W, p.y + tx * W, 0);
+      const t = i / (m - 1);
+      at.setX(i * 2, t); at.setX(i * 2 + 1, t);
+    }
+    this.pathGeo.setDrawRange(0, (m - 1) * 6);
+    pos.needsUpdate = true;
+    at.needsUpdate = true;
+  }
+
   render(dt: number, opts: { aiming: boolean; guide: { x: number; y: number }[]; guideExtended: boolean; guideHits?: { x: number; y: number }[] }) {
     this.time += dt;
     const g = this.game;
@@ -996,17 +1047,16 @@ export class Renderer {
     const gp = this.guideGeo.getAttribute('position') as THREE.BufferAttribute;
     const gt = this.guideGeo.getAttribute('aT') as THREE.BufferAttribute;
     let n = 0;
-    if (opts.aiming && opts.guide.length) {
+    if (opts.aiming && opts.guide.length && !opts.guideExtended) {
       const len = opts.guide.length;
       for (let i = 0; i < len && n < 590; i += 6) {
         const p = opts.guide[i];
         gp.setXYZ(n, p.x, p.y, 0);
-        gt.setX(n, opts.guideExtended ? (i / len) * 0.6 : i / len);
+        gt.setX(n, i / len);
         n++;
       }
-      // contact markers (rings) where the predicted path touches a peg
-      for (const h of opts.guideHits ?? []) { gp.setXYZ(n, h.x, h.y, 0); gt.setX(n, -1); n++; }
     }
+    this.updatePath(opts.aiming && opts.guideExtended ? opts.guide : null);
     this.guideGeo.setDrawRange(0, n);
     gp.needsUpdate = true;
     gt.needsUpdate = true;
