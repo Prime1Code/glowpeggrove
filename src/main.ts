@@ -11,7 +11,7 @@ import { initPWA, canInstall, promptInstall, onInstallChange } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
-  exportSlot, importSlotFile, SLOT_COUNT, type SaveSlot, type Settings, type LevelSnapshot,
+  exportSlot, importSlotFile, SLOT_COUNT, defaultSettings, type SaveSlot, type Settings, type LevelSnapshot,
 } from './storage';
 
 const ui = document.getElementById('ui')!;
@@ -126,7 +126,9 @@ function title() {
   on('#b-credits', () => credits());
   on('#b-install', () => { void promptInstall().then((shown) => { if (!shown) installHelp(); }); });
   on('#b-mute', () => {
-    settings.musicVolume = settings.musicVolume > 0 ? 0 : 0.55;
+    // muting remembers the chosen volume; turning the music back on restores it
+    if (settings.musicVolume > 0) { settings.musicLast = settings.musicVolume; settings.musicVolume = 0; }
+    else settings.musicVolume = settings.musicLast && settings.musicLast > 0 ? settings.musicLast : defaultSettings.musicVolume;
     saveSettings(settings);
     audio.setVolumes(settings.musicVolume, settings.sfxVolume);
     $('#b-mute').innerHTML = settings.musicVolume > 0 ? ICONS.music : ICONS.musicOff;
@@ -841,6 +843,7 @@ function settingsScreen(back: () => void, _inGame = false) {
   const apply = () => {
     settings = {
       musicVolume: Number($<HTMLInputElement>('#s-music').value),
+      musicLast: Number($<HTMLInputElement>('#s-music').value) || settings.musicLast,
       sfxVolume: Number($<HTMLInputElement>('#s-sfx').value),
       quality: $<HTMLSelectElement>('#s-quality').value as Settings['quality'],
       bloom: $<HTMLInputElement>('#s-bloom').checked,

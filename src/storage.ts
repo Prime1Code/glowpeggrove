@@ -6,6 +6,8 @@ const STARS_VERSION = 2;
 
 export interface Settings {
   musicVolume: number;
+  /** the music volume before the menu's music button muted it (restored when it is turned back on) */
+  musicLast?: number;
   sfxVolume: number;
   quality: 'low' | 'medium' | 'high';
   bloom: boolean;
