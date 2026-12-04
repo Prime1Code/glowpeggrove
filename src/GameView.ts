@@ -85,6 +85,7 @@ export class GameView {
         if (this.game.activePowerShot === 'emberball') audio.play('fire', { volume: 0.6 });
         this.r.cannonKick();
         this.r.emit(x, y, 18, '#fff0c0', { speed: 4, life: 0.4, size: 0.25, grav: 0, dir: -Math.PI / 2 + a, spread: 0.9 });
+        if (this.game.duel) this.duelShot = { turn: this.game.duel.turn, score: this.game.score };
       },
       freeBall: (reason, x, y) => {
         audio.play('freeball', { volume: 0.7 });
@@ -103,6 +104,7 @@ export class GameView {
         if (on) audio.play('swell', { volume: 0.45 });
       },
       turnStart: () => {
+        if (this.duel) this.duelGain();
         if (this.duel && this.game.duel && this.game.duel.turn !== this.duelTurn) this.announceTurn();
         this.updateHud();
         this.lastCheckpoint = this.game.snapshot();
@@ -168,7 +170,7 @@ export class GameView {
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
     if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
-    if (duel) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${esc(duel.names[duel.first])} shoots first`); }, 400);
+    if (duel) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${esc(duel.names[duel.first])} shoots first · ${esc(this.game.hero.name)}`); }, 400);
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
   }
@@ -364,6 +366,9 @@ export class GameView {
     if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = g.hero.name; }
     if (this.duel && E['h-duel']) {
       const turn = g.duel?.turn ?? 0;
+      // the big number is the active player's score: it wears their colour
+      E['h-score'].classList.add('duel');
+      E['h-score'].style.setProperty('--pc', DUEL_COLORS[turn]);
       E['h-duel'].innerHTML = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<i>●${d.balls}</i></span>`).join('');
     }
     this.checkChallenge();
@@ -570,6 +575,24 @@ export class GameView {
       }
     }
     this.rockets = this.rockets.filter((k) => k.t < k.fuse);
+  }
+
+  private duelShot: { turn: number; score: number } | null = null;
+  /** Duel: the points of the shot that just ended fly up from the shooter's own entry in the duel bar. */
+  private duelGain() {
+    const s = this.duelShot, g = this.game;
+    this.duelShot = null;
+    if (!s || !g.duel) return;
+    const gain = g.duelSides[s.turn].score - s.score;
+    const chip = this.els['h-duel']?.children[s.turn] as HTMLElement | undefined;
+    if (gain <= 0 || !chip) return;
+    const r = chip.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'duel-gain';
+    el.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top}px;--pc:${DUEL_COLORS[s.turn]}`;
+    el.innerHTML = `<b>${esc(this.duel!.names[s.turn])}</b> +${gain.toLocaleString()}`;
+    this.fx.appendChild(el);
+    setTimeout(() => el.remove(), 1800);
   }
 
   /** Duel: the other player steps up to the cannon. */
