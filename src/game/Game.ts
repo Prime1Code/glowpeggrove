@@ -94,8 +94,8 @@ export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'f
 export const LUCKY_JACKPOT = 25000;
 /** Bonus for hitting every peg before the fever celebration lights the rest. */
 export const PERFECT_BONUS = 50000;
-/** Vine Chain: each peg the ball hits sprouts 2 or 3 vines (at random) */
-export const VINE_PER_HIT: [number, number] = [2, 3];
+/** Vine Chain: each peg the ball hits sprouts 2 to 4 vines (at random) */
+export const VINE_PER_HIT: [number, number] = [2, 4];
 /** Sharpshooter bonus by balls shot to clear a stage (1 ball, 2 balls, ...) */
 export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 const DT = 1 / 120;

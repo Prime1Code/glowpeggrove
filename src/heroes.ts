@@ -66,7 +66,7 @@ export const HEROES: Hero[] = [
     title: 'the Old Ent',
     power: 'vinechain',
     powerName: 'Vine Chain',
-    description: 'Your next ball grows vines: every peg it hits sends 2–3 vines to light its nearest neighbours.',
+    description: 'Your next ball grows vines: every peg it hits sends 2–4 vines to light its nearest neighbours.',
     color: '#9ae86a',
   },
   {

@@ -55,7 +55,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 | Ember the Flame Sprite | Emberball | A comet ball that burns through pegs |
 | Grumble the Mountain Troll | Rumble Burst | A shockwave that lights nearby pegs |
 | Bartleby the Tide Mage | Lily Leap | A lily pad that bounces the ball back once |
-| Mossbeard the Old Ent | Vine Chain | Charges the next shot: each peg that ball hits sends 2 or 3 vines (at random) to its nearest neighbours; vines never spread further |
+| Mossbeard the Old Ent | Vine Chain | Charges the next shot: each peg that ball hits sends 2 to 4 vines (at random) to its nearest neighbours; vines never spread further |
 | Starmane the Moon Unicorn | Starfall | Five shooting stars light unlit pegs, at least two of them orange |
 | Fennick the Elf Ranger | Piercing Arrow | An arrow flies on and lights every peg in its path |
 | Nyx the Night Elf | Shadow Step | A lost ball drops in again from the top |
