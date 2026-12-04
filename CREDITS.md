@@ -25,6 +25,9 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | `public/heroes/lumi, mossbeard, starmane, nyx` (+ `_anim`) | Free Elf Character Sprites |
 | `public/heroes/bog, fennick` (+ `_anim`) | Free 2D Elf Sprite Sheets |
 | `public/heroes/grumble` (+ `_anim`) | 2D Trolls Free Sprite |
+| `public/heroes/brine, roxy` (+ `_anim`) | Free 2D Pirate Sprites |
+| `public/bg/reef` | Underwater World Parallax Game Backgrounds |
+| `public/bg/windmill, warden` | Free Cartoon Game Backgrounds |
 | `public/sprites/hub.png` (crystal) | Crystals PNG |
 
 ## Music (Kevin MacLeod, incompetech.com, CC-BY 4.0)

@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { HERO_ANIM, type HeroAnim } from './heroAnim';
 import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
-import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
+import { BALL_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, FLIPPER, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
 
 export const PEG_COLORS: Record<string, THREE.Color> = {
@@ -52,6 +52,40 @@ function glowTexture() {
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
+}
+
+/** Crystal shield bubble drawn over shield pegs: a faceted glassy ring. */
+function shieldTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const hex = (r: number) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i / 6) * Math.PI * 2; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); };
+  const fill = g.createRadialGradient(64, 64, 30, 64, 64, 62);
+  fill.addColorStop(0, 'rgba(190,235,255,0.05)');
+  fill.addColorStop(0.75, 'rgba(170,225,255,0.28)');
+  fill.addColorStop(1, 'rgba(230,248,255,0.65)');
+  hex(60); g.fillStyle = fill; g.fill();
+  g.lineWidth = 5; g.strokeStyle = 'rgba(235,250,255,0.95)'; hex(58); g.stroke();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(120,200,255,0.9)'; hex(51); g.stroke();
+  // facet lines and a highlight
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.5;
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i / 6) * Math.PI * 2; g.beginPath(); g.moveTo(64 + Math.cos(a) * 51, 64 + Math.sin(a) * 51); g.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,0.75)';
+  g.beginPath(); g.ellipse(44, 36, 14, 6, -0.6, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Outline of a flipper paddle pointing along +x (pivot at the origin). */
+function flipperShape(grow = 0) {
+  const F = FLIPPER, r0 = F.r0 + grow, r1 = F.r1 + grow, L = F.len;
+  const sh = new THREE.Shape();
+  const a = Math.asin((r0 - r1) / L); // tangent angle between the two end circles
+  sh.absarc(0, 0, r0, Math.PI / 2 - a, Math.PI * 1.5 + a, false);
+  sh.absarc(L, 0, r1, -Math.PI / 2 + a, Math.PI / 2 - a, false);
+  sh.closePath();
+  return new THREE.ShapeGeometry(sh, 24);
 }
 
 const KIND_INDEX: Record<string, number> = { blue: 0, orange: 1, green: 2, purple: 3 };
@@ -153,6 +187,12 @@ export class Renderer {
   private panelMat: THREE.ShaderMaterial;
   private frameGroup = new THREE.Group();
   private roundMesh: THREE.InstancedMesh | null = null;
+  private shieldMesh: THREE.InstancedMesh | null = null;
+  private shieldPegs: Peg[] = [];
+  private shieldMat = new THREE.MeshBasicMaterial({ map: shieldTexture(), transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
+  private flippers: THREE.Group[] = [];
+  private flipAlpha = 0;
+  private flipMats: THREE.Material[] = [];
   private brickGroups: { gem: THREE.InstancedMesh; bezel: THREE.InstancedMesh; pegs: Peg[] }[] = [];
   private shadowMesh: THREE.InstancedMesh | null = null;
   private haloMesh: THREE.InstancedMesh | null = null;
@@ -356,6 +396,32 @@ export class Renderer {
     this.lily.visible = false;
     this.scene.add(this.lily);
 
+    // Captain Brine's flippers: polished wooden paddles with a gold rim and a gold pivot cap
+    {
+      const rim = new THREE.MeshBasicMaterial({ color: 0x3a1a06, transparent: true, depthWrite: false, toneMapped: false });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xffc84a, metalness: 0.85, roughness: 0.25, transparent: true, depthWrite: false });
+      const wood = new THREE.MeshStandardMaterial({ color: 0xb8692a, metalness: 0.15, roughness: 0.45, transparent: true, depthWrite: false, emissive: 0x2a0e00 });
+      const stripe = new THREE.MeshBasicMaterial({ color: 0x5fd0ff, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
+      this.flipMats = [rim, gold, wood, stripe];
+      const outline = flipperShape(0.07), trim = flipperShape(0.025), body = flipperShape(-0.035);
+      for (const side of [1, -1]) {
+        const grp = new THREE.Group();
+        const o = new THREE.Mesh(outline, rim), t2 = new THREE.Mesh(trim, gold), b = new THREE.Mesh(body, wood);
+        const st = new THREE.Mesh(new THREE.PlaneGeometry(FLIPPER.len * 0.62, 0.07), stripe);
+        st.position.set(FLIPPER.len * 0.52, 0, 0.03);
+        const cap = new THREE.Mesh(new THREE.CircleGeometry(FLIPPER.r0 * 0.62, 24), gold);
+        cap.position.z = 0.04;
+        o.renderOrder = 3; t2.renderOrder = 4; b.renderOrder = 4; st.renderOrder = 4; cap.renderOrder = 4;
+        o.position.z = -0.02; t2.position.z = 0; b.position.z = 0.01;
+        grp.add(o, t2, b, st, cap);
+        grp.position.set(side > 0 ? FLIPPER.px : FIELD_W - FLIPPER.px, FLIPPER.py, 0.7);
+        grp.scale.set(side, 1, 1);
+        grp.visible = false;
+        this.scene.add(grp);
+        this.flippers.push(grp);
+      }
+    }
+
     // fever bins: five enamel bowls in the catch bowl's style, gold pillars between them,
     // light beams rising behind (shader)
     const RIM = 1.2, BH = 4.2;
@@ -498,7 +564,7 @@ export class Renderer {
   /** Apply a level's backdrop/theme only (used for menus); clears gameplay objects. */
   setTheme(level: LevelDef) {
     this.game = null;
-    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
+    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     const t = level.theme;
     this.setBackdrop(t.bg, t.accent);
     const u = this.bgMat.uniforms;
@@ -529,7 +595,7 @@ export class Renderer {
   /** Menu backdrop with no level loaded. */
   showMenu() {
     this.game = null;
-    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
+    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     this.setBackdrop('menu', [1, 0.9, 0.75], 0.72);
     this.bgMat.uniforms.uVariant.value = 0;
     (this.bgMat.uniforms.uAccent.value as THREE.Color).setRGB(1, 0.85, 0.6);
@@ -538,9 +604,10 @@ export class Renderer {
   }
 
   private buildPegMeshes(game: Game) {
-    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) {
+    for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) {
       if (m) { this.scene.remove(m); m.geometry.dispose(); }
     }
+    this.shieldMesh = null;
     this.brickGroups = [];
     this.roundPegs = game.pegs.filter((p) => p.def.shape === 'round');
     const nR = Math.max(1, this.roundPegs.length);
@@ -583,6 +650,12 @@ export class Renderer {
       g.gem.renderOrder = 2;
       g.bezel.renderOrder = -4;
       this.brickGroups.push(g);
+    }
+
+    this.shieldPegs = game.pegs.filter((p) => p.def.shield && p.def.shape === 'round');
+    if (this.shieldPegs.length) {
+      this.shieldMesh = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(PEG_R * 3.1, PEG_R * 3.1), this.shieldMat, this.shieldPegs.length), this.shieldPegs.length);
+      this.shieldMesh.renderOrder = 4;
     }
 
     const all = Math.max(1, game.pegs.length);
@@ -682,7 +755,7 @@ export class Renderer {
     L.ball.visible = L.glow.visible = L.halo.visible = show;
     if (!show) return;
     const p = g.launchPos();
-    const power = g.powerCharges > 0 ? g.hero.power : null;
+    const power = g.powerCharges > 0 ? g.chargePower : null;
     L.ball.position.set(p.x, p.y, 1.3);
     L.glow.position.set(p.x, p.y, 1.2);
     L.halo.position.set(p.x, p.y, 1.4);
@@ -858,6 +931,7 @@ export class Renderer {
 
     const inGame = !!g;
     this.cannonGroup.visible = this.frameGroup.visible = inGame;
+    if (!g) { for (const f of this.flippers) f.visible = false; }
     if (!g) { this.bucket.visible = false; this.lily.visible = false; this.bins.visible = this.binGroup.visible = false; for (const b of this.ballMeshes) { b.ball.visible = b.glow.visible = b.shadow.visible = false; } }
     if (g) this.renderGame(g, dt, t);
 
@@ -1067,6 +1141,31 @@ export class Renderer {
     this.bucket.position.set(g.bucketDrawX, BUCKET_Y + 0.05, 0.2);
     this.bucketGlow = Math.max(0, this.bucketGlow - dt * 1.2);
     this.bucketGlowMat.opacity = Math.min(1, this.bucketGlow * 0.8);
+
+    // crystal shields
+    if (this.shieldMesh) {
+      this.shieldPegs.forEach((p, i) => {
+        const on = p.shield > 0 && !p.lit && !p.removed;
+        const s = on ? 1 + 0.04 * Math.sin(t * 3 + p.id) : 0;
+        pos.set(p.x, p.y, 0.1);
+        q.setFromAxisAngle(zAxis, Math.sin(t * 0.7 + p.id) * 0.15);
+        sc.set(s, s, 1);
+        m4.compose(pos, q, sc);
+        this.shieldMesh!.setMatrixAt(i, m4);
+      });
+      this.shieldMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // flippers
+    this.flipAlpha += ((g.flippersVisible ? 1 : 0) - this.flipAlpha) * Math.min(1, dt * 7);
+    const fa = g.flipperAngle;
+    this.flippers.forEach((f, i) => {
+      f.visible = this.flipAlpha > 0.01;
+      f.rotation.z = i === 0 ? fa : -fa;
+      const k = 0.6 + 0.4 * this.flipAlpha;
+      f.scale.set((i === 0 ? 1 : -1) * k, k, 1);
+    });
+    for (const m of this.flipMats) m.opacity = this.flipAlpha * (m === this.flipMats[3] ? 0.85 : 1);
 
     // lily
     this.lilyAlpha += ((g.lilyActive ? 1 : 0) - this.lilyAlpha) * Math.min(1, dt * 6);

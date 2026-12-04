@@ -1,4 +1,4 @@
-import { World, Vec2, Circle, Box, Edge, type Body, type Fixture, type Contact } from 'planck';
+import { World, Vec2, Circle, Box, Edge, Polygon, type Body, type Fixture, type Contact } from 'planck';
 import { FIELD_H, FIELD_W, type LevelDef, type PegDef } from '../levels';
 import { heroById, type Hero, type PowerId } from '../heroes';
 import type { LevelSnapshot } from '../storage';
@@ -18,6 +18,8 @@ export interface Peg {
   removed: boolean;
   removing: number; // >0 while dissolve anim plays
   touchCount: number;
+  /** 1 while the crystal shield is intact (shield pegs only) */
+  shield: number;
 }
 
 export interface Ball {
@@ -30,6 +32,8 @@ export interface Ball {
   lastHitX: number;
   lastHitY: number;
   hasHit: boolean;
+  /** has bounced off a flipper (its speed is capped from then on) */
+  flipped?: boolean;
   /** touched a wall since its last peg hit (for bank shots) */
   banked?: boolean;
   /** position before the latest physics step (for render interpolation) */
@@ -57,6 +61,15 @@ export interface GameEvents {
   /** The shot touched no peg: a coin is tossed for a free ball (result already decided). */
   coinFlip(win: boolean): void;
   wallBounce(x: number, y: number, speed: number): void;
+  /** A ball cracked a peg's crystal shield (the peg itself is not lit yet). */
+  shieldBreak(peg: Peg): void;
+  /** Lucky Spin: the wheel starts turning and will stop on LUCKY_WHEEL[index]. */
+  luckySpin(index: number, x: number, y: number): void;
+  /** Every peg was hit before the fever celebration: bonus points. */
+  perfectClear(points: number): void;
+  /** stage cleared with only a few balls: the Sharpshooter bonus */
+  sharpshooter(points: number, shots: number): void;
+  flipper(): void;
 }
 
 export const BALL_R = 0.19;
@@ -73,6 +86,16 @@ export const BUCKET_HALF = 2.1;
 /** Size of the launcher sprites; the barrel's muzzle sits 1.5 * LAUNCHER_SCALE from the pivot. */
 export const LAUNCHER_SCALE = 1.15;
 export const FEVER_BINS = [10000, 25000, 100000, 25000, 10000];
+/** Captain Brine's flippers: pivot near each side wall, tapering paddle, angles of the left one (the right is mirrored). */
+export const FLIPPER = { px: 0.32, py: 4.3, len: 5.2, r0: 0.3, r1: 0.14, rest: -0.46, up: 0.4 };
+/** Lucky Spin wheel, clockwise from the top. */
+export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
+export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers'];
+export const LUCKY_JACKPOT = 25000;
+/** Bonus for hitting every peg before the fever celebration lights the rest. */
+export const PERFECT_BONUS = 50000;
+/** Sharpshooter bonus by balls shot to clear a stage (1 ball, 2 balls, ...) */
+export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 const DT = 1 / 120;
 
 function mulberry32(a: number) {
@@ -88,9 +111,9 @@ function mulberry32(a: number) {
 type BodyState = { x: number; y: number; a: number; vx: number; vy: number; w: number };
 /** Everything that moves on its own (bucket, moving pegs) at one instant. */
 type KinState = { time: number; bucket: { x: number; y: number; vx: number; vy: number }; pegs: Map<number, BodyState> };
-type BuiltWorld = { world: World; bucket: Body; bodies: Map<Peg, Body>; movers: [PegDef, Body][]; lily: Body | null };
+type BuiltWorld = { world: World; bucket: Body; bodies: Map<Peg, Body>; movers: [PegDef, Body][]; lily: Body | null; flippers: Body[] };
 
-type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'wall' } | { type: 'bucket' } | { type: 'bucketSensor' } | { type: 'lily' };
+type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'wall' } | { type: 'bucket' } | { type: 'bucketSensor' } | { type: 'lily' } | { type: 'flipper' };
 
 export class Game {
   world!: World;
@@ -123,6 +146,20 @@ export class Game {
   lilyBody: Body | null = null;
   lilyActive = false;
   powerCharges = 0; // generic charge counter per hero
+  /** Lucky Spin: the power the charges currently belong to (null = the hero's own power) */
+  spunPower: PowerId | null = null;
+  /** the power that `powerCharges` counts */
+  get chargePower(): PowerId { return this.spunPower ?? this.hero.power; }
+  /** flippers are up for the current shot */
+  flippersOn = false;
+  flipperBodies: Body[] = [];
+  /** player holds the flip button */
+  flipHeld = false;
+  /** Lucky Spin: real seconds the wheel still turns (the game nearly stands still meanwhile) */
+  spinHold = 0;
+  private spinPending: { outcome: LuckyOutcome; peg: Peg; ball: Ball | null } | null = null;
+  /** Endless mode: balls left after a cleared stage carry over instead of being cashed in */
+  carryBalls = false;
   activePowerShot: PowerId | null = null;
   slowMoActive = false;
   slowMoTarget: Peg | null = null;
@@ -132,6 +169,7 @@ export class Game {
   stats = {
     pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
     shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
+    shields: 0, perfect: 0, sharpshooter: 0,
   };
   /** every peg was hit before the fever celebration lit the rest */
   aced = false;
@@ -160,7 +198,7 @@ export class Game {
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
     Game.playablePegs(level).forEach((def, id) => {
-      const peg: Peg = { id, def, kind: 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0 };
+      const peg: Peg = { id, def, kind: 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: def.shield && def.shape === 'round' ? 1 : 0 };
       this.pegs.push(peg);
     });
 
@@ -169,6 +207,8 @@ export class Game {
       snapshot.orangeIds.forEach((i) => this.pegs[i] && (this.pegs[i].kind = 'orange'));
       snapshot.greenIds.forEach((i) => this.pegs[i] && (this.pegs[i].kind = 'green'));
       snapshot.removedPegs.forEach((i) => this.pegs[i] && (this.pegs[i].removed = true));
+      snapshot.brokenShields?.forEach((i) => this.pegs[i] && (this.pegs[i].shield = 0));
+      this.spunPower = (snapshot.spunPower as PowerId | undefined) ?? null;
       this.score = snapshot.score;
       this.ballsLeft = snapshot.balls;
       this.powerCharges = snapshot.powerCharges;
@@ -276,6 +316,19 @@ export class Game {
     }
   }
 
+  /** Captain Brine's two flippers (kinematic, so the player can swing them); index 0 = left. */
+  private static addFlippers(world: World, angleL = FLIPPER.rest) {
+    const F = FLIPPER, fd = { restitution: 0.35, friction: 0.25, userData: { type: 'flipper' } as Tag };
+    return [1, -1].map((side) => {
+      const body = world.createBody({ type: 'kinematic', position: new Vec2(side > 0 ? F.px : FIELD_W - F.px, F.py), angle: side * angleL });
+      const L = F.len * side;
+      body.createFixture(new Polygon([new Vec2(0, F.r0), new Vec2(L, F.r1), new Vec2(L, -F.r1), new Vec2(0, -F.r0)].map((v) => side > 0 ? v : new Vec2(v.x, -v.y))), fd);
+      body.createFixture(new Circle(new Vec2(0, 0), F.r0), fd);
+      body.createFixture(new Circle(new Vec2(L, 0), F.r1), fd);
+      return body;
+    });
+  }
+
   /** Collision shape of a peg. Curved bricks are built from short boxes that follow the arc. */
   private static addPegFixtures(body: Body, def: PegDef, fd: { restitution: number; friction: number; userData: Tag }) {
     if (def.shape === 'round') { body.createFixture(new Circle(PEG_R), fd); return; }
@@ -301,6 +354,8 @@ export class Game {
       orangeIds: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id),
       greenIds: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id),
       powerCharges: this.powerCharges,
+      spunPower: this.spunPower ?? undefined,
+      brokenShields: this.pegs.filter((p) => p.def.shield && !p.shield).map((p) => p.id),
       shotIndex: this.shotIndex,
       time: this.time,
       pegCount: this.pegs.length,
@@ -374,9 +429,9 @@ export class Game {
     this.state = 'shot';
     const p = this.launchPos();
     const v = this.launchVelocity();
-    const fire = this.shotFire(), lily = this.shotLily();
+    const fire = this.shotFire(), lily = this.shotLily(), flippers = this.shotFlippers();
     this.time = st.time;
-    const ws = this.buildWorld(st, lily);
+    const ws = this.buildWorld(st, lily, flippers);
     this.world = ws.world;
     this.bucketBody = ws.bucket;
     this.adoptWorld(ws);
@@ -384,8 +439,11 @@ export class Game {
     const ball = this.spawnBall(p.x, p.y, v.x, v.y);
     ball.fire = fire;
     // carry-over powers for this shot
-    if (this.hero.power === 'farsight' && this.powerCharges > 0) this.powerCharges--;
-    if (this.hero.power === 'vinechain' && this.powerCharges > 0) {
+    const cp = this.chargePower;
+    this.flippersOn = flippers;
+    if (flippers && cp === 'flippers' && this.powerCharges > 0) this.powerCharges--;
+    if (cp === 'farsight' && this.powerCharges > 0) this.powerCharges--;
+    if (cp === 'vinechain' && this.powerCharges > 0) {
       this.powerCharges--;
       this.activePowerShot = 'vinechain';
     }
@@ -393,7 +451,7 @@ export class Game {
       this.powerCharges--;
       this.activePowerShot = 'emberball';
     }
-    if (this.hero.power === 'lilypad' && this.powerCharges > 0) this.powerCharges--;
+    if (cp === 'lilypad' && this.powerCharges > 0) this.powerCharges--;
     this.ev.shoot(p.x, p.y, this.aimAngle);
     return true;
   }
@@ -414,6 +472,33 @@ export class Game {
     if (this.lilyBody) this.toDestroy.push(this.lilyBody);
     this.lilyBody = null;
     this.lilyActive = false;
+  }
+
+  private removeFlippers() {
+    for (const b of this.flipperBodies) this.toDestroy.push(b);
+    this.flipperBodies = [];
+    this.flippersOn = false;
+  }
+  /** Flippers are visible while up or charged for the next shot. */
+  get flippersVisible() {
+    return !this.feverActive && (this.flippersOn || (this.chargePower === 'flippers' && this.powerCharges > 0));
+  }
+  /** Current angle of the left flipper (the right one mirrors it). */
+  get flipperAngle() {
+    return this.flipperBodies[0]?.getAngle() ?? FLIPPER.rest;
+  }
+  private driveFlippers() {
+    const F = FLIPPER, target = this.flipHeld ? F.up : F.rest, max = this.flipHeld ? 7 : 4.5;
+    this.flipperBodies.forEach((b, i) => {
+      const side = i === 0 ? 1 : -1;
+      const w = Math.max(-max, Math.min(max, (side * target - b.getAngle()) / DT));
+      b.setAngularVelocity(w);
+    });
+  }
+  /** Press / release the flippers (any key, click or tap while they are up). */
+  setFlip(held: boolean) {
+    if (held && !this.flipHeld && this.flipperBodies.length) this.ev.flipper();
+    this.flipHeld = held;
   }
 
   private tag(f: Fixture) {
@@ -439,6 +524,14 @@ export class Game {
     if (other.type === 'peg') {
       other.peg.touchCount++;
       this.shotTouches++;
+      if (other.peg.shield > 0 && !other.peg.lit && !ball.fire) {
+        // the first touch only shatters the crystal shield
+        other.peg.shield = 0;
+        this.stats.shields++;
+        this.ev.shieldBreak(other.peg);
+        ball.banked = false;
+        return;
+      }
       this.hitPeg(other.peg, ball);
       // touching any peg, also one that is already lit, means the next hit is no longer a bank shot
       ball.banked = false;
@@ -453,6 +546,10 @@ export class Game {
     } else if (other.type === 'lily') {
       this.ev.power('lilypad', pos.x, 0.2);
       this.queueLilyRemoval = true;
+    } else if (other.type === 'flipper') {
+      ball.flipped = true;
+      ball.banked = false;
+      this.ev.wallBounce(pos.x, pos.y, ball.body.getLinearVelocity().length());
     } else if (other.type === 'wall') {
       if (ball.hasHit || ball.age > 0.3) ball.banked = true;
       this.ev.wallBounce(pos.x, pos.y, ball.body.getLinearVelocity().length());
@@ -465,6 +562,7 @@ export class Game {
   private hitPeg(peg: Peg, ball: Ball | null, chained = false) {
     if (peg.removed || peg.removing > 0) return;
     if (peg.lit) return;
+    peg.shield = 0; // powers and the fireball go straight through a shield
     peg.lit = true;
     peg.litAt = this.time;
     this.shotHits++;
@@ -510,6 +608,9 @@ export class Game {
       this.setSlowMo(false);
       this.feverHold = 0.8; // linger in slow motion for a moment after the winning hit
       this.postStep.push(() => Game.addFeverPillars(this.world));
+      // the flippers fold away so the ball can drop into the bowls
+      if (this.flippersOn || this.flipperBodies.length) this.postStep.push(() => this.removeFlippers());
+      if (this.chargePower === 'flippers') this.powerCharges = 0;
       this.ev.extremeFever(peg);
     }
   }
@@ -563,6 +664,41 @@ export class Game {
     this.stats.powers++;
     const p = this.hero.power;
     this.ev.power(p, peg.x, peg.y);
+    if (p === 'luckyspin') {
+      // the wheel decides now; the result is applied once it has stopped turning
+      const i = Math.floor(this.rng() * LUCKY_WHEEL.length);
+      this.spinPending = { outcome: LUCKY_WHEEL[i], peg, ball };
+      this.spinHold = 2.1;
+      this.ev.luckySpin(i, peg.x, peg.y);
+      return;
+    }
+    this.applyPower(p, peg, ball);
+  }
+
+  /** Lucky Spin: the wheel has stopped. */
+  private finishSpin() {
+    const sp = this.spinPending;
+    this.spinPending = null;
+    if (!sp) return;
+    const { outcome, peg } = sp;
+    const ball = sp.ball && sp.ball.alive ? sp.ball : this.balls.find((b) => b.alive) ?? null;
+    if (outcome === 'freeball') {
+      this.pendingFreeBalls.push({ reason: 'Lucky Spin!', x: peg.x, y: peg.y });
+      this.ev.popup('Free Ball!', peg.x, peg.y + 0.7, '#ffe066', true);
+      return;
+    }
+    if (outcome === 'jackpot') {
+      this.addScore(LUCKY_JACKPOT);
+      this.ev.popup(`Jackpot! +${LUCKY_JACKPOT.toLocaleString('en-US')}`, peg.x, peg.y + 0.7, '#ffe066', true);
+      return;
+    }
+    const charged: PowerId[] = ['farsight', 'emberball', 'lilypad', 'vinechain', 'shadowstep', 'flippers'];
+    if (charged.includes(outcome) && this.spunPower !== outcome) { this.powerCharges = 0; this.spunPower = outcome; }
+    this.ev.power(outcome, peg.x, peg.y);
+    this.applyPower(outcome, peg, ball);
+  }
+
+  private applyPower(p: PowerId, peg: Peg, ball: Ball | null) {
     switch (p) {
       case 'farsight':
         this.powerCharges += 3;
@@ -612,6 +748,14 @@ export class Game {
       case 'arrow':
         this.arrowFrom(peg, ball);
         this.ev.popup('Piercing Arrow!', peg.x, peg.y + 0.7, '#c8ff9a', true);
+        break;
+      case 'flippers':
+        // up for the rest of this shot and the next two
+        this.powerCharges += 2;
+        if (!this.flippersOn) { this.flippersOn = true; this.postStep.push(() => { if (!this.flipperBodies.length) this.flipperBodies = Game.addFlippers(this.world); }); }
+        this.ev.popup('Flippers!', peg.x, peg.y + 0.7, '#8ae0ff', true);
+        break;
+      case 'luckyspin':
         break;
       case 'shadowstep':
         // charges the next miss: a ball falling off the bottom reappears at the top once
@@ -670,7 +814,11 @@ export class Game {
   /** Advance simulation by real dt seconds. */
   update(realDt: number) {
     this.feverHold = Math.max(0, this.feverHold - realDt);
-    const target = this.slowMoActive ? 0.09 : this.feverHold > 0 ? 0.22 : 1;
+    if (this.spinHold > 0) {
+      this.spinHold -= realDt;
+      if (this.spinHold <= 0) { this.spinHold = 0; this.finishSpin(); }
+    }
+    const target = this.spinHold > 0 ? 0.02 : this.slowMoActive ? 0.09 : this.feverHold > 0 ? 0.22 : 1;
     this.timeScale += (target - this.timeScale) * Math.min(1, realDt * 8);
     const dt = Math.min(realDt, 0.05) * this.timeScale;
     this.acc += dt;
@@ -699,7 +847,12 @@ export class Game {
           this.ev.freeBall('Lucky Coin!', CANNON.x, CANNON.y - 2);
         }
       }
-      if (!this.removeQueue.length && this.removeTimer <= -0.25 && this.coinHold <= 0) this.endTurn();
+      if (!this.removeQueue.length && this.removeTimer <= -0.25 && this.coinHold <= 0) {
+        // safety net: anything still lit joins the clean-up before the next turn starts
+        const left = this.pegs.filter((p) => p.lit && !p.removed);
+        if (left.length) { this.removeQueue = left; this.removeTimer = 0; }
+        else this.endTurn();
+      }
     }
     // dissolve animation
     for (const p of this.pegs) if (p.removing > 0) {
@@ -717,6 +870,7 @@ export class Game {
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
     Game.drive(this.time, this.bucketBody, movers, this.feverActive);
+    if (this.flipperBodies.length) this.driveFlippers();
     this.world.step(DT, 8, 3);
     this.bucketX = this.bucketBody.getPosition().x;
     for (const b of this.toDestroy) this.world.destroyBody(b);
@@ -764,6 +918,8 @@ export class Game {
           if (Math.hypot(p.x - pos.x, p.y - pos.y) < r + BALL_R) this.hitPeg(p, ball);
         }
       }
+      // a flipper swing can be very fast: keep the ball at a speed the physics handles well
+      if (ball.flipped) { const sp = vel.length(); if (sp > 24) ball.body.setLinearVelocity(new Vec2(vel.x * 24 / sp, vel.y * 24 / sp)); }
       // stuck detection
       if (vel.length() < 1.2) ball.slowTime += DT; else ball.slowTime = Math.max(0, ball.slowTime - DT * 2);
       if (ball.slowTime > 1.6 || ball.age > 30) {
@@ -773,7 +929,7 @@ export class Game {
         else ball.body.setLinearVelocity(new Vec2((this.rng() - 0.5) * 4, 2));
         if (ball.age > 30) { ball.alive = false; }
       }
-      if (pos.y < -0.6 && !this.feverActive && this.hero.power === 'shadowstep' && this.powerCharges > 0) {
+      if (pos.y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && this.powerCharges > 0) {
         // Shadow Step: the ball slips through the shadows and drops in again from the top
         this.powerCharges--;
         const x = Math.max(1, Math.min(FIELD_W - 1, pos.x));
@@ -808,7 +964,9 @@ export class Game {
     for (const b of this.balls) if (!b.alive && b.body) { this.world.destroyBody(b.body); }
     this.balls = this.balls.filter((b) => b.alive);
 
-    if ((this.state === 'shot' || this.state === 'fever') && this.balls.length === 0) {
+    // the shot is over once every ball is gone AND every delayed chain (vines, rumble, starfall, arrow) and
+    // the lucky wheel have played out: pegs they light later would otherwise stay lit on the field
+    if ((this.state === 'shot' || this.state === 'fever') && this.balls.length === 0 && this.chainQueue.length === 0 && !this.spinPending) {
       this.shotEndTimer += DT;
       if (this.shotEndTimer > 0.15) {
         this.shotEndTimer = 0;
@@ -829,6 +987,7 @@ export class Game {
     this.setSlowMo(false);
     this.activePowerShot = null;
     if (this.lilyActive && this.powerCharges <= 0) this.removeLily();
+    if (this.flippersOn && !(this.chargePower === 'flippers' && this.powerCharges > 0)) this.removeFlippers();
     if (this.shotScore > this.stats.biggestShot) this.stats.biggestShot = this.shotScore;
     const caught = this.pendingFreeBalls.length > 0;
     for (const f of this.pendingFreeBalls) {
@@ -839,10 +998,23 @@ export class Game {
     this.pendingFreeBalls.length = 0;
     if (this.feverActive) {
       this.aced = this.pegs.every((p) => p.removed || p.lit);
+      if (this.aced) {
+        // Perfect Clear: not a single peg was left for the celebration
+        this.score += PERFECT_BONUS;
+        this.stats.perfect = PERFECT_BONUS;
+        this.ev.perfectClear(PERFECT_BONUS);
+      }
+      // the fewer balls it took, the bigger the bonus
+      const sharp = SHARPSHOOTER[this.stats.shots - 1] ?? 0;
+      if (sharp) {
+        this.score += sharp;
+        this.stats.sharpshooter = sharp;
+        this.ev.sharpshooter(sharp, this.stats.shots);
+      }
       // Everything left lights up in celebration, then win.
       for (const p of this.pegs) if (!p.removed) p.lit = true;
-      // every ball left is worth a bonus; GameView cashes them in one by one
-      this.ballBonusLeft = this.ballsLeft;
+      // every ball left is worth a bonus; GameView cashes them in one by one (Endless carries them on)
+      this.ballBonusLeft = this.carryBalls ? 0 : this.ballsLeft;
       this.state = 'won';
       this.ev.won();
       return;
@@ -903,7 +1075,7 @@ export class Game {
     return { time: this.time, bucket, pegs };
   }
 
-  private buildWorld(st: KinState, lily: boolean): BuiltWorld {
+  private buildWorld(st: KinState, lily: boolean, flippers = false): BuiltWorld {
     const world = new World({ gravity: new Vec2(0, -GRAVITY) });
     Game.addWalls(world);
     const bucket = world.createBody({ type: 'kinematic', position: new Vec2(st.bucket.x, st.bucket.y) });
@@ -925,7 +1097,7 @@ export class Game {
       Game.addPegFixtures(body, peg.def, { restitution: 0.66, friction: 0.08, userData: { type: 'peg', peg } as Tag });
       bodies.set(peg, body);
     }
-    return { world, bucket, bodies, movers, lily: lily ? Game.addLily(world) : null };
+    return { world, bucket, bodies, movers, lily: lily ? Game.addLily(world) : null, flippers: flippers ? Game.addFlippers(world) : [] };
   }
 
   private adoptWorld(ws: BuiltWorld) {
@@ -933,6 +1105,7 @@ export class Game {
     for (const p of this.pegs) p.body = ws.bodies.get(p) ?? null;
     this.lilyBody = ws.lily;
     this.lilyActive = !!ws.lily;
+    this.flipperBodies = ws.flippers;
     ws.world.on('begin-contact', (c) => this.onBeginContact(c));
     ws.world.on('pre-solve', (c) => this.onPreSolve(c));
   }
@@ -968,13 +1141,16 @@ export class Game {
   }
 
   private shotFire() {
-    return this.hero.power === 'emberball' && this.powerCharges > 0;
+    return this.chargePower === 'emberball' && this.powerCharges > 0;
   }
   private shotLily() {
-    return this.lilyActive || (this.hero.power === 'lilypad' && this.powerCharges > 0);
+    return this.lilyActive || (this.chargePower === 'lilypad' && this.powerCharges > 0);
+  }
+  private shotFlippers() {
+    return !this.feverActive && this.chargePower === 'flippers' && this.powerCharges > 0;
   }
   private previewKey() {
-    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.feverActive}`;
+    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.chargePower}|${this.feverActive}`;
   }
 
   /** Points where the predicted path touches a peg (Far Sight markers). */
@@ -995,7 +1171,7 @@ export class Game {
       if (fresh || performance.now() - c.wall < 33) { this.trajHits = c.hits; return c.pts; }
     }
     const st = this.captureState();
-    const ws = this.buildWorld(st, this.shotLily());
+    const ws = this.buildWorld(st, this.shotLily(), this.shotFlippers());
     const fire = this.shotFire();
     let hits = 0, newHit = false, caught = false, lilyHit = false;
     ws.world.on('begin-contact', (ct) => {

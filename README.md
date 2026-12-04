@@ -30,21 +30,23 @@ All asset paths are relative (`base: './'`), so `dist/` can be served from any s
 
 ### Stages
 
-There are **15 hand-built stages**, from Mossy Meadow to Cloudcrest Summit:
+There are **18 hand-built stages**, from Mossy Meadow to Warden's Watch:
 
 | # | Stages |
 | --- | --- |
 | 1–5 | Mossy Meadow, Fairy Ring, Ember Hollow, Toadstool Glade, Lily Lagoon |
 | 6–10 | Glimmerwood, Moonfall Falls, Skyreach Peaks, Crystal Grotto, Frostthorn Thicket |
 | 11–15 | Starlit Pines, Skyharbor Isles, Sunken Colosseum, Emberstone Canyon, Cloudcrest Summit |
+| 16–18 | Barnacle Reef, Fortune Mill, Warden's Watch |
 
 - Pegs can be static, orbiting or sliding.
+- **Crystal shields** (Warden's Watch): a shielded peg needs two hits. The first one shatters the shield; fireballs and hero powers go straight through.
 - Each stage has its own painted backdrop and an animated shader layer: pollen, embers, lagoon ripples, glints or snow.
-- Every stage has the same star goals: 60,000, 130,000 and 220,000 points.
+- Every stage has the same star goals: 60,000, 130,000 and 220,000 points. Clearing a stage with a single ball always earns all 3 stars.
 
 ### Heroes
 
-There are **9 heroes**. A green peg triggers the hero's power. In Adventure, new heroes join as you progress.
+There are **11 heroes**. A green peg triggers the hero's power. In Adventure, new heroes join as you progress; until then they show only as ??? with the stage that unlocks them.
 
 | Hero | Power | Effect |
 | --- | --- | --- |
@@ -57,6 +59,8 @@ There are **9 heroes**. A green peg triggers the hero's power. In Adventure, new
 | Starmane the Moon Unicorn | Starfall | Five shooting stars light unlit pegs, at least two of them orange |
 | Fennick the Elf Ranger | Piercing Arrow | An arrow flies on and lights every peg in its path |
 | Nyx the Night Elf | Shadow Step | A lost ball drops in again from the top |
+| Captain Brine the Reef Captain | Flippers | Two flippers rise at the bottom for this shot and the next two; flip with click/tap, Space or the FLIP button |
+| Roxy the Lucky Corsair | Lucky Spin | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot |
 
 ### Rules and scoring
 
@@ -72,13 +76,19 @@ There are **9 heroes**. A green peg triggers the hero's power. In Adventure, new
   - Slow-motion zoom on the final orange peg.
   - A big animated warning when only 3 balls are left.
 - **Extreme Fever** finale: rainbow rays, bonus bowls (up to 100,000) and fireworks.
+- **Stage-clear bonuses**
+  - Every ball left over: 10,000.
+  - **Perfect Clear** (every single peg hit before the finale): 50,000.
+  - **Sharpshooter** for needing few balls: 1 ball 120,000 ("One-Ball Wonder"), 2 balls 60,000, 3 balls 30,000, 4 balls 15,000, 5 balls 5,000.
 
 ### Game modes and progress
 
 - **Adventure**: play through the stages in order, each with its own hero.
 - **Quick Play**: any unlocked stage with any unlocked hero.
-- **Challenges**: 21 special tasks with fixed heroes. Examples: chain 12 pegs, bank shots, the 100K bowl, or clear a stage with fewer balls.
-- **Achievements**: overall milestones plus a set of achievements for every stage.
+- **Challenges**: 24 special tasks with fixed heroes. Examples: chain 12 pegs, bank shots, the 100K bowl, or clear a stage with fewer balls.
+- **Endless**: random unlocked stages wave after wave with one hero. Start with 10 balls, get +3 for every cleared wave; score and spare balls carry over. Best run and most waves are saved.
+- **Achievements**: overall milestones plus a set of achievements for every stage (e.g. One-Ball Wonder).
+- **Statistics**: totals per profile (stages played and won, balls shot, pegs hit, best shot and combo, trick shots, shields, perfect clears, Endless records, favourite hero).
 - **Save slots**
   - 3 profile slots with high scores, stars and unlocks.
   - "Save & Quit" keeps a stage in progress.
@@ -115,6 +125,7 @@ There are **9 heroes**. A green peg triggers the hero's power. In Adventure, new
   - Colour-blind peg marks.
   - Fullscreen.
 - The game works with mouse/keyboard and touch, in portrait, landscape and near-square screens.
+- With a mouse, the game uses its own glowing arrow cursor.
 
 ## Controls
 
@@ -122,6 +133,7 @@ There are **9 heroes**. A green peg triggers the hero's power. In Adventure, new
 | --- | --- | --- | --- |
 | Aim | move | ←/→ (Shift = fine) | drag |
 | Fire | click | Space / Enter | FIRE button |
+| Flip (Flippers) | click / hold | Space / Enter (hold) | FLIP button / tap |
 | Pause | ❚❚ button | Esc / P | ❚❚ button |
 
 ## Deployment (GitHub Pages)
@@ -137,7 +149,7 @@ It needs **Settings → Pages → Source** set to **GitHub Actions**. That is al
 - `src/render/shaders.ts`: all GLSL shaders
 - `src/render/heroAnim.ts`: hero sprite-sheet frame data
 - `src/GameView.ts`: connects the game to rendering, audio, HUD and input
-- `src/main.ts`: menus and screens
+- `src/main.ts`: menus and screens (incl. Endless runs and statistics)
 - `src/levels.ts`, `src/heroes.ts`: stages and heroes
 - `src/progress.ts`: stars, achievements and challenges
 - `src/audio.ts`, `src/storage.ts`: audio manager, settings and save slots

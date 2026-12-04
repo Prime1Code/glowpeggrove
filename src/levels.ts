@@ -15,6 +15,8 @@ export interface PegDef {
   len?: number; // brick length
   bend?: number; // brick curvature radius (centre on the brick's local +y side if > 0); 0/undefined = straight
   motion?: Motion;
+  /** crystal shield: the first ball contact only shatters the shield, a second one lights the peg */
+  shield?: boolean;
 }
 
 export interface LevelDef {
@@ -22,7 +24,7 @@ export interface LevelDef {
   name: string;
   subtitle: string;
   heroId: string;
-  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern' | 'falls' | 'peaks' | 'grotto' | 'frost' | 'pines' | 'isles' | 'colosseum' | 'canyon' | 'summit'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
+  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern' | 'falls' | 'peaks' | 'grotto' | 'frost' | 'pines' | 'isles' | 'colosseum' | 'canyon' | 'summit' | 'reef' | 'windmill' | 'warden'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
   orangeCount: number;
   balls: number;
   /** score needed for 1, 2 and 3 stars (the stage must be cleared) */
@@ -440,6 +442,60 @@ function level15(): PegDef[] {
   return p;
 }
 
+// ---------- Level 16: Barnacle Reef ----------
+// A ship's wheel turns over the reef; the lower corners stay open for Captain Brine's flippers.
+function level16(): PegDef[] {
+  const p: PegDef[] = [];
+  const cx = 10, cy = 8.3;
+  p.push(...ring(cx, cy, 2.3, 12, 'round', { type: 'orbit', cx, cy, speed: 0.5 }));
+  p.push(...ring(cx, cy, 1.15, 6, 'brick', { type: 'orbit', cx, cy, speed: -0.5 }), { x: cx, y: cy, shape: 'round' });
+  p.push(...arc(3.6, 10.4, 2.4, Math.PI * 0.08, Math.PI * 0.92, 7), ...mirror(arc(3.6, 10.4, 2.4, Math.PI * 0.08, Math.PI * 0.92, 7)));
+  p.push(...line(1.6, 13.1, 5.8, 12.3, 4, 'brick'), ...mirror(line(1.6, 13.1, 5.8, 12.3, 4, 'brick')));
+  p.push(...line(1.3, 8.1, 4.2, 7.5, 4), ...mirror(line(1.3, 8.1, 4.2, 7.5, 4)));
+  for (const x of [7.0, 13.0]) p.push(...line(x, 2.2, x, 5.2, 4));
+  p.push(...arc(10, 2.0, 2.1, Math.PI * 0.15, Math.PI * 0.85, 5, 'brick'));
+  p.push(...line(6.0, 6.2, 6.0, 10.4, 3, 'round', { type: 'slide', dx: 0, dy: 0.7, period: 3.2 }));
+  p.push(...mirror(line(6.0, 6.2, 6.0, 10.4, 3, 'round', { type: 'slide', dx: 0, dy: 0.7, period: 3.2, phase: Math.PI })));
+  return p;
+}
+
+// ---------- Level 17: Fortune Mill ----------
+// The windmill's sails sweep round inside a ring of lucky pegs; coins are stacked in the corners.
+function level17(): PegDef[] {
+  const p: PegDef[] = [];
+  const cx = 10, cy = 8.2, m: Motion = { type: 'orbit', cx, cy, speed: 0.45 };
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + Math.PI / 4;
+    p.push(...line(cx + Math.cos(a) * 1.0, cy + Math.sin(a) * 1.0, cx + Math.cos(a) * 3.3, cy + Math.sin(a) * 3.3, 3, 'brick', m));
+  }
+  p.push({ x: cx, y: cy, shape: 'round' });
+  p.push(...ring(cx, cy, 4.3, 22, 'round', undefined, Math.PI / 22));
+  const stack = (x0: number, y0: number) => { for (let r = 0; r < 3; r++) p.push(...line(x0 - r * 0.55, y0 - r * 0.6, x0 + r * 0.55, y0 - r * 0.6, r + 1)); };
+  stack(2.4, 12.6); stack(17.6, 12.6);
+  p.push(...line(1.4, 3.0, 5.0, 4.8, 5), ...mirror(line(1.4, 3.0, 5.0, 4.8, 5)));
+  p.push(...arc(10, 1.0, 2.8, Math.PI * 0.2, Math.PI * 0.8, 5, 'brick'));
+  p.push(...line(1.1, 6.6, 1.1, 9.0, 3, 'round', { type: 'slide', dx: 0.7, dy: 0, period: 4 }));
+  p.push(...mirror(line(1.1, 6.6, 1.1, 9.0, 3, 'round', { type: 'slide', dx: 0.7, dy: 0, period: 4 })));
+  return p;
+}
+
+// ---------- Level 18: Warden's Watch ----------
+// A fortress of crystal-shielded pegs: every shield has to be cracked before its peg can be lit.
+function level18(): PegDef[] {
+  const p: PegDef[] = [];
+  const sh = (a: PegDef[]) => a.map((d) => ({ ...d, shield: true }));
+  p.push(...sh(line(1.4, 10.2, 18.6, 10.2, 13)));
+  for (let i = 0; i < 6; i++) p.push({ x: 2.0 + i * 3.2, y: 11.3, shape: 'brick', angle: 0, len: 1.0 });
+  p.push(...sh(ring(10, 6.5, 1.6, 8)), { x: 10, y: 6.5, shape: 'round' });
+  for (const tx of [3.4, 16.6]) p.push(...sh(ring(tx, 5.4, 1.05, 6)), { x: tx, y: 5.4, shape: 'round' });
+  p.push(...arc(10, 1.8, 2.3, Math.PI * 0.15, Math.PI * 0.85, 5, 'brick'));
+  p.push(...line(5.4, 8.7, 7.8, 8.1, 3), ...mirror(line(5.4, 8.7, 7.8, 8.1, 3)));
+  p.push(...line(6.4, 3.6, 13.6, 3.6, 5, 'round', { type: 'slide', dx: 1.1, dy: 0, period: 5 }));
+  p.push(...sh(line(2.2, 13.0, 5.2, 12.4, 3)), ...sh(mirror(line(2.2, 13.0, 5.2, 12.4, 3))));
+  p.push(...line(1.0, 2.6, 1.0, 4.0, 2), ...mirror(line(1.0, 2.6, 1.0, 4.0, 2)));
+  return p;
+}
+
 export const LEVELS: LevelDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle',
@@ -515,5 +571,20 @@ export const LEVELS: LevelDef[] = [
     id: 14, name: 'Cloudcrest Summit', subtitle: 'The crown of the grove', heroId: 'starmane',
     theme: { bg: 'summit', sky1: [0.35, 0.65, 0.8], sky2: [0.95, 0.85, 0.85], hill: [0.45, 0.3, 0.35], accent: [1.0, 0.9, 0.8], moon: 0, variant: 0 },
     orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: clean(level15()),
+  },
+  {
+    id: 15, name: 'Barnacle Reef', subtitle: 'Where the old ship\'s wheel still turns', heroId: 'brine',
+    theme: { bg: 'reef', sky1: [0.08, 0.35, 0.5], sky2: [0.5, 0.85, 0.9], hill: [0.1, 0.3, 0.35], accent: [0.55, 0.95, 1.0], moon: 0, variant: 4 },
+    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: clean(level16()),
+  },
+  {
+    id: 16, name: 'Fortune Mill', subtitle: 'Round and round the lucky sails', heroId: 'roxy',
+    theme: { bg: 'windmill', sky1: [0.4, 0.7, 0.9], sky2: [0.98, 0.88, 0.55], hill: [0.55, 0.45, 0.15], accent: [1.0, 0.9, 0.5], moon: 0, variant: 0 },
+    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: clean(level17()),
+  },
+  {
+    id: 17, name: 'Warden\'s Watch', subtitle: 'Crack the crystal shields of the old fort', heroId: 'roxy',
+    theme: { bg: 'warden', sky1: [0.4, 0.7, 0.9], sky2: [0.9, 0.95, 0.8], hill: [0.3, 0.55, 0.25], accent: [0.75, 0.92, 1.0], moon: 0, variant: 3 },
+    orangeCount: 22, stars: STAR_GOALS, balls: 12, pegs: clean(level18()),
   },
 ];

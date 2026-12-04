@@ -1,6 +1,6 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
-import { GameView, type GameResult } from './GameView';
+import { GameView, type GameResult, type EndlessRun } from './GameView';
 import { Game } from './game/Game';
 import { LEVELS, STAR_GOALS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
@@ -28,7 +28,11 @@ audio.setVolumes(settings.musicVolume, settings.sfxVolume);
 let view: GameView | null = null;
 let currentLevel = 0;
 let currentHero = 'thistle';
-let mode: 'adventure' | 'quick' | 'challenge' = 'adventure';
+type Mode = 'adventure' | 'quick' | 'challenge' | 'endless';
+let mode: Mode = 'adventure';
+/** the Endless run in progress: wave about to be played, score and balls carried in, stages seen */
+let run: (EndlessRun & { last: number; heroId: string }) | null = null;
+const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
 let currentChallenge: Challenge | null = null;
 
 const profile = (): SaveSlot | null => (active >= 0 ? slots[active] : null);
@@ -94,7 +98,9 @@ function title() {
         <button class="btn ${resume ? '' : 'primary'}" id="b-adv">Adventure</button>
         <button class="btn" id="b-quick">Quick Play</button>
         <button class="btn" id="b-chal">Challenges</button>
+        <button class="btn" id="b-endless">Endless</button>
         <button class="btn secondary" id="b-ach">Achievements</button>
+        <button class="btn secondary" id="b-stats">Statistics</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>
         <button class="btn secondary" id="b-profiles">Save / Load</button>
         <button class="btn secondary" id="b-install"${canInstall() ? '' : ' hidden'}>Install App</button>
@@ -112,7 +118,9 @@ function title() {
   on('#b-quick', () => levelSelect('quick'));
   on('#b-heroes', () => heroesScreen());
   on('#b-chal', () => challengesScreen());
+  on('#b-endless', () => endlessScreen());
   on('#b-ach', () => achievementsScreen());
+  on('#b-stats', () => statsScreen());
   on('#b-howto', () => howTo());
   on('#b-profiles', () => profilesScreen(false));
   on('#b-settings', () => settingsScreen(title));
@@ -169,28 +177,34 @@ function levelSelect(m: 'adventure' | 'quick') {
 const heroStage = (id: string) => LEVELS.findIndex((L) => L.heroId === id);
 /** A hero joins once the stage that introduces them is unlocked. */
 const heroUnlocked = (p: SaveSlot | null, id: string) => heroStage(id) <= (p ? p.unlocked : 0);
+const joinsText = (id: string) => `Joins in stage ${heroStage(id) + 1}`;
 
-function heroPick(levelIdx: number) {
-  const p = profile()!;
-  let sel = LEVELS[levelIdx].heroId;
+function heroPick(levelIdx: number, endless = false) {
+  const p = profile();
+  let sel = endless ? (run?.heroId ?? 'thistle') : LEVELS[levelIdx].heroId;
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel">
         <h2>Choose your Hero</h2>
+        ${endless ? `<p class="foot" style="margin:-8px 0 14px">Endless: random stages, wave after wave. Start with ${ENDLESS_BALLS} balls, +${ENDLESS_REFILL} for every cleared wave. Your score and spare balls carry over.${p?.endless ? `<br/>Best run: <b>${p.endless.best.toLocaleString()}</b> · ${p.endless.waves} waves` : ''}</p>` : ''}
         <div class="heroes">${HEROES.map((hr) => {
           const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${hr.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
-            <img src="${heroImg(hr)}" alt=""/><div><b>${hr.name}</b><small>${hr.title}</small><span class="pw">${hr.powerName}</span></div></div>`;
+            <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
         }).join('')}</div>
-        <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">Play ${LEVELS[levelIdx].name}</button></div>
+        <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">${endless ? 'Start Endless Run' : `Play ${LEVELS[levelIdx].name}`}</button></div>
       </div></div>`);
-  on('#b-back', () => levelSelect('quick'));
-  on('#b-go', () => startLevel(levelIdx, sel, 'quick'));
+  on('#b-back', () => (endless ? title() : levelSelect('quick')));
+  on('#b-go', () => {
+    if (!endless) { startLevel(levelIdx, sel, 'quick'); return; }
+    run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: sel, last: -1 };
+    nextWave();
+  });
   // picking a hero only moves the highlight; the screen is not rebuilt
   const cards = ui.querySelectorAll<HTMLElement>('.hero-card');
   cards.forEach((el) =>
     el.addEventListener('click', () => {
-      if (el.dataset.locked === 'true') { toast('Unlock this hero in Adventure mode.'); return; }
+      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
       sel = el.dataset.id!;
       cards.forEach((c) => c.classList.toggle('sel', c === el));
     }),
@@ -223,7 +237,26 @@ function levelIntro(i: number, heroId: string) {
   on('#b-go', () => startLevel(i, heroId, 'adventure'));
 }
 
-function startLevel(i: number, heroId: string, m: 'adventure' | 'quick' | 'challenge', snap?: LevelSnapshot, chal?: Challenge) {
+function endlessScreen() {
+  heroPick(0, true);
+}
+
+/** Stages an Endless run can draw from: everything this profile has unlocked. */
+const endlessPool = () => {
+  const n = Math.min(LEVELS.length, (profile()?.unlocked ?? 0) + 1);
+  return Array.from({ length: n }, (_, k) => k);
+};
+
+function nextWave() {
+  if (!run) return;
+  const pool = endlessPool();
+  const pickFrom = pool.length > 1 ? pool.filter((k) => k !== run!.last) : pool;
+  const i = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+  run.last = i;
+  startLevel(i, run.heroId, 'endless');
+}
+
+function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, chal?: Challenge) {
   mode = m;
   currentLevel = i;
   currentHero = heroId;
@@ -236,7 +269,7 @@ function startLevel(i: number, heroId: string, m: 'adventure' | 'quick' | 'chall
     onEnd: (r) => results(r),
     onPause: () => pause(),
     onCheckpoint: () => {},
-  }, snap, currentChallenge ?? undefined);
+  }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined);
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
@@ -248,13 +281,13 @@ function startLevel(i: number, heroId: string, m: 'adventure' | 'quick' | 'chall
 function pause(again = false) {
   if (!view || (view.paused && !again)) return;
   view.paused = true;
-  const canSave = !!profile() && mode !== 'challenge';
+  const canSave = !!profile() && mode !== 'challenge' && mode !== 'endless';
   h(`<div class="screen">
       <div class="panel" style="max-width:380px">
         <h2>Paused</h2>
         <div class="menu" style="margin:auto">
           <button class="btn primary" id="b-cont">Resume</button>
-          <button class="btn secondary" id="b-restart">Restart Stage</button>
+          <button class="btn secondary" id="b-restart">${mode === 'endless' ? 'Restart Run' : 'Restart Stage'}</button>
           <button class="btn secondary" id="b-settings">Settings</button>
           ${canSave ? '<button class="btn secondary" id="b-save">Save &amp; Quit</button>' : ''}
           <button class="btn danger" id="b-quit">Quit to Menu</button>
@@ -262,7 +295,10 @@ function pause(again = false) {
         <div class="foot">Save &amp; Quit stores your progress from the start of the current turn.</div>
       </div></div>`);
   on('#b-cont', resume);
-  on('#b-restart', () => startLevel(currentLevel, currentHero, mode));
+  on('#b-restart', () => {
+    if (mode === 'endless' && run) { run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: run.heroId, last: -1 }; nextWave(); }
+    else startLevel(currentLevel, currentHero, mode);
+  });
   on('#b-settings', () => settingsScreen(() => pause(true), true));
   on('#b-save', () => {
     const p = profile();
@@ -286,14 +322,93 @@ function quitToMenu() {
   title();
 }
 
+/** One wave of an Endless run ended: carry on after a win, otherwise close the run. */
+function endlessWave(r: GameResult) {
+  if (!run) return;
+  const p = profile();
+  const waveScore = r.score - run.score;
+  const cleared = r.won ? run.wave : run.wave - 1;
+  let fresh: Achievement[] = [];
+  if (p) {
+    fresh = recordRun(p, { level: currentLevel, hero: currentHero, won: r.won, score: waveScore, aced: r.aced, stats: r.stats,
+      endless: { waves: cleared, score: r.score } });
+    persist();
+  }
+  const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
+  const hero = heroById(currentHero);
+  const tile = (cls: string, label: string, value: string) => `<div class="tile ${cls}"><b>${value}</b><span>${label}</span></div>`;
+  if (r.won) {
+    const balls = r.balls + ENDLESS_REFILL;
+    h(`<div class="screen results win">
+        <div class="rays"></div>
+        <div class="res-card">
+          <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
+          <div class="ribbon"><span>Wave ${run.wave} Cleared!</span></div>
+          <div class="stage-name">${esc(LEVELS[currentLevel].name)}</div>
+          <div class="score-label">Run score</div>
+          <div class="big-score done">${r.score.toLocaleString()}</div>
+          <div class="tiles">
+            ${tile('t-gold', 'This wave', waveScore.toLocaleString())}
+            ${tile('t-green', 'Balls left', String(r.balls))}
+            ${tile('t-blue', 'Refill', `+${ENDLESS_REFILL}`)}
+            ${r.stats.perfect ? tile('t-violet', 'Perfect clear', '+50,000') : tile('t-violet', 'Best combo', String(r.stats.maxCombo))}
+          </div>
+          ${achHtml}
+          <div class="row">
+            <button class="btn primary" id="b-next">Wave ${run.wave + 1} · ${balls} balls</button>
+            <button class="btn secondary" id="b-menu">End Run</button>
+          </div>
+        </div></div>`);
+    if (fresh.length) setTimeout(() => audio.play('gem', { volume: 0.6, rate: 1.2 }), 900);
+    const end = () => { view?.destroy(); view = null; audio.playMenu(); };
+    on('#b-next', () => { end(); run = { ...run!, wave: run!.wave + 1, score: r.score, balls }; nextWave(); });
+    on('#b-menu', () => { end(); endlessOver(r.score, run!.wave, []); });
+    return;
+  }
+  endlessOver(r.score, cleared, fresh);
+}
+
+function endlessOver(score: number, waves: number, fresh: Achievement[]) {
+  const p = profile();
+  const best = p?.endless?.best ?? score;
+  const hero = heroById(run?.heroId ?? currentHero);
+  const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
+  const tile = (cls: string, label: string, value: string) => `<div class="tile ${cls}"><b>${value}</b><span>${label}</span></div>`;
+  h(`<div class="screen results ${waves ? 'win' : 'lose'}">
+      <div class="res-card">
+        <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
+        <div class="ribbon"><span>Run Over</span></div>
+        <div class="stage-name">Endless</div>
+        <div class="score-label">Final score</div>
+        <div class="big-score done">${score.toLocaleString()}</div>
+        ${p && score >= best && score > 0 ? '<div class="newbest">New Best!</div>' : ''}
+        <div class="tiles">
+          ${tile('t-orange', 'Waves cleared', String(waves))}
+          ${tile('t-gold', 'Best run', best.toLocaleString())}
+          ${tile('t-blue', 'Most waves', String(p?.endless?.waves ?? waves))}
+        </div>
+        ${achHtml}
+        <div class="row">
+          <button class="btn primary" id="b-retry">New Run</button>
+          <button class="btn secondary" id="b-menu">Menu</button>
+        </div>
+      </div></div>`);
+  const hid = run?.heroId ?? currentHero;
+  run = null;
+  const end = () => { view?.destroy(); view = null; audio.playMenu(); };
+  on('#b-retry', () => { end(); run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: hid, last: -1 }; nextWave(); });
+  on('#b-menu', () => { end(); renderer.showMenu(); title(); });
+}
+
 function results(r: GameResult) {
+  if (mode === 'endless') { endlessWave(r); return; }
   const p = profile();
   const i = currentLevel;
   const L = LEVELS[i];
   const chal = mode === 'challenge' ? currentChallenge : null;
   const chalDone = !!r.challenge?.done;
   // stars and highscores only count for the stage as designed, not for challenge variants
-  const starCount = chal ? 0 : starsFor(L, r.score, r.won);
+  const starCount = chal ? 0 : starsFor(L, r.score, r.won, r.stats.shots);
   let newBest = false, newStars = false;
   let fresh: Achievement[] = [];
   if (p) {
@@ -335,6 +450,8 @@ function results(r: GameResult) {
         <div class="score-label">Score</div>
         <div class="big-score" id="r-score">0</div>
         ${newBest ? '<div class="newbest">New Best!</div>' : newStars ? '<div class="newbest">New Stars!</div>' : ''}
+        ${r.stats.perfect ? '<div class="perfect-line">✦ Perfect Clear · +50,000 ✦</div>' : ''}
+        ${r.stats.sharpshooter ? `<div class="perfect-line">✦ ${r.stats.shots === 1 ? 'One-Ball Wonder' : `Sharpshooter · ${r.stats.shots} balls`} · +${r.stats.sharpshooter.toLocaleString()} ✦</div>` : ''}
         <div class="tiles">
           ${tile('t-orange', 'Pegs hit', String(r.stats.pegsHit))}
           ${tile('t-gold', 'Biggest shot', r.stats.biggestShot.toLocaleString())}
@@ -549,6 +666,36 @@ function settingsScreen(back: () => void, _inGame = false) {
   on('#b-done', back);
 }
 
+function statsScreen() {
+  const p = profile();
+  const t = p?.totals;
+  const n = (v: number | undefined) => (v ?? 0).toLocaleString();
+  const row = (label: string, value: string) => `<div class="st-row"><span>${label}</span><b>${value}</b></div>`;
+  const group = (name: string, rows: string) => `<section class="st-group"><h3>${name}</h3>${rows}</section>`;
+  const fav = t ? Object.entries(t.heroRuns).sort((a, b) => b[1] - a[1])[0] : undefined;
+  const cleared = p ? Object.values(p.cleared).filter(Boolean).length : 0;
+  const winRate = t?.runs ? `${Math.round((t.wins / t.runs) * 100)}%` : '–';
+  const body = !p || !t ? '<p class="foot">Create a profile to keep statistics.</p>' : `<div class="stats-grid">
+      ${group('Grove', row('Total score', n(p.totalScore)) + row('Stars', `${totalStars(p)} / ${LEVELS.length * 3}`) + row('Stages cleared', `${cleared} / ${LEVELS.length}`)
+        + row('Every peg hit', `${Object.keys(p.aced).length} stages`) + row('Achievements', `${Object.keys(p.ach).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${Object.keys(p.challenges).length} / ${CHALLENGES.length}`))}
+      ${group('Play', row('Stages played', n(t.runs)) + row('Stages won', n(t.wins)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
+        + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
+      ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))
+        + row('Lucky coins won', n(t.coinWins)) + row('Purple pegs', n(t.purple)) + row('Powers used', n(t.powers)) + row('Shields shattered', n(t.shields))
+        + row('Perfect clears', n(t.perfect)) + row('100K bowl stages', n(t.jackpotStages.length)))}
+      ${group('Endless &amp; Heroes', row('Best Endless run', n(p.endless?.best)) + row('Most waves', n(p.endless?.waves))
+        + row('Favourite hero', fav ? `${esc(heroById(fav[0]).name)} (${fav[1]})` : '–') + row('Heroes with a win', `${t.heroWins.length} / ${HEROES.length}`))}
+    </div>`;
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel stats-panel">
+        <h2>Statistics</h2>
+        ${p ? `<p class="foot" style="margin:-8px 0 14px">${esc(p.name)}</p>` : ''}
+        ${body}
+      </div></div>`);
+  on('#b-back', title);
+}
+
 function heroesScreen() {
   const p = profile();
   h(`<div class="screen">
@@ -558,8 +705,8 @@ function heroesScreen() {
         <div class="heroes">${HEROES.map((hr) => {
           const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${locked ? 'locked' : ''}"><img src="${heroImg(hr)}" alt=""/>
-            <div><b>${locked ? '???' : hr.name}</b><small>${locked ? `Joins in stage ${heroStage(hr.id) + 1}` : hr.title}</small>
-            <span class="pw">${hr.powerName}</span><small>${hr.description}</small></div></div>`;
+            <div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small>
+            <span class="pw">${locked ? '???' : hr.powerName}</span><small>${locked ? '???' : hr.description}</small></div></div>`;
         }).join('')}</div>
       </div></div>`);
   on('#b-back', title);

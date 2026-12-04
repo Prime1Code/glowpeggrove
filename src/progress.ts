@@ -15,17 +15,20 @@ export interface RunResult {
   aced: boolean;
   stats: RunStats;
   challenge?: { id: string; done: boolean };
+  /** an Endless run that just ended (level is -1 then) */
+  endless?: { waves: number; score: number };
 }
 
 // ---------------- stars ----------------
 /** Stars come from the score alone (the stage has to be cleared). */
-export function starsFor(L: LevelDef, score: number, won: boolean) {
+export function starsFor(L: LevelDef, score: number, won: boolean, shots = 0) {
+  if (won && shots === 1) return 3; // a one-ball clear is always worth every star
   return won ? L.stars.filter((t) => score >= t).length : 0;
 }
 export const totalStars = (p: SaveSlot) => Object.values(p.stars).reduce((a, b) => a + b, 0);
 
 // ---------------- challenges ----------------
-export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'sweep' | 'freeBalls';
+export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'sweep' | 'freeBalls' | 'shields';
 
 export interface Challenge {
   id: string;
@@ -61,6 +64,9 @@ export const CHALLENGES: Challenge[] = [
   { id: 'ricochet', name: 'Canyon Ricochet', desc: 'Bank 2 shots off the canyon walls into orange pegs.', level: 13, hero: 'ember', goal: 'bankShots', n: 2 },
   { id: 'crown', name: 'Nine Ball Crown', desc: 'Clear the summit with only 9 balls.', level: 14, hero: 'starmane', balls: 9, goal: 'win', n: 1 },
   { id: 'spotless', name: 'Spotless', desc: 'Clear the stage and hit every single peg.', level: 0, hero: 'thistle', goal: 'sweep', n: 1 },
+  { id: 'flipside', name: 'Flip Side', desc: 'Earn 2 free balls on the reef.', level: 15, hero: 'brine', goal: 'freeBalls', n: 2 },
+  { id: 'lucky', name: 'Lucky Streak', desc: 'Spin the wheel of fortune 3 times.', level: 16, hero: 'roxy', goal: 'powers', n: 3 },
+  { id: 'shatter', name: 'Shatterproof', desc: 'Shatter 15 crystal shields.', level: 17, hero: 'roxy', goal: 'shields', n: 15 },
 ];
 export const challengeById = (id: string) => CHALLENGES.find((c) => c.id === id);
 
@@ -79,6 +85,7 @@ export function goalProgress(c: Challenge, s: RunStats, live: { shotScore: numbe
     case 'jackpot': return live.won && s.bin >= 100000 ? 1 : 0;
     case 'win': return live.won ? 1 : 0;
     case 'sweep': return live.won && live.aced ? 1 : 0;
+    case 'shields': return s.shields;
   }
 }
 export const goalLabel = (c: Challenge, v: number) => c.goal === 'shotScore' ? `${Math.min(v, c.n).toLocaleString()} / ${c.n.toLocaleString()}` : `${Math.min(v, c.n)} / ${c.n}`;
@@ -115,6 +122,9 @@ const SIGNATURE: Omit<Achievement, 'level'>[] = [
   { id: 'sig-12', name: 'Gladiator', desc: `Hit 15 pegs with one ball in ${lv(12)}.`, check: (_, r) => r.level === 12 && r.stats.maxCombo >= 15 },
   { id: 'sig-13', name: 'Rockslide', desc: `Score 50,000 with a single ball in ${lv(13)}.`, check: (_, r) => r.level === 13 && r.stats.biggestShot >= 50000 },
   { id: 'sig-14', name: 'Crown of the Grove', desc: `Earn all 3 stars in ${lv(14)}.`, check: (_, r) => won(r, 14) && r.score >= STAR_GOALS[2] },
+  { id: 'sig-15', name: 'Reef Runner', desc: `Catch 2 balls in the bucket in one visit to ${lv(15)}.`, check: (_, r) => r.level === 15 && r.stats.bucket >= 2 },
+  { id: 'sig-16', name: 'Windfall', desc: `Score 40,000 with a single ball in ${lv(16)}.`, check: (_, r) => r.level === 16 && r.stats.biggestShot >= 40000 },
+  { id: 'sig-17', name: 'Shieldbreaker', desc: `Shatter 25 crystal shields in one visit to ${lv(17)}.`, check: (_, r) => r.level === 17 && (r.stats.shields ?? 0) >= 25 },
 ];
 
 const stageAch: Achievement[] = LEVELS.flatMap((_, i) => [
@@ -147,6 +157,10 @@ const groveAch: Achievement[] = [
   { id: 'fellowship', name: 'Fellowship', desc: `Clear a stage with each of the ${HEROES.length} heroes.`, ...count(HEROES.length, (p) => p.totals.heroWins.length) },
   { id: 'challenger', name: 'Challenger', desc: 'Complete a challenge.', ...count(1, (p) => Object.keys(p.challenges).length) },
   { id: 'champion', name: 'Challenge Champion', desc: 'Complete every challenge.', ...count(CHALLENGES.length, (p) => Object.keys(p.challenges).length) },
+  { id: 'endless-3', name: 'Wanderer', desc: 'Clear 3 waves in one Endless run.', ...count(3, (p) => p.endless?.waves ?? 0) },
+  { id: 'endless-400k', name: 'Evergreen', desc: 'Score 400,000 in one Endless run.', ...count(400000, (p) => p.endless?.best ?? 0) },
+  { id: 'one-ball', name: 'One-Ball Wonder', desc: 'Clear a stage with a single ball.', check: (_, r) => r.won && r.stats.shots === 1 },
+  { id: 'thrifty', name: 'Sharpshooter', desc: 'Clear a stage with 3 balls or fewer.', check: (_, r) => r.won && r.stats.shots > 0 && r.stats.shots <= 3 },
 ];
 
 export const ACHIEVEMENTS: Achievement[] = [...groveAch, ...stageAch];
@@ -156,6 +170,9 @@ export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
   const t = p.totals, s = r.stats;
   t.pegs += s.pegsHit; t.longShots += s.longShots; t.bucket += s.bucket; t.coinWins += s.coinWins;
   t.purple += s.purple; t.powers += s.powers; t.bankShots += s.bankShots; t.freeBalls += s.freeBalls;
+  t.runs++; t.shots += s.shots; t.shields += s.shields ?? 0; t.perfect += s.perfect ?? 0;
+  t.bestShot = Math.max(t.bestShot, s.biggestShot); t.bestCombo = Math.max(t.bestCombo, s.maxCombo);
+  t.heroRuns[r.hero] = (t.heroRuns[r.hero] ?? 0) + 1;
   if (r.won) {
     t.wins++;
     if (!t.heroWins.includes(r.hero)) t.heroWins.push(r.hero);
@@ -163,6 +180,11 @@ export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
     if (r.aced) p.aced[r.level] = true;
   }
   if (r.challenge?.done && !p.challenges[r.challenge.id]) p.challenges[r.challenge.id] = Date.now();
+  if (r.endless) {
+    const e = (p.endless ??= { best: 0, waves: 0 });
+    e.best = Math.max(e.best, r.endless.score);
+    e.waves = Math.max(e.waves, r.endless.waves);
+  }
   const fresh: Achievement[] = [];
   // two passes: grove-wide achievements can depend on stage ones unlocked by this very run
   for (let pass = 0; pass < 2; pass++) {

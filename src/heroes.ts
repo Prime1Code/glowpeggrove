@@ -2,7 +2,7 @@
 // Portraits are cropped from free CraftPix wizard, fairy, elf, ent and troll sprite packs
 // (see CREDITS.md) and live in public/heroes/<id>.webp.
 
-export type PowerId = 'farsight' | 'twinspark' | 'emberball' | 'rumble' | 'lilypad' | 'vinechain' | 'starfall' | 'arrow' | 'shadowstep';
+export type PowerId = 'farsight' | 'twinspark' | 'emberball' | 'rumble' | 'lilypad' | 'vinechain' | 'starfall' | 'arrow' | 'shadowstep' | 'flippers' | 'luckyspin';
 
 export interface Hero {
   id: string;
@@ -96,7 +96,28 @@ export const HEROES: Hero[] = [
     description: 'The next ball that falls past the bucket slips through the shadows and drops in again from the top.',
     color: '#b48cff',
   },
+  {
+    id: 'brine',
+    name: 'Captain Brine',
+    title: 'the Reef Captain',
+    power: 'flippers',
+    powerName: 'Flippers',
+    description: 'Two ship\'s paddles rise at the bottom corners for this shot and the next two. Click, tap or press Space to flip them.',
+    color: '#5fd0ff',
+  },
+  {
+    id: 'roxy',
+    name: 'Roxy',
+    title: 'the Lucky Corsair',
+    power: 'luckyspin',
+    powerName: 'Lucky Spin',
+    description: 'Spins the wheel of fortune: it lands on another hero\'s power, a free ball or a 25,000 point jackpot.',
+    color: '#ffc84a',
+  },
 ];
+
+/** Display name of a power (Lucky Spin can hand out every other hero's power). */
+export const powerName = (id: PowerId) => HEROES.find((h) => h.power === id)?.powerName ?? id;
 
 export const heroById = (id: string) => HEROES.find((h) => h.id === id) ?? HEROES[0];
 

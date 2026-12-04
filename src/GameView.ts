@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Game, CANNON, type GameEvents, type Peg } from './game/Game';
+import { Game, CANNON, LUCKY_WHEEL, type GameEvents, type Peg } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
-import { heroImg } from './heroes';
+import { heroImg, powerName } from './heroes';
 import { audio, type SfxName } from './audio';
 import type { LevelSnapshot, Settings } from './storage';
 import { goalProgress, goalLabel, type Challenge } from './progress';
@@ -15,6 +15,15 @@ export interface GameResult {
   level: number;
   hero: string;
   challenge?: { id: string; done: boolean };
+  /** balls still in hand (Endless carries them into the next wave) */
+  balls: number;
+}
+
+/** Endless mode: this stage is one wave of a longer run. */
+export interface EndlessRun {
+  wave: number;
+  score: number;
+  balls: number;
 }
 
 export interface GameViewCallbacks {
@@ -50,7 +59,7 @@ export class GameView {
   private challengeEndT = 0;
   private chalTick = 0;
 
-  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge) {
+  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge, private endless?: EndlessRun) {
     const ev: GameEvents = {
       pegHit: (peg, pts, idx) => this.onPegHit(peg, pts, idx),
       pegRemoved: (peg) => this.onPegRemoved(peg),
@@ -90,9 +99,46 @@ export class GameView {
       },
       ballOut: () => audio.play('out', { volume: 0.3 }),
       wallBounce: (_x, _y, sp) => audio.play('tap', { volume: Math.min(0.45, sp / 30), minGap: 0.08 }),
+      shieldBreak: (peg) => {
+        audio.play('gem', { volume: 0.55, rate: 1.5, minGap: 0.03 });
+        audio.play('tap', { volume: 0.5, rate: 1.8, minGap: 0.03 });
+        this.r.emit(peg.x, peg.y, 22, '#d8f4ff', { speed: 4.5, life: 0.6, size: 0.2, grav: 6, shape: 1 });
+        this.r.emit(peg.x, peg.y, 10, '#9ad8ff', { speed: 2.5, life: 0.45, size: 0.3, grav: 0, shape: 0 });
+        this.popup('Crack!', peg.x, peg.y + 0.5, '#bfeaff');
+      },
+      luckySpin: (i, x, y) => this.luckyWheel(i, x, y),
+      perfectClear: (pts) => {
+        setTimeout(() => {
+          if (this.ended) return;
+          this.feverBanner('PERFECT CLEAR!', 'clear');
+          const f = this.r.fieldRect;
+          this.jackpot(`+${pts.toLocaleString()}`, FIELD_W / 2, true, f.y + f.h * 0.5);
+          audio.play('bin', { volume: 0.8 });
+          this.flash(0.6);
+          this.updateHud();
+        }, 2900);
+      },
+      sharpshooter: (pts, shots) => {
+        // after the perfect-clear banner when both happen
+        setTimeout(() => {
+          if (this.ended) return;
+          this.feverBanner(shots === 1 ? 'ONE-BALL WONDER!' : `SHARPSHOOTER · ${shots} BALLS`, 'clear');
+          const f = this.r.fieldRect;
+          this.jackpot(`+${pts.toLocaleString()}`, FIELD_W / 2, true, f.y + f.h * 0.5);
+          audio.play('bin', { volume: 0.8, rate: 1.15 });
+          this.flash(0.5);
+          this.updateHud();
+        }, this.game.stats.perfect ? 5300 : 2900);
+      },
+      flipper: () => audio.play('tap', { volume: 0.55, rate: 0.7, minGap: 0.05 }),
     };
     this.game = new Game(level, heroId, ev, snapshot);
     this.game.settingsSlowMo = settings.slowMo;
+    if (endless) {
+      this.game.score = endless.score;
+      this.game.ballsLeft = endless.balls;
+      this.game.carryBalls = true;
+    }
     r.setLevel(level, this.game);
     this.buildHud();
     this.bindInput();
@@ -102,6 +148,7 @@ export class GameView {
     this.lastCheckpoint = this.game.snapshot();
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
+    if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
   }
@@ -119,7 +166,7 @@ export class GameView {
   private buildHud() {
     const h = this.game.hero;
     this.hud.innerHTML = `
-      <div class="hud-level ${this.challenge ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.level.name}</span></div>
+      <div class="hud-level ${this.challenge || this.endless ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.endless ? `Endless · Wave ${this.endless.wave}` : this.level.name}</span></div>
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span></div>
       <div class="hud-panel" id="h-left">
         <div class="hero-badge" id="h-hero"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
@@ -138,7 +185,10 @@ export class GameView {
     for (const el of this.hud.querySelectorAll<HTMLElement>('[id]')) this.els[el.id] = el;
     this.els['h-pause'].onclick = () => this.cb.onPause();
     const fire = this.els['h-fire'];
-    fire.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.tryShoot(); });
+    fire.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; } else this.tryShoot();
+    });
     this.hud.classList.remove('hidden');
     this.layoutHud();
     this.updateHud();
@@ -189,7 +239,7 @@ export class GameView {
       const top = f.y - 7.6 * s;
       set(E['h-score'], { left: px(W / 2), top: px(top), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
       E['h-score'].style.setProperty('--h', px(plateH));
-      if (this.challenge) {
+      if (this.challenge || this.endless) {
         set(E['h-level'], { display: '', left: px(W / 2), top: px(top - 1.15 * plateH), height: px(Math.max(30, 1.7 * s)), fontSize: px(Math.max(12, 0.68 * s)) });
         E['h-level'].style.setProperty('--h', px(Math.max(30, 1.7 * s)));
       } else set(E['h-level'], { display: 'none' });
@@ -280,7 +330,7 @@ export class GameView {
     }
     E['h-oleft'].textContent = this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
     const charges = g.powerCharges;
-    E['h-power'].textContent = charges > 0 ? `${g.hero.powerName} ×${charges}` : g.hero.powerName;
+    E['h-power'].textContent = charges > 0 ? `${powerName(g.chargePower)} ×${charges}` : g.hero.powerName;
     E['h-power'].classList.toggle('on', charges > 0);
     this.checkChallenge();
   }
@@ -310,6 +360,7 @@ export class GameView {
   };
   private onDown = (e: PointerEvent) => {
     if (this.paused || (e.target as HTMLElement).closest('button')) return;
+    if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; return; }
     this.pointerDown = true;
     this.downPos = { x: e.clientX, y: e.clientY };
     audio.unlock();
@@ -317,6 +368,7 @@ export class GameView {
     if (e.pointerType !== 'mouse') this.game.aimAt(w.x, w.y);
   };
   private onUp = (e: PointerEvent) => {
+    if (this.flipPointer) { this.flipPointer = false; if (!this.flipKey) this.game.setFlip(false); }
     if (!this.pointerDown) return;
     this.pointerDown = false;
     if (this.paused) return;
@@ -331,9 +383,22 @@ export class GameView {
       this.keys.add(e.key);
       if (e.key === 'Escape' || e.key === 'p') { this.cb.onPause(); return; }
       if (this.paused) return;
-      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.tryShoot(); }
-    } else this.keys.delete(e.key);
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (this.flipping()) { this.flipKey = true; this.game.setFlip(true); } else if (!e.repeat) this.tryShoot();
+      }
+    } else {
+      this.keys.delete(e.key);
+      if ((e.key === ' ' || e.key === 'Enter') && this.flipKey) { this.flipKey = false; if (!this.flipPointer) this.game.setFlip(false); }
+    }
   };
+  private flipPointer = false;
+  private flipKey = false;
+  /** While a ball is in play and the flippers are up, every press swings them. */
+  private flipping() {
+    const g = this.game;
+    return (g.state === 'shot' || g.state === 'fever') && g.flippersOn && g.flipperBodies.length > 0;
+  }
   private onResize = () => {
     this.r.resize();
     this.layoutHud();
@@ -480,7 +545,7 @@ export class GameView {
     const nb = this.game.ballBonusLeft;
     this.bonusT = 1.6;
     this.bonusN = 0;
-    this.winTimer = Math.max(6.2, 1.6 + nb * 0.3 + 2.4);
+    this.winTimer = Math.max(6.2, 1.6 + nb * 0.3 + 2.4) + (this.game.stats.perfect ? 2.4 : 0) + (this.game.stats.sharpshooter ? 2.4 : 0);
     audio.play('win', { volume: 0.35 });
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
     if (this.game.feverBinHit >= 0) setTimeout(() => { if (!this.ended && !this.challengeDone) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
@@ -504,11 +569,11 @@ export class GameView {
     if (this.ended) return;
     this.ended = true;
     const g = this.game;
-    while (g.takeBallBonus() > 0) { /* cash in whatever the tally did not get to */ }
+    if (!this.endless) while (g.takeBallBonus() > 0) { /* cash in whatever the tally did not get to */ }
     this.tally?.remove();
     if (this.challenge) this.checkChallenge();
     this.cb.onEnd({
-      won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId,
+      won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId, balls: g.ballsLeft,
       challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
     });
   }
@@ -632,6 +697,46 @@ export class GameView {
     setTimeout(() => el.remove(), 2700);
   }
 
+  /** Lucky Spin: a wheel of fortune spins in over the field and stops on the outcome. */
+  private luckyWheel(index: number, x: number, y: number) {
+    const f = this.r.fieldRect;
+    const n = LUCKY_WHEEL.length, seg = 360 / n;
+    const COLS = ['#ff6a5a', '#ffd45a', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a', '#5affd0', '#ff7ab8', '#b8e86a', '#6ab0ff'];
+    const SHORT: Record<string, string> = { twinspark: 'Twin Spark', rumble: 'Rumble', starfall: 'Starfall', farsight: 'Far Sight', arrow: 'Arrow', emberball: 'Emberball', vinechain: 'Vines', flippers: 'Flippers', freeball: 'Free Ball', jackpot: '25K!' };
+    const label = (o: string) => o === 'freeball' ? 'Free Ball!' : o === 'jackpot' ? 'Jackpot!' : powerName(o as never);
+    const size = Math.min(window.innerWidth * 0.8, f.w * 0.5, f.h * 0.75);
+    const R = 100;
+    const slices = LUCKY_WHEEL.map((o, k) => {
+      const a0 = (k * seg - 90 - seg / 2) * Math.PI / 180, a1 = ((k + 1) * seg - 90 - seg / 2) * Math.PI / 180;
+      const p0 = `${(R + R * Math.cos(a0)).toFixed(2)},${(R + R * Math.sin(a0)).toFixed(2)}`, p1 = `${(R + R * Math.cos(a1)).toFixed(2)},${(R + R * Math.sin(a1)).toFixed(2)}`;
+      return `<path d="M${R},${R} L${p0} A${R},${R} 0 0 1 ${p1} Z" fill="${COLS[k % COLS.length]}"/>`
+        + `<text transform="rotate(${k * seg} ${R} ${R}) translate(${R} ${R * 0.42}) rotate(90)" class="wl">${SHORT[o] ?? o}</text>`;
+    }).join('');
+    const el = document.createElement('div');
+    el.className = 'lwheel';
+    el.style.setProperty('--s', `${size}px`);
+    el.style.left = `${f.x + f.w / 2}px`;
+    el.style.top = `${f.y + f.h * 0.46}px`;
+    // land on the outcome: several full turns plus the slice's angle (slice k sits at k * seg clockwise from the top)
+    const turn = 360 * 5 + (360 - index * seg) + (Math.random() - 0.5) * seg * 0.6;
+    el.style.setProperty('--turn', `${turn}deg`);
+    el.innerHTML = `<i class="glow"></i><div class="disc"><svg viewBox="0 0 200 200">${slices}<circle cx="100" cy="100" r="99" class="rim"/></svg></div><i class="hub"></i><i class="ptr"></i><b class="res">${label(LUCKY_WHEEL[index])}</b><small>Lucky Spin</small>`;
+    this.fx.appendChild(el);
+    audio.play('magic', { volume: 0.6, rate: 1.1 });
+    // ticks that slow down with the wheel
+    let t = 0;
+    for (let k = 0; k < 22; k++) { t += 30 + k * k * 2.6; setTimeout(() => audio.play('tap', { volume: 0.3, rate: 1.7 - k * 0.02, minGap: 0.01 }), t); }
+    setTimeout(() => {
+      audio.play('gem', { volume: 0.8 });
+      audio.play('spring', { volume: 0.4, rate: 1.4 });
+      el.classList.add('done');
+      const w = this.r.screenToWorld(f.x + f.w / 2, f.y + f.h * 0.46);
+      this.r.emit(w.x, w.y, 60, '#ffe28a', { speed: 7, life: 1, shape: 1 });
+    }, 1850);
+    setTimeout(() => el.remove(), 3300);
+    this.r.emit(x, y, 30, '#ffd45a', { speed: 5, life: 0.8, shape: 1 });
+  }
+
   private flash(a: number) {
     const el = document.createElement('div');
     el.className = 'flash';
@@ -640,7 +745,7 @@ export class GameView {
     setTimeout(() => el.remove(), 700);
   }
 
-  private jackpot(text: string, wx: number, big: boolean) {
+  private jackpot(text: string, wx: number, big: boolean, endY?: number) {
     const el = document.createElement('div');
     el.className = `jackpot${big ? ' big' : ''}`;
     el.innerHTML = `<span>${text}</span>`;
@@ -649,7 +754,7 @@ export class GameView {
     el.style.left = `${p.x}px`;
     el.style.top = `${p.y}px`;
     el.style.setProperty('--dx', `${cx - p.x}px`);
-    el.style.setProperty('--dy', `${this.r.fieldRect.y + this.r.fieldRect.h * 0.55 - p.y}px`);
+    el.style.setProperty('--dy', `${(endY ?? this.r.fieldRect.y + this.r.fieldRect.h * 0.55) - p.y}px`);
     el.style.fontSize = `${Math.max(34, this.r.fieldRect.scale * (big ? 2.1 : 1.6))}px`;
     this.fx.appendChild(el);
     setTimeout(() => el.remove(), 2600);
@@ -704,7 +809,8 @@ export class GameView {
     if (this.rockets.length && !this.paused) this.stepRockets(dt);
     if (g.state !== 'aim') this.updateHudLight();
     if (this.challenge && !this.ended && ++this.chalTick % 10 === 0) this.checkChallenge();
-    const extended = g.hero.power === 'farsight' && g.powerCharges > 0;
+    if (g.state === 'aim' && this.els['h-fire']?.classList.contains('flip')) { this.els['h-fire'].classList.remove('flip'); this.els['h-fire'].textContent = 'FIRE'; }
+    const extended = g.chargePower === 'farsight' && g.powerCharges > 0;
     const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended);
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended, guideHits: extended ? g.trajHits : [] });
   }
@@ -712,6 +818,11 @@ export class GameView {
   private hudTick = 0;
   private updateHudLight() {
     if (++this.hudTick % 6 === 0) this.updateHud();
+    const fire = this.els['h-fire'];
+    if (fire) {
+      const flip = this.flipping();
+      if (fire.classList.contains('flip') !== flip) { fire.classList.toggle('flip', flip); fire.textContent = flip ? 'FLIP' : 'FIRE'; }
+    }
   }
 
   destroy() {
