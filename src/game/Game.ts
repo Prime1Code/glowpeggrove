@@ -94,8 +94,8 @@ export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'f
 export const LUCKY_JACKPOT = 25000;
 /** Bonus for hitting every peg before the fever celebration lights the rest. */
 export const PERFECT_BONUS = 50000;
-/** Vine Chain: vines that grow from each peg the ball hits */
-export const VINE_PER_HIT = 2;
+/** Vine Chain: each peg the ball hits sprouts 2 or 3 vines (at random) */
+export const VINE_PER_HIT: [number, number] = [2, 3];
 /** Sharpshooter bonus by balls shot to clear a stage (1 ball, 2 balls, ...) */
 export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 const DT = 1 / 120;
@@ -626,7 +626,7 @@ export class Game {
       .map((p) => ({ p, d: Math.hypot(p.x - peg.x, p.y - peg.y) }))
       .filter((o) => o.d < 2.4)
       .sort((a, b) => a.d - b.d)
-      .slice(0, VINE_PER_HIT);
+      .slice(0, VINE_PER_HIT[0] + Math.floor(this.rng() * (VINE_PER_HIT[1] - VINE_PER_HIT[0] + 1)));
     cands.forEach((o, i) => {
       this.chainQueue.push({ peg: o.p, from: peg, t: this.time + 0.12 * (i + 1) });
     });
