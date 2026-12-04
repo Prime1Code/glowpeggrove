@@ -125,6 +125,8 @@ const SIGNATURE: Omit<Achievement, 'level'>[] = [
   { id: 'sig-15', name: 'Reef Runner', desc: `Catch 2 balls in the bucket in one visit to ${lv(15)}.`, check: (_, r) => r.level === 15 && r.stats.bucket >= 2 },
   { id: 'sig-16', name: 'Windfall', desc: `Score 40,000 with a single ball in ${lv(16)}.`, check: (_, r) => r.level === 16 && r.stats.biggestShot >= 40000 },
   { id: 'sig-17', name: 'Shieldbreaker', desc: `Shatter 25 crystal shields in one visit to ${lv(17)}.`, check: (_, r) => r.level === 17 && (r.stats.shields ?? 0) >= 25 },
+  { id: 'sig-18', name: 'Toadstool Topper', desc: `Clear ${lv(18)} with at most 7 balls.`, check: (_, r) => won(r, 18) && r.stats.shots <= 7 },
+  { id: 'sig-19', name: 'Thaw', desc: `Shatter 12 ice shields in one visit to ${lv(19)}.`, check: (_, r) => r.level === 19 && (r.stats.shields ?? 0) >= 12 },
 ];
 
 const stageAch: Achievement[] = LEVELS.flatMap((_, i) => [

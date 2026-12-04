@@ -30,17 +30,17 @@ All asset paths are relative (`base: './'`), so `dist/` can be served from any s
 
 ### Stages
 
-There are **18 hand-built stages**, from Mossy Meadow to Warden's Watch:
+There are **20 hand-built stages**, from Mossy Meadow to Frostmill Ruins:
 
 | # | Stages |
 | --- | --- |
 | 1–5 | Mossy Meadow, Fairy Ring, Ember Hollow, Toadstool Glade, Lily Lagoon |
 | 6–10 | Glimmerwood, Moonfall Falls, Skyreach Peaks, Crystal Grotto, Frostthorn Thicket |
 | 11–15 | Starlit Pines, Skyharbor Isles, Sunken Colosseum, Emberstone Canyon, Cloudcrest Summit |
-| 16–18 | Barnacle Reef, Fortune Mill, Warden's Watch |
+| 16–20 | Barnacle Reef, Fortune Mill, Warden's Watch, Mushroom Manor, Frostmill Ruins |
 
 - Pegs can be static, orbiting or sliding.
-- **Crystal shields** (Warden's Watch): a shielded peg needs two hits. The first one shatters the shield; fireballs and hero powers go straight through.
+- **Crystal shields** (Warden's Watch, Mushroom Manor, Frostmill Ruins): a shielded peg needs two hits. The first one shatters the shield; fireballs and hero powers go straight through.
 - Each stage has its own painted backdrop and an animated shader layer: pollen, embers, lagoon ripples, glints or snow.
 - Every stage has the same star goals: 60,000, 130,000 and 220,000 points. Clearing a stage with a single ball always earns all 3 stars.
 

@@ -24,7 +24,7 @@ export interface LevelDef {
   name: string;
   subtitle: string;
   heroId: string;
-  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern' | 'falls' | 'peaks' | 'grotto' | 'frost' | 'pines' | 'isles' | 'colosseum' | 'canyon' | 'summit' | 'reef' | 'windmill' | 'warden'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
+  theme: { bg: 'meadow' | 'fairy' | 'ember' | 'quarry' | 'lagoon' | 'cavern' | 'falls' | 'peaks' | 'grotto' | 'frost' | 'pines' | 'isles' | 'colosseum' | 'canyon' | 'summit' | 'reef' | 'windmill' | 'warden' | 'manor' | 'frostmill'; sky1: [number, number, number]; sky2: [number, number, number]; hill: [number, number, number]; accent: [number, number, number]; moon: number; variant: number };
   orangeCount: number;
   balls: number;
   /** score needed for 1, 2 and 3 stars (the stage must be cleared) */
@@ -496,6 +496,55 @@ function level18(): PegDef[] {
   return p;
 }
 
+// ---------- Level 19: Mushroom Manor ----------
+// A great toadstool with two little ones under crystal-capped hats; spores drift across the top.
+function level19(): PegDef[] {
+  const p: PegDef[] = [];
+  const sh = (a: PegDef[]) => a.map((d) => ({ ...d, shield: true }));
+  // the big cap: a brick dome with a row of spots beneath it
+  p.push(...arc(10, 5.6, 3.6, Math.PI * 0.06, Math.PI * 0.94, 11, 'brick'));
+  p.push(...arc(10, 5.6, 2.5, Math.PI * 0.18, Math.PI * 0.82, 6));
+  // its stem
+  p.push(...line(9.1, 2.3, 9.1, 4.9, 4), ...line(10.9, 2.3, 10.9, 4.9, 4));
+  // two little mushrooms whose caps are shielded
+  for (const mx of [3.7, 16.3]) {
+    p.push(...sh(arc(mx, 8.9, 1.7, Math.PI * 0.08, Math.PI * 0.92, 6)));
+    p.push(...line(mx, 7.0, mx, 8.4, 2));
+  }
+  // spores drifting to and fro
+  p.push(...line(5.6, 12.2, 14.4, 12.2, 7, 'round', { type: 'slide', dx: 1.0, dy: 0, period: 5.5 }));
+  p.push(...line(1.5, 12.8, 3.9, 11.9, 3), ...mirror(line(1.5, 12.8, 3.9, 11.9, 3)));
+  // a path of stepping stones down each side
+  p.push(...line(1.3, 2.6, 4.2, 4.2, 4), ...mirror(line(1.3, 2.6, 4.2, 4.2, 4)));
+  p.push(...line(6.0, 6.2, 6.4, 9.4, 3, 'brick'), ...mirror(line(6.0, 6.2, 6.4, 9.4, 3, 'brick')));
+  p.push(...arc(10, 0.6, 2.0, Math.PI * 0.22, Math.PI * 0.78, 4, 'brick'));
+  return p;
+}
+
+// ---------- Level 20: Frostmill Ruins ----------
+// The broken mill still turns its three remaining sails; frozen snowflakes hide under ice shields.
+function level20(): PegDef[] {
+  const p: PegDef[] = [];
+  const sh = (a: PegDef[]) => a.map((d) => ({ ...d, shield: true }));
+  const cx = 10, cy = 7.6, m: Motion = { type: 'orbit', cx, cy, speed: -0.4 };
+  for (let k = 0; k < 3; k++) {
+    const a = Math.PI / 2 + (k * TAU) / 3;
+    p.push(...line(cx + Math.cos(a) * 1.0, cy + Math.sin(a) * 1.0, cx + Math.cos(a) * 3.2, cy + Math.sin(a) * 3.2, 3, 'brick', m));
+  }
+  p.push({ x: cx, y: cy, shape: 'round', shield: true });
+  p.push(...ring(cx, cy, 4.2, 20, 'round', undefined, Math.PI / 20));
+  // snowflakes: a shielded hexagon round a plain centre
+  for (const fx of [3.3, 16.7]) p.push(...sh(ring(fx, 11.4, 1.0, 6)), { x: fx, y: 11.4, shape: 'round' });
+  // icicles hanging from the top edge
+  for (const ix of [6.2, 13.8]) p.push(...line(ix, 12.9, ix, 11.4, 3));
+  // snowdrifts along the bottom
+  p.push(...arc(4.6, 0.2, 3.0, Math.PI * 0.12, Math.PI * 0.7, 5, 'brick'), ...mirror(arc(4.6, 0.2, 3.0, Math.PI * 0.12, Math.PI * 0.7, 5, 'brick')));
+  p.push(...line(1.2, 5.4, 1.2, 8.2, 4, 'round', { type: 'slide', dx: 0.6, dy: 0, period: 4.4 }));
+  p.push(...mirror(line(1.2, 5.4, 1.2, 8.2, 4, 'round', { type: 'slide', dx: 0.6, dy: 0, period: 4.4, phase: Math.PI })));
+  p.push(...sh(line(8.4, 2.2, 11.6, 2.2, 3)));
+  return p;
+}
+
 export const LEVELS: LevelDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle',
@@ -586,5 +635,15 @@ export const LEVELS: LevelDef[] = [
     id: 17, name: 'Warden\'s Watch', subtitle: 'Crack the crystal shields of the old fort', heroId: 'roxy',
     theme: { bg: 'warden', sky1: [0.4, 0.7, 0.9], sky2: [0.9, 0.95, 0.8], hill: [0.3, 0.55, 0.25], accent: [0.75, 0.92, 1.0], moon: 0, variant: 3 },
     orangeCount: 22, stars: STAR_GOALS, balls: 12, pegs: clean(level18()),
+  },
+  {
+    id: 18, name: 'Mushroom Manor', subtitle: 'A house beneath a toadstool roof', heroId: 'starmane',
+    theme: { bg: 'manor', sky1: [0.35, 0.72, 0.95], sky2: [0.9, 0.95, 0.8], hill: [0.3, 0.6, 0.25], accent: [1.0, 0.75, 0.45], moon: 0, variant: 0 },
+    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: clean(level19()),
+  },
+  {
+    id: 19, name: 'Frostmill Ruins', subtitle: 'The old mill turns in the snow', heroId: 'nyx',
+    theme: { bg: 'frostmill', sky1: [0.35, 0.4, 0.75], sky2: [0.85, 0.9, 1.0], hill: [0.3, 0.45, 0.7], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level20()),
   },
 ];
