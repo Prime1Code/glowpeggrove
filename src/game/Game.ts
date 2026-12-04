@@ -736,10 +736,9 @@ export class Game {
         this.ev.popup('Lily Leap!', peg.x, peg.y + 0.7, '#8affc0', true);
         break;
       case 'vinechain':
-        this.activePowerShot = 'vinechain';
+        // charges the NEXT shot: the vines grow from every peg that ball hits (see shoot)
         this.powerCharges += 1;
-        this.vineFrom(peg);
-        this.ev.popup('Vine Chain!', peg.x, peg.y + 0.7, '#b6ff8a', true);
+        this.ev.popup('Vine Chain ready!', peg.x, peg.y + 0.7, '#b6ff8a', true);
         break;
       case 'starfall':
         this.starfall(peg);
