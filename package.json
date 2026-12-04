@@ -9,14 +9,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Prime1Code/peggleextreme.git"
+    "url": "git+https://github.com/Prime1Code/glowpeggrove.git"
   },
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/Prime1Code/peggleextreme/issues"
+    "url": "https://github.com/Prime1Code/glowpeggrove/issues"
   },
-  "homepage": "https://github.com/Prime1Code/peggleextreme#readme",
+  "homepage": "https://github.com/Prime1Code/glowpeggrove#readme",
   "dependencies": {
     "@fontsource/lilita-one": "^5.3.0",
     "@fontsource/nunito": "^5.3.0",
