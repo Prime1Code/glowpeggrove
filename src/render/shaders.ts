@@ -108,15 +108,21 @@ export const guideVert = /* glsl */ `
 attribute float aT; uniform float uScale; varying float vT;
 void main(){ vT = aT; gl_PointSize = aT < 0. ? uScale*1.25 : uScale*.6*(1.-aT*.4); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 export const pathVert = /* glsl */ `
-attribute float aSide; attribute float aT; varying float vSide; varying float vT;
-void main(){ vSide = aSide; vT = aT; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+attribute float aSide; attribute float aT; attribute float aDist; varying float vSide; varying float vT; varying float vDist;
+void main(){ vSide = aSide; vT = aT; vDist = aDist; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+/** Far Sight path: a magic beam. A soft halo, a bright core, a colour drift from ice blue to
+ *  violet along the path and light pulses that flow from the cannon to the last contact. */
 export const pathFrag = /* glsl */ `
-precision highp float; varying float vSide; varying float vT; uniform vec3 uColor;
+precision highp float; varying float vSide; varying float vT; varying float vDist; uniform float uTime;
 void main(){ float d = abs(vSide);
-  // bright core with a dark rim so the line reads over light and dark backdrops
-  float core = smoothstep(.62,.45,d); float edge = smoothstep(1.,.82,d);
-  vec3 c = mix(vec3(.05,.04,.08), uColor, core);
-  gl_FragColor = vec4(c, max(core, edge*.6)*(1.-vT*.55)); }`;
+  float core = exp(-pow(d/.16, 2.));
+  float halo = exp(-pow(d/.5, 2.));
+  float flow = pow(.5+.5*sin(vDist*3.2 - uTime*7.), 6.);
+  vec3 tint = mix(vec3(.55,.92,1.), vec3(.78,.6,1.), smoothstep(0.,1.,vT));
+  vec3 c = mix(tint, vec3(1.), clamp(core*(.7+.6*flow), 0., 1.));
+  float ends = smoothstep(0.,.03,vT) * (1. - smoothstep(.82,1.,vT)*.85);
+  float a = (core*(.85+.15*flow) + halo*(.32+.25*flow)) * ends * (1. - vT*.35);
+  gl_FragColor = vec4(c, clamp(a, 0., 1.)); }`;
 export const guideFrag = /* glsl */ `
 precision highp float; varying float vT; uniform vec3 uColor; uniform float uTime;
 void main(){ vec2 p = gl_PointCoord*2.-1.; float r = length(p);

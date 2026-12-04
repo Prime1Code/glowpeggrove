@@ -265,6 +265,7 @@ export class Renderer {
   /** Far Sight: the predicted path as one continuous line (a ribbon in field units) */
   private pathGeo!: THREE.BufferGeometry;
   private pathMesh!: THREE.Mesh;
+  private pathMat!: THREE.ShaderMaterial;
   private guideGeo: THREE.BufferGeometry;
   private guideMat: THREE.ShaderMaterial;
   private particles: Particle[] = [];
@@ -514,10 +515,12 @@ export class Renderer {
       this.pathGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3));
       this.pathGeo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(N * 2).map((_, i) => (i % 2 ? 1 : -1)), 1));
       this.pathGeo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(N * 2), 1));
+      this.pathGeo.setAttribute('aDist', new THREE.BufferAttribute(new Float32Array(N * 2), 1));
       const idx: number[] = [];
       for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       this.pathGeo.setIndex(idx);
-      const mat = new THREE.ShaderMaterial({ vertexShader: S.pathVert, fragmentShader: S.pathFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uColor: { value: new THREE.Color('#b8f0ff') } } });
+      const mat = new THREE.ShaderMaterial({ vertexShader: S.pathVert, fragmentShader: S.pathFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } } });
+      this.pathMat = mat;
       this.pathMesh = new THREE.Mesh(this.pathGeo, mat);
       this.pathMesh.renderOrder = 3;
       this.pathMesh.frustumCulled = false;
@@ -745,9 +748,6 @@ export class Renderer {
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
-    // the glow is soft anyway: its blur chain starts at a quarter of the render size
-    const bpr = this.renderer.getPixelRatio();
-    this.bloom.setSize(Math.round((w * bpr) / 2), Math.round((h * bpr) / 2));
     const aspect = w / h;
     this.portrait = aspect < 1.05;
     const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -5.5, y1: FIELD_H + 7.8 } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.6 };
@@ -913,21 +913,44 @@ export class Renderer {
     const m = Math.min(src.length, PATH_MAX);
     const pos = this.pathGeo.getAttribute('position') as THREE.BufferAttribute;
     const at = this.pathGeo.getAttribute('aT') as THREE.BufferAttribute;
-    const W = 0.09; // half width in field units (the ball's radius is 0.19)
+    const ad = this.pathGeo.getAttribute('aDist') as THREE.BufferAttribute;
+    // half width in field units, glow included (the ball's radius is 0.19); the core is much thinner
+    const W = 0.26;
+    let dist = 0, v = 0;
+    const put = (x: number, y: number, nx: number, ny: number, k: number, t: number) => {
+      if (v >= PATH_MAX) return;
+      pos.setXYZ(v * 2, x - nx * W * k, y - ny * W * k, 0);
+      pos.setXYZ(v * 2 + 1, x + nx * W * k, y + ny * W * k, 0);
+      at.setX(v * 2, t); at.setX(v * 2 + 1, t);
+      ad.setX(v * 2, dist); ad.setX(v * 2 + 1, dist);
+      v++;
+    };
     for (let i = 0; i < m; i++) {
-      const a = src[Math.max(0, i - 1)], b = src[Math.min(m - 1, i + 1)];
-      let tx = b.x - a.x, ty = b.y - a.y;
-      const l = Math.hypot(tx, ty) || 1;
-      tx /= l; ty /= l;
       const p = src[i];
-      pos.setXYZ(i * 2, p.x + ty * W, p.y - tx * W, 0);
-      pos.setXYZ(i * 2 + 1, p.x - ty * W, p.y + tx * W, 0);
+      if (i > 0) dist += Math.hypot(p.x - src[i - 1].x, p.y - src[i - 1].y);
+      // mitred join: the normal of the bisector, stretched so the band keeps its width at a bounce
+      const a = src[Math.max(0, i - 1)], b = src[Math.min(m - 1, i + 1)];
+      let d0x = p.x - a.x, d0y = p.y - a.y, d1x = b.x - p.x, d1y = b.y - p.y;
+      const l0 = Math.hypot(d0x, d0y), l1 = Math.hypot(d1x, d1y);
+      if (l0 < 1e-6) { d0x = d1x; d0y = d1y; } else { d0x /= l0; d0y /= l0; }
+      if (l1 < 1e-6) { d1x = d0x; d1y = d0y; } else { d1x /= l1; d1y /= l1; }
       const t = i / (m - 1);
-      at.setX(i * 2, t); at.setX(i * 2 + 1, t);
+      if (d0x * d1x + d0y * d1y < 0.7) {
+        // a bounce: end the band square on the way in and start it again on the way out
+        // (a mitre would shoot out a long spike); the soft halo covers the joint
+        put(p.x, p.y, -d0y, d0x, 1, t);
+        put(p.x, p.y, -d1y, d1x, 1, t);
+        continue;
+      }
+      let nx = -(d0y + d1y), ny = d0x + d1x;
+      const nl = Math.hypot(nx, ny);
+      nx /= nl; ny /= nl;
+      put(p.x, p.y, nx, ny, Math.min(1.4, 1 / Math.max(0.5, nx * -d0y + ny * d0x)), t);
     }
-    this.pathGeo.setDrawRange(0, (m - 1) * 6);
+    this.pathGeo.setDrawRange(0, Math.max(0, v - 1) * 6);
     pos.needsUpdate = true;
     at.needsUpdate = true;
+    ad.needsUpdate = true;
   }
 
   render(dt: number, opts: { aiming: boolean; guide: { x: number; y: number }[]; guideExtended: boolean; guideHits?: { x: number; y: number }[] }) {
@@ -1000,7 +1023,7 @@ export class Renderer {
     this.panelMat.uniforms.uTime.value = t;
     this.panelMat.uniforms.uFever.value = this.fever;
 
-    for (const m of [this.lilyMat, this.binsMat, this.guideMat]) m.uniforms.uTime.value = t;
+    for (const m of [this.lilyMat, this.binsMat, this.guideMat, this.pathMat]) m.uniforms.uTime.value = t;
     this.binsMat.uniforms.uAlpha.value = this.fever;
     if (this.binGroup.visible) {
       // bowls rise into place one after another, then bob gently; the hit bowl jumps and glows
