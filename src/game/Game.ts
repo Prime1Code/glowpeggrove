@@ -78,7 +78,7 @@ export interface GameEvents {
 
 export const BALL_R = 0.19;
 /** Emberball: a big meteor that can burn through several pegs side by side */
-export const FIRE_R = 0.19;
+export const FIRE_R = 0.42;
 /** Piercing Arrow flight speed (field units per second) */
 export const ARROW_SPEED = 28;
 export const PEG_R = 0.24;
