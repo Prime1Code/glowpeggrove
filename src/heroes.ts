@@ -75,7 +75,7 @@ export const HEROES: Hero[] = [
     title: 'the Moon Unicorn',
     power: 'starfall',
     powerName: 'Starfall',
-    description: 'Five shooting stars strike unlit pegs across the field, at least two of them orange.',
+    description: 'Eight shooting stars strike unlit pegs across the field, four or five of them orange.',
     color: '#c9b8ff',
   },
   {

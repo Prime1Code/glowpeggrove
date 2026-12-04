@@ -811,9 +811,12 @@ export class Game {
       const l = list.filter((p) => !pick.includes(p));
       while (n-- > 0 && l.length) pick.push(l.splice(Math.floor(this.rng() * l.length), 1)[0]);
     };
-    take(open.filter((p) => p.kind === 'orange'), 2);
-    take(open, 5 - pick.length);
-    pick.forEach((p, i) => this.chainQueue.push({ peg: p, from: { x: p.x + (this.rng() - 0.5) * 6, y: FIELD_H + 1 }, t: this.time + 0.18 * (i + 1), kind: 'star' }));
+    // eight stars: 4 or 5 of them (at random) on orange pegs, the rest on the others
+    // (more oranges if too few other pegs are left)
+    take(open.filter((p) => p.kind === 'orange'), this.rng() < 0.5 ? 4 : 5);
+    take(open.filter((p) => p.kind !== 'orange'), 8 - pick.length);
+    take(open, 8 - pick.length);
+    pick.forEach((p, i) => this.chainQueue.push({ peg: p, from: { x: p.x + (this.rng() - 0.5) * 6, y: FIELD_H + 1 }, t: this.time + 0.14 * (i + 1), kind: 'star' }));
   }
 
   /** Piercing Arrow: an arrow flies from (x, y) along (dx, dy) and lights every peg on its line. */
