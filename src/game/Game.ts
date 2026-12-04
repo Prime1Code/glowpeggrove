@@ -591,9 +591,9 @@ export class Game {
     this.flipperBodies = [];
     this.flippersOn = false;
   }
-  /** Flippers are visible while up or charged for the next shot. */
+  /** Flippers are visible while up, and at the cannon when the coming shot has them (never as a mere picture mid-shot). */
   get flippersVisible() {
-    return !this.feverActive && (this.flippersOn || (this.chargePower === 'flippers' && this.powerCharges > 0));
+    return !this.feverActive && (this.flipperBodies.length > 0 || (this.state === 'aim' && this.chargePower === 'flippers' && this.powerCharges > 0));
   }
   /** Current angle of the left flipper (the right one mirrors it). */
   get flipperAngle() {
@@ -864,10 +864,9 @@ export class Game {
         this.ev.popup('Piercing Arrow!', peg.x, peg.y + 0.7, '#c8ff9a', true);
         break;
       case 'flippers':
-        // up for the rest of this shot and the next two
-        this.powerCharges += 2;
-        if (!this.flippersOn) { this.flippersOn = true; this.postStep.push(() => { if (!this.flipperBodies.length) this.flipperBodies = Game.addFlippers(this.world, this.flip); }); }
-        this.ev.popup('Flippers!', peg.x, peg.y + 0.7, '#8ae0ff', true);
+        // charges the NEXT shot: the flippers rise for exactly that one shot (see shotFlippers)
+        this.powerCharges += 1;
+        this.ev.popup('Flippers ready!', peg.x, peg.y + 0.7, '#8ae0ff', true);
         break;
       case 'luckyspin':
         break;

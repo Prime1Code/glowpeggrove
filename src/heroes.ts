@@ -102,7 +102,7 @@ export const HEROES: Hero[] = [
     title: 'the Reef Captain',
     power: 'flippers',
     powerName: 'Flippers',
-    description: 'Two ship\'s paddles rise at the bottom corners for this shot and the next two. Click, tap or press Space to flip them.',
+    description: 'Charges the next shot: two ship\'s paddles rise at the bottom corners for that one shot. Click, tap or press Space to flip them.',
     color: '#5fd0ff',
   },
   {

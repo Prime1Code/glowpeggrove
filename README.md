@@ -59,7 +59,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 | Starmane the Moon Unicorn | Starfall | Five shooting stars light unlit pegs, at least two of them orange |
 | Fennick the Elf Ranger | Piercing Arrow | An arrow flies on and lights every peg in its path |
 | Nyx the Night Elf | Shadow Step | A lost ball drops in again from the top |
-| Captain Brine the Reef Captain | Flippers | Two flippers rise at the bottom for this shot and the next two; flip with click/tap, Space or the FLIP button |
+| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot; flip with click/tap, Space or the FLIP button |
 | Roxy the Lucky Corsair | Lucky Spin | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot |
 
 ### Rules and scoring
