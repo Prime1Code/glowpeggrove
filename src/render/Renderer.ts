@@ -1520,6 +1520,7 @@ export class Renderer {
     uniforms: { uColor: { value: new THREE.Color() }, uHp: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 } },
     transparent: true,
     depthWrite: false,
+    toneMapped: false,
     vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uHp, uFlash, uTime;
@@ -1529,20 +1530,35 @@ export class Renderer {
         float r = length(p), body = .72;
         float a = atan(p.y, p.x);
         float inside = smoothstep(body, body - .03, r);
-        // a faceted, slowly turning gem with a beating core and two glowing eyes
-        vec3 c = uColor * (1.3 - r * .95) * (.86 + .14 * cos(a * 7. + uTime * .5));
-        c += uColor * (.5 + .5 * sin(uTime * 3.2)) * smoothstep(.45, .0, r) * .45;
-        c += vec3(1.) * smoothstep(.32, .0, length(p - vec2(-.26, .32))) * .5;
-        float blink = step(.06, fract(uTime * .23));
-        float eyes = (smoothstep(.1, .07, length((p - vec2(-.23, .02)) * vec2(1., 1.7))) + smoothstep(.1, .07, length((p - vec2(.23, .02)) * vec2(1., 1.7)))) * blink;
-        c = mix(c, vec3(1.2, 1.05, .6), eyes);
+        // a faceted, slowly turning gem: seven facets with their own shade, dark seams and a dark rim
+        float seg = 6.2831853 / 7., aa = a + uTime * .12;
+        float fi = floor(aa / seg), fu = fract(aa / seg);
+        float shade = .62 + .38 * fract(sin(fi * 12.9898) * 43758.5453);
+        vec3 c = pow(uColor, vec3(1.35)) * shade * (1.1 - r * .55);
+        c *= 1. - .55 * smoothstep(.08, .0, min(fu, 1. - fu) * r * 2.2) * step(.3, r);
+        c = mix(c, uColor * .22, smoothstep(body - .16, body - .02, r));
+        // a beating core and a highlight
+        c += uColor * (.5 + .5 * sin(uTime * 3.2)) * smoothstep(.34, .0, r) * .35;
+        c += vec3(.9) * smoothstep(.2, .0, length((p - vec2(-.3, .38)) * vec2(1., 1.6))) * .45;
+        // angry eyes: dark slanted sockets with glowing pupils that blink now and then
+        float blink = step(.05, fract(uTime * .23));
+        vec2 e1 = (p - vec2(-.25, .04)) * vec2(1., 1.9), e2 = (p - vec2(.25, .04)) * vec2(1., 1.9);
+        float brow1 = step(p.y - .1, -(p.x + .25) * .7), brow2 = step(p.y - .1, (p.x - .25) * .7);
+        float sock = max(smoothstep(.2, .17, length(e1)) * brow1, smoothstep(.2, .17, length(e2)) * brow2);
+        c = mix(c, vec3(.06, .02, .05), sock);
+        float pup = (smoothstep(.075, .04, length(e1 - vec2(.04, -.07))) + smoothstep(.075, .04, length(e2 - vec2(-.04, -.07)))) * blink;
+        c = mix(c, vec3(1.25, 1.1, .7), pup * sock);
+        // a jagged frown
+        float mx = p.x / .26;
+        float mouth = step(abs(mx), 1.) * smoothstep(.035, .0, abs(p.y + .3 + .09 * mx * mx - .05 * abs(fract(mx * 2.5) - .5)));
+        c = mix(c, vec3(.06, .02, .05), mouth);
         c = mix(c, vec3(1.4), uFlash * .65);
         // the hit point ring: full ring = full health, clockwise from the top
         float ring = smoothstep(.03, .0, abs(r - .87) - .05);
         float ang = fract(atan(p.x, p.y) / 6.2831853 + 1.);
         vec3 rc = ang < uHp ? mix(vec3(1.2, .25, .15), vec3(.45, 1.15, .5), uHp) : vec3(.16, .13, .2);
         c = mix(c, rc, ring * (1. - inside));
-        float glow = smoothstep(1., body, r) * (1. - inside) * (1. - ring) * .45;
+        float glow = smoothstep(1., body, r) * (1. - inside) * (1. - ring) * .3;
         gl_FragColor = vec4(c + uColor * glow, max(max(inside, ring * .95), glow));
       }`,
   });
