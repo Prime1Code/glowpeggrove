@@ -1089,7 +1089,7 @@ export class Game {
     for (const b of this.balls) { const q = b.body.getPosition(); b.prevX = q.x; b.prevY = q.y; }
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
-    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.flipperBodies.length ? this.flip.bucketMin : 0);
+    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.flippersVisible ? this.flip.bucketMin : 0);
     if (this.flipperBodies.length) this.driveFlippers();
     this.world.step(DT, 8, 3);
     this.bucketX = this.bucketBody.getPosition().x;
