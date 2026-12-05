@@ -149,7 +149,8 @@ export const PERFECT_BONUS = 50000;
 export const VINE_PER_HIT: [number, number] = [2, 4];
 /** Sharpshooter bonus by balls shot to clear a stage (1 ball, 2 balls, ...) */
 export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
-const DT = 1 / 120;
+/** physics step (game seconds) */
+export const DT = 1 / 120;
 
 function mulberry32(a: number) {
   return () => {
@@ -294,7 +295,8 @@ export class Game {
   private coinHold = 0;
   private coinWin = false;
   private rng: () => number;
-  private seed: number;
+  /** the stage's random seed (orange pegs, coin tosses ...): a replay starts from the same one */
+  readonly seed: number;
   private acc = 0;
   private toDestroy: Body[] = [];
   private removeQueue: Peg[] = [];
@@ -1544,7 +1546,7 @@ export class Game {
   // the same code (Game.drive + world.step), so the predicted path and the real
   // flight are the same, bit for bit.
 
-  private captureState(): KinState {
+  captureState(): KinState {
     const b = this.bucketBody;
     const bucket = b
       ? { x: b.getPosition().x, y: b.getPosition().y, vx: b.getLinearVelocity().x, vy: b.getLinearVelocity().y }

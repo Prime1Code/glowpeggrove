@@ -7,6 +7,9 @@ import { audio, type SfxName } from './audio';
 import type { LevelSnapshot, Settings } from './storage';
 import { goalProgress, goalLabel, type Challenge } from './progress';
 import type { OnlineDuel } from './net/online';
+import type { Mods } from './game/mods';
+import type { NetLink } from './game/Game';
+import type { ReplayPlayer } from './replay';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -22,6 +25,29 @@ export interface GameResult {
   balls: number;
   /** Duel: both players' results for this round */
   duel?: DuelSide[];
+  /** Wildwood Run: motes picked up, whether the score target was reached */
+  motes?: number;
+  targetMet?: boolean;
+  /** a boss stage: hit points left */
+  boss?: { hp: number; max: number; name: string };
+}
+
+/** Everything else a stage can come with (runs, daily challenges, replays, co-op). */
+export interface StageExtras {
+  mods?: Partial<Mods>;
+  seed?: number;
+  /** the level plate's text */
+  label?: string;
+  /** banner when the stage starts */
+  intro?: [string, string];
+  /** starting balls and score instead of the stage's own; balls left carry on (no ball bonus) */
+  balls?: number;
+  score?: number;
+  carry?: boolean;
+  /** records this stage (a replay) */
+  link?: NetLink & { game: Game; frame(dt: number): void };
+  /** plays a replay back */
+  replay?: ReplayPlayer;
 }
 
 /** Duel: one round on one field, two players taking turns. */
@@ -33,6 +59,8 @@ export interface DuelSetup {
   round: number;
   /** online duel: the link to the other device, this device's side and the round's shared seed */
   online?: { link: OnlineDuel; me: number; seed: number };
+  /** co-op: both players fight one boss together, with this many balls each */
+  coop?: { balls: number };
 }
 export const DUEL_BALLS = 5;
 export const DUEL_COLORS = ['#5fd0ff', '#ff8a5a'];
@@ -52,6 +80,8 @@ export interface GameViewCallbacks {
   onCheckpoint(snap: LevelSnapshot): void;
   /** a hero's power goes off: true when the game should explain it now (Adventure only, once per profile and hero) */
   powerIntro?(heroId: string): boolean;
+  /** a replay: leave it */
+  onReplayExit?(): void;
 }
 
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
@@ -86,7 +116,7 @@ export class GameView {
   private challengeEndT = 0;
   private chalTick = 0;
 
-  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge, private endless?: EndlessRun, private duel?: DuelSetup) {
+  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge, private endless?: EndlessRun, private duel?: DuelSetup, private extra: StageExtras = {}) {
     const ev: GameEvents = {
       pegHit: (peg, pts, idx) => this.onPegHit(peg, pts, idx),
       pegRemoved: (peg) => this.onPegRemoved(peg),
@@ -163,6 +193,16 @@ export class GameView {
         }, this.game.stats.perfect ? 5300 : 2900);
       },
       resynced: () => { this.resyncs++; this.updateHud(); },
+      bossHit: (dmg, hp, _max, x, y, pts) => this.onBossHit(dmg, hp, x, y, pts),
+      bossRage: (text, x, y) => {
+        this.banner(text, 'The boss rages', true);
+        audio.play('gong', { volume: 0.5, rate: 0.8 });
+        this.r.shockwave(x, y, 2.2);
+        this.r.addShake(0.8);
+        this.r.emit(x, y, 90, '#ff7a5a', { speed: 8, life: 1, size: 0.3, shape: 1, grav: 0, drag: 2 });
+        this.updateHud();
+      },
+      special: (kind, x, y, x2, y2) => this.onSpecial(kind, x, y, x2, y2),
       flipper: () => {
         audio.play('tap', { volume: 0.55, rate: 0.7, minGap: 0.05 });
         // the flip gauge on the bottom rail shows what is left; the last one gets a word of its own
@@ -170,15 +210,21 @@ export class GameView {
         this.updateFlips(true);
       },
     };
-    this.game = new Game(level, heroId, ev, snapshot, duel?.online?.seed);
+    this.game = new Game(level, heroId, ev, snapshot, duel?.online?.seed ?? extra.seed, extra.mods);
     this.game.settingsSlowMo = settings.slowMo;
-    if (duel) { this.game.startDuel(duel.heroes, DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
+    if (duel?.coop) this.game.coop = true;
+    if (duel) { this.game.startDuel(duel.heroes, duel.coop?.balls ?? DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
     if (duel?.online) { this.game.net = duel.online.link; duel.online.link.game = this.game; }
     if (endless) {
       this.game.score = endless.score;
       this.game.ballsLeft = endless.balls;
       this.game.carryBalls = true;
     }
+    if (extra.balls !== undefined) this.game.ballsLeft = extra.balls;
+    if (extra.score !== undefined) this.game.score = extra.score;
+    if (extra.carry) this.game.carryBalls = true;
+    const link = extra.replay ?? extra.link;
+    if (link) { this.game.net = link; link.game = this.game; }
     r.setLevel(level, this.game);
     this.buildHud();
     this.bindInput();
@@ -189,7 +235,9 @@ export class GameView {
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
     if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
-    if (duel) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first · ${esc(this.game.hero.name)}`); }, 400);
+    if (duel && !duel.coop) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first · ${esc(this.game.hero.name)}`); }, 400);
+    const intro = extra.intro ?? (duel?.coop && this.game.boss ? [this.game.boss.def.name, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first`] as [string, string] : null);
+    if (intro) setTimeout(() => { if (!this.ended) this.banner(intro[0], intro[1]); }, 400);
     if (duel?.online) this.updateWatch();
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
@@ -236,7 +284,10 @@ export class GameView {
   private buildHud() {
     const h = this.game.hero;
     this.hud.innerHTML = `
-      <div class="hud-level ${this.challenge || this.endless || this.duel ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
+      <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? 'Co-op' : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
+      ${this.game.boss ? `<div class="boss-bar" id="h-boss"><b>${esc(this.game.boss.def.name)}</b><div class="hp"><i id="h-bosshp"></i></div><span id="h-bossn"></span></div>` : ''}
+      ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
+      ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
       <div class="hud-panel" id="h-left">
         <div class="hero-badge" id="h-hero" role="button" aria-label="Hero info" title="Hero info"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
@@ -251,11 +302,16 @@ export class GameView {
       </div>
       <div class="flips hidden" id="h-flips"><b>FLIPS</b><span>${'<i></i>'.repeat(MAX_FLIPS)}</span><em></em></div>
       <button class="hud-btn" id="h-pause" aria-label="Pause"></button>
-      <button class="fire-btn ${isTouch() ? '' : 'hidden'}" id="h-fire">FIRE</button>
+      <button class="fire-btn ${isTouch() && !this.extra.replay ? '' : 'hidden'}" id="h-fire">FIRE</button>
     `;
     for (const el of this.hud.querySelectorAll<HTMLElement>('[id]')) this.els[el.id] = el;
     this.els['h-pause'].onclick = () => this.cb.onPause();
     this.els['h-hero'].onclick = () => this.cb.onHeroInfo();
+    if (this.extra.replay) {
+      const sp = this.els['h-rpspeed'], rp = this.extra.replay;
+      sp.onclick = (e) => { e.stopPropagation(); rp.speed = rp.speed >= 4 ? 1 : rp.speed * 2; sp.textContent = `${rp.speed}×`; };
+      this.els['h-rpexit'].onclick = (e) => { e.stopPropagation(); this.cb.onReplayExit?.(); };
+    }
     const fire = this.els['h-fire'];
     fire.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -311,7 +367,7 @@ export class GameView {
       const top = f.y - 7.6 * s;
       set(E['h-score'], { left: px(W / 2), top: px(top), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
       E['h-score'].style.setProperty('--h', px(plateH));
-      if (this.challenge || this.endless) {
+      if (this.challenge || this.endless || this.extra.label) {
         set(E['h-level'], { display: '', left: px(W / 2), top: px(top - 1.15 * plateH), height: px(Math.max(30, 1.7 * s)), fontSize: px(Math.max(12, 0.68 * s)) });
         E['h-level'].style.setProperty('--h', px(Math.max(30, 1.7 * s)));
       } else set(E['h-level'], { display: 'none' });
@@ -332,6 +388,20 @@ export class GameView {
       set(E['h-pause'], { left: px(Math.min(W - pb - 6, f.x + f.w - pb)), top: px(top + (plateH - pb) / 2), width: px(pb), height: px(pb) });
       const fb = Math.max(84, 4.8 * s);
       set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
+    }
+    // boss and target bars: across the top of the field, clear of the cannon in the middle
+    for (const id of ['h-boss', 'h-target']) {
+      const el = E[id];
+      if (!el) continue;
+      const both = E['h-boss'] && E['h-target'];
+      const left = id === 'h-boss' || !both;
+      const a = this.r.worldToScreen(left ? 0.3 : FIELD_W - 7.3, FIELD_H - 0.25);
+      set(el, { left: px(a.x), top: px(a.y), width: px(7 * s), fontSize: px(Math.max(11, 0.36 * s)) });
+    }
+    const rb = E['h-replay'];
+    if (rb) {
+      const a = this.r.worldToScreen(FIELD_W / 2, 0);
+      set(rb, { left: px(a.x), top: px(Math.min(window.innerHeight - 52, a.y + (port ? 4.2 * s : 0.15 * s))), fontSize: px(Math.max(12, Math.min(18, 0.4 * s))) });
     }
     // the ball tube always has room for a full set of balls, so it never shrinks as balls are used
     const bs = Math.max(8, 0.36 * s), cap = port ? GameView.TUBE_PORT : GameView.TUBE_LAND;
@@ -407,7 +477,16 @@ export class GameView {
       if (m > this.lastMult) { audio.play('gem', { rate: 0.8 + m * 0.05 }); this.banner(`x${m}`, 'Multiplier'); }
       this.lastMult = m;
     }
-    E['h-oleft'].textContent = this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
+    E['h-oleft'].textContent = g.boss ? `Boss ${g.boss.hp} / ${g.boss.max}` : this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
+    if (g.boss && E['h-boss']) {
+      E['h-bosshp'].style.width = `${(g.boss.hp / g.boss.max) * 100}%`;
+      E['h-bossn'].textContent = `${g.boss.hp} / ${g.boss.max}`;
+    }
+    if (g.mods.target && E['h-target']) {
+      E['h-targethp'].style.width = `${Math.min(100, (g.score / g.mods.target) * 100)}%`;
+      E['h-targetn'].textContent = `${Math.min(g.score, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;
+      E['h-target'].classList.toggle('met', g.score >= g.mods.target);
+    }
     const charges = g.powerCharges;
     E['h-power'].textContent = charges > 0 ? `${powerName(g.chargePower)} ×${charges}` : g.hero.powerName;
     E['h-power'].classList.toggle('on', charges > 0);
@@ -520,6 +599,43 @@ export class GameView {
     if (peg.kind !== 'purple') this.popup(`${pts}`, peg.x, peg.y + 0.45, peg.kind === 'orange' ? '#ffb070' : peg.kind === 'green' ? '#8aff9a' : '#a8d0ff');
     if (peg.kind === 'orange') this.r.addShake(0.12);
     this.updateHud();
+  }
+
+  private onBossHit(dmg: number, hp: number, x: number, y: number, pts: number) {
+    const B = this.game.boss!;
+    const col = `rgb(${B.def.color.map((c) => Math.round(c * 255)).join(',')})`;
+    audio.play(dmg >= 3 ? 'boom' : 'tap', { volume: dmg >= 3 ? 0.6 : 0.55, rate: 0.6 + Math.random() * 0.1, minGap: 0.04 });
+    audio.play('gem', { volume: 0.3, rate: 0.7 + (1 - hp / B.max) * 0.6, minGap: 0.05 });
+    this.r.emit(x, y, 16 + dmg * 6, col, { speed: 4 + dmg, life: 0.7, size: 0.28, grav: 2, shape: 1 });
+    this.r.addShake(0.15 + dmg * 0.08);
+    this.popup(`-${dmg}`, B.peg.x + (Math.random() - 0.5) * 0.8, B.peg.y + B.def.r + 0.3, '#ff8a7a', dmg >= 3);
+    if (pts) this.popup(`+${pts.toLocaleString()}`, x, y + 0.6, '#ffd0a0');
+    if (hp <= 0) {
+      this.feverBanner(`${B.def.name.replace(/^The /, '').toUpperCase()} FALLS!`, 'clear');
+      this.r.firework(B.peg.x, B.peg.y);
+      this.r.shockwave(B.peg.x, B.peg.y, 3);
+    }
+    const bar = this.els['h-boss'];
+    if (bar) { bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit'); }
+    this.updateHud();
+  }
+
+  private onSpecial(kind: 'gold' | 'bomb' | 'portal', x: number, y: number, x2?: number, y2?: number) {
+    if (kind === 'bomb') {
+      audio.play('boom', { volume: 0.75 });
+      this.r.shockwave(x, y, 1.6);
+      this.r.addShake(0.6);
+      this.r.emit(x, y, 70, '#ffb050', { speed: 8, life: 0.7, size: 0.32, grav: 0, drag: 3 });
+      this.r.emit(x, y, 26, '#5a4a4a', { speed: 5, life: 1, size: 0.4, grav: 6, shape: 0 });
+    } else if (kind === 'gold') {
+      audio.play('gem', { volume: 0.6, rate: 1.4 });
+      this.r.emit(x, y, 30, '#ffd76a', { speed: 4, life: 0.9, size: 0.24, grav: 3, shape: 1 });
+    } else {
+      audio.play('swell', { volume: 0.4, rate: 1.6 });
+      audio.play('magic', { volume: 0.4, rate: 1.3 });
+      this.r.emit(x, y, 30, '#ff7ae8', { speed: 3, life: 0.6, size: 0.26, grav: 0, shape: 1 });
+      if (x2 !== undefined && y2 !== undefined) this.r.emit(x2, y2, 30, '#ff7ae8', { speed: 4, life: 0.6, size: 0.26, grav: 0, shape: 1 });
+    }
   }
 
   /** Orange Rush / Whirlwind: a banner, the bonus over the peg and a burst of sparkles. */
@@ -766,6 +882,12 @@ export class GameView {
     this.bonusN = 0;
     this.winTimer = Math.max(6.2, 1.6 + nb * 0.3 + 2.4) + (this.game.stats.perfect ? 2.4 : 0) + (this.game.stats.sharpshooter ? 2.4 : 0);
     audio.play('win', { volume: 0.35 });
+    if (this.game.targetMet) {
+      // a Wildwood stage ends as soon as its target is reached
+      this.winTimer = 3.2;
+      this.feverBanner('TARGET REACHED!', 'clear');
+      this.flash(0.4);
+    }
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
     if (this.game.feverBinHit >= 0) setTimeout(() => { if (!this.ended && !this.challengeDone) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
     if (this.game.pegs.filter((p) => !p.removed).length > 0) {
@@ -780,7 +902,10 @@ export class GameView {
   private onLost() {
     audio.play('fail', { volume: 0.8 });
     audio.setDuck(0.5);
-    if (this.duel) this.banner('Round Over', 'Both players are out of balls');
+    const B = this.game.boss;
+    if (B) this.banner(`${esc(B.def.name)} survives`, `${B.hp} of ${B.max} hit points left`);
+    else if (this.duel) this.banner('Round Over', 'Both players are out of balls');
+    else if (this.game.mods.target) this.banner('Out of Balls', `${(this.game.mods.target - this.game.score).toLocaleString()} points short of the target`);
     else this.banner('Out of Balls', `${this.game.orangeLeft} orange pegs remained`);
     setTimeout(() => this.finish(false), 2300);
   }
@@ -789,13 +914,15 @@ export class GameView {
     if (this.ended) return;
     this.ended = true;
     const g = this.game;
-    if (!this.endless) while (g.takeBallBonus() > 0) { /* cash in whatever the tally did not get to */ }
+    if (!this.endless && !this.extra.carry) while (g.takeBallBonus() > 0) { /* cash in whatever the tally did not get to */ }
     this.tally?.remove();
     if (this.challenge) this.checkChallenge();
     this.cb.onEnd({
       won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId, balls: g.ballsLeft,
       challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
       duel: this.duel ? g.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })) : undefined,
+      motes: g.motes, targetMet: g.targetMet,
+      boss: g.boss ? { hp: g.boss.hp, max: g.boss.max, name: g.boss.def.name } : undefined,
     });
   }
 
@@ -993,8 +1120,17 @@ export class GameView {
         if (this.keys.has('ArrowLeft') || this.keys.has('a')) g.nudgeAim(dt * 0.9 * fine);
         if (this.keys.has('ArrowRight') || this.keys.has('d')) g.nudgeAim(-dt * 0.9 * fine);
       }
-      g.update(dt);
+      const rp = this.extra.replay;
+      const gdt = rp ? dt * rp.speed : dt;
+      g.update(gdt);
       online?.link.frame(dt);
+      (rp ?? this.extra.link)?.frame(gdt);
+      if (rp) {
+        const fill = this.els['h-rpfill'];
+        if (fill) fill.style.width = `${Math.min(100, (rp.time / Math.max(1, rp.duration)) * 100)}%`;
+        // a replay that stopped short of the end of the stage (a challenge met, the player quit) closes by itself
+        if (rp.over && g.state === 'aim' && !this.ended) { this.replayIdle += dt; if (this.replayIdle > 1.5) this.finish(false); }
+      }
       // back at the cannon with only three balls to go: a big warning at the top of the field
       if (g.state === 'aim' && g.ballsLeft !== this.aimBalls) {
         if (this.aimBalls > 3 && g.ballsLeft === 3 && !this.ended && !this.challengeDone && !this.duel) this.ballsWarn(3);
@@ -1065,6 +1201,7 @@ export class GameView {
     el.querySelector('em')!.textContent = n === 0 ? 'none left' : `${n} left`;
   }
 
+  private replayIdle = 0;
   private hudTick = 0;
   private updateHudLight() {
     this.updateFlips();
