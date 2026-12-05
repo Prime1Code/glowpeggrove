@@ -124,8 +124,8 @@ export class GameView {
       wallBounce: (_x, _y, sp) => audio.play('tap', { volume: Math.min(0.45, sp / 30), minGap: 0.08 }),
       shieldBreak: (peg) => {
         // a soft glassy tick: shields crack often, so it stays in the background
-        audio.play('tap', { volume: 0.28, rate: 1.1, minGap: 0.05 });
-        audio.play('gem', { volume: 0.1, rate: 0.85, minGap: 0.08 });
+        audio.play('tap', { volume: 0.5, rate: 1.2, minGap: 0.05 });
+        audio.play('gem', { volume: 0.35, rate: 1.5, minGap: 0.08 });
         this.r.emit(peg.x, peg.y, 22, '#d8f4ff', { speed: 4.5, life: 0.6, size: 0.2, grav: 6, shape: 1 });
         this.r.emit(peg.x, peg.y, 10, '#9ad8ff', { speed: 2.5, life: 0.45, size: 0.3, grav: 0, shape: 0 });
         this.popup('Crack!', peg.x, peg.y + 0.5, '#bfeaff');
