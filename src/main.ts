@@ -358,6 +358,15 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     onPause: () => pause(),
     onHeroInfo: () => heroInfo(),
     onCheckpoint: () => {},
+    powerIntro: (heroId) => {
+      const p = profile();
+      if (!p) return false;
+      const seen = (p.powerTips ??= {});
+      if (seen[heroId]) return false;
+      seen[heroId] = Date.now();
+      persist();
+      return true;
+    },
   }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined,
   m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round } : undefined);
   if (import.meta.env.DEV) (window as any).__view = view;

@@ -90,6 +90,8 @@ export interface SaveSlot {
   endless?: { best: number; waves: number };
   /** Quick Play records (its own best scores and stars, they never count for the Adventure) */
   quick?: StageRecords;
+  /** hero id -> time their power was first explained (the one-time card on the first green peg) */
+  powerTips?: Record<string, number>;
   /** Duel records: best single-round score per stage (either player) */
   duel?: { highscores: Record<number, number> };
 }

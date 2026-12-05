@@ -309,6 +309,9 @@ export class Renderer {
   fieldRect = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
   portrait = false;
   private settings: Settings;
+  /** Preview: green pegs glow in the hero's colour and give off sparks, so they read as the hero's magic */
+  powerFx = false;
+  private greenSparkT = 0;
   private accent = new THREE.Color(1, 1, 1);
 
   constructor(private canvas: HTMLCanvasElement, settings: Settings) {
@@ -1317,7 +1320,8 @@ export class Renderer {
           bezel.setMatrixAt(i, m4);
         }
         const pulse = 0.85 + 0.15 * Math.sin(t * 8 + p.id);
-        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3) : 0);
+        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3)
+          : p.kind === 'green' && this.powerFx ? 0.45 + 0.3 * Math.sin(t * 3.2 + p.id) : 0);
         mark.setX(i, cb ? (p.kind === 'orange' ? 1 : p.kind === 'purple' ? 2 : 0) : 0);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -1341,13 +1345,22 @@ export class Renderer {
         sc.set(L * s, W * s, 1);
         m4.compose(pos, q, sc);
         this.shadowMesh?.setMatrixAt(i, m4);
-        const hs = p.lit && !hidden(p) ? s * (1.0 + 0.08 * Math.sin(t * 6 + p.id)) : 0;
+        const aura = this.powerFx && p.kind === 'green' && !p.lit && !hidden(p);
+        const hs = p.lit && !hidden(p) ? s * (1.0 + 0.08 * Math.sin(t * 6 + p.id)) : aura ? s * (1.25 + 0.3 * Math.sin(t * 3.2 + p.id)) : 0;
         pos.set(p.x, p.y, -0.5);
         sc.set((brick ? (p.def.len ?? 0.8) * 1.5 + 0.6 : PEG_R * 6) * hs, (brick ? BRICK_T * 4.5 : PEG_R * 6) * hs, 1);
         m4.compose(pos, q, sc);
         this.haloMesh!.setMatrixAt(i, m4);
-        this.haloMesh!.setColorAt(i, col.copy(PEG_COLORS[p.kind]).multiplyScalar(0.9));
+        if (aura) this.haloMesh!.setColorAt(i, col.set(g.hero.color).lerp(PEG_COLORS.green, 0.35).multiplyScalar(1.4));
+        else this.haloMesh!.setColorAt(i, col.copy(PEG_COLORS[p.kind]).multiplyScalar(0.9));
       });
+      // now and then a spark of the hero's colour rises from each green peg
+      if (this.powerFx && (this.greenSparkT -= dt) <= 0) {
+        this.greenSparkT = 0.1;
+        const greens = g.pegs.filter((p) => p.kind === 'green' && !p.lit && !hidden(p));
+        const p = greens[Math.floor(Math.random() * greens.length)];
+        if (p) this.emit(p.x + (Math.random() - 0.5) * 0.3, p.y, 1, g.hero.color, { speed: 1.1, life: 1.2, size: 0.22, dir: Math.PI / 2, spread: 0.9, grav: -0.6, drag: 0.5 });
+      }
 
       this.haloMesh.instanceMatrix.needsUpdate = true;
       if (this.haloMesh.instanceColor) this.haloMesh.instanceColor.needsUpdate = true;

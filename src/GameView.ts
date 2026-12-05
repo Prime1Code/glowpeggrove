@@ -47,6 +47,8 @@ export interface GameViewCallbacks {
   /** the hero badge was tapped: explain the active hero's power */
   onHeroInfo(): void;
   onCheckpoint(snap: LevelSnapshot): void;
+  /** a hero's power goes off for the first time: true when the game should explain it (once per profile and hero) */
+  powerIntro?(heroId: string): boolean;
 }
 
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
@@ -184,6 +186,7 @@ export class GameView {
     this.game = new Game(level, heroId, ev, snapshot);
     this.game.settingsSlowMo = settings.slowMo;
     this.game.powerPopups = !POWER_FX; // the hero cut-in names the power instead
+    this.r.powerFx = POWER_FX;
     if (duel) { this.game.startDuel(duel.heroes, DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
     if (endless) {
       this.game.score = endless.score;
@@ -530,9 +533,14 @@ export class GameView {
     const hb = this.els['h-hero'];
     const col = this.game.hero.color;
     if (POWER_FX) {
-      // the green peg sends a spark to the hero, who then answers with the power
-      this.powerSpark(x, y, col);
-      this.powerCutIn(id, col);
+      // the very first time a hero's power goes off, the game stops for a moment and explains it
+      if (id === this.game.hero.power && this.cb.powerIntro?.(this.game.hero.id)) {
+        this.powerIntro(id, x, y, col);
+      } else {
+        // the green peg sends a spark to the hero, who then answers with the power
+        this.powerSpark(x, y, col);
+        this.powerCutIn(id, col);
+      }
     } else {
       hb.classList.remove('glow'); void hb.offsetWidth; hb.classList.add('glow');
     }
@@ -621,6 +629,44 @@ export class GameView {
       chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop');
       audio.play('gem', { volume: 0.35, rate: 1.5 });
     }, dur);
+  }
+
+  /**
+   * First power of this hero for this profile: the game pauses on the spot and a card shows
+   * green peg → hero → power; "Got it" carries on (the spark then flies to the portrait).
+   */
+  private powerIntro(id: string, x: number, y: number, col: string) {
+    this.paused = true;
+    const hr = this.game.hero;
+    const card = document.createElement('div');
+    card.className = 'power-intro';
+    card.style.setProperty('--hc', col);
+    card.innerHTML = `<div class="pi-card">
+        <div class="pi-title">Hero Power!</div>
+        <div class="pi-flow">
+          <div class="pi-step"><i class="pi-peg"></i><small>Green peg</small></div>
+          <b class="pi-arrow">➜</b>
+          <div class="pi-step"><img src="${heroImg(hr)}" alt=""/><small>${esc(hr.name)}</small></div>
+          <b class="pi-arrow">➜</b>
+          <div class="pi-step"><span class="pi-pw">${esc(powerName(id as never))}</span><small>Power</small></div>
+        </div>
+        <p>Hit a <b class="g">green peg</b> and ${esc(hr.name)} casts <b>${esc(powerName(id as never))}</b>:<br/>${esc(hr.description)}</p>
+        <button class="btn primary" id="pi-ok">Got it!</button>
+      </div>`;
+    this.fx.appendChild(card);
+    // the green peg that was hit is ringed on the field while the card is up
+    const s = this.r.worldToScreen(x, y);
+    const mark = document.createElement('div');
+    mark.className = 'pi-mark';
+    mark.style.left = `${s.x}px`; mark.style.top = `${s.y}px`;
+    this.fx.appendChild(mark);
+    audio.play('magic', { volume: 0.5 });
+    const ok = card.querySelector<HTMLButtonElement>('#pi-ok')!;
+    ok.onclick = () => {
+      card.remove(); mark.remove();
+      this.paused = false;
+      this.powerSpark(x, y, col);
+    };
   }
 
   /** The hero slides in over the top of the field with the power's name and one line on what it does. */
