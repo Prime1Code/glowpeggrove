@@ -470,6 +470,10 @@ select {
 @keyframes pulse { 50% { transform: scale(1.08); opacity: 0.75; } }
 .credits { font-size: 15px; max-height: 56vh; overflow-y: auto; text-align: left; padding-right: 6px; }
 .credits a { color: var(--yellow); }
+.credits .homage { margin: 10px 0 4px; padding: 8px 12px 10px; border: 1px solid rgba(255, 220, 160, 0.45); border-radius: 10px; background: rgba(255, 220, 160, 0.08); }
+.credits .homage h3 { margin-top: 2px; }
+.credits .homage p { margin: 6px 0; }
+.credits .homage .fine { font-size: 13px; color: var(--muted); }
 .credits ul, .howto ul, .howto ol { padding-left: 20px; margin: 6px 0; }
 .howto li { margin-bottom: 8px; line-height: 1.4; }
 .peg-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 5px; box-shadow: 0 0 0 2px #fff, inset -2px -2px 3px rgba(0, 0, 0, 0.35), inset 2px 2px 3px rgba(255, 255, 255, 0.5); }

@@ -4,6 +4,9 @@ An original fantasy peg-shooter for the browser. It is built with **three.js** (
 
 **Play online:** https://prime1code.github.io/glowpeggrove/
 
+> **Inspired by Peggle.** Glowpeg Grove is heavily inspired by the **Peggle** games by **PopCap Games** (Peggle, Peggle Nights, Peggle 2). If you enjoy this game, please play the originals too: they are where it all started.
+> Glowpeg Grove is a fan project and is not affiliated with or endorsed by PopCap Games or Electronic Arts. Peggle is a trademark of its owner. All art, music, levels and code here are either original or used under the licences listed in [CREDITS.md](CREDITS.md).
+
 **Trailer:** [media/trailer.mp4](media/trailer.mp4) (45 s, 1080p, recorded from in-game footage)
 
 The game is a fully static site: no server, no login, no external requests. Everything runs in the browser and progress is stored in `localStorage`.

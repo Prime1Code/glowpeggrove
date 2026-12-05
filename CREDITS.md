@@ -2,6 +2,8 @@
 
 Level designs, gameplay code, the cannon/bucket models (built in code) and shaders are original to this project.
 
+Glowpeg Grove is heavily inspired by the **Peggle** games by **PopCap Games**. If you enjoy it, please play the originals too. This is a fan project, not affiliated with or endorsed by PopCap Games or Electronic Arts; Peggle is a trademark of its owner.
+
 ## 2D art (CraftPix.net freebies)
 
 All sprites and backgrounds come from free packs by [CraftPix.net](https://craftpix.net), downloaded from

@@ -954,6 +954,11 @@ function credits() {
         <h2>Credits</h2>
         <div class="credits">
           <p><b>Glowpeg Grove</b> is an original game. Levels, gameplay and shaders were made for this project.</p>
+          <div class="homage">
+            <h3>Inspired by Peggle</h3>
+            <p>Glowpeg Grove is heavily inspired by the <b>Peggle</b> games by <b>PopCap Games</b> (Peggle, Peggle Nights, Peggle 2). If you enjoy this game, please play the originals too: they are where it all started.</p>
+            <p class="fine">Glowpeg Grove is a fan project and is not affiliated with or endorsed by PopCap Games or Electronic Arts. Peggle is a trademark of its owner.</p>
+          </div>
           <h3>2D art (CraftPix.net free assets)</h3>
           <ul>
             <li>Backgrounds: Free Cartoon Forest 2D Backgrounds, Free Fairy-Tale 2D Backgrounds</li>
