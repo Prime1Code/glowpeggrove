@@ -79,7 +79,10 @@ export class Room {
   private aes!: CryptoKey;
   private topic = '';
   private seq = 0;
-  private log: { q: number; data: Bytes }[] = [];
+  /** what this browser sent, by running number (to send again on request) */
+  private log = new Map<number, Bytes>();
+  /** nonces of the messages already received: a copy (one per broker, or sent again) is dropped before decrypting */
+  private seenIv = new Set<string>();
   private peers = new Map<string, { info: PeerInfo; next: number; buf: Map<number, Envelope>; seen: number; gapSince: number; away: boolean }>();
   private gone = new Set<string>();
   private timers: ReturnType<typeof setInterval>[] = [];
@@ -122,8 +125,8 @@ export class Room {
     const env: Envelope = { p: this.me, q: this.seq++, m };
     if (to) env.to = to;
     void this.encrypt(env).then((data) => {
-      this.log.push({ q: env.q, data });
-      if (this.log.length > 20000) this.log.splice(0, 5000);
+      this.log.set(env.q, data);
+      this.log.delete(env.q - 20000);
       this.publish(data);
     });
   }
@@ -160,6 +163,11 @@ export class Room {
 
   private async receive(data: Bytes) {
     if (this.closed || data.length < 29) return;
+    // every message has its own random nonce: seen it, done (spares decrypting the copies)
+    const iv = String.fromCharCode(...data.subarray(0, 12));
+    if (this.seenIv.has(iv)) return;
+    this.seenIv.add(iv);
+    if (this.seenIv.size > 30000) this.seenIv = new Set([...this.seenIv].slice(-15000));
     let env: Envelope;
     try {
       const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.subarray(0, 12) }, this.aes, data.subarray(12));
@@ -177,7 +185,7 @@ export class Room {
     peer.seen = Date.now();
     if (peer.away) { peer.away = false; this.onPeers(); }
     // resend requests are answered at once (they must get through even when the asker is missing messages)
-    if (env.m.t === 'nack' && env.m.to === this.me) { this.resend(env.m.from as number); }
+    if (env.m.t === 'nack' && env.m.to === this.me && Array.isArray(env.m.miss)) this.resend(env.m.miss as number[]);
     if (env.q < peer.next || peer.buf.has(env.q)) return;
     peer.buf.set(env.q, env);
     while (peer.buf.has(peer.next)) {
@@ -203,8 +211,10 @@ export class Room {
     this.onMessage(env.p, m);
   }
 
-  private resend(from: number) {
-    for (const e of this.log) if (e.q >= from) this.publish(e.data);
+  /** Send exactly the messages the other side is missing (never everything after them: on a slow device that
+   *  would snowball, as every copy has to be decrypted before the gap can close). */
+  private resend(miss: number[]) {
+    for (const q of miss.slice(0, 64)) { const d = this.log.get(q); if (d) this.publish(d); }
   }
 
   private housekeeping() {
@@ -212,10 +222,13 @@ export class Room {
     for (const [id, p] of this.peers) {
       if (now - p.seen > PEER_FORGET) { this.peers.delete(id); this.gone.add(id); this.onPeers(); continue; }
       if (!p.away && now - p.seen > PEER_TIMEOUT) { p.away = true; this.onPeers(); }
-      // a message is missing: ask for everything from it again (at most every 1.5 s)
+      // messages are missing: ask for those again (at most every 1.5 s)
       if (p.buf.size && now - p.gapSince > 700) {
         p.gapSince = now + 800;
-        this.send({ t: 'nack', to: id, from: p.next });
+        const miss: number[] = [];
+        const top = Math.max(...p.buf.keys());
+        for (let q = p.next; q < top && miss.length < 64; q++) if (!p.buf.has(q)) miss.push(q);
+        this.send({ t: 'nack', to: id, miss });
       }
     }
   }
