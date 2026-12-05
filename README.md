@@ -50,7 +50,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 
 | Hero | Power | Effect |
 | --- | --- | --- |
-| Thistlewick the Stargazer | Far Sight | The next 3 shots show their path up to the third bounce as a glowing line |
+| Thistlewick the Stargazer | Far Sight | The next 3 shots show their path up to the third bounce as a glowing rainbow line |
 | Lumi the Frost Elf | Twin Spark | Splits the ball in two |
 | Ember the Flame Sprite | Emberball | A molten meteor, more than twice the ball's size, that burns through every peg it touches |
 | Grumble the Mountain Troll | Rumble Burst | A shockwave that lights nearby pegs |
@@ -59,7 +59,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 | Starmane the Moon Unicorn | Starfall | Eight shooting stars light unlit pegs, four or five of them orange |
 | Fennick the Elf Ranger | Piercing Arrow | Charges the next shot: at its first peg contact a glowing arrow flies on and lights every peg it passes |
 | Nyx the Night Elf | Shadow Step | A lost ball sinks into a shadow rift and drops out of another one at the top |
-| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot, always above the bucket (which then sweeps only up to their tips); flip up to 5 times with click/tap, Space or the FLIP button, and a gauge on the bottom rail shows the flips left |
+| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot, always above the bucket (which then sweeps back and forth between their tips); flip up to 5 times with click/tap, Space or the FLIP button, and a gauge on the bottom rail shows the flips left |
 | Roxy the Lucky Corsair | Lucky Spin | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot |
 
 ### Rules and scoring
