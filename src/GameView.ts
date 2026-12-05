@@ -124,7 +124,7 @@ export class GameView {
       wallBounce: (_x, _y, sp) => audio.play('tap', { volume: Math.min(0.45, sp / 30), minGap: 0.08 }),
       shieldBreak: (peg) => {
         // the shield splinters: a quick high xylophone flam over a light shard tinkle (pitch varies a little per hit)
-        audio.play('ice', { volume: 0.75, rate: 0.95 + Math.random() * 0.1, minGap: 0.04 });
+        audio.play('ice', { volume: 0.45, rate: 0.95 + Math.random() * 0.1, minGap: 0.04 });
         this.r.emit(peg.x, peg.y, 22, '#d8f4ff', { speed: 4.5, life: 0.6, size: 0.2, grav: 6, shape: 1 });
         this.r.emit(peg.x, peg.y, 10, '#9ad8ff', { speed: 2.5, life: 0.45, size: 0.3, grav: 0, shape: 0 });
         this.popup('Crack!', peg.x, peg.y + 0.5, '#bfeaff');
