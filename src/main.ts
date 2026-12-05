@@ -764,6 +764,7 @@ async function openRoom(key: string, host: boolean) {
       if (!view && ui.querySelector('.lobby')) lobbyStatus();
     }, 2500),
   });
+  if (import.meta.env.DEV) (window as any).__net = n;
   room.onMessage = (from, m) => net === n && onNetMsg(from, m);
   room.onPeers = () => net === n && onPeers();
   room.onStatus = () => net === n && !view && lobbyStatus();
