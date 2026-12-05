@@ -1,7 +1,7 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup } from './GameView';
-import { Room, newRoomKey, validRoomKey, type NetMsg } from './net/room';
+import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/room';
 import { OnlineDuel } from './net/online';
 import qrcode from 'qrcode-generator';
 import type { DuelSide } from './game/Game';
@@ -677,6 +677,8 @@ interface LobbyState {
   /** id of the round being played (game messages carry it) */
   rid: string;
   rounds: DuelSide[][];
+  /** the heroes both players choose from: every hero the host has unlocked */
+  pool: string[];
 }
 let net: {
   room: Room;
@@ -698,7 +700,7 @@ let net: {
 const JOIN_KEY = 'gg-join';
 // the invite key travels after '#': take it out of the address bar at once (it stays in this tab until used)
 (() => {
-  const m = /[#&]join=([A-Za-z0-9_-]{22})/.exec(location.hash);
+  const m = new RegExp(`[#&]join=(${ROOM_CODE.source})`).exec(location.hash);
   if (!m) return;
   try { sessionStorage.setItem(JOIN_KEY, m[1]); } catch { /* private mode: the link is used right away below */ }
   (window as any).__joinKey = m[1];
@@ -716,7 +718,12 @@ function takePendingJoin() {
 
 const myName = () => profile()?.name ?? 'Player';
 const inviteUrl = (key: string) => `${location.origin}${location.pathname}#join=${key}`;
-const newLobby = (): LobbyState => ({ phase: 'wait', stage: 0, picks: [null, null], heroes: ['thistle', 'thistle'], names: [myName(), ''], round: 1, seed: 0, rid: '', rounds: [] });
+const newLobby = (): LobbyState => ({
+  phase: 'wait', stage: 0, picks: [null, null], heroes: ['thistle', 'thistle'], names: [myName(), ''], round: 1, seed: 0, rid: '', rounds: [],
+  pool: HEROES.filter((hr) => heroUnlocked(profile(), hr.id)).map((hr) => hr.id),
+});
+/** A hero from the room's pool ('random' draws one). */
+const poolHero = (id: string, pool: string[]) => (id !== RANDOM && pool.includes(id) ? id : pool[Math.floor(Math.random() * pool.length)] ?? 'thistle');
 const rid = () => Math.random().toString(36).slice(2, 10);
 
 function onlineMenu() {
@@ -740,7 +747,7 @@ function onlineMenu() {
   $('#f-join').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = ($('#i-join') as HTMLInputElement).value.trim();
-    const k = /join=([A-Za-z0-9_-]{22})/.exec(v)?.[1] ?? (v.length === 22 ? v : '');
+    const k = ROOM_CODE.exec(v)?.[0] ?? '';
     if (!validRoomKey(k)) { toast('That is not an invite link'); return; }
     void openRoom(k, false);
   });
@@ -846,7 +853,7 @@ function onNetMsg(from: string, m: NetMsg) {
     if (from !== n.peer) return;
     if (m.t === 'pick') {
       if (n.L.phase !== 'heroes') return;
-      n.L.picks[1] = typeof m.hero === 'string' && HEROES.some((hr) => hr.id === m.hero) ? m.hero : null;
+      n.L.picks[1] = typeof m.hero === 'string' && n.L.pool.includes(m.hero) ? m.hero : null;
       hostMaybeStart();
       if (n.L.phase === 'heroes') { sendLobby(); refreshSlots(); }
     }
@@ -1028,10 +1035,11 @@ function lobby() {
   } else if (L.phase === 'heroes') {
     const ready = !!L.picks[me];
     body = `<h3>${esc(LEVELS[L.stage].name)} · Choose your hero</h3>
+      <p class="foot" style="margin:-6px 0 10px;text-align:center">Both of you choose from the heroes ${n.host ? 'you have' : `${esc(L.names[0])} has`} unlocked.</p>
       <div class="heroes">${randomCard(n.choice === RANDOM)}${HEROES.map((hr) => {
-        const locked = !heroUnlocked(p, hr.id);
+        const locked = !L.pool.includes(hr.id);
         return `<div class="hero-card ${hr.id === n.choice ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
-          <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
+          <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? 'Not unlocked by the host' : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
       }).join('')}</div>
       <div class="row" style="margin-top:14px"><button class="btn primary" id="b-ready" ${ready ? 'disabled' : ''}>${ready ? 'Ready!' : 'Ready'}</button></div>`;
   } else body = `<p class="lobby-wait">Getting ready…</p>`;
@@ -1068,7 +1076,7 @@ function lobby() {
   );
   ui.querySelectorAll<HTMLElement>('.lobby .hero-card').forEach((el) =>
     el.addEventListener('click', () => {
-      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
+      if (el.dataset.locked === 'true') { toast(net?.host ? `${joinsText(el.dataset.id!)} of the Adventure.` : 'The host has not unlocked this hero yet'); return; }
       if (!net) return;
       net.choice = el.dataset.id!;
       // changing the hero after Ready takes the Ready back
@@ -1080,7 +1088,7 @@ function lobby() {
   );
   on('#b-ready', () => {
     if (!net) return;
-    const hero = resolveHero(net.choice);
+    const hero = poolHero(net.choice, net.L.pool);
     net.L.picks[me] = hero;
     if (net.host) { hostMaybeStart(); if (net.L.phase === 'heroes') sendLobby(); }
     else net.room.send({ t: 'pick', hero });

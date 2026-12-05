@@ -2,7 +2,7 @@
 //
 // Messages go through public MQTT brokers (several at once, in case one is down). Everything is end-to-end
 // encrypted: the room key is a random 128-bit value that only travels in the invite link (after the '#', which
-// browsers never send to any server). AES-GCM keeps the content unreadable and tamper-proof; the brokers only
+// browsers never send to any server), together with the room's own random salt (a UUID made with the room). AES-GCM keeps the content unreadable and tamper-proof; the brokers only
 // see that someone exchanges data on a random-looking topic that is also derived from the key.
 //
 // Delivery: every message carries the sender's running number. The receiver delivers them in order, drops
@@ -30,17 +30,30 @@ const unb64url = (s: string) => {
   return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) => c.charCodeAt(0));
 };
 
-/** A new random room key (22 characters, URL safe). */
-export function newRoomKey() {
-  return b64url(crypto.getRandomValues(new Uint8Array(16)));
-}
-export function validRoomKey(k: string) {
-  try { return unb64url(k).length === 16; } catch { return false; }
+/** A random UUID (v4), also where crypto.randomUUID is missing (older Safari). */
+function uuid() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-async function derive(key: string) {
+/** The room code that goes into the invite link: a random 128-bit key (22 characters) and the room's own salt,
+ *  a UUID made when the room is opened ("key.salt"). */
+export const ROOM_CODE = /[A-Za-z0-9_-]{22}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
+export function newRoomKey() {
+  return `${b64url(crypto.getRandomValues(new Uint8Array(16)))}.${uuid()}`;
+}
+export function validRoomKey(code: string) {
+  if (!new RegExp(`^${ROOM_CODE.source}$`).test(code)) return false;
+  try { return unb64url(code.split('.')[0]).length === 16; } catch { return false; }
+}
+
+async function derive(code: string) {
+  const [key, roomSalt] = code.split('.');
   const raw = await crypto.subtle.importKey('raw', unb64url(key), 'HKDF', false, ['deriveKey', 'deriveBits']);
-  const salt = new TextEncoder().encode('glowpeg-grove-room-v1');
+  const salt = new TextEncoder().encode(roomSalt);
   const aes = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: new TextEncoder().encode('aes') },
     raw, { name: 'AES-GCM', length: 128 }, false, ['encrypt', 'decrypt']);
   const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: new TextEncoder().encode('topic') }, raw, 128));
