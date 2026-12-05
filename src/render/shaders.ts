@@ -119,10 +119,11 @@ void main(){ float d = length(vec2(vSide, vAlong)); // the end cap is round
   if (d > 1.) discard;
   float core = smoothstep(.4,.24,d);
   float halo = exp(-pow(d/.6, 2.)) * smoothstep(1.,.75,d);
-  float ph = vDist*.45 - uTime*1.6;
-  vec3 ice = vec3(.6,.93,1.), vio = vec3(.8,.66,1.), mint = vec3(.62,1.,.86);
-  vec3 tint = mix(mix(ice, vio, .5+.5*sin(ph)), mint, .25+.25*sin(ph*.7+1.7));
-  vec3 c = mix(tint*.9, mix(tint, vec3(1.), .4), core);
+  // a rainbow running along the path
+  float h = fract(vDist*.09 - uTime*.35);
+  vec3 tint = clamp(abs(mod(h*6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
+  tint = mix(tint, vec3(1.), .18);
+  vec3 c = mix(tint*.95, mix(tint, vec3(1.), .35), core);
   gl_FragColor = vec4(c, clamp(core*.95 + halo*.42, 0., 1.)); }`;
 /** Extreme Fever ball trail: rainbow colours that run along the ribbon, fading to the tail. */
 export const trailVert = /* glsl */ `
