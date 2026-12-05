@@ -1,6 +1,10 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
-import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup } from './GameView';
+import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type StageExtras } from './GameView';
+import { createChapter, type StageMode } from './chapter';
+import { levelById } from './bosses';
+import { takeReplayHash, type ReplayRecorder } from './replay';
+import type { LevelDef } from './levels';
 import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/room';
 import { OnlineDuel } from './net/online';
 import qrcode from 'qrcode-generator';
@@ -33,7 +37,7 @@ audio.setVolumes(settings.musicVolume, settings.sfxVolume);
 let view: GameView | null = null;
 let currentLevel = 0;
 let currentHero = 'thistle';
-type Mode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'duel' | 'online';
+type Mode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'duel' | 'online' | StageMode;
 let mode: Mode = 'adventure';
 /** the Endless run in progress: wave about to be played, score and balls carried in, stages seen */
 let run: (EndlessRun & { last: number; heroId: string }) | null = null;
@@ -43,6 +47,12 @@ const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
  *  when the duel starts, and drawn again for a rematch). */
 let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][] } | null = null;
 let currentChallenge: Challenge | null = null;
+/** the stage started through startStage (daily, Wildwood, replays): what its end and pause menu do */
+let stageHooks: { end: (r: GameResult) => void; exit?: () => void; restart?: () => void } | null = null;
+/** the recording of the solo stage being played */
+let recording: ReplayRecorder | null = null;
+/** a replay link the page was opened with */
+let pendingReplay: string | null = takeReplayHash();
 
 const profile = (): SaveSlot | null => (active >= 0 ? slots[active] : null);
 function persist() {
@@ -127,6 +137,7 @@ function title() {
   // opened from an invite link: straight into the friend's room
   const join = takePendingJoin();
   if (p && join) { onlineMenu(); void openRoom(join, false); return; }
+  if (p && pendingReplay) { const d = pendingReplay; pendingReplay = null; void chapter.openReplayLink(d); return; }
   // drop a mid-stage save made with an older version of the level layout
   if (p?.inProgress && p.inProgress.pegCount !== Game.playablePegs(LEVELS[p.inProgress.levelId]).length) { p.inProgress = null; persist(); }
   if (p && syncAchievements(p).length) persist();
@@ -184,8 +195,11 @@ function modesScreen() {
           ${item('b-quick', 'Quick Play', 'Any unlocked stage with any unlocked hero.')}
           ${item('b-chal', 'Challenges', 'Special tasks with fixed heroes.')}
           ${item('b-endless', 'Endless', 'Random stages, wave after wave.')}
+          ${item('b-wild', 'Wildwood Run', 'A roguelike trek: relics, curses, a shop and a boss at the end.')}
+          ${item('b-daily', 'Daily Challenge', `Today's stage, hero and rule, the same for everyone.`)}
           ${item('b-duel', 'Duel', 'Two players, one field, two rounds.')}
-          ${item('b-online', 'Online Duel', 'Duel a friend on another device.')}
+          ${item('b-online', 'Online Duel &amp; Co-op', 'Duel a friend, or fight a boss together, on two devices.')}
+          ${item('b-replays', 'Ghost Replays', 'Watch, keep and share your replays.')}
         </div>
       </div></div>`);
   on('#b-back', title);
@@ -195,6 +209,9 @@ function modesScreen() {
   on('#b-endless', () => endlessScreen());
   on('#b-duel', () => levelSelect('duel'));
   on('#b-online', () => onlineMenu());
+  on('#b-wild', () => chapter.wildMenu());
+  on('#b-daily', () => chapter.dailyScreen());
+  on('#b-replays', () => chapter.replaysScreen());
 }
 
 function levelSelect(m: 'adventure' | 'quick' | 'duel') {
@@ -357,10 +374,20 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   currentLevel = i;
   currentHero = heroId;
   currentChallenge = m === 'challenge' ? chal ?? currentChallenge : null;
+  stageHooks = null;
   view?.destroy();
   ui.innerHTML = '';
-  renderer.setTheme(LEVELS[i]);
-  const L = currentChallenge?.balls ? { ...LEVELS[i], balls: currentChallenge.balls } : LEVELS[i];
+  const L0 = levelById(i);
+  renderer.setTheme(L0);
+  const L = currentChallenge?.balls ? { ...L0, balls: currentChallenge.balls } : L0;
+  // solo stages started fresh are recorded (a resumed save is not: its start is gone)
+  const extra: StageExtras = {};
+  recording = null;
+  if (!snap && !online && (m === 'adventure' || m === 'quick' || m === 'challenge')) {
+    extra.seed = Math.floor(Math.random() * 1e9);
+    recording = chapter.recorder(m, L, heroId, extra, L.name, m === 'challenge' ? currentChallenge?.name : m === 'quick' ? 'Quick Play' : undefined, currentChallenge?.id);
+    extra.link = recording;
+  }
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
@@ -377,12 +404,41 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
       return true;
     },
   }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined,
-  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round } : undefined));
+  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round } : undefined), extra);
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
     if (p) { p.inProgress = null; persist(); }
   }
+}
+
+/** A stage of the new modes (daily, Wildwood, replays): its end and pause menu go to the hooks. */
+function startStage(L: LevelDef, heroId: string, m: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts: { exit?: () => void; restart?: () => void; challenge?: Challenge } = {}) {
+  mode = m;
+  currentLevel = L.id;
+  currentHero = heroId;
+  currentChallenge = opts.challenge ?? null;
+  recording = null;
+  stageHooks = { end, exit: opts.exit, restart: opts.restart };
+  view?.destroy();
+  ui.innerHTML = '';
+  renderer.setTheme(L);
+  view = new GameView(renderer, L, heroId, settings, {
+    onEnd: (r) => results(r),
+    onPause: () => pause(),
+    onHeroInfo: () => heroInfo(),
+    onCheckpoint: () => {},
+    powerIntro: () => false,
+    onReplayExit: () => (opts.exit ?? quitToMenu)(),
+  }, undefined, opts.challenge, undefined, undefined, extra);
+  if (import.meta.env.DEV) (window as any).__view = view;
+}
+function leaveStage() {
+  view?.destroy();
+  view = null;
+  stageHooks = null;
+  renderer.showMenu();
+  audio.playMenu();
 }
 
 /** Show the pause menu; `again` re-opens it from a sub-screen (settings) while still paused. */
@@ -392,6 +448,7 @@ function pause(again = false) {
   if (view.ended) return;
   view.paused = true;
   if (mode === 'online') { onlinePause(); return; }
+  if (stageHooks) { stagePause(); return; }
   const canSave = !!profile() && mode !== 'challenge' && mode !== 'endless' && mode !== 'duel';
   h(`<div class="screen">
       <div class="panel" style="max-width:380px">
@@ -423,6 +480,26 @@ function pause(again = false) {
   });
   on('#b-quit', quitToMenu);
 }
+function stagePause() {
+  const H = stageHooks!;
+  const what = mode === 'replay' ? 'Replay' : mode === 'wild' ? 'Wildwood Run' : 'Daily Challenge';
+  h(`<div class="screen">
+      <div class="panel" style="max-width:380px">
+        <h2>Paused</h2>
+        <div class="menu" style="margin:auto">
+          <button class="btn primary" id="b-cont">Resume</button>
+          ${H.restart ? `<button class="btn secondary" id="b-restart">${mode === 'replay' ? 'Watch from the Start' : 'Restart Stage'}</button>` : ''}
+          <button class="btn secondary" id="b-settings">Settings</button>
+          <button class="btn danger" id="b-quit">${mode === 'replay' ? 'Leave Replay' : mode === 'wild' ? 'Back to the Run Menu' : 'Quit'}</button>
+        </div>
+        <div class="foot">${mode === 'wild' ? 'Leaving keeps the run: the stage starts over when you continue (with the balls you had).' : mode === 'daily' ? 'A try only counts when the stage ends.' : esc(what)}</div>
+      </div></div>`);
+  on('#b-cont', resume);
+  on('#b-restart', () => H.restart?.());
+  on('#b-settings', () => settingsScreen(() => pause(true), true));
+  on('#b-quit', () => (H.exit ?? quitToMenu)());
+}
+
 /** Tapping the hero badge in a game: pause and explain the active hero's power. */
 function heroInfo() {
   if (!view || view.paused) return;
@@ -451,6 +528,7 @@ function resume() {
 function quitToMenu() {
   view?.destroy();
   view = null;
+  stageHooks = null;
   renderer.showMenu();
   title();
 }
@@ -1128,6 +1206,9 @@ function results(r: GameResult) {
   if (mode === 'endless') { endlessWave(r); return; }
   if (mode === 'duel') { duelRoundEnd(r); return; }
   if (mode === 'online') { onlineRoundEnd(r); return; }
+  if (stageHooks) { stageHooks.end(r); return; }
+  const replayId = chapter.finishRecording(recording, r);
+  recording = null;
   const p = profile();
   const i = currentLevel;
   const L = LEVELS[i];
@@ -1192,9 +1273,10 @@ function results(r: GameResult) {
         ${achHtml}
         ${nextHero && mode === 'adventure' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
         ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} stages. Try for higher scores in Quick Play!</p>` : ''}
+        ${chapter.replayRowHTML()}
         <div class="row">
           ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.unlocked) ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
-          <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Replay' : 'Try Again'}</button>
+          <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Play Again' : 'Try Again'}</button>
           <button class="btn secondary" id="b-menu">${chal ? 'Challenges' : 'Stages'}</button>
         </div>
       </div></div>`);
@@ -1215,6 +1297,9 @@ function results(r: GameResult) {
       renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
     }, 650);
   }
+  const backToResults = () => { view?.destroy(); view = null; renderer.showMenu(); audio.playMenu(); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'adventure'); };
+  const resMode = mode;
+  chapter.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
   // the fever ode belongs to the stage just played: leaving the results returns to the menu music
   on('#b-next', () => { view?.destroy(); view = null; audio.playMenu(); mode === 'adventure' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
@@ -1550,6 +1635,14 @@ function installHelp(back: () => void) {
       </div></div>`);
   on('#b-back', back);
 }
+
+// ---------------- next chapter (daily, Wildwood, replays) ----------------
+const chapter = createChapter({
+  ui, h, on, toast, esc, backBtn, profile, renderer, startStage, leaveStage,
+  modes: () => modesScreen(),
+  heroUnlocked: (id) => heroUnlocked(profile(), id),
+  bg: BG,
+});
 
 // ---------------- main loop ----------------
 // FPS meter (Settings: "Show frame rate"), updated twice a second
