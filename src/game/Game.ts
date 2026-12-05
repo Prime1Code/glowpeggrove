@@ -1,9 +1,12 @@
 import { World, Vec2, Circle, Box, Edge, Polygon, type Body, type Fixture, type Contact } from 'planck';
-import { FIELD_H, FIELD_W, type LevelDef, type PegDef } from '../levels';
+import { FIELD_H, FIELD_W, type BossDef, type LevelDef, type PegDef } from '../levels';
 import { heroById, type Hero, type PowerId } from '../heroes';
 import type { LevelSnapshot } from '../storage';
+import { GOLD_MOTES, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods';
 
-export type PegKind = 'blue' | 'orange' | 'green' | 'purple';
+export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss';
+/** powers that are stored as charges for later shots (the others act at once) */
+export const CHARGED_POWERS: PowerId[] = ['farsight', 'emberball', 'lilypad', 'vinechain', 'shadowstep', 'flippers', 'arrow'];
 
 export interface Peg {
   id: number;
@@ -20,6 +23,10 @@ export interface Peg {
   touchCount: number;
   /** 1 while the crystal shield is intact (shield pegs only) */
   shield: number;
+  /** wears a crystal shield (from the stage, a curse, an ice peg or a boss's rage) */
+  armored: boolean;
+  /** portal: the id of the other end */
+  partner?: number;
 }
 
 export interface Ball {
@@ -38,6 +45,8 @@ export interface Ball {
   banked?: boolean;
   /** carries a charged Piercing Arrow, loosed at its first peg contact */
   arrow?: boolean;
+  /** game time of its last boss hit (a contact hurts the boss once, not every step) */
+  bossAt?: number;
   /** position before the latest physics step (for render interpolation) */
   prevX: number;
   prevY: number;
@@ -76,6 +85,12 @@ export interface GameEvents {
   flipper(): void;
   /** online duel: the watcher's replay differed from the shooter's game and was corrected */
   resynced?(): void;
+  /** the boss took damage (points already scored) */
+  bossHit?(dmg: number, hp: number, max: number, x: number, y: number, points: number): void;
+  /** the boss lost another third of its hit points and does something about it */
+  bossRage?(text: string, x: number, y: number): void;
+  /** a special peg went off: a bomb blast, a portal jump, gold */
+  special?(kind: 'gold' | 'bomb' | 'portal', x: number, y: number, x2?: number, y2?: number): void;
 }
 
 export const BALL_R = 0.19;
@@ -85,7 +100,7 @@ export const FIRE_R = 0.42;
 export const ARROW_SPEED = 28;
 export const PEG_R = 0.24;
 export const BRICK_T = 0.3;
-export type LinkKind = 'vine' | 'star' | 'arrow' | 'spark';
+export type LinkKind = 'vine' | 'star' | 'arrow' | 'spark' | 'blast';
 export const CANNON = { x: FIELD_W / 2, y: FIELD_H - 0.3 };
 /** Aim limit either side of straight down: a little above horizontal, so the top corners are reachable. */
 export const AIM_MAX = 1.68;
@@ -160,7 +175,13 @@ export type NetEvent =
 /** The moving parts of a KinState as they travel (static pegs are the same on both devices). */
 export type WireKin = { time: number; bucket: [number, number, number, number]; pegs: number[][] };
 /** Everything a turn decides, to check both devices agree (and to fix the watcher if not). */
-export type Digest = { sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: GameState; fever: boolean };
+export type Digest = {
+  sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: GameState; fever: boolean;
+  /** solo games (replays): the player's own values */
+  solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; motes: number };
+  /** boss hit points, pegs that wear a shield */
+  boss?: number; armor?: number[];
+};
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
  * step for step a moment later (same seed, same physics), so both show the same game.
@@ -185,6 +206,8 @@ const newStats = () => ({
   shields: 0, perfect: 0, sharpshooter: 0, rushes: 0, whirls: 0,
   /** orange pegs this player lit (Duel: drives their own multiplier) */
   orange: 0,
+  /** damage dealt to a boss, gold pegs, bombs set off */
+  boss: 0, gold: 0, bombs: 0,
 });
 export type GameStats = ReturnType<typeof newStats>;
 
@@ -285,9 +308,20 @@ export class Game {
   net: NetLink | null = null;
   private wasWatching = false;
   private shotEnded = false;
+  /** rule changes (relics, curses, the rule of the day); all neutral by default */
+  readonly mods: Mods;
+  /** Wildwood Run currency picked up in this stage (gold pegs) */
+  motes = 0;
+  /** the boss of a boss stage (its peg is in `pegs` as kind 'boss') */
+  boss: { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number } | null = null;
+  /** Co-op: both players fight the same boss and win or lose together */
+  coop = false;
+  /** a Wildwood Run stage ended because the score target was reached */
+  targetMet = false;
 
-  constructor(level: LevelDef, heroId: string, private ev: GameEvents, snapshot?: LevelSnapshot, seed?: number) {
+  constructor(level: LevelDef, heroId: string, private ev: GameEvents, snapshot?: LevelSnapshot, seed?: number, mods?: Partial<Mods>) {
     this.level = level;
+    this.mods = fullMods(mods);
     this.hero = heroById(heroId);
     this.flip = Game.flipperGeom(level);
     this.seed = snapshot?.seed ?? seed ?? Math.floor(Math.random() * 1e9);
@@ -296,8 +330,10 @@ export class Game {
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
     Game.playablePegs(level).forEach((def, id) => {
-      const peg: Peg = { id, def, kind: 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: def.shield && def.shape === 'round' ? 1 : 0 };
+      const armored = !!def.shield && def.shape === 'round' && !def.boss;
+      const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: armored ? 1 : 0, armored };
       this.pegs.push(peg);
+      if (def.boss) this.boss = { peg, def: def.boss, hp: def.boss.hp, max: def.boss.hp, phase: 0, flash: -9, rage: 0 };
     });
 
     // Assign colours (or restore them from a snapshot)
@@ -314,13 +350,16 @@ export class Game {
       this.time = snapshot.time;
       this.rng = mulberry32(this.seed + this.shotIndex * 7919);
     } else {
-      const idx = this.shuffle(this.pegs.map((p) => p.id));
-      idx.slice(0, level.orangeCount).forEach((i) => (this.pegs[i].kind = 'orange'));
-      idx.slice(level.orangeCount, level.orangeCount + 2).forEach((i) => (this.pegs[i].kind = 'green'));
+      const idx = this.shuffle(this.pegs.filter((p) => !p.def.boss).map((p) => p.id));
+      const nOrange = Math.min(idx.length - 2, level.orangeCount + this.mods.extraOrange);
+      idx.slice(0, nOrange).forEach((i) => (this.pegs[i].kind = 'orange'));
+      idx.slice(nOrange, nOrange + 2).forEach((i) => (this.pegs[i].kind = 'green'));
+      this.assignSpecials();
+      if (CHARGED_POWERS.includes(this.hero.power)) this.powerCharges = this.mods.startCharges;
     }
-    this.orangeTotal = level.orangeCount;
+    this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
 
-    this.bucketX = this.bucketPrevX = Game.bucketTargetX(this.time);
+    this.bucketX = this.bucketPrevX = Game.bucketTargetX(this.time * this.mods.bucketSpeed);
     this.updateMovingPegs(0, true);
     const ws = this.buildWorld(this.captureState(), false);
     this.world = ws.world;
@@ -335,7 +374,7 @@ export class Game {
   /** Level pegs minus those whose (possibly moving) path enters the cannon zone. */
   static playablePegs(level: LevelDef): PegDef[] {
     return level.pegs.filter((def) => {
-      const ext = def.shape === 'brick' ? (def.len ?? 0.8) / 2 + BRICK_T / 2 : PEG_R;
+      const ext = def.shape === 'brick' ? (def.len ?? 0.8) / 2 + BRICK_T / 2 : def.boss ? def.boss.r : PEG_R;
       const samples = def.motion ? 96 : 1;
       for (let i = 0; i < samples; i++) {
         let x = def.x, y = def.y;
@@ -376,7 +415,7 @@ export class Game {
         const t = !m ? 0 : m.type === 'orbit' ? ((i / n) * Math.PI * 2) / Math.max(1e-3, Math.abs(m.speed)) : (i / n) * m.period;
         const q = Game.pegPose(def, t);
         const add = (x: number, y: number, r: number) => { pts.push([x, y, r], [FIELD_W - x, y, r]); };
-        if (def.shape === 'round') add(q.x, q.y, PEG_R);
+        if (def.shape === 'round') add(q.x, q.y, def.boss ? def.boss.r : PEG_R);
         else {
           const len = def.len ?? 0.8;
           for (let u = -len / 2; u <= len / 2 + 1e-6; u += 0.15) add(q.x + Math.cos(q.a) * u, q.y + Math.sin(q.a) * u, BRICK_T / 2 + (def.bend ? 0.08 : 0));
@@ -480,7 +519,7 @@ export class Game {
 
   /** Collision shape of a peg. Curved bricks are built from short boxes that follow the arc. */
   private static addPegFixtures(body: Body, def: PegDef, fd: { restitution: number; friction: number; userData: Tag }) {
-    if (def.shape === 'round') { body.createFixture(new Circle(PEG_R), fd); return; }
+    if (def.shape === 'round') { body.createFixture(new Circle(def.boss ? def.boss.r : PEG_R), fd); return; }
     const len = def.len ?? 0.8;
     const bend = def.bend && Math.abs(def.bend) <= 60 ? def.bend : 0;
     if (!bend) { body.createFixture(new Box(len / 2, BRICK_T / 2), fd); return; }
@@ -536,7 +575,7 @@ export class Game {
       greenIds: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id),
       powerCharges: this.powerCharges,
       spunPower: this.spunPower ?? undefined,
-      brokenShields: this.pegs.filter((p) => p.def.shield && !p.shield).map((p) => p.id),
+      brokenShields: this.pegs.filter((p) => p.armored && !p.shield).map((p) => p.id),
       shotIndex: this.shotIndex,
       time: this.time,
       pegCount: this.pegs.length,
@@ -555,10 +594,10 @@ export class Game {
    *  set on two thirds of the orange pegs (players share the field, so the top step takes
    *  more than a fair half). */
   get multHits() {
-    return this.duel ? this.stats.orange : this.orangeHit;
+    return this.duel && !this.coop ? this.stats.orange : this.orangeHit;
   }
   get multTotal() {
-    return this.duel ? Math.ceil((this.orangeTotal * 2) / 3) : this.orangeTotal;
+    return this.duel && !this.coop ? Math.ceil((this.orangeTotal * 2) / 3) : this.orangeTotal;
   }
   get multiplier() {
     return Game.multiplierFor(this.multHits, this.multTotal);
@@ -629,7 +668,7 @@ export class Game {
     this.state = 'shot';
     const p = this.launchPos();
     const v = this.launchVelocity();
-    const fire = this.shotFire(), lily = this.shotLily(), flippers = this.shotFlippers();
+    const fire = this.shotFire(), chargeFire = this.chargeFire(), lily = this.shotLily(), flippers = this.shotFlippers();
     this.time = st.time;
     const ws = this.buildWorld(st, lily, flippers);
     this.world = ws.world;
@@ -647,7 +686,7 @@ export class Game {
       this.activePowerShot = 'vinechain';
     }
     if (fire) {
-      this.powerCharges--;
+      if (chargeFire) this.powerCharges--;
       this.activePowerShot = 'emberball';
     }
     if (cp === 'lilypad' && this.powerCharges > 0) this.powerCharges--;
@@ -742,12 +781,12 @@ export class Game {
       other.peg.touchCount++;
       this.shotTouches++;
       if (other.peg.shield > 0 && !other.peg.lit && !ball.fire) {
-        // the first touch only shatters the crystal shield
+        // the first touch only shatters the crystal shield (brittle crystals: and lights the peg as well)
         other.peg.shield = 0;
         this.stats.shields++;
         this.ev.shieldBreak(other.peg);
         ball.banked = false;
-        return;
+        if (!this.mods.brittle) return;
       }
       this.hitPeg(other.peg, ball);
       // touching any peg, also one that is already lit, means the next hit is no longer a bank shot
@@ -756,9 +795,17 @@ export class Game {
       ball.banked = false;
       if (ball.alive) {
         ball.alive = false;
-        this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
+        if (!this.mods.leakyBucket) this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
+        else this.ev.popup('Leaky Basket…', pos.x, pos.y + 1, '#c9a0ff');
         this.stats.bucket++;
         this.ev.bucketCatch(pos.x, pos.y);
+        const n = this.mods.bucketCharge;
+        if (n > 0) {
+          if (CHARGED_POWERS.includes(this.chargePower)) {
+            this.powerCharges += n;
+            this.ev.popup(`+${n} charge`, pos.x, pos.y + 1.6, '#9fe8ff', true);
+          } else this.addScore(2500 * n);
+        }
       }
     } else if (other.type === 'lily') {
       this.ev.power('lilypad', pos.x, 0.2);
@@ -778,6 +825,7 @@ export class Game {
 
   private hitPeg(peg: Peg, ball: Ball | null, chained = false) {
     if (peg.removed || peg.removing > 0) return;
+    if (peg.kind === 'boss') { this.bossTouch(ball, chained); return; }
     if (peg.lit) return;
     peg.shield = 0; // powers and the fireball go straight through a shield
     peg.lit = true;
@@ -786,7 +834,9 @@ export class Game {
     this.stats.pegsHit++;
     if (this.shotHits > this.stats.maxCombo) this.stats.maxCombo = this.shotHits;
     if (peg.kind === 'purple') this.stats.purple++;
-    const base = peg.kind === 'orange' ? 100 : peg.kind === 'purple' ? 500 : 10;
+    const M = this.mods;
+    const base = peg.kind === 'orange' ? 100 * M.orangeMult : peg.kind === 'purple' ? 500 * M.purpleMult
+      : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind] : 10 * M.blueMult;
     const mult = this.multiplier; // multiplier before this hit counts
     const pts = base * mult;
     this.addScore(pts);
@@ -820,11 +870,24 @@ export class Game {
       this.ev.popup(`+${pts}`, peg.x, peg.y + 0.5, '#e7a6ff', true);
     }
     if (peg.kind === 'green') this.triggerPower(peg, ball);
+    if (peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'portal') this.specialHit(peg, ball);
     // vines only grow from pegs the ball itself hits, so they never set off further vines
     if (this.activePowerShot === 'vinechain' && !chained) this.vineFrom(peg);
 
-    // Last orange lit → Extreme Fever finale
-    if (peg.kind === 'orange' && this.orangeLeft === 0 && !this.feverActive) {
+    // a boss stage: every orange peg sends a spark into the boss
+    if (this.boss && peg.kind === 'orange' && this.boss.hp > 0) {
+      const B = this.boss.peg;
+      this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: B.x, by: B.y, t: this.time, kind: 'spark' });
+      this.damageBoss(2, B.x, B.y);
+    }
+    // Last orange lit → Extreme Fever finale (a boss stage: the boss going down does that)
+    if (!this.boss && peg.kind === 'orange' && this.orangeLeft === 0) this.startFever(peg);
+  }
+
+  /** Extreme Fever: the stage is won as soon as this shot is over. */
+  private startFever(peg: Peg) {
+    if (this.feverActive) return;
+    {
       this.feverActive = true;
       this.state = 'fever';
       this.setSlowMo(false);
@@ -837,15 +900,124 @@ export class Game {
     }
   }
 
+  /** Gold, bomb and portal pegs going off. */
+  private specialHit(peg: Peg, ball: Ball | null) {
+    if (peg.kind === 'gold') {
+      this.motes += GOLD_MOTES;
+      this.stats.gold++;
+      this.ev.popup(`+${GOLD_MOTES} motes`, peg.x, peg.y + 0.8, '#ffd76a', true);
+      this.ev.special?.('gold', peg.x, peg.y);
+    } else if (peg.kind === 'bomb') {
+      // the blast lights every peg close by, one after the other from the middle out
+      this.stats.bombs++;
+      const near = this.pegs.filter((q) => q !== peg && !q.removed && !q.lit && Math.hypot(q.x - peg.x, q.y - peg.y) < 2.3 + (q.def.boss ? q.def.boss.r : 0))
+        .sort((a, b) => Math.hypot(a.x - peg.x, a.y - peg.y) - Math.hypot(b.x - peg.x, b.y - peg.y));
+      near.forEach((q, i) => this.chainQueue.push({ peg: q, from: peg, t: this.time + 0.03 * (i + 1), kind: 'blast' }));
+      this.ev.popup('Boom!', peg.x, peg.y + 0.8, '#ffb050', true);
+      this.ev.special?.('bomb', peg.x, peg.y);
+    } else if (peg.kind === 'portal' && peg.partner !== undefined) {
+      const to = this.pegs[peg.partner];
+      if (!to || to.removed) return;
+      if (ball && ball.alive && !ball.fire) {
+        // the ball comes out of the other portal with the same speed, just beyond it
+        const v = ball.body.getLinearVelocity(), l = Math.max(0.5, v.length());
+        const x = to.x + (v.x / l) * (PEG_R + BALL_R + 0.08), y = to.y + (v.y / l) * (PEG_R + BALL_R + 0.08);
+        const b = ball.body;
+        this.postStep.push(() => { b.setPosition(new Vec2(x, y)); });
+        ball.prevX = x; ball.prevY = y;
+        ball.lastHitX = to.x; ball.lastHitY = to.y;
+        this.ev.special?.('portal', peg.x, peg.y, to.x, to.y);
+      }
+      if (!to.lit) this.hitPeg(to, null, true);
+    }
+  }
+
+  /** A ball (or a power) touched the boss. */
+  private bossTouch(ball: Ball | null, chained: boolean) {
+    const B = this.boss;
+    if (!B || B.hp <= 0) return;
+    if (ball && !chained) {
+      // one contact hurts once: the fireball overlaps the boss for a while, a bouncing ball touches it again and again
+      if (this.time - (ball.bossAt ?? -9) < (ball.fire ? 0.35 : 0.12)) return;
+      ball.bossAt = this.time;
+      ball.banked = false;
+      const p = ball.body.getPosition();
+      this.damageBoss((ball.fire ? 3 : 1) + this.mods.bossDmg, p.x, p.y);
+    } else this.damageBoss(1, B.peg.x, B.peg.y);
+  }
+
+  private damageBoss(dmg: number, x: number, y: number) {
+    const B = this.boss;
+    if (!B || B.hp <= 0) return;
+    dmg = Math.min(dmg, B.hp);
+    B.hp -= dmg;
+    B.flash = this.time;
+    this.stats.boss += dmg;
+    this.shotHits++;
+    if (this.shotHits > this.stats.maxCombo) this.stats.maxCombo = this.shotHits;
+    const pts = 400 * dmg * this.multiplier;
+    this.addScore(pts);
+    this.ev.bossHit?.(dmg, B.hp, B.max, x, y, pts);
+    if (B.hp <= 0) { this.startFever(B.peg); return; }
+    // each third of its hit points lost: it rages once the shot is over
+    const phase = Math.floor((1 - B.hp / B.max) * 3);
+    if (phase > B.phase) { B.rage += phase - B.phase; B.phase = phase; }
+  }
+
+  /** The boss rages (between turns, so new shields and pegs are part of the next shot's world). */
+  private bossRage() {
+    const B = this.boss!;
+    B.rage--;
+    const open = (p: Peg) => !p.removed && !p.lit && p.def.shape === 'round' && !p.def.boss && !p.def.motion;
+    const near = (list: Peg[]) => list.sort((a, b) => Math.hypot(a.x - B.peg.x, a.y - B.peg.y) - Math.hypot(b.x - B.peg.x, b.y - B.peg.y));
+    const done: string[] = [];
+    for (const r of B.def.rage) {
+      if (r === 'shields') {
+        const list = near(this.pegs.filter((p) => open(p) && !p.shield)).slice(0, 6);
+        for (const p of list) { p.armored = true; p.shield = 1; }
+        if (list.length) done.push('raises crystal shields');
+      } else if (r === 'regrow') {
+        const list = near(this.pegs.filter((p) => p.removed && p.def.shape === 'round' && !p.def.boss && !p.def.motion && p.kind === 'blue')).slice(0, 8);
+        for (const p of list) { p.removed = false; p.removing = 0; p.lit = false; p.touchCount = 0; }
+        if (list.length) done.push('regrows its pegs');
+      } else if (r === 'oranges') {
+        const list = this.shuffle(this.pegs.filter((p) => open(p) && p.kind === 'blue')).slice(0, 3);
+        for (const p of list) p.kind = 'orange';
+        this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+        if (list.length) done.push('sheds new orange pegs');
+      }
+    }
+    if (done.length) this.ev.bossRage?.(`${B.def.name} ${done.join(' and ')}!`, B.peg.x, B.peg.y);
+  }
+
+  /** Gold, bomb, ice and portal pegs from the mods, on blue round pegs picked by the seed. */
+  private assignSpecials() {
+    const M = this.mods;
+    if (!M.gold && !M.bomb && !M.ice && !M.portal && !M.shieldExtra) return;
+    const free = () => this.pegs.filter((p) => p.kind === 'blue' && p.def.shape === 'round' && !p.def.boss);
+    const take = (n: number) => this.shuffle(free()).slice(0, n);
+    for (const p of take(M.gold)) p.kind = 'gold';
+    for (const p of take(M.bomb)) p.kind = 'bomb';
+    for (const p of take(M.ice)) { p.kind = 'ice'; p.armored = true; p.shield = 1; }
+    for (let k = 0; k < M.portal; k++) {
+      // a portal pair: two pegs far apart
+      const list = this.shuffle(free());
+      const a = list[0], b = list.slice(1).sort((u, v) => Math.hypot(v.x - a?.x, v.y - a?.y) - Math.hypot(u.x - a?.x, u.y - a?.y))[0];
+      if (!a || !b) break;
+      a.kind = b.kind = 'portal'; a.partner = b.id; b.partner = a.id;
+    }
+    for (const p of this.shuffle(this.pegs.filter((p) => p.def.shape === 'round' && !p.def.boss && !p.armored)).slice(0, M.shieldExtra)) { p.armored = true; p.shield = 1; }
+  }
+
   private vineFrom(peg: Peg) {
     // light the closest unlit pegs within reach (not already on their way to being lit)
     const queued = new Set(this.chainQueue.map((c) => c.peg));
     const cands = this.pegs
       .filter((p) => !p.removed && !p.lit && p !== peg && !queued.has(p))
       .map((p) => ({ p, d: Math.hypot(p.x - peg.x, p.y - peg.y) }))
-      .filter((o) => o.d < 2.4)
+      .filter((o) => o.d < 2.4 + this.mods.vineExtra * 0.4)
       .sort((a, b) => a.d - b.d)
-      .slice(0, VINE_PER_HIT[0] + Math.floor(this.rng() * (VINE_PER_HIT[1] - VINE_PER_HIT[0] + 1)));
+      .slice(0, VINE_PER_HIT[0] + Math.floor(this.rng() * (VINE_PER_HIT[1] - VINE_PER_HIT[0] + 1)) + this.mods.vineExtra);
     cands.forEach((o, i) => {
       this.chainQueue.push({ peg: o.p, from: peg, t: this.time + 0.12 * (i + 1) });
     });
@@ -918,8 +1090,7 @@ export class Game {
       this.ev.popup(`Jackpot! +${LUCKY_JACKPOT.toLocaleString('en-US')}`, peg.x, peg.y + 0.7, '#ffe066', true);
       return;
     }
-    const charged: PowerId[] = ['farsight', 'emberball', 'lilypad', 'vinechain', 'shadowstep', 'flippers', 'arrow'];
-    if (charged.includes(outcome) && this.spunPower !== outcome) { this.powerCharges = 0; this.spunPower = outcome; }
+    if (CHARGED_POWERS.includes(outcome) && this.spunPower !== outcome) { this.powerCharges = 0; this.spunPower = outcome; }
     this.ev.power(outcome, peg.x, peg.y);
     this.applyPower(outcome, peg, ball);
   }
@@ -1021,7 +1192,7 @@ export class Game {
 
   /** Style shots (long shot, bank shot, orange rush, whirlwind) are easy to repeat in a duel, so there they count a tenth. */
   private styleBonus(pts: number) {
-    return this.duel ? pts / 10 : pts;
+    return this.duel && !this.coop ? pts / 10 : pts;
   }
 
   private addScore(pts: number) {
@@ -1148,7 +1319,7 @@ export class Game {
     for (const b of this.balls) { const q = b.body.getPosition(); b.prevX = q.x; b.prevY = q.y; }
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
-    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.flippersVisible ? this.flip.bucketMin : 0);
+    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.flippersVisible ? this.flip.bucketMin : 0, this.mods.bucketSpeed);
     if (this.flipperBodies.length) this.driveFlippers();
     this.world.step(DT, 8, 3);
     this.bucketX = this.bucketBody.getPosition().x;
@@ -1193,7 +1364,7 @@ export class Game {
         // fire ball keeps momentum and passes through pegs, lighting them by overlap
         for (const p of this.pegs) {
           if (p.removed || p.lit) continue;
-          const r = p.def.shape === 'round' ? PEG_R : (p.def.len ?? 0.8) / 2;
+          const r = p.def.shape === 'round' ? (p.def.boss ? p.def.boss.r : PEG_R) : (p.def.len ?? 0.8) / 2;
           if (Math.hypot(p.x - pos.x, p.y - pos.y) < r + FIRE_R) this.hitPeg(p, ball);
         }
       }
@@ -1231,8 +1402,8 @@ export class Game {
         }
       }
       // Slow-mo: approaching the final orange peg
-      if (this.settingsSlowMo && !this.feverActive && this.orangeLeft === 1) {
-        const last = this.pegs.find((p) => p.kind === 'orange' && !p.lit && !p.removed)!;
+      const last = this.feverActive || !this.settingsSlowMo ? null : this.finisher();
+      if (last) {
         const dx = last.x - pos.x, dy = last.y - pos.y;
         const d = Math.hypot(dx, dy);
         const approaching = (dx * vel.x + dy * vel.y) > 0;
@@ -1260,6 +1431,13 @@ export class Game {
       else if ((this.state === 'shot' || this.state === 'fever') && this.step % 12 === 0) net.local({ t: 'ck', s: this.step, ...this.checkpoint() });
     }
     this.shotEnded = false;
+  }
+
+  /** The peg whose hit would win the stage (slow motion as a ball comes close), if there is one. */
+  private finisher() {
+    const B = this.boss;
+    if (B) return B.hp > 0 && B.hp <= 1 + this.mods.bossDmg ? B.peg : null;
+    return this.orangeLeft === 1 ? this.pegs.find((p) => p.kind === 'orange' && !p.lit && !p.removed) ?? null : null;
   }
 
   private removePeg(p: Peg) {
@@ -1311,7 +1489,7 @@ export class Game {
     this.state = 'clearing';
     // a shot that touched nothing at all gets a coin toss for a free ball
     if (!caught && this.shotTouches === 0) {
-      this.coinWin = this.rng() < 0.5;
+      this.coinWin = this.rng() < 0.5 || this.mods.luckyCoin;
       this.coinHold = 2.6;
       this.ev.coinFlip(this.coinWin);
     }
@@ -1329,6 +1507,15 @@ export class Game {
 
   private endTurn() {
     if (this.state !== 'clearing') return;
+    // Wildwood Run: the score target reached clears the stage
+    if (!this.duel && this.mods.target > 0 && this.score >= this.mods.target) {
+      this.targetMet = true;
+      this.ballBonusLeft = 0;
+      this.state = 'won';
+      this.ev.won();
+      return;
+    }
+    while (this.boss && this.boss.rage > 0 && this.boss.hp > 0) this.bossRage();
     if (this.duel) {
       // players alternate; whoever is out of balls sits out; the round ends when both are out
       this.saveSide();
@@ -1374,7 +1561,7 @@ export class Game {
   }
 
   private buildWorld(st: KinState, lily: boolean, flippers = false): BuiltWorld {
-    const world = new World({ gravity: new Vec2(0, -GRAVITY) });
+    const world = new World({ gravity: new Vec2(0, -GRAVITY * this.mods.gravity) });
     Game.addWalls(world);
     const bucket = world.createBody({ type: 'kinematic', position: new Vec2(st.bucket.x, st.bucket.y) });
     bucket.setLinearVelocity(new Vec2(st.bucket.vx, st.bucket.vy));
@@ -1424,8 +1611,8 @@ export class Game {
 
   /** Sets the velocities of the bucket and moving pegs for the step that ends at game time `time`. */
   /** `bucketMin` > 0 (flippers up): the bucket sweeps on a narrower path, keeping its centre that far from the walls. */
-  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0) {
-    const bx = bucketMin > 0 ? Game.bucketTargetX(time, bucketMin) : Game.bucketTargetX(time);
+  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0, speed = 1) {
+    const bx = bucketMin > 0 ? Game.bucketTargetX(time * speed, bucketMin) : Game.bucketTargetX(time * speed);
     const bp = bucket.getPosition();
     if (fever) {
       if (bp.y > -5) bucket.setTransform(new Vec2(bx, -10), 0);
@@ -1442,6 +1629,9 @@ export class Game {
   }
 
   private shotFire() {
+    return this.chargeFire() || (this.mods.emberEvery > 0 && (this.stats.shots + 1) % this.mods.emberEvery === 0);
+  }
+  private chargeFire() {
     return this.chargePower === 'emberball' && this.powerCharges > 0;
   }
   private shotLily() {
@@ -1503,7 +1693,7 @@ export class Game {
     for (let i = 0; i < steps; i++) {
       t += DT;
       stepNo = i;
-      Game.drive(t, ws.bucket, ws.movers, this.feverActive, ws.flippers.length ? this.flip.bucketMin : 0);
+      Game.drive(t, ws.bucket, ws.movers, this.feverActive, ws.flippers.length ? this.flip.bucketMin : 0, this.mods.bucketSpeed);
       ws.world.step(DT, 8, 3);
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }
       const q = ball.getPosition(), last = pts[pts.length - 1];
@@ -1551,21 +1741,26 @@ export class Game {
     if (b.length === this.balls.length) {
       this.balls.forEach((ball, i) => {
         const [x, y, vx, vy, a, w] = b[i], body = ball.body, p = body.getPosition(), v = body.getLinearVelocity();
-        if (p.x !== x || p.y !== y || body.getAngle() !== a) body.setTransform(new Vec2(x, y), a);
-        if (v.x !== vx || v.y !== vy) body.setLinearVelocity(new Vec2(vx, vy));
-        if (body.getAngularVelocity() !== w) body.setAngularVelocity(w);
+        // (a replay stores rounded numbers: anything closer than that is the same flight)
+        const off = (u: number, w2: number) => Math.abs(u - w2) > 2e-4;
+        if (off(p.x, x) || off(p.y, y) || off(body.getAngle(), a)) body.setTransform(new Vec2(x, y), a);
+        if (off(v.x, vx) || off(v.y, vy)) body.setLinearVelocity(new Vec2(vx, vy));
+        if (off(body.getAngularVelocity(), w)) body.setAngularVelocity(w);
       });
     }
-    if (f.length === this.flipperBodies.length) this.flipperBodies.forEach((fb, i) => { if (fb.getAngle() !== f[i]) fb.setTransform(fb.getPosition(), f[i]); });
+    if (f.length === this.flipperBodies.length) this.flipperBodies.forEach((fb, i) => { if (Math.abs(fb.getAngle() - f[i]) > 2e-4) fb.setTransform(fb.getPosition(), f[i]); });
   }
   digest(): Digest {
     return {
       sides: this.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })),
       lit: this.pegs.filter((p) => p.lit && !p.removed).map((p) => p.id),
       removed: this.pegs.filter((p) => p.removed).map((p) => p.id),
-      broken: this.pegs.filter((p) => p.def.shield && !p.shield).map((p) => p.id),
+      broken: this.pegs.filter((p) => p.armored && !p.shield).map((p) => p.id),
       state: this.state,
       fever: this.feverActive,
+      ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, stats: { ...this.stats }, motes: this.motes } }),
+      ...(this.boss ? { boss: this.boss.hp } : {}),
+      armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
     };
   }
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
@@ -1573,11 +1768,18 @@ export class Game {
     const mine = this.digest();
     const same = JSON.stringify({ ...mine, state: 0 }) === JSON.stringify({ ...d, state: 0 });
     if (same) return false;
-    const lit = new Set(d.lit), removed = new Set(d.removed), broken = new Set(d.broken);
+    const lit = new Set(d.lit), removed = new Set(d.removed), broken = new Set(d.broken), armor = d.armor ? new Set(d.armor) : null;
     for (const p of this.pegs) {
       if (removed.has(p.id) && !p.removed) this.removePeg(p);
+      else if (!removed.has(p.id) && p.removed && !p.body) { p.removed = false; p.removing = 0; } // regrown by a boss
       p.lit = lit.has(p.id) || removed.has(p.id);
-      if (p.def.shield) p.shield = broken.has(p.id) ? 0 : p.def.shape === 'round' ? 1 : 0;
+      if (armor) p.armored = armor.has(p.id);
+      if (p.armored) p.shield = broken.has(p.id) ? 0 : 1;
+    }
+    if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;
+    if (d.solo) {
+      const o = d.solo;
+      this.score = o.score; this.ballsLeft = o.balls; this.powerCharges = o.charges; this.spunPower = o.spun; this.stats = { ...o.stats }; this.motes = o.motes;
     }
     if (this.duel) {
       const turn = this.duel.turn;

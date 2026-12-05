@@ -1,0 +1,64 @@
+// Rule changes for a stage: relics and curses (Wildwood Run), the daily challenge's rule of the day and the boss
+// fights all speak through this one set of numbers. Every value's neutral default leaves the game as it always was.
+
+export interface Mods {
+  /** every Nth ball is an Emberball (0 = never) */
+  emberEvery: number;
+  /** Vine Chain: each hit grows this many vines more, a little further */
+  vineExtra: number;
+  /** crystal shields shatter and their peg lights on the first touch */
+  brittle: boolean;
+  /** a bucket catch also adds this many power charges (instant powers: 2,500 points each instead) */
+  bucketCharge: number;
+  /** a bucket catch gives no free ball */
+  leakyBucket: boolean;
+  /** base points: orange 100, bonus (purple) 500, blue 10, times these */
+  orangeMult: number;
+  purpleMult: number;
+  blueMult: number;
+  /** power charges at the start of the stage (charged powers only) */
+  startCharges: number;
+  /** bucket sweep speed factor */
+  bucketSpeed: number;
+  /** gravity factor */
+  gravity: number;
+  /** this many extra pegs (round ones) wear a crystal shield */
+  shieldExtra: number;
+  /** this many more orange pegs */
+  extraOrange: number;
+  /** special pegs: gold (points + motes), bomb (blasts its neighbours), ice (two hits, big points), portal pairs */
+  gold: number;
+  bomb: number;
+  ice: number;
+  portal: number;
+  /** the stage is cleared as soon as a shot ends with the score at or above this (0 = clear the orange pegs) */
+  target: number;
+  /** boss damage per ball contact, added to the base of 1 */
+  bossDmg: number;
+  /** a shot that touches nothing always wins its coin toss */
+  luckyCoin: boolean;
+  /** the plain aim guide is this much longer (0.6 = 60 % shorter) */
+  guide: number;
+}
+
+export const NO_MODS: Mods = {
+  emberEvery: 0, vineExtra: 0, brittle: false, bucketCharge: 0, leakyBucket: false,
+  orangeMult: 1, purpleMult: 1, blueMult: 1, startCharges: 0, bucketSpeed: 1, gravity: 1,
+  shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,
+  luckyCoin: false, guide: 1,
+};
+
+/** A full set of mods from a partial one. */
+export const mods = (m: Partial<Mods> = {}): Mods => ({ ...NO_MODS, ...m });
+
+/** Only what differs from the defaults (to store or share). */
+export function modDiff(m: Mods): Partial<Mods> {
+  const out: Partial<Mods> = {};
+  for (const k of Object.keys(NO_MODS) as (keyof Mods)[]) if (m[k] !== NO_MODS[k]) (out as Record<string, unknown>)[k] = m[k];
+  return out;
+}
+
+/** Points for a peg kind before the multiplier. */
+export const SPECIAL_POINTS = { gold: 250, bomb: 50, ice: 300, portal: 50 } as const;
+/** motes (Wildwood Run's currency) for each gold peg */
+export const GOLD_MOTES = 3;

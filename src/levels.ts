@@ -17,6 +17,19 @@ export interface PegDef {
   motion?: Motion;
   /** crystal shield: the first ball contact only shatters the shield, a second one lights the peg */
   shield?: boolean;
+  /** a boss: a big peg with hit points that is never lit; every ball contact hurts it (see bosses.ts) */
+  boss?: BossDef;
+}
+
+/** A boss peg. `rage` is what it does each time it loses another third of its hit points. */
+export interface BossDef {
+  name: string;
+  hp: number;
+  /** radius (a normal peg has 0.24) */
+  r: number;
+  /** body colour (0..1) */
+  color: [number, number, number];
+  rage: ('shields' | 'regrow' | 'oranges')[];
 }
 
 export interface LevelDef {
@@ -37,7 +50,7 @@ export const STAR_GOALS: [number, number, number] = [60000, 130000, 220000];
 
 const TAU = Math.PI * 2;
 
-function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: number, shape: 'round' | 'brick' = 'round', motion?: Motion): PegDef[] {
+export function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: number, shape: 'round' | 'brick' = 'round', motion?: Motion): PegDef[] {
   const out: PegDef[] = [];
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0.5 : i / (n - 1);
@@ -53,7 +66,7 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: numbe
   return out;
 }
 
-function ring(cx: number, cy: number, r: number, n: number, shape: 'round' | 'brick' = 'round', motion?: Motion, offset = 0): PegDef[] {
+export function ring(cx: number, cy: number, r: number, n: number, shape: 'round' | 'brick' = 'round', motion?: Motion, offset = 0): PegDef[] {
   const out: PegDef[] = [];
   for (let i = 0; i < n; i++) {
     const a = offset + (i / n) * TAU;
@@ -68,7 +81,7 @@ function ring(cx: number, cy: number, r: number, n: number, shape: 'round' | 'br
   return out;
 }
 
-function line(x0: number, y0: number, x1: number, y1: number, n: number, shape: 'round' | 'brick' = 'round', motion?: Motion): PegDef[] {
+export function line(x0: number, y0: number, x1: number, y1: number, n: number, shape: 'round' | 'brick' = 'round', motion?: Motion): PegDef[] {
   const out: PegDef[] = [];
   const ang = Math.atan2(y1 - y0, x1 - x0);
   const seg = Math.hypot(x1 - x0, y1 - y0) / Math.max(1, n - 1);
@@ -84,7 +97,7 @@ function line(x0: number, y0: number, x1: number, y1: number, n: number, shape: 
   return out;
 }
 
-function mirror(pegs: PegDef[]): PegDef[] {
+export function mirror(pegs: PegDef[]): PegDef[] {
   return pegs.map((p) => ({ ...p, x: FIELD_W - p.x, angle: p.angle !== undefined ? Math.PI - p.angle : undefined, bend: p.bend ? -p.bend : undefined }));
 }
 
@@ -104,7 +117,7 @@ function pegDiscs(d: PegDef, t: number): { x: number; y: number; r: number }[] {
     const k = Math.sin((t / m.period) * TAU + (m.phase ?? 0));
     x += m.dx * k; y += m.dy * k;
   }
-  if (d.shape === 'round') return [{ x, y, r: PEG_R_DEF }];
+  if (d.shape === 'round') return [{ x, y, r: d.boss ? d.boss.r : PEG_R_DEF }];
   const len = d.len ?? 0.8, n = Math.max(3, Math.ceil(len / 0.08));
   const c = Math.cos(ang), s = Math.sin(ang), bend = d.bend && Math.abs(d.bend) <= 60 ? d.bend : 0;
   const out: { x: number; y: number; r: number }[] = [];
@@ -116,7 +129,7 @@ function pegDiscs(d: PegDef, t: number): { x: number; y: number; r: number }[] {
   }
   return out;
 }
-function clean(pegs: PegDef[]): PegDef[] {
+export function clean(pegs: PegDef[]): PegDef[] {
   const times = pegs.some((p) => p.motion) ? Array.from({ length: 24 }, (_, i) => i * 0.75) : [0];
   const keep: PegDef[] = [];
   const discs: { x: number; y: number; r: number }[][][] = []; // [peg][time][disc]

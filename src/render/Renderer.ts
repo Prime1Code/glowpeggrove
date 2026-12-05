@@ -17,6 +17,11 @@ export const PEG_COLORS: Record<string, THREE.Color> = {
   orange: new THREE.Color('#ff4f0a'),
   green: new THREE.Color('#18d85a'),
   purple: new THREE.Color('#a43cff'),
+  gold: new THREE.Color('#ffc83a'),
+  bomb: new THREE.Color('#ff5a2a'),
+  ice: new THREE.Color('#aef0ff'),
+  portal: new THREE.Color('#ff5ae6'),
+  boss: new THREE.Color('#ffffff'),
 };
 
 const MAX_PARTICLES = 6000;
@@ -89,7 +94,7 @@ function flipperShape(F: FlipperGeom, grow = 0) {
   return new THREE.ShapeGeometry(sh, 24);
 }
 
-const KIND_INDEX: Record<string, number> = { blue: 0, orange: 1, green: 2, purple: 3 };
+const KIND_INDEX: Record<string, number> = { blue: 0, orange: 1, green: 2, purple: 3, gold: 4, bomb: 5, ice: 6, portal: 7 };
 
 /**
  * Sprite shader for instanced pegs. The atlas holds the four peg colours
@@ -112,11 +117,23 @@ function spriteMaterial(round: boolean, shadow: boolean) {
       uniform sampler2D uMap;
       varying vec2 vUv; varying float vGlow; varying float vMark; varying float vKind;
       void main(){
-        vec2 uv = ${round ? 'vec2((vUv.x + vKind) / 4., vUv.y)' : 'vec2(vUv.x, (vUv.y + 3. - vKind) / 4.)'};
+        // special pegs (gold, bomb, ice, portal) are the blue gem, recoloured
+        float kk = vKind > 3.5 ? 0. : vKind;
+        vec2 uv = ${round ? 'vec2((vUv.x + kk) / 4., vUv.y)' : 'vec2(vUv.x, (vUv.y + 3. - kk) / 4.)'};
         vec4 t = texture2D(uMap, uv);
         ${shadow
           ? 'gl_FragColor = vec4(0., 0., 0., t.a * .42); return;'
           : `vec3 c = t.rgb;
+        if (vKind > 3.5) {
+          float l = dot(c, vec3(.3, .5, .2)) * 1.9;
+          vec3 tint = vKind < 4.5 ? vec3(1., .74, .18) : vKind < 5.5 ? vec3(.36, .3, .34) : vKind < 6.5 ? vec3(.72, .96, 1.05) : vec3(1., .32, .9);
+          c = tint * l;
+          ${round ? `float q = length(vUv - .5) * 2.;
+          if (vKind > 4.5 && vKind < 5.5) c = mix(c, vec3(1.3, .42, .08), smoothstep(.34, .2, q) * t.a);      // bomb: glowing fuse core
+          if (vKind > 6.5) c = mix(c, vec3(.16, .0, .26), smoothstep(.3, .18, q) * t.a);                      // portal: a dark hole
+          if (vKind > 3.5 && vKind < 4.5) c += vec3(1., .95, .7) * smoothstep(.2, .0, length(vUv - vec2(.4, .6))) * .9; // gold glint
+          if (vKind > 5.5 && vKind < 6.5) c = mix(c, vec3(1.), smoothstep(.05, .0, abs(q - .5)) * .6 * t.a);  // ice: frosty ring` : ''}
+        }
         c = c * (1. + vGlow * 1.1) + vGlow * .35 * t.a;        // lit after a hit
         float mk = 0.;
         ${round
@@ -656,6 +673,7 @@ export class Renderer {
   setTheme(level: LevelDef) {
     this.game = null;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
+    for (const m of [this.bossMesh, this.bossShadow]) if (m) m.visible = false;
     const t = level.theme;
     this.setBackdrop(t.bg, t.accent);
     const u = this.bgMat.uniforms;
@@ -686,6 +704,7 @@ export class Renderer {
   /** Menu backdrop with no level loaded. */
   showMenu() {
     this.game = null;
+    for (const m of [this.bossMesh, this.bossShadow]) if (m) m.visible = false;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     this.setBackdrop('menu', [1, 0.9, 0.75], 0.72);
     this.bgMat.uniforms.uVariant.value = 0;
@@ -700,7 +719,7 @@ export class Renderer {
     }
     this.shieldMesh = null;
     this.brickGroups = [];
-    this.roundPegs = game.pegs.filter((p) => p.def.shape === 'round');
+    this.roundPegs = game.pegs.filter((p) => p.def.shape === 'round' && !p.def.boss);
     const nR = Math.max(1, this.roundPegs.length);
     const mkAttrs = (geo: THREE.BufferGeometry, n: number) => {
       geo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
@@ -743,12 +762,14 @@ export class Renderer {
       this.brickGroups.push(g);
     }
 
-    this.shieldPegs = game.pegs.filter((p) => p.def.shield && p.def.shape === 'round');
+    // any round peg can come to wear a shield (a curse, an ice peg, a raging boss)
+    this.shieldPegs = game.pegs.filter((p) => p.def.shape === 'round' && !p.def.boss);
     if (this.shieldPegs.length) {
       this.shieldMesh = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(PEG_R * 3.1, PEG_R * 3.1), this.shieldMat, this.shieldPegs.length), this.shieldPegs.length);
       this.shieldMesh.renderOrder = 4;
     }
 
+    this.buildBoss(game);
     const all = Math.max(1, game.pegs.length);
     this.haloMesh = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), all), game.pegs.length);
     this.haloMesh.renderOrder = 5;
@@ -1332,7 +1353,7 @@ export class Renderer {
     // shadows + halos
     if (this.haloMesh) {
       g.pegs.forEach((p, i) => {
-        const s = hidden(p) ? 0 : popScale(p);
+        const s = hidden(p) || p.def.boss ? 0 : popScale(p);
         const brick = p.def.shape === 'brick';
         const L = brick ? (p.def.len ?? 0.8) + 0.3 : PEG_R * 2.6;
         const W = brick ? BRICK_T * 2.2 : PEG_R * 2.6;
@@ -1434,7 +1455,7 @@ export class Renderer {
           if (v.kind === 'star') this.emit(v.bx, v.by, 18, '#ffe680', { speed: 4, life: 0.6, size: 0.26, grav: 2, shape: 1 });
           continue;
         }
-        const col = v.kind === 'spark' ? '#d8ff9a' : '#9aff6a';
+        const col = v.kind === 'spark' ? '#d8ff9a' : v.kind === 'blast' ? '#ffb050' : '#9aff6a';
         for (let k = 0; k <= 10; k++) {
           const f = k / 10;
           const wob = Math.sin(f * Math.PI) * 0.25;
@@ -1452,6 +1473,8 @@ export class Renderer {
     this.bucket.position.set(g.bucketDrawX, BUCKET_Y + 0.05, 0.2);
     this.bucketGlow = Math.max(0, this.bucketGlow - dt * 1.2);
     this.bucketGlowMat.opacity = Math.min(1, this.bucketGlow * 0.8);
+
+    this.updateBoss(g, t);
 
     // crystal shields
     if (this.shieldMesh) {
@@ -1488,6 +1511,71 @@ export class Renderer {
     (this.barrel.userData.pivot as THREE.Group).rotation.z = g.aimAngle;
     this.setHero(g.hero.id);
     this.updateHero(dt, g.aimAngle);
+  }
+
+  // ---------- boss ----------
+  private bossMesh: THREE.Mesh | null = null;
+  private bossShadow: THREE.Mesh | null = null;
+  private bossMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color() }, uHp: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform float uHp, uFlash, uTime;
+      varying vec2 vUv;
+      void main(){
+        vec2 p = (vUv - .5) * 2.;
+        float r = length(p), body = .72;
+        float a = atan(p.y, p.x);
+        float inside = smoothstep(body, body - .03, r);
+        // a faceted, slowly turning gem with a beating core and two glowing eyes
+        vec3 c = uColor * (1.3 - r * .95) * (.86 + .14 * cos(a * 7. + uTime * .5));
+        c += uColor * (.5 + .5 * sin(uTime * 3.2)) * smoothstep(.45, .0, r) * .45;
+        c += vec3(1.) * smoothstep(.32, .0, length(p - vec2(-.26, .32))) * .5;
+        float blink = step(.06, fract(uTime * .23));
+        float eyes = (smoothstep(.1, .07, length((p - vec2(-.23, .02)) * vec2(1., 1.7))) + smoothstep(.1, .07, length((p - vec2(.23, .02)) * vec2(1., 1.7)))) * blink;
+        c = mix(c, vec3(1.2, 1.05, .6), eyes);
+        c = mix(c, vec3(1.4), uFlash * .65);
+        // the hit point ring: full ring = full health, clockwise from the top
+        float ring = smoothstep(.03, .0, abs(r - .87) - .05);
+        float ang = fract(atan(p.x, p.y) / 6.2831853 + 1.);
+        vec3 rc = ang < uHp ? mix(vec3(1.2, .25, .15), vec3(.45, 1.15, .5), uHp) : vec3(.16, .13, .2);
+        c = mix(c, rc, ring * (1. - inside));
+        float glow = smoothstep(1., body, r) * (1. - inside) * (1. - ring) * .45;
+        gl_FragColor = vec4(c + uColor * glow, max(max(inside, ring * .95), glow));
+      }`,
+  });
+
+  private buildBoss(game: Game) {
+    for (const m of [this.bossMesh, this.bossShadow]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
+    this.bossMesh = this.bossShadow = null;
+    const B = game.boss;
+    if (!B) return;
+    const size = (B.def.r * 2) / 0.72;
+    this.bossMesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), this.bossMat);
+    this.bossMesh.renderOrder = 3;
+    this.bossShadow = new THREE.Mesh(new THREE.PlaneGeometry(B.def.r * 2.4, B.def.r * 2.4), new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.bossShadow.renderOrder = -4;
+    (this.bossMat.uniforms.uColor.value as THREE.Color).setRGB(...B.def.color);
+    this.scene.add(this.bossMesh, this.bossShadow);
+  }
+
+  private updateBoss(g: Game, t: number) {
+    const B = g.boss, m = this.bossMesh;
+    if (!B || !m || !this.bossShadow) return;
+    const gone = B.hp <= 0 && g.state === 'won';
+    m.visible = this.bossShadow.visible = !gone || g.time - B.flash < 0.6;
+    const hitK = Math.max(0, 1 - (g.time - B.flash) * 5);
+    const s = (B.hp <= 0 ? Math.max(0.01, 1 - (g.time - B.flash) * 1.6) : 1) * (1 + hitK * 0.12) * (1 + 0.025 * Math.sin(t * 2.4));
+    m.position.set(B.peg.x, B.peg.y, -0.04);
+    m.scale.set(s, s, 1);
+    this.bossShadow.position.set(B.peg.x + 0.14, B.peg.y - 0.2, -2.1);
+    this.bossShadow.scale.set(s, s, 1);
+    const u = this.bossMat.uniforms;
+    u.uHp.value += (B.hp / B.max - u.uHp.value) * 0.2;
+    u.uFlash.value = hitK;
+    u.uTime.value = t;
   }
 
   dispose() {
