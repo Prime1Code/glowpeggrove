@@ -118,6 +118,23 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - "Save & Quit" keeps a stage in progress.
   - Slots can be exported and imported as JSON.
 
+### Next chapter (preview branch `next-chapter`, https://prime1code.github.io/glowpeggrove/nc/)
+
+- **Wildwood Run** (roguelike): a map of 9 floors with branching paths. Node types: stage, elite stage, shop, spring, shrine and a boss at the end.
+  - Balls are your life and carry from stage to stage (15 to start). Every stage has a score target: reach it before the balls run out (orange pegs are not required).
+  - After each stage, pick 1 of 3 **relics** (18 in all, e.g. Ember Heart: every 5th ball is an Emberball; Glass Hammer; Midas Moth; Giant Slayer). Elites give rarer ones and more motes.
+  - **Curses** come from shrine pacts (e.g. Heavy Air, Leaky Basket, Greedy Roots, Thin Pockets) in exchange for a rare relic and motes. Springs and shops can wash them away.
+  - **Motes** are the run's currency: from cleared stages and gold pegs, spent in the shop on relics, +3 balls or cleansing.
+  - **Bosses**: a big peg with hit points. Every ball contact hurts it (an Emberball three times) and every orange peg lit sends a spark. At each third of its health it rages (more shields, regrowing pegs, new orange pegs). There are four of them, each on its own map: Thornking, Lantern Wyrm, Frost Colossus, Mire Hydra.
+  - **Skill tree** (Wildwood only): Seeds of Light from every run buy permanent perks in 3 branches (starting balls, relic rerolls and a keepsake relic, motes, shop prices, Second Wind).
+  - Leaving mid-stage keeps the run; continuing restarts that stage with the balls you had.
+- **New peg types** (used by relics, daily rules and elites): gold (250 points and motes), bomb (blasts the pegs around it), ice (two hits, 300 points), portal pairs (the ball comes out of the partner).
+- **Daily Challenge**: the same stage, hero, peg layout and rule of the day for everyone (picked from the UTC date; 14 rules such as Featherfall, Gold Rush, Powder Keg, Thrift). Best score and tries per day, a day streak, and a share text. The day's best try is kept as a saved replay.
+- **Ghost replays**: every solo stage (Adventure, Quick Play, Challenges, Daily, Wildwood) is recorded. After a stage: *Watch Replay*, *Save* or *Share*. The replay menu keeps up to 40 saved and the last 8 recent ones.
+  - A replay stores only the inputs (seed, aim, shots, flips) plus short checks, and plays back through the same fixed-step physics, at 1×, 2× or 4×. A shared link (`#replay=…`, about 10 KB, deflate-compressed) opens the replay directly; no server involved.
+- **Online co-op**: in an online room the host switches between *Duel* and *Co-op vs. Boss*. In co-op both players take turns on one of the four boss maps (tougher bosses, 9 balls each), share the multiplier and fight the boss together. The results show the boss's health, the team score and each player's boss damage; after a win the host can go straight to the next boss.
+- Daily, Wildwood and co-op games do not count for stars, records or achievements.
+
 ### Graphics
 
 - Cartoon fantasy 2D art from free CraftPix.net packs:
@@ -180,6 +197,10 @@ It needs **Settings → Pages → Source** set to **GitHub Actions**. That is al
 - `src/main.ts`: menus and screens (incl. Endless runs and statistics)
 - `src/levels.ts`, `src/heroes.ts`: stages and heroes
 - `src/progress.ts`: stars, achievements and challenges
+- `src/game/mods.ts`: rule modifiers (relics, curses, daily rules)
+- `src/bosses.ts`: boss maps (Wildwood finales, co-op)
+- `src/wildwood.ts`, `src/daily.ts`, `src/replay.ts`: Wildwood Run, daily challenge, replay recording and playback
+- `src/chapter.ts`: the screens for replays, the daily challenge and the Wildwood Run
 - `src/audio.ts`, `src/storage.ts`: audio manager, settings and save slots
 - `src/pwa.ts`, `pwa/sw.js`: app install prompt and the offline service worker
 

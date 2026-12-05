@@ -1056,3 +1056,8 @@ select {
 .coop-hp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a4a, #ffb04a); }
 .coop-hp small { color: var(--muted); font-size: 14px; }
 .lobby .tabs { margin-top: 4px; }
+.dc-stage, .dc-hero span { min-width: 0; }
+@media (max-width: 480px) {
+  .daily-card { flex-direction: column; align-items: stretch; }
+  .dc-hero { justify-content: flex-end; }
+}
