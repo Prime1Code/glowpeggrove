@@ -27,9 +27,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # the online duel used to be previewed under /mp/: that address now forwards to the game (invite links
-      # included) and replaces the preview's service worker with one that clears its caches and leaves
-      - run: mkdir -p dist/mp && cp pwa/mp-retired/index.html pwa/mp-retired/sw.js dist/mp/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -116,7 +116,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
-  if (NESTED.some((d) => req.url.startsWith(scope + d))) return; // another copy's files
+  if (NESTED.some((d) => req.url.startsWith(scope + d))) return; // the retired /mp/ preview: never answered from this cache
   if (req.mode === 'navigate') e.respondWith(page(req));
   else if (req.url.includes('/audio/music/')) e.respondWith(music(req));
   else e.respondWith(asset(req));
