@@ -18,7 +18,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # the game itself always comes from the main branch (a multiplayer push only re-runs this workflow)
       - uses: actions/checkout@v4
         with:
           ref: ccr-799bf379-oc0d4w
@@ -28,14 +27,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # multiplayer preview: the `multiplayer` branch, built into /mp/ (skipped while that branch does not exist)
-      - name: Build multiplayer preview
-        run: |
-          if git ls-remote --exit-code --heads origin multiplayer >/dev/null; then
-            git fetch --depth 1 origin multiplayer
-            git worktree add mp-src FETCH_HEAD
-            (cd mp-src && npm ci && npx tsc && npx vite build --outDir ../dist/mp --emptyOutDir)
-          fi
+      # the online duel used to be previewed under /mp/: that address now forwards to the game (invite links
+      # included) and replaces the preview's service worker with one that clears its caches and leaves
+      - run: mkdir -p dist/mp && cp pwa/mp-retired/index.html pwa/mp-retired/sw.js dist/mp/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
