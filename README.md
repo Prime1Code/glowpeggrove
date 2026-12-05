@@ -4,6 +4,8 @@ An original fantasy peg-shooter for the browser. It is built with **three.js** (
 
 **Play online:** https://prime1code.github.io/glowpeggrove/
 
+**Trailer:** [media/trailer.mp4](media/trailer.mp4) (45 s, 1080p, recorded from in-game footage)
+
 The game is a fully static site: no server, no login, no external requests. Everything runs in the browser and progress is stored in `localStorage`.
 
 ### Install as an app
