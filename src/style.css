@@ -870,3 +870,21 @@ select {
   position: fixed; right: calc(env(safe-area-inset-right, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   font: 700 13px/1 var(--body); color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 2px #000; pointer-events: none;
 }
+
+/* power feedback (preview): spark from the green peg to the hero, ring on arrival, hero cut-in */
+.power-spark { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; pointer-events: none; z-index: 6;
+  background: radial-gradient(circle, #fff 0 30%, var(--hc) 60%, transparent 72%); box-shadow: 0 0 14px 6px var(--hc), 0 0 28px 10px color-mix(in srgb, var(--hc) 50%, transparent); }
+.power-spark.ghost { width: 12px; height: 12px; margin: -6px 0 0 -6px; box-shadow: 0 0 10px 4px var(--hc); }
+.power-ring { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 4px solid var(--hc); box-shadow: 0 0 18px var(--hc), inset 0 0 12px var(--hc); pointer-events: none; z-index: 6; animation: powerRing 0.7s ease-out forwards; }
+@keyframes powerRing { from { transform: translate(-50%, -50%) scale(0.8); opacity: 1; } to { transform: translate(-50%, -50%) scale(1.9); opacity: 0; } }
+.power-chip.pop { animation: chipPop 0.5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes chipPop { 40% { transform: scale(1.25); filter: brightness(1.5); } }
+.power-cutin { position: absolute; pointer-events: none; z-index: 5; overflow: hidden; height: 5.2em; }
+.power-cutin .pc-band { position: absolute; left: 0; top: 0.6em; height: 4em; display: flex; align-items: center; gap: 0.7em; padding: 0 2.2em 0 0.5em;
+  background: linear-gradient(90deg, rgba(24, 12, 48, 0.94) 70%, rgba(24, 12, 48, 0)); border-top: 3px solid var(--hc); border-bottom: 3px solid var(--hc);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--hc) 60%, transparent); animation: cutIn 2.1s cubic-bezier(.2, .9, .3, 1) forwards; }
+.power-cutin img { width: 4.6em; height: 4.6em; border-radius: 50%; object-fit: cover; border: 3px solid var(--hc); background: radial-gradient(circle at 50% 35%, #6a4ac0, #221448); box-shadow: 0 0 16px var(--hc); margin-top: -0.3em; }
+.power-cutin .pc-txt { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
+.power-cutin b { font-family: var(--display); font-weight: 400; font-size: 1.5em; color: #fff; text-shadow: 0 0 10px var(--hc), var(--stroke-sm); }
+.power-cutin span { font-size: 0.9em; font-weight: 800; color: #f4ecff; text-shadow: 0 1px 2px #000; }
+@keyframes cutIn { 0% { transform: translateX(-105%); } 14% { transform: translateX(0); } 82% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(-30%); opacity: 0; } }

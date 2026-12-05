@@ -51,6 +51,26 @@ export interface GameViewCallbacks {
 
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
+/**
+ * Preview of the clearer power feedback (light spark to the hero + hero cut-in). Off in the released game
+ * until it is approved: on in development, or with ?powerfx or #powerfx in the address.
+ */
+const POWER_FX = import.meta.env.DEV || /[?&]powerfx\b/.test(location.search) || location.hash === '#powerfx';
+/** One short line per power for the hero cut-in. */
+const POWER_BLURB: Record<string, string> = {
+  farsight: 'See the full bounce path for 3 shots',
+  twinspark: 'Your ball splits in two!',
+  emberball: 'Next ball burns through pegs',
+  rumble: 'A shockwave lights nearby pegs!',
+  lilypad: 'A lily pad bounces your ball back once',
+  vinechain: 'Next ball grows vines to nearby pegs',
+  starfall: 'Shooting stars strike the field!',
+  arrow: 'Next shot fires a piercing arrow',
+  shadowstep: 'A missed ball drops in again from the top',
+  flippers: 'Paddles for your next shot: tap to flip',
+  luckyspin: 'Spin the wheel of fortune!',
+};
+
 export class GameView {
   game: Game;
   private hud = document.getElementById('hud')!;
@@ -163,6 +183,7 @@ export class GameView {
     };
     this.game = new Game(level, heroId, ev, snapshot);
     this.game.settingsSlowMo = settings.slowMo;
+    this.game.powerPopups = !POWER_FX; // the hero cut-in names the power instead
     if (duel) { this.game.startDuel(duel.heroes, DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
     if (endless) {
       this.game.score = endless.score;
@@ -507,8 +528,14 @@ export class GameView {
 
   private onPower(id: string, x: number, y: number) {
     const hb = this.els['h-hero'];
-    hb.classList.remove('glow'); void hb.offsetWidth; hb.classList.add('glow');
     const col = this.game.hero.color;
+    if (POWER_FX) {
+      // the green peg sends a spark to the hero, who then answers with the power
+      this.powerSpark(x, y, col);
+      this.powerCutIn(id, col);
+    } else {
+      hb.classList.remove('glow'); void hb.offsetWidth; hb.classList.add('glow');
+    }
     this.r.emit(x, y, 60, col, { speed: 6, life: 1.1, size: 0.3, shape: 1, grav: 1 });
     switch (id) {
       case 'rumble':
@@ -552,6 +579,64 @@ export class GameView {
         audio.play('spell', { volume: 0.6 });
     }
     this.updateHud();
+  }
+
+  /** A glowing spark flies from the green peg to the hero portrait; the portrait flares when it arrives. */
+  private powerSpark(x: number, y: number, col: string) {
+    const hb = this.els['h-hero'];
+    const from = this.r.worldToScreen(x, y);
+    const b = hb.getBoundingClientRect();
+    const to = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    // a curved path: the spark first rises a little, then swoops down to the portrait
+    const ctrl = { x: (from.x + to.x) / 2 + (from.x < to.x ? -1 : 1) * 60, y: Math.min(from.y, to.y) - 90 };
+    const pt = (t: number) => ({
+      x: (1 - t) ** 2 * from.x + 2 * (1 - t) * t * ctrl.x + t * t * to.x,
+      y: (1 - t) ** 2 * from.y + 2 * (1 - t) * t * ctrl.y + t * t * to.y,
+    });
+    const frames = Array.from({ length: 16 }, (_, k) => {
+      const t = k / 15, q = pt(t);
+      return { transform: `translate(${q.x}px, ${q.y}px) scale(${1 + Math.sin(t * Math.PI) * 0.5})` };
+    });
+    const dur = 620;
+    // the spark and three fading ghosts behind it make the trail
+    for (let k = 0; k < 4; k++) {
+      const el = document.createElement('div');
+      el.className = `power-spark${k ? ' ghost' : ''}`;
+      el.style.setProperty('--hc', col);
+      if (k) el.style.opacity = String(0.55 - k * 0.13);
+      this.fx.appendChild(el);
+      el.animate(frames, { duration: dur, delay: k * 45, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'both' }).finished.then(() => el.remove(), () => el.remove());
+    }
+    setTimeout(() => {
+      if (this.ended) return;
+      hb.classList.remove('glow'); void hb.offsetWidth; hb.classList.add('glow');
+      const ring = document.createElement('div');
+      ring.className = 'power-ring';
+      ring.style.setProperty('--hc', col);
+      ring.style.left = `${to.x}px`; ring.style.top = `${to.y}px`;
+      ring.style.width = ring.style.height = `${b.width}px`;
+      this.fx.appendChild(ring);
+      setTimeout(() => ring.remove(), 700);
+      const chip = this.els['h-power'];
+      chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop');
+      audio.play('gem', { volume: 0.35, rate: 1.5 });
+    }, dur);
+  }
+
+  /** The hero slides in over the top of the field with the power's name and one line on what it does. */
+  private powerCutIn(id: string, col: string) {
+    this.fx.querySelector('.power-cutin')?.remove();
+    const f = this.r.fieldRect;
+    const el = document.createElement('div');
+    el.className = 'power-cutin';
+    el.style.setProperty('--hc', col);
+    el.style.left = `${f.x}px`;
+    el.style.width = `${f.w}px`;
+    el.style.top = `${f.y + f.h * 0.14}px`;
+    el.style.fontSize = `${Math.max(13, Math.min(22, f.w / 30))}px`;
+    el.innerHTML = `<div class="pc-band"><img src="${heroImg(this.game.hero)}" alt=""/><div class="pc-txt"><b>${esc(powerName(id as never))}</b><span>${esc(POWER_BLURB[id] ?? '')}</span></div></div>`;
+    this.fx.appendChild(el);
+    setTimeout(() => el.remove(), 2100);
   }
 
   private onFever(peg: Peg) {
