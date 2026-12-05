@@ -3,10 +3,15 @@
 const VERSION = __VERSION__;
 const PRECACHE = __PRECACHE__;
 const MUSIC_FILES = __MUSIC__;
-const CORE = 'gg-core-' + VERSION;
-const MUSIC = 'gg-music-v1'; // music is cached the first time a track plays
 const scope = self.registration.scope;
 const abs = (p) => new URL(p, scope).href;
+// The multiplayer preview lives in a sub-folder with its own worker: each copy keeps its own cache (named after
+// its folder) and leaves the other one alone.
+const CORE_PREFIX = 'gg-core-' + new URL(scope).pathname + '@';
+const CORE = CORE_PREFIX + VERSION;
+const MUSIC = 'gg-music-v1'; // music is cached the first time a track plays
+/** sub-folders served by another copy of the game (with its own service worker) */
+const NESTED = ['mp/'];
 
 // Every file is fetched with this version in the query: GitHub Pages and its CDN keep files for up to
 // 10 minutes, so right after a deploy a plain request could still return the previous copy of a file whose
@@ -29,7 +34,8 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('gg-core-') && k !== CORE).map((k) => caches.delete(k))))
+      // this copy's older versions, and caches from before the folder was part of the name ('gg-core-<version>')
+      .then((keys) => Promise.all(keys.filter((k) => k !== CORE && (k.startsWith(CORE_PREFIX) || /^gg-core-[^/]/.test(k))).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -110,6 +116,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
+  if (NESTED.some((d) => req.url.startsWith(scope + d))) return; // another copy's files
   if (req.mode === 'navigate') e.respondWith(page(req));
   else if (req.url.includes('/audio/music/')) e.respondWith(music(req));
   else e.respondWith(asset(req));
