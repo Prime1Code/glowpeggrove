@@ -1,7 +1,8 @@
-# Crystal-shield sound: the fine tinkle of small shards from two glass-break recordings of
-# VS Chamber Orchestra: Community Edition (Versilian Studios, CC0), the same library as all other SFX.
-# Only the shards AFTER the impact are used (the impact itself sounded like a gunshot), with a soft
-# attack and the same plate reverb as the peg chimes (helpers copied from the SFX build script).
+# Crystal-shield sound: a quick high xylophone flam (G6, then C7 30 ms later) over a light tinkle of
+# small shards from a glass-break recording, all from VS Chamber Orchestra: Community Edition
+# (Versilian Studios, CC0), the same library as all other SFX. Soft attack (the bare glass impact
+# sounded like a gunshot) and the same plate reverb as the peg chimes (helpers copied from the SFX
+# build script).
 # usage: python3 -I tools/icecrack.py <VSCO-2-CE repo> <out dir>
 import sys, subprocess, os
 import numpy as np
@@ -59,12 +60,12 @@ def save(name, x, peak=0.85):
     print(name, round(len(x) / SR, 2))
 
 
-G = f'{repo}/Miscellania Raw/Misc 1'
+G = f'{repo}/Miscellania Raw/Misc 1'; X = f'{repo}/Percussion/Xylo'
 def soften(x, attack):
     n = int(attack * SR); x = x.copy(); x[:n] *= np.linspace(0, 1, n) ** 2; return x
 def shards(name, t0, t1, dur):
     raw = load(f'{G}/{name}.wav', thr=0.05)[int(t0 * SR):int(t1 * SR)]
     return fftfilter(soften(fit(raw, dur, 0.2), 0.01), lo=900, hi=7000)
-a = shards('glass_break5', 0.09, 0.5, 0.4)
-b = shards('glass_break', 0.07, 0.45, 0.36)
-save('ice', reverb(mix([(0, a, 0.9), (0.05, b, 0.5)], 0.5), 0.3, 0.7), 0.8)
+def xylo(note): return soften(fit(load(f'{X}/Xylo_Medium_{note}_ff_01_far.wav'), 0.7, 0.4), 0.004)
+tinkle = shards('glass_break', 0.07, 0.45, 0.36)
+save('ice', reverb(mix([(0, xylo('G6'), 0.8), (0.03, xylo('C7'), 0.6), (0.01, tinkle, 0.3)], 0.8), 0.25, 0.6), 0.8)
