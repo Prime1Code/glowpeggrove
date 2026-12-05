@@ -8,7 +8,7 @@ import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { VERSION } from './version';
-import { initPWA, canInstall, promptInstall, onInstallChange, reloadIfUpdated } from './pwa';
+import { initPWA, canInstall, promptInstall, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
@@ -75,18 +75,49 @@ const logo = () => `<div class="logo-wrap"><div class="logo-kicker">A Tale of Li
 const backBtn = () => `<button class="ibtn back" id="b-back" title="Back" aria-label="Back">${ICONS.back}</button>`;
 
 // ---------------- screens ----------------
+const INSTALL_HINT_KEY = 'gg-install-hint-closed';
+/** The start screen invites players to install the game, unless they closed the hint in the last 7 days. */
+function installHintWanted() {
+  if (!installMode()) return false;
+  try { return Date.now() - Number(localStorage.getItem(INSTALL_HINT_KEY) || 0) > 7 * 864e5; } catch { return true; }
+}
+function installHintHTML() {
+  const mode = installMode();
+  const btn = mode === 'prompt' ? 'Install' : mode === 'inapp' ? 'How?' : 'Show me';
+  return `<div class="install-hint" id="install-hint">
+      <img src="${import.meta.env.BASE_URL}icons/icon-192.png" alt="" />
+      <div class="txt"><b>Get the app</b><span>Full screen, on your home screen, offline too.</span></div>
+      <button class="btn small" id="b-hint-install">${btn}</button>
+      <button class="hint-x" id="b-hint-close" aria-label="Close">×</button>
+    </div>`;
+}
+/** Install button: the browser's own dialog where there is one, otherwise step-by-step help. */
+function doInstall(back: () => void) {
+  void promptInstall().then((shown) => { if (!shown) installHelp(back); });
+}
+
 function splash() {
   h(`<div class="screen splash" id="splash">
       ${logo()}
       <p class="tagline">An enchanted peg-bouncing adventure</p>
       <div class="press">${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} to begin</div>
+      <div id="install-slot">${installHintWanted() ? installHintHTML() : ''}</div>
     </div>`);
-  $('#splash').addEventListener('pointerdown', () => {
+  wireInstallHint();
+  $('#splash').addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('#install-hint')) return; // the hint has its own buttons
     audio.unlock();
     audio.playMenu();
     if (!profile()) profilesScreen(true);
     else title();
-  }, { once: true });
+  });
+}
+function wireInstallHint() {
+  on('#b-hint-install', () => doInstall(splash));
+  on('#b-hint-close', () => {
+    try { localStorage.setItem(INSTALL_HINT_KEY, String(Date.now())); } catch { /* private mode */ }
+    $('#install-hint')?.remove();
+  });
 }
 
 function title() {
@@ -127,7 +158,7 @@ function title() {
   on('#b-profiles', () => profilesScreen(false));
   on('#b-settings', () => settingsScreen(title));
   on('#b-credits', () => credits());
-  on('#b-install', () => { void promptInstall().then((shown) => { if (!shown) installHelp(); }); });
+  on('#b-install', () => doInstall(title));
   on('#b-mute', () => {
     // muting remembers the chosen volume; turning the music back on restores it
     if (settings.musicVolume > 0) { settings.musicLast = settings.musicVolume; settings.musicVolume = 0; }
@@ -984,22 +1015,37 @@ function credits() {
   on('#b-back', title);
 }
 
-/** iPhone/iPad Safari cannot show an install dialog, so explain the Share menu route. */
-function installHelp() {
+/** Step-by-step install help for browsers without an install dialog. */
+function installHelp(back: () => void = title) {
+  const mode = installMode();
+  const steps = mode === 'inapp'
+    ? `<p>This page is open inside another app (for example WhatsApp), which cannot install games.</p>
+       <ol>
+         <li>Tap the menu (<b>⋮</b> or <b>…</b>) at the top or bottom of the screen.</li>
+         <li>Choose <b>Open in browser</b> (or <b>Open in Chrome</b> / <b>Open in Safari</b>).</li>
+         <li>In the browser, use <b>Install App</b> on the start screen.</li>
+       </ol>`
+    : mode === 'ios'
+      ? `<ol>
+           <li>Open this page in <b>Safari</b>.</li>
+           <li>Tap the <b>Share</b> button (the square with the arrow).</li>
+           <li>Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>
+         </ol>`
+      : `<ol>
+           <li>Open the browser menu (<b>⋮</b> top right in Chrome, <b>≡</b> in Samsung Internet or Firefox).</li>
+           <li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li>
+           <li>Confirm with <b>Install</b> / <b>Add</b>.</li>
+         </ol>`;
   h(`<div class="screen">
       ${backBtn()}
-      <div class="panel" style="max-width:440px">
+      <div class="panel" style="max-width:460px">
         <h2>Install App</h2>
         <div class="howto">
           <p>Play Glowpeg Grove like an app: full screen, from your home screen, even offline.</p>
-          <ol>
-            <li>Open this page in <b>Safari</b>.</li>
-            <li>Tap the <b>Share</b> button (the square with the arrow).</li>
-            <li>Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>
-          </ol>
+          ${steps}
         </div>
       </div></div>`);
-  on('#b-back', title);
+  on('#b-back', back);
 }
 
 // ---------------- main loop ----------------
@@ -1038,6 +1084,9 @@ initPWA(() => !view);
 onInstallChange(() => {
   const b = ui.querySelector<HTMLButtonElement>('#b-install');
   if (b) b.hidden = !canInstall();
+  // the browser's install dialog often becomes available a moment after the start screen appears
+  const slot = ui.querySelector<HTMLElement>('#install-slot');
+  if (slot) { slot.innerHTML = installHintWanted() ? installHintHTML() : ''; wireInstallHint(); }
 });
 
 if (import.meta.env.DEV) { (window as any).__start = startLevel; (window as any).__audio = audio; (window as any).__results = results; }

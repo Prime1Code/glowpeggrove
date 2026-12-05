@@ -467,6 +467,20 @@ select {
 .intro-hero h3 { margin-top: 0; }
 .splash { cursor: pointer; }
 .splash .press { margin-top: 26px; font-family: var(--display); font-size: 26px; color: #fff; text-shadow: var(--stroke); animation: pulse 1.6s ease-in-out infinite; }
+.install-hint { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(460px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(28, 16, 54, 0.88); border: 1px solid rgba(255, 220, 160, 0.5); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); text-align: left; cursor: default; animation: hint-in 0.5s ease-out 0.6s both; }
+.install-hint img { width: 42px; height: 42px; border-radius: 10px; flex: none; }
+.install-hint .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.install-hint .txt b { font-family: var(--display); font-weight: 400; font-size: 19px; color: var(--yellow); white-space: nowrap; }
+.install-hint .txt span { font-size: 13px; color: #e8ddff; }
+.install-hint .btn.small { flex: none; height: 40px; font-size: 16px; border-width: 0 18px; border-image-width: 0 18px; padding: 0 4px 2px; }
+.install-hint .hint-x { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+@media (max-width: 380px) {
+  .install-hint { gap: 8px; padding: 8px 10px; }
+  .install-hint img { display: none; }
+  .install-hint .txt b { font-size: 17px; }
+  .install-hint .txt span { font-size: 12px; }
+}
+@keyframes hint-in { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes pulse { 50% { transform: scale(1.08); opacity: 0.75; } }
 .credits { font-size: 15px; max-height: 56vh; overflow-y: auto; text-align: left; padding-right: 6px; }
 .credits a { color: var(--yellow); }

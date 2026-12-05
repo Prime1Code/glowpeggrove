@@ -15,6 +15,7 @@ The game is a fully static site: no server, no login, no external requests. Ever
 
 Glowpeg Grove is a Progressive Web App. It can be installed and then starts full screen from the home screen or app list, also offline.
 
+- **Start screen hint:** on phones and tablets the start screen offers **Get the app** (closable for 7 days). It opens the browser's install dialog where there is one, and otherwise shows the steps for this browser: the Share menu on iPhone/iPad, the browser menu on Android, or first **Open in browser** when the link was opened inside WhatsApp, Instagram and similar apps (they cannot install apps). It is not shown once the game runs as the installed app or Chrome reports it as installed.
 - **Chrome / Edge (Android, Windows, macOS, Linux, ChromeOS):** use **Install App** in the main menu, or the install icon in the address bar.
 - **iPhone / iPad:** open the page in Safari, tap **Share**, then **Add to Home Screen**. The **Install App** button in the menu shows these steps.
 - **Offline:** a service worker caches the game on the first visit. Music tracks are cached the first time they play; the installed app downloads all of them in the background.

@@ -20,11 +20,35 @@ export function isIOS() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
+/** Opened inside another app's built-in browser (WhatsApp, Instagram, Facebook, ...): it cannot install apps. */
+export function isInAppBrowser() {
+  const ua = navigator.userAgent;
+  return /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|TikTok|musical_ly|; wv\)/i.test(ua);
+}
+
+/** Already installed (Chrome on Android can tell, via related_applications in the manifest). */
+let installed = false;
+
+/**
+ * How this browser can install the game:
+ * 'prompt' – it offers its own install dialog; 'ios' – Share → Add to Home Screen;
+ * 'inapp' – first open the page in a real browser; 'menu' – via the browser menu (phones without a dialog);
+ * null – nothing to offer (already running as the app, installed, or an embedded preview copy).
+ */
+export type InstallMode = 'prompt' | 'ios' | 'inapp' | 'menu' | null;
+export function installMode(): InstallMode {
+  if (isStandalone() || installed || !window.isSecureContext) return null;
+  if (!document.querySelector('link[rel="manifest"]')) return null; // e.g. an embedded preview copy
+  if (deferred) return 'prompt';
+  if (isInAppBrowser()) return 'inapp';
+  if (isIOS()) return 'ios';
+  if (matchMedia('(pointer: coarse)').matches) return 'menu';
+  return null; // desktop browsers without an install dialog: don't nag
+}
+
 /** True when the menu should offer an "Install App" button. */
 export function canInstall() {
-  if (isStandalone() || !('serviceWorker' in navigator) || !window.isSecureContext) return false;
-  if (!document.querySelector('link[rel="manifest"]')) return false; // e.g. an embedded preview copy
-  return !!deferred || isIOS();
+  return installMode() !== null;
 }
 
 /** Shows the browser's install dialog; returns false when there is none (iOS: show instructions). */
@@ -63,8 +87,11 @@ export function initPWA(canReload: () => boolean = () => true) {
   });
   window.addEventListener('appinstalled', () => {
     deferred = null;
+    installed = true;
     notify();
   });
+  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+  nav.getInstalledRelatedApps?.().then((apps) => { if (apps.length) { installed = true; notify(); } }).catch(() => {});
   if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
     // a page that already had a worker gets a new one only through an update (the first install claims it too)
     const hadWorker = !!navigator.serviceWorker.controller;
