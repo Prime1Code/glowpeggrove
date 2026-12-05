@@ -18,7 +18,7 @@ Glowpeg Grove is a Progressive Web App. It can be installed and then starts full
 - **Chrome / Edge (Android, Windows, macOS, Linux, ChromeOS):** use **Install App** in the main menu, or the install icon in the address bar.
 - **iPhone / iPad:** open the page in Safari, tap **Share**, then **Add to Home Screen**. The **Install App** button in the menu shows these steps.
 - **Offline:** a service worker caches the game on the first visit. Music tracks are cached the first time they play; the installed app downloads all of them in the background.
-- **Updates:** the app looks for a new version whenever it comes back to the front (and hourly). Once one is ready it switches to it right away, or after the current stage, so an installed app never keeps running an old build.
+- **Updates:** the app looks for a new version whenever it comes back to the front (and hourly). Once one is ready it switches to it right away, or after the current stage, so an installed app never keeps running an old build. Updates fetch every file with the version in the URL, so a CDN copy from before the deploy cannot slip into the new version.
 
 ## Development
 

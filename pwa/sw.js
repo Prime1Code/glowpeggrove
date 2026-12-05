@@ -8,12 +8,22 @@ const MUSIC = 'gg-music-v1'; // music is cached the first time a track plays
 const scope = self.registration.scope;
 const abs = (p) => new URL(p, scope).href;
 
+// Every file is fetched with this version in the query: GitHub Pages and its CDN keep files for up to
+// 10 minutes, so right after a deploy a plain request could still return the previous copy of a file whose
+// name did not change (e.g. a re-made sound effect), and that stale copy would then stay in this version's
+// cache. The query makes each deploy a fresh URL; the response is stored under the plain URL.
+async function precache() {
+  const c = await caches.open(CORE);
+  await Promise.all(PRECACHE.map(async (p) => {
+    const url = abs(p);
+    const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'v=' + VERSION, { cache: 'reload' });
+    if (!res.ok) throw new Error('precache failed: ' + p);
+    await c.put(url, res);
+  }));
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CORE)
-      .then((c) => c.addAll(PRECACHE.map((p) => new Request(abs(p), { cache: 'reload' }))))
-      .then(() => self.skipWaiting()),
-  );
+  e.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
