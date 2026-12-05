@@ -1,0 +1,209 @@
+// An online room for two players, without a server of our own.
+//
+// Messages go through public MQTT brokers (several at once, in case one is down). Everything is end-to-end
+// encrypted: the room key is a random 128-bit value that only travels in the invite link (after the '#', which
+// browsers never send to any server). AES-GCM keeps the content unreadable and tamper-proof; the brokers only
+// see that someone exchanges data on a random-looking topic that is also derived from the key.
+//
+// Delivery: every message carries the sender's running number. The receiver delivers them in order, drops
+// duplicates (they arrive once per broker) and asks for anything missing to be sent again, so a short
+// connection drop loses nothing.
+
+import { MqttConn, type MqttState, type Bytes } from './mqtt';
+
+/** Public MQTT brokers with secure WebSockets (the browser only needs one of them to work on both sides). */
+export const BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt',
+];
+
+/** The brokers to use: the public ones, or (only on a local dev machine) test brokers from ?brokers=a,b. */
+export function brokerList() {
+  const q = new URLSearchParams(location.search).get('brokers');
+  return q && location.hostname === 'localhost' ? q.split(',') : BROKERS;
+}
+
+const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = (s: string) => {
+  const t = s.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) => c.charCodeAt(0));
+};
+
+/** A new random room key (22 characters, URL safe). */
+export function newRoomKey() {
+  return b64url(crypto.getRandomValues(new Uint8Array(16)));
+}
+export function validRoomKey(k: string) {
+  try { return unb64url(k).length === 16; } catch { return false; }
+}
+
+async function derive(key: string) {
+  const raw = await crypto.subtle.importKey('raw', unb64url(key), 'HKDF', false, ['deriveKey', 'deriveBits']);
+  const salt = new TextEncoder().encode('glowpeg-grove-room-v1');
+  const aes = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: new TextEncoder().encode('aes') },
+    raw, { name: 'AES-GCM', length: 128 }, false, ['encrypt', 'decrypt']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: new TextEncoder().encode('topic') }, raw, 128));
+  return { aes, topic: 'gg1/' + [...bits].map((b) => b.toString(16).padStart(2, '0')).join('') };
+}
+
+/** Anything sent through the room; `t` names the kind. */
+export type NetMsg = { t: string; [k: string]: unknown };
+type Envelope = { p: string; q: number; m: NetMsg; to?: string };
+
+export interface PeerInfo { name: string; host: boolean; ver: string; joined: number }
+
+const HELLO_EVERY = 2000;
+/** a peer that has not been heard of for this long counts as away (the game shows "waiting for …") */
+export const PEER_TIMEOUT = 6000;
+/** after this long its state is forgotten (until then, a returning peer resumes without losing a message) */
+const PEER_FORGET = 5 * 60000;
+
+export class Room {
+  /** this browser's id in the room (new on every page load) */
+  readonly me = b64url(crypto.getRandomValues(new Uint8Array(6)));
+  private conns: MqttConn[] = [];
+  private aes!: CryptoKey;
+  private topic = '';
+  private seq = 0;
+  private log: { q: number; data: Bytes }[] = [];
+  private peers = new Map<string, { info: PeerInfo; next: number; buf: Map<number, Envelope>; seen: number; gapSince: number; away: boolean }>();
+  private gone = new Set<string>();
+  private timers: ReturnType<typeof setInterval>[] = [];
+  private closed = false;
+  onMessage: (from: string, m: NetMsg) => void = () => {};
+  onPeers: () => void = () => {};
+  onStatus: () => void = () => {};
+
+  constructor(readonly key: string, private info: () => { name: string; host: boolean; ver: string }, private brokers = brokerList()) {}
+
+  async open() {
+    const d = await derive(this.key);
+    this.aes = d.aes;
+    this.topic = d.topic;
+    for (const url of this.brokers) {
+      const c = new MqttConn(url, 'gg' + this.me + Math.floor(Math.random() * 1e6), (_t, data) => this.receive(data), (s) => this.stateChanged(s));
+      c.subscribe(this.topic);
+      c.connect();
+      this.conns.push(c);
+    }
+    this.timers.push(setInterval(() => this.hello(), HELLO_EVERY));
+    this.timers.push(setInterval(() => this.housekeeping(), 500));
+  }
+
+  /** How many brokers this browser is connected to right now. */
+  get online() { return this.conns.filter((c) => c.state === 'online').length; }
+
+  /** Peers that have introduced themselves, with whether they were heard of recently. */
+  get peerList(): [string, PeerInfo & { away: boolean }][] {
+    return [...this.peers].filter(([, p]) => p.info.name !== '?')
+      .map(([id, p]) => [id, { ...p.info, away: Date.now() - p.seen > PEER_TIMEOUT }]);
+  }
+  /** Whether a peer is known (even before it has introduced itself), i.e. has not left. */
+  hasPeer(id: string) { return this.peers.has(id); }
+  /** Forget a peer for good (e.g. a third player who was turned away). */
+  ignore(id: string) { this.peers.delete(id); this.gone.add(id); }
+
+  send(m: NetMsg, to?: string) {
+    if (this.closed) return;
+    const env: Envelope = { p: this.me, q: this.seq++, m };
+    if (to) env.to = to;
+    void this.encrypt(env).then((data) => {
+      this.log.push({ q: env.q, data });
+      if (this.log.length > 20000) this.log.splice(0, 5000);
+      this.publish(data);
+    });
+  }
+
+  close() {
+    if (this.closed) return;
+    this.send({ t: 'bye' });
+    this.closed = true;
+    setTimeout(() => { for (const c of this.conns) c.close(); }, 300);
+    for (const t of this.timers) clearInterval(t);
+  }
+
+  private publish(data: Bytes) {
+    for (const c of this.conns) c.publish(this.topic, data);
+  }
+
+  private stateChanged(s: MqttState) {
+    if (s === 'online') this.hello();
+    this.onStatus();
+  }
+
+  private hello() {
+    const i = this.info();
+    this.send({ t: 'hello', name: i.name, host: i.host, ver: i.ver });
+  }
+
+  private async encrypt(env: Envelope) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.aes, new TextEncoder().encode(JSON.stringify(env))));
+    const out = new Uint8Array(12 + ct.length);
+    out.set(iv, 0); out.set(ct, 12);
+    return out;
+  }
+
+  private async receive(data: Bytes) {
+    if (this.closed || data.length < 29) return;
+    let env: Envelope;
+    try {
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.subarray(0, 12) }, this.aes, data.subarray(12));
+      env = JSON.parse(new TextDecoder().decode(pt));
+    } catch {
+      return; // not ours, or tampered with
+    }
+    if (env.p === this.me || this.gone.has(env.p) || (env.to && env.to !== this.me)) return;
+    let peer = this.peers.get(env.p);
+    if (!peer) {
+      // first contact: start with whatever arrives (what it sent before we were here was not meant for us)
+      peer = { info: { name: '?', host: false, ver: '', joined: Date.now() }, next: env.q, buf: new Map(), seen: Date.now(), gapSince: 0, away: false };
+      this.peers.set(env.p, peer);
+    }
+    peer.seen = Date.now();
+    if (peer.away) { peer.away = false; this.onPeers(); }
+    // resend requests are answered at once (they must get through even when the asker is missing messages)
+    if (env.m.t === 'nack' && env.m.to === this.me) { this.resend(env.m.from as number); }
+    if (env.q < peer.next || peer.buf.has(env.q)) return;
+    peer.buf.set(env.q, env);
+    while (peer.buf.has(peer.next)) {
+      const e = peer.buf.get(peer.next)!;
+      peer.buf.delete(peer.next);
+      peer.next++;
+      this.deliver(e);
+    }
+    peer.gapSince = peer.buf.size ? peer.gapSince || Date.now() : 0;
+  }
+
+  private deliver(env: Envelope) {
+    const m = env.m;
+    const peer = this.peers.get(env.p)!;
+    if (m.t === 'hello') {
+      const fresh = peer.info.name === '?';
+      peer.info = { name: String(m.name).slice(0, 24), host: !!m.host, ver: String(m.ver), joined: peer.info.joined };
+      if (fresh) this.onPeers();
+      return;
+    }
+    if (m.t === 'bye') { this.peers.delete(env.p); this.gone.add(env.p); this.onPeers(); return; }
+    if (m.t === 'nack') return;
+    this.onMessage(env.p, m);
+  }
+
+  private resend(from: number) {
+    for (const e of this.log) if (e.q >= from) this.publish(e.data);
+  }
+
+  private housekeeping() {
+    const now = Date.now();
+    for (const [id, p] of this.peers) {
+      if (now - p.seen > PEER_FORGET) { this.peers.delete(id); this.gone.add(id); this.onPeers(); continue; }
+      if (!p.away && now - p.seen > PEER_TIMEOUT) { p.away = true; this.onPeers(); }
+      // a message is missing: ask for everything from it again (at most every 1.5 s)
+      if (p.buf.size && now - p.gapSince > 700) {
+        p.gapSince = now + 800;
+        this.send({ t: 'nack', to: id, from: p.next });
+      }
+    }
+  }
+}

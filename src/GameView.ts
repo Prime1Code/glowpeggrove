@@ -6,6 +6,7 @@ import { heroImg, powerName } from './heroes';
 import { audio, type SfxName } from './audio';
 import type { LevelSnapshot, Settings } from './storage';
 import { goalProgress, goalLabel, type Challenge } from './progress';
+import type { OnlineDuel } from './net/online';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -30,6 +31,8 @@ export interface DuelSetup {
   /** player who shoots first this round */
   first: number;
   round: number;
+  /** online duel: the link to the other device, this device's side and the round's shared seed */
+  online?: { link: OnlineDuel; me: number; seed: number };
 }
 export const DUEL_BALLS = 5;
 export const DUEL_COLORS = ['#5fd0ff', '#ff8a5a'];
@@ -61,6 +64,8 @@ export class GameView {
   private running = true;
   paused = false;
   private lastMult = 1;
+  /** online duel: how often this device's replay had to be corrected (0 when both devices compute alike) */
+  resyncs = 0;
   /** the stage is over (the results screen takes over) */
   ended = false;
   /** Duel: whose turn the HUD last showed */
@@ -112,6 +117,7 @@ export class GameView {
       turnStart: () => {
         if (this.duel) this.duelGain();
         if (this.duel && this.game.duel && this.game.duel.turn !== this.duelTurn) this.announceTurn();
+        if (this.duel?.online) this.updateWatch();
         this.updateHud();
         this.lastCheckpoint = this.game.snapshot();
         this.cb.onCheckpoint(this.lastCheckpoint);
@@ -156,6 +162,7 @@ export class GameView {
           this.updateHud();
         }, this.game.stats.perfect ? 5300 : 2900);
       },
+      resynced: () => { this.resyncs++; this.updateHud(); },
       flipper: () => {
         audio.play('tap', { volume: 0.55, rate: 0.7, minGap: 0.05 });
         // the flip gauge on the bottom rail shows what is left; the last one gets a word of its own
@@ -163,9 +170,10 @@ export class GameView {
         this.updateFlips(true);
       },
     };
-    this.game = new Game(level, heroId, ev, snapshot);
+    this.game = new Game(level, heroId, ev, snapshot, duel?.online?.seed);
     this.game.settingsSlowMo = settings.slowMo;
     if (duel) { this.game.startDuel(duel.heroes, DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
+    if (duel?.online) { this.game.net = duel.online.link; duel.online.link.game = this.game; }
     if (endless) {
       this.game.score = endless.score;
       this.game.ballsLeft = endless.balls;
@@ -181,9 +189,38 @@ export class GameView {
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
     if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
-    if (duel) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${esc(duel.names[duel.first])} shoots first · ${esc(this.game.hero.name)}`); }, 400);
+    if (duel) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first · ${esc(this.game.hero.name)}`); }, 400);
+    if (duel?.online) this.updateWatch();
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
+  }
+
+  /** online duel: the other player is shooting (this device only watches) */
+  get watching() {
+    return !!this.game.net?.watching;
+  }
+  /** online duel: the game keeps running behind the pause menu (the other player is still playing) */
+  get online() {
+    return !!this.duel?.online;
+  }
+  /** online duel: the fire button and a small label show whose turn it is */
+  private updateWatch() {
+    const w = this.watching, fire = this.els['h-fire'];
+    this.hud.classList.toggle('watching', w);
+    if (fire) { fire.classList.toggle('wait', w); if (w) fire.textContent = 'WAIT'; else if (fire.textContent === 'WAIT') fire.textContent = 'FIRE'; }
+    let tag = this.els['h-watch'];
+    if (!tag) { tag = this.els['h-watch'] = document.createElement('div'); tag.className = 'watch-tag'; tag.id = 'h-watch'; this.hud.appendChild(tag); }
+    const t = this.game.duel?.turn ?? 0;
+    tag.innerHTML = w ? `<i style="--pc:${DUEL_COLORS[t]}"></i>${esc(this.duel!.names[t])} is playing…` : '';
+    tag.classList.toggle('hidden', !w);
+  }
+  /** online duel: a notice over the field (the other player is away) or null to remove it */
+  notice(html: string | null, buttons: { id: string; label: string; on: () => void }[] = []) {
+    let el = this.fx.querySelector<HTMLElement>('.net-notice');
+    if (!html) { el?.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'net-notice'; this.fx.appendChild(el); }
+    el.innerHTML = `<div>${html}</div>${buttons.length ? `<div class="row">${buttons.map((b) => `<button class="btn secondary" id="${b.id}">${b.label}</button>`).join('')}</div>` : ''}`;
+    for (const b of buttons) el.querySelector<HTMLElement>(`#${b.id}`)!.onclick = b.on;
   }
 
   get checkpoint() {
@@ -406,13 +443,13 @@ export class GameView {
 
   // ---------------- input ----------------
   private onMove = (e: PointerEvent) => {
-    if (this.paused) return;
+    if (this.paused || this.watching) return;
     if (e.pointerType !== 'mouse' && !this.pointerDown) return;
     const w = this.r.screenToWorld(e.clientX, e.clientY);
     this.game.aimAt(w.x, w.y);
   };
   private onDown = (e: PointerEvent) => {
-    if (this.paused || (e.target as HTMLElement).closest('button')) return;
+    if (this.paused || this.watching || (e.target as HTMLElement).closest('button')) return;
     if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; return; }
     this.pointerDown = true;
     this.downPos = { x: e.clientX, y: e.clientY };
@@ -468,7 +505,7 @@ export class GameView {
   }
 
   private tryShoot() {
-    if (this.paused || !this.game.canShoot) return;
+    if (this.paused || this.watching || !this.game.canShoot) return;
     audio.unlock();
     this.game.shoot();
     this.updateHud();
@@ -713,7 +750,8 @@ export class GameView {
     this.duelTurn = t;
     this.aimBalls = this.game.ballsLeft;
     this.lastMult = this.game.multiplier; // each player has their own multiplier: no "x3!" fanfare on a switch
-    this.banner(`${esc(d.names[t])}'s turn`, `${esc(this.game.hero.name)} · ${this.game.ballsLeft} ball${this.game.ballsLeft === 1 ? '' : 's'} left`);
+    const who = d.online ? (t === d.online.me ? 'Your turn' : `${esc(d.names[t])}'s turn`) : `${esc(d.names[t])}'s turn`;
+    this.banner(who, `${esc(this.game.hero.name)} · ${this.game.ballsLeft} ball${this.game.ballsLeft === 1 ? '' : 's'} left`);
     audio.play('gem', { volume: 0.5, rate: 1.3 });
     const hb = this.els['h-hero'];
     hb.classList.remove('glow'); void hb.offsetWidth; hb.classList.add('glow');
@@ -947,12 +985,16 @@ export class GameView {
   update(dt: number) {
     if (!this.running) return;
     const g = this.game;
-    if (!this.paused) {
+    const online = this.duel?.online;
+    if (!this.paused || online) {
       // keyboard aim
       const fine = this.keys.has('Shift') ? 0.15 : 1;
-      if (this.keys.has('ArrowLeft') || this.keys.has('a')) g.nudgeAim(dt * 0.9 * fine);
-      if (this.keys.has('ArrowRight') || this.keys.has('d')) g.nudgeAim(-dt * 0.9 * fine);
+      if (!this.paused && !this.watching) {
+        if (this.keys.has('ArrowLeft') || this.keys.has('a')) g.nudgeAim(dt * 0.9 * fine);
+        if (this.keys.has('ArrowRight') || this.keys.has('d')) g.nudgeAim(-dt * 0.9 * fine);
+      }
       g.update(dt);
+      online?.link.frame(dt);
       // back at the cannon with only three balls to go: a big warning at the top of the field
       if (g.state === 'aim' && g.ballsLeft !== this.aimBalls) {
         if (this.aimBalls > 3 && g.ballsLeft === 3 && !this.ended && !this.challengeDone && !this.duel) this.ballsWarn(3);
@@ -989,12 +1031,12 @@ export class GameView {
       el.style.top = `${p.y}px`;
       el.style.fontSize = `${Math.max(12, this.r.fieldRect.scale * this.r.camZoom * ((el as any)._big ? 0.78 : 0.56))}px`;
     }
-    if (this.rockets.length && !this.paused) this.stepRockets(dt);
+    if (this.rockets.length && (!this.paused || this.online)) this.stepRockets(dt);
     if (g.state !== 'aim') this.updateHudLight();
     if (this.challenge && !this.ended && ++this.chalTick % 10 === 0) this.checkChallenge();
     if (g.state === 'aim' && this.els['h-fire']?.classList.contains('flip')) { this.els['h-fire'].classList.remove('flip'); this.els['h-fire'].textContent = 'FIRE'; }
     const extended = g.chargePower === 'farsight' && g.powerCharges > 0;
-    const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended);
+    const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended) && !this.watching;
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
   }
 

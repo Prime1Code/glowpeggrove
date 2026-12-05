@@ -74,6 +74,8 @@ export interface GameEvents {
   /** stage cleared with only a few balls: the Sharpshooter bonus */
   sharpshooter(points: number, shots: number): void;
   flipper(): void;
+  /** online duel: the watcher's replay differed from the shooter's game and was corrected */
+  resynced?(): void;
 }
 
 export const BALL_R = 0.19;
@@ -147,6 +149,32 @@ function mulberry32(a: number) {
 type BodyState = { x: number; y: number; a: number; vx: number; vy: number; w: number };
 /** Everything that moves on its own (bucket, moving pegs) at one instant. */
 type KinState = { time: number; bucket: { x: number; y: number; vx: number; vy: number }; pegs: Map<number, BodyState> };
+/** Online duel: what the device whose turn it is did, stamped with the physics step it happened at. */
+export type NetEvent =
+  | { t: 'shoot'; s: number; a: number; st: WireKin }
+  | { t: 'flip'; s: number; h: boolean }
+  | { t: 'spin'; s: number }
+  | { t: 'shotEnd'; s: number; d: Digest }
+  | { t: 'end'; s: number; d: Digest }
+  | { t: 'ck'; s: number; b: number[][]; f: number[] };
+/** The moving parts of a KinState as they travel (static pegs are the same on both devices). */
+export type WireKin = { time: number; bucket: [number, number, number, number]; pegs: number[][] };
+/** Everything a turn decides, to check both devices agree (and to fix the watcher if not). */
+export type Digest = { sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: GameState; fever: boolean };
+/**
+ * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
+ * step for step a moment later (same seed, same physics), so both show the same game.
+ */
+export interface NetLink {
+  /** the other player is shooting: this device replays their turn */
+  readonly watching: boolean;
+  /** watcher: the step to be at by now (follows the shooter at a short delay) */
+  target(): number;
+  /** watcher: run whatever the shooter did at this step (before the next step) */
+  due(step: number): void;
+  /** shooter: report something that happened */
+  local(e: NetEvent): void;
+}
 type BuiltWorld = { world: World; bucket: Body; bodies: Map<Peg, Body>; movers: [PegDef, Body][]; lily: Body | null; flippers: Body[] };
 
 type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'wall' } | { type: 'bucket' } | { type: 'bucketSensor' } | { type: 'lily' } | { type: 'flipper' };
@@ -251,12 +279,18 @@ export class Game {
   private pendingFreeBalls: { reason: string; x: number; y: number }[] = [];
   private shotEndTimer = 0;
   settingsSlowMo = true;
+  /** physics steps since the stage began (the online duel's clock) */
+  step = 0;
+  /** online duel link (null offline) */
+  net: NetLink | null = null;
+  private wasWatching = false;
+  private shotEnded = false;
 
-  constructor(level: LevelDef, heroId: string, private ev: GameEvents, snapshot?: LevelSnapshot) {
+  constructor(level: LevelDef, heroId: string, private ev: GameEvents, snapshot?: LevelSnapshot, seed?: number) {
     this.level = level;
     this.hero = heroById(heroId);
     this.flip = Game.flipperGeom(level);
-    this.seed = snapshot?.seed ?? Math.floor(Math.random() * 1e9);
+    this.seed = snapshot?.seed ?? seed ?? Math.floor(Math.random() * 1e9);
     this.rng = mulberry32(this.seed);
     this.ballsLeft = level.balls;
 
@@ -567,8 +601,9 @@ export class Game {
     return { x: CANNON.x + Math.sin(this.aimAngle) * r, y: CANNON.y - Math.cos(this.aimAngle) * r };
   }
 
-  shoot() {
+  shoot(remote?: { a: number; st: WireKin }) {
     if (this.state !== 'aim' || this.ballsLeft <= 0) return false;
+    if (!remote && this.net?.watching) return false;
     // The shot runs in a freshly built world. If the aim preview was computed
     // for exactly this aim, start from the very state it started from, so the
     // flight is bit-for-bit the path that was shown.
@@ -577,9 +612,11 @@ export class Game {
     const pv = this.trajCache;
     let st: KinState;
     const recent = pv && pv.key === this.previewKey() && performance.now() - pv.wall < 100 && Math.abs(pv.angle - this.aimAngle) < 0.05;
-    if (pv && recent) { st = pv.state; this.aimAngle = pv.angle; }
+    if (remote) { st = this.fromWire(remote.st); this.aimAngle = remote.a; }
+    else if (pv && recent) { st = pv.state; this.aimAngle = pv.angle; }
     else st = this.captureState();
     this.trajCache = null;
+    if (!remote) this.net?.local({ t: 'shoot', s: this.step, a: this.aimAngle, st: this.toWire(st) });
     this.ballsLeft--;
     this.shotIndex++;
     this.stats.shots++;
@@ -662,7 +699,9 @@ export class Game {
     });
   }
   /** Press / release the flippers (any key, click or tap while they are up). */
-  setFlip(held: boolean) {
+  setFlip(held: boolean, remote = false) {
+    if (!remote && this.net?.watching) return;
+    if (held !== this.flipHeld && !remote) this.net?.local({ t: 'flip', s: this.step, h: held });
     if (held && !this.flipHeld) {
       if (!this.flipperBodies.length || this.flipsLeft <= 0) return; // all flips of this shot used
       this.flipsLeft--;
@@ -1034,22 +1073,39 @@ export class Game {
   /** Advance simulation by real dt seconds. */
   update(realDt: number) {
     this.feverHold = Math.max(0, this.feverHold - realDt);
+    const net = this.net, watching = !!net?.watching;
+    if (watching !== this.wasWatching) { this.wasWatching = watching; this.acc = 0; }
     if (this.spinHold > 0) {
       this.spinHold -= realDt;
-      if (this.spinHold <= 0) { this.spinHold = 0; this.finishSpin(); }
+      if (this.spinHold <= 0) {
+        // online, the shooter's wheel decides when it stops; the watcher keeps turning until told
+        if (watching) this.spinHold = 1e-4;
+        else { this.spinHold = 0; this.net?.local({ t: 'spin', s: this.step }); this.finishSpin(); }
+      }
     }
     const target = this.spinHold > 0 ? 0.02 : this.slowMoActive ? 0.09 : this.feverHold > 0 ? 0.22 : 1;
     this.timeScale += (target - this.timeScale) * Math.min(1, realDt * 8);
-    const dt = Math.min(realDt, 0.05) * this.timeScale;
-    this.acc += dt;
-    // bucket motion (real game time, independent of shots)
-    while (this.acc >= DT) {
-      this.acc -= DT;
-      this.fixedStep();
+    if (net && watching) {
+      // replay: step to where the shooter was a moment ago (its pace already includes slow motion and the wheel)
+      const goal = net.target();
+      net.due(this.step);
+      for (let n = 0; this.step < Math.floor(goal) && n < 40 && this.net?.watching; n++) {
+        this.fixedStep();
+        net.due(this.step);
+      }
+      this.interp = this.step < Math.floor(goal) ? 1 : Math.min(1, Math.max(0, goal - this.step));
+    } else {
+      const dt = Math.min(realDt, 0.05) * this.timeScale;
+      this.acc += dt;
+      // bucket motion (real game time, independent of shots)
+      while (this.acc >= DT) {
+        this.acc -= DT;
+        this.fixedStep();
+      }
+      // Physics runs at a fixed 120 Hz of game time; in slow motion that is only every few frames,
+      // so the renderer draws moving things between the last two steps.
+      this.interp = Math.min(1, this.acc / DT);
     }
-    // Physics runs at a fixed 120 Hz of game time; in slow motion that is only every few frames,
-    // so the renderer draws moving things between the last two steps.
-    this.interp = Math.min(1, this.acc / DT);
     // removal sequence
     if (this.state === 'clearing') {
       this.removeTimer -= realDt;
@@ -1071,7 +1127,10 @@ export class Game {
         // safety net: anything still lit joins the clean-up before the next turn starts
         const left = this.pegs.filter((p) => p.lit && !p.removed);
         if (left.length) { this.removeQueue = left; this.removeTimer = 0; }
-        else this.endTurn();
+        else if (!watching) {
+          this.net?.local({ t: 'end', s: this.step, d: this.digest() });
+          this.endTurn();
+        }
       }
     }
     // dissolve animation
@@ -1191,8 +1250,16 @@ export class Game {
       if (this.shotEndTimer > 0.15) {
         this.shotEndTimer = 0;
         this.endShot();
+        this.shotEnded = true;
       }
     }
+    this.step++;
+    const net = this.net;
+    if (net && !net.watching) {
+      if (this.shotEnded) net.local({ t: 'shotEnd', s: this.step, d: this.digest() });
+      else if ((this.state === 'shot' || this.state === 'fever') && this.step % 12 === 0) net.local({ t: 'ck', s: this.step, ...this.checkpoint() });
+    }
+    this.shotEnded = false;
   }
 
   private removePeg(p: Peg) {
@@ -1452,6 +1519,116 @@ export class Game {
     this.trajCache = { angle: this.aimAngle, extended, time: st.time, key, state: st, pts, hits: hitPts, wall: performance.now() };
     this.trajHits = hitPts;
     return pts;
+  }
+
+  // ---------- online duel ----------
+  private toWire(st: KinState): WireKin {
+    const pegs: number[][] = [];
+    for (const p of this.pegs) {
+      const q = st.pegs.get(p.id);
+      if (q && p.def.motion) pegs.push([p.id, q.x, q.y, q.a, q.vx, q.vy, q.w]);
+    }
+    const b = st.bucket;
+    return { time: st.time, bucket: [b.x, b.y, b.vx, b.vy], pegs };
+  }
+  private fromWire(w: WireKin): KinState {
+    const st = this.captureState();
+    st.time = w.time;
+    st.bucket = { x: w.bucket[0], y: w.bucket[1], vx: w.bucket[2], vy: w.bucket[3] };
+    for (const [id, x, y, a, vx, vy, wv] of w.pegs) if (st.pegs.has(id)) st.pegs.set(id, { x, y, a, vx, vy, w: wv });
+    return st;
+  }
+  /** Ball and flipper states (sent every few steps of a shot, so a watcher can never drift far). */
+  private checkpoint() {
+    return {
+      b: this.balls.map((ball) => { const p = ball.body.getPosition(), v = ball.body.getLinearVelocity(); return [p.x, p.y, v.x, v.y, ball.body.getAngle(), ball.body.getAngularVelocity()]; }),
+      f: this.flipperBodies.map((f) => f.getAngle()),
+    };
+  }
+  /** Watcher: put the balls where the shooter has them, but only if they differ (the same engine gives the
+   *  very same numbers; moving a body would change its contact bookkeeping and so the rest of the flight). */
+  private applyCheckpoint(b: number[][], f: number[]) {
+    if (b.length === this.balls.length) {
+      this.balls.forEach((ball, i) => {
+        const [x, y, vx, vy, a, w] = b[i], body = ball.body, p = body.getPosition(), v = body.getLinearVelocity();
+        if (p.x !== x || p.y !== y || body.getAngle() !== a) body.setTransform(new Vec2(x, y), a);
+        if (v.x !== vx || v.y !== vy) body.setLinearVelocity(new Vec2(vx, vy));
+        if (body.getAngularVelocity() !== w) body.setAngularVelocity(w);
+      });
+    }
+    if (f.length === this.flipperBodies.length) this.flipperBodies.forEach((fb, i) => { if (fb.getAngle() !== f[i]) fb.setTransform(fb.getPosition(), f[i]); });
+  }
+  digest(): Digest {
+    return {
+      sides: this.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })),
+      lit: this.pegs.filter((p) => p.lit && !p.removed).map((p) => p.id),
+      removed: this.pegs.filter((p) => p.removed).map((p) => p.id),
+      broken: this.pegs.filter((p) => p.def.shield && !p.shield).map((p) => p.id),
+      state: this.state,
+      fever: this.feverActive,
+    };
+  }
+  /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
+  private applyDigest(d: Digest) {
+    const mine = this.digest();
+    const same = JSON.stringify({ ...mine, state: 0 }) === JSON.stringify({ ...d, state: 0 });
+    if (same) return false;
+    const lit = new Set(d.lit), removed = new Set(d.removed), broken = new Set(d.broken);
+    for (const p of this.pegs) {
+      if (removed.has(p.id) && !p.removed) this.removePeg(p);
+      p.lit = lit.has(p.id) || removed.has(p.id);
+      if (p.def.shield) p.shield = broken.has(p.id) ? 0 : p.def.shape === 'round' ? 1 : 0;
+    }
+    if (this.duel) {
+      const turn = this.duel.turn;
+      this.duel.sides = d.sides.map((s) => ({ ...s, stats: { ...s.stats } }));
+      this.loadSide(turn);
+    }
+    if (this.state === 'clearing') this.removeQueue = this.pegs.filter((p) => p.lit && !p.removed).sort((a, b) => a.litAt - b.litAt);
+    return true;
+  }
+  /** Watcher: the shot is over where the shooter says so (if the replay still has a ball in play, it ends now). */
+  private remoteShotEnd(d: Digest) {
+    if (this.state === 'shot' || this.state === 'fever') {
+      for (const b of this.balls) { b.alive = false; if (b.body) this.world.destroyBody(b.body); }
+      this.balls = [];
+      this.chainQueue = [];
+      this.spinPending = null;
+      this.spinHold = 0;
+      if (d.fever && !this.feverActive) this.feverActive = true;
+      this.endShot();
+    }
+    if (this.applyDigest(d)) this.ev.resynced?.();
+    if (d.state === 'won' && this.state !== 'won') {
+      for (const p of this.pegs) if (!p.removed) p.lit = true;
+      this.state = 'won';
+      this.ev.won();
+    }
+  }
+  /** Watcher: the shooter's turn is over (everything still lit goes now). */
+  private remoteEndTurn(d: Digest) {
+    if (this.state !== 'clearing' && this.state !== 'won' && this.state !== 'lost') this.remoteShotEnd(d);
+    if (this.state !== 'clearing') return;
+    for (const p of this.removeQueue) this.removePeg(p);
+    this.removeQueue = [];
+    if (this.coinHold > 0) {
+      this.coinHold = 0;
+      if (this.coinWin) { this.stats.coinWins++; this.ballsLeft++; this.stats.freeBalls++; this.ev.freeBall('Lucky Coin!', CANNON.x, CANNON.y - 2); }
+    }
+    if (this.applyDigest(d)) this.ev.resynced?.();
+    for (const p of this.pegs) if (p.lit && !p.removed) this.removePeg(p);
+    this.endTurn();
+  }
+  /** Watcher: replay one thing the shooter did. */
+  applyRemote(e: NetEvent) {
+    switch (e.t) {
+      case 'shoot': this.shoot({ a: e.a, st: e.st }); break;
+      case 'flip': this.setFlip(e.h, true); break;
+      case 'spin': if (this.spinPending) { this.spinHold = 0; this.finishSpin(); } break;
+      case 'ck': this.applyCheckpoint(e.b, e.f); break;
+      case 'shotEnd': this.remoteShotEnd(e.d); break;
+      case 'end': this.remoteEndTurn(e.d); break;
+    }
   }
 
   dispose() {

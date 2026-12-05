@@ -1,6 +1,9 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
-import { GameView, DUEL_COLORS, type GameResult, type EndlessRun } from './GameView';
+import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup } from './GameView';
+import { Room, newRoomKey, validRoomKey, type NetMsg } from './net/room';
+import { OnlineDuel } from './net/online';
+import qrcode from 'qrcode-generator';
 import type { DuelSide } from './game/Game';
 import { Game } from './game/Game';
 import { LEVELS, STAR_GOALS } from './levels';
@@ -30,7 +33,7 @@ audio.setVolumes(settings.musicVolume, settings.sfxVolume);
 let view: GameView | null = null;
 let currentLevel = 0;
 let currentHero = 'thistle';
-type Mode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'duel';
+type Mode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'duel' | 'online';
 let mode: Mode = 'adventure';
 /** the Endless run in progress: wave about to be played, score and balls carried in, stages seen */
 let run: (EndlessRun & { last: number; heroId: string }) | null = null;
@@ -95,7 +98,7 @@ function splash() {
   h(`<div class="screen splash" id="splash">
       ${logo()}
       <p class="tagline">An enchanted peg-bouncing adventure</p>
-      <div class="press">${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} to begin</div>
+      <div class="press">${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} to ${pendingJoin() ? "join your friend's duel" : 'begin'}</div>
       <div id="install-slot">${installHintWanted() ? installHintHTML() : ''}</div>
     </div>`);
   wireInstallHint();
@@ -121,6 +124,9 @@ function title() {
   reloadIfUpdated(); // a new version arrived during the last stage: switch to it now
   audio.playMenu();
   const p = profile();
+  // opened from an invite link: straight into the friend's room
+  const join = takePendingJoin();
+  if (p && join) { onlineMenu(); void openRoom(join, false); return; }
   // drop a mid-stage save made with an older version of the level layout
   if (p?.inProgress && p.inProgress.pegCount !== Game.playablePegs(LEVELS[p.inProgress.levelId]).length) { p.inProgress = null; persist(); }
   if (p && syncAchievements(p).length) persist();
@@ -179,6 +185,7 @@ function modesScreen() {
           ${item('b-chal', 'Challenges', 'Special tasks with fixed heroes.')}
           ${item('b-endless', 'Endless', 'Random stages, wave after wave.')}
           ${item('b-duel', 'Duel', 'Two players, one field, two rounds.')}
+          ${item('b-online', 'Online Duel', 'Duel a friend on another device.')}
         </div>
       </div></div>`);
   on('#b-back', title);
@@ -187,6 +194,7 @@ function modesScreen() {
   on('#b-chal', () => challengesScreen());
   on('#b-endless', () => endlessScreen());
   on('#b-duel', () => levelSelect('duel'));
+  on('#b-online', () => onlineMenu());
 }
 
 function levelSelect(m: 'adventure' | 'quick' | 'duel') {
@@ -344,7 +352,7 @@ function nextWave() {
   startLevel(i, run.heroId, 'endless');
 }
 
-function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, chal?: Challenge) {
+function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, chal?: Challenge, online?: DuelSetup) {
   mode = m;
   currentLevel = i;
   currentHero = heroId;
@@ -369,7 +377,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
       return true;
     },
   }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined,
-  m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round } : undefined);
+  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round } : undefined));
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
@@ -383,6 +391,7 @@ function pause(again = false) {
   // the stage is over: its results screen stays (leaving the app must not swap it for the pause menu)
   if (view.ended) return;
   view.paused = true;
+  if (mode === 'online') { onlinePause(); return; }
   const canSave = !!profile() && mode !== 'challenge' && mode !== 'endless' && mode !== 'duel';
   h(`<div class="screen">
       <div class="panel" style="max-width:380px">
@@ -650,9 +659,466 @@ function duelRoundEnd(r: GameResult) {
   on('#b-menu', () => { leave(); duelRun = null; renderer.showMenu(); title(); });
 }
 
+// ---------------- online duel ----------------
+// Two devices, one room. The host (who opened the room) decides: it picks the stage, starts the rounds and keeps
+// the results; the guest follows the host's lobby state. Each player picks their own hero. The room stays open
+// after a match, so the host can pick the next stage without a new invite.
+
+type OnlinePhase = 'wait' | 'stage' | 'heroes' | 'play' | 'between' | 'final';
+interface LobbyState {
+  phase: OnlinePhase;
+  stage: number;
+  /** the heroes each player is ready with (null = still choosing); host first */
+  picks: [string | null, string | null];
+  heroes: [string, string];
+  names: [string, string];
+  round: number;
+  seed: number;
+  /** id of the round being played (game messages carry it) */
+  rid: string;
+  rounds: DuelSide[][];
+}
+let net: {
+  room: Room;
+  host: boolean;
+  /** the other player's id in the room */
+  peer: string | null;
+  L: LobbyState;
+  link: OnlineDuel | null;
+  /** this player's hero choice in the pick screen ('random' allowed until Ready) */
+  choice: string;
+  /** the round whose game has ended on this device */
+  ended: string;
+  timer: ReturnType<typeof setInterval>;
+  since: number;
+  /** a peer runs another version of the game */
+  verClash: string;
+} | null = null;
+
+const JOIN_KEY = 'gg-join';
+// the invite key travels after '#': take it out of the address bar at once (it stays in this tab until used)
+(() => {
+  const m = /[#&]join=([A-Za-z0-9_-]{22})/.exec(location.hash);
+  if (!m) return;
+  try { sessionStorage.setItem(JOIN_KEY, m[1]); } catch { /* private mode: the link is used right away below */ }
+  (window as any).__joinKey = m[1];
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+function pendingJoin(): string | null {
+  try { return sessionStorage.getItem(JOIN_KEY) ?? (window as any).__joinKey ?? null; } catch { return (window as any).__joinKey ?? null; }
+}
+function takePendingJoin() {
+  const k = pendingJoin();
+  try { sessionStorage.removeItem(JOIN_KEY); } catch { /* ignore */ }
+  (window as any).__joinKey = null;
+  return k && validRoomKey(k) ? k : null;
+}
+
+const myName = () => profile()?.name ?? 'Player';
+const inviteUrl = (key: string) => `${location.origin}${location.pathname}#join=${key}`;
+const newLobby = (): LobbyState => ({ phase: 'wait', stage: 0, picks: [null, null], heroes: ['thistle', 'thistle'], names: [myName(), ''], round: 1, seed: 0, rid: '', rounds: [] });
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+function onlineMenu() {
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel online-panel" style="max-width:520px">
+        <h2>Online Duel</h2>
+        <p class="foot" style="margin:-6px 0 14px">Duel a friend on their own phone or computer: open a room and send them the invite link.</p>
+        <div class="menu" style="margin:auto">
+          <button class="btn primary" id="b-create">Open a Room</button>
+        </div>
+        <div class="or-sep"><span>or join a friend</span></div>
+        <form class="join-row" id="f-join">
+          <input id="i-join" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste the invite link" aria-label="Invite link" />
+          <button class="btn small" type="submit">Join</button>
+        </form>
+        <div class="foot">Messages between you travel through public relay servers. They are end-to-end encrypted with a key that exists only in your invite link, so the relays cannot read them. Online duels do not count for records or achievements.</div>
+      </div></div>`);
+  on('#b-back', () => { leaveRoom(); modesScreen(); });
+  on('#b-create', () => void openRoom(newRoomKey(), true));
+  $('#f-join').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = ($('#i-join') as HTMLInputElement).value.trim();
+    const k = /join=([A-Za-z0-9_-]{22})/.exec(v)?.[1] ?? (v.length === 22 ? v : '');
+    if (!validRoomKey(k)) { toast('That is not an invite link'); return; }
+    void openRoom(k, false);
+  });
+}
+
+async function openRoom(key: string, host: boolean) {
+  leaveRoom();
+  const room = new Room(key, () => ({ name: myName(), host, ver: VERSION }));
+  const n = (net = {
+    room, host, peer: null, L: newLobby(), link: null, choice: RANDOM, ended: '', since: Date.now(), verClash: '',
+    timer: setInterval(() => {
+      if (net !== n) return;
+      if (n.host && n.peer) sendLobby(); // the host repeats the lobby state now and then (cheap, and heals anything lost)
+      if (!view && ui.querySelector('.lobby')) lobbyStatus();
+    }, 2500),
+  });
+  room.onMessage = (from, m) => net === n && onNetMsg(from, m);
+  room.onPeers = () => net === n && onPeers();
+  room.onStatus = () => net === n && !view && lobbyStatus();
+  try {
+    await room.open();
+  } catch {
+    toast('This browser cannot open an online room');
+    leaveRoom();
+    return;
+  }
+  if (net === n) lobby();
+}
+
+function leaveRoom() {
+  if (!net) return;
+  clearInterval(net.timer);
+  net.room.close();
+  net = null;
+}
+
+/** Leave the room and go back to the Play menu (with a word on why, if the other side ended it). */
+function exitOnline(msg?: string) {
+  leaveRoom();
+  view?.destroy();
+  view = null;
+  renderer.showMenu();
+  audio.playMenu();
+  modesScreen();
+  if (msg) toast(msg);
+}
+
+function sendLobby() {
+  if (net?.host && net.peer) net.room.send({ t: 'lobby', L: net.L }, net.peer);
+}
+
+function onPeers() {
+  const n = net!;
+  const peers = n.room.peerList;
+  if (n.host) {
+    if (n.peer && !n.room.hasPeer(n.peer)) {
+      // the guest left: back to waiting for a player
+      const name = n.L.names[1];
+      n.peer = null;
+      n.L = { ...newLobby() };
+      if (view) { view.destroy(); view = null; renderer.showMenu(); audio.playMenu(); }
+      lobby();
+      toast(`${name || 'Your friend'} left the room`);
+      return;
+    }
+    for (const [id, info] of peers) {
+      if (id === n.peer || info.host) continue;
+      if (info.ver !== VERSION) { n.verClash = info.ver; n.room.send({ t: 'version', ver: VERSION }, id); n.room.ignore(id); continue; }
+      if (n.peer) { n.room.send({ t: 'full' }, id); n.room.ignore(id); continue; }
+      n.peer = id;
+      n.verClash = '';
+      n.L.names = [myName(), info.name];
+      n.L.phase = 'stage';
+      sendLobby();
+      audio.play('gem', { volume: 0.5 });
+      lobby();
+    }
+  } else {
+    const hostPeer = peers.find(([, info]) => info.host);
+    if (n.peer && !n.room.hasPeer(n.peer)) { exitOnline('The host closed the room'); return; }
+    if (hostPeer && hostPeer[1].ver !== VERSION) n.verClash = hostPeer[1].ver;
+    for (const [id, info] of peers) if (!info.host && id !== n.room.me) n.room.ignore(id); // a third player is not ours to talk to
+  }
+  awayCheck();
+  if (!view && ui.querySelector('.lobby')) lobbyStatus();
+}
+
+/** In a game: a notice while the other player's connection is gone. */
+function awayCheck() {
+  const n = net;
+  if (!n || !view || view.ended) return;
+  const info = n.room.peerList.find(([id]) => id === n.peer)?.[1];
+  if (info?.away) {
+    view.notice(`<b>Waiting for ${esc(info.name)}…</b><small>Their connection dropped. The duel goes on as soon as they are back.</small>`,
+      [{ id: 'b-nleave', label: 'Leave Room', on: () => exitOnline() }]);
+  } else view.notice(null);
+}
+
+function onNetMsg(from: string, m: NetMsg) {
+  const n = net!;
+  if (m.t === 'g' || m.t === 'tk') { if (from === n.peer) n.link?.receive(m); return; }
+  if (n.host) {
+    if (from !== n.peer) return;
+    if (m.t === 'pick') {
+      if (n.L.phase !== 'heroes') return;
+      n.L.picks[1] = typeof m.hero === 'string' && HEROES.some((hr) => hr.id === m.hero) ? m.hero : null;
+      hostMaybeStart();
+      if (n.L.phase === 'heroes') { sendLobby(); refreshSlots(); }
+    }
+    return;
+  }
+  // guest
+  if (m.t === 'full') { exitOnline('This room already has two players'); return; }
+  if (m.t === 'version') { exitOnline(`Your friend has version ${String(m.ver)}, you have ${VERSION}. Both of you: reload the game.`); return; }
+  if (m.t !== 'lobby') return;
+  if (n.peer && from !== n.peer) return;
+  n.peer = from; // only a host sends the lobby
+  const prev = n.L;
+  const L = m.L as LobbyState;
+  n.L = L;
+  if (L.phase === 'play') {
+    if (L.rid !== prev.rid || !view) startOnlineRound();
+    return;
+  }
+  if (L.phase === 'between' || L.phase === 'final') {
+    // the results come from the host; they wait until this device has played the round to its end too
+    if (!view || view.ended || n.ended === L.rid) { if (JSON.stringify(prev) !== JSON.stringify(L) || !ui.querySelector('.online-res')) onlineResults(); }
+    return;
+  }
+  if (view) { view.destroy(); view = null; renderer.showMenu(); audio.playMenu(); }
+  if (JSON.stringify({ ...prev, picks: 0 }) !== JSON.stringify({ ...L, picks: 0 }) || !ui.querySelector('.lobby')) lobby();
+  else { lobbyStatus(); refreshSlots(); }
+}
+
+/** Host: both players are ready, the round begins. */
+function hostMaybeStart() {
+  const n = net!, L = n.L;
+  if (L.phase !== 'heroes' || !L.picks[0] || !L.picks[1]) return;
+  L.heroes = [L.picks[0], L.picks[1]];
+  L.round = 1;
+  L.rounds = [];
+  L.phase = 'play';
+  L.seed = Math.floor(Math.random() * 1e9);
+  L.rid = rid();
+  sendLobby();
+  startOnlineRound();
+}
+
+function startOnlineRound() {
+  const n = net!, L = n.L, me = n.host ? 0 : 1, first = L.round === 1 ? 0 : 1;
+  n.link = new OnlineDuel(n.room, me, L.rid);
+  n.ended = '';
+  ui.innerHTML = '';
+  startLevel(L.stage, L.heroes[first], 'online', undefined, undefined, {
+    heroes: L.heroes, names: [me === 0 ? 'You' : L.names[0], me === 1 ? 'You' : L.names[1]], first, round: L.round,
+    online: { link: n.link, me, seed: L.seed },
+  });
+  awayCheck();
+}
+
+function onlineRoundEnd(r: GameResult) {
+  const n = net;
+  if (!n || !r.duel) return;
+  n.ended = n.L.rid;
+  if (n.host) {
+    n.L.rounds[n.L.round - 1] = r.duel;
+    n.L.phase = n.L.round >= 2 ? 'final' : 'between';
+    sendLobby();
+    onlineResults();
+  } else if ((n.L.phase === 'between' || n.L.phase === 'final') && n.L.rounds[n.L.round - 1]) onlineResults();
+  else {
+    h(`<div class="screen"><div class="panel" style="max-width:380px"><h2>Round Over</h2><p class="foot">Waiting for ${esc(n.L.names[0])}…</p></div></div>`);
+  }
+}
+
+/** The round's (or match's) scores, as the host recorded them. */
+function onlineResults() {
+  const n = net!, L = n.L, me = n.host ? 0 : 1;
+  const final = L.phase === 'final';
+  const total = (k: number) => L.rounds.reduce((a, rd) => a + (rd?.[k]?.score ?? 0), 0);
+  const t0 = total(0), t1 = total(1);
+  const winner = !final ? -1 : t0 === t1 ? 2 : t0 > t1 ? 0 : 1;
+  const heading = !final ? `Round ${L.round} Complete` : winner === 2 ? "It's a Draw!" : winner === me ? 'You Win!' : `${L.names[winner as 0 | 1]} Wins!`;
+  const rows = [0, 1].map((k) => {
+    const hr = heroById(L.heroes[k]);
+    const cells = [0, 1].map((ri) => `<td>${L.rounds[ri] ? L.rounds[ri][k].score.toLocaleString() : '–'}</td>`).join('');
+    const st = L.rounds.filter(Boolean).map((rd) => rd[k].stats);
+    const sum = (f: (s: DuelSide['stats']) => number) => st.reduce((a, x) => a + f(x), 0);
+    const best = (f: (s: DuelSide['stats']) => number) => st.reduce((a, x) => Math.max(a, f(x)), 0);
+    return `<tr class="${winner === k ? 'win' : ''}" style="--pc:${DUEL_COLORS[k]}">
+      <th><img src="${heroImg(hr)}" alt=""/><span><b>${esc(L.names[k])}${k === me ? ' (you)' : ''}</b><small>${esc(hr.name)}</small></span></th>${cells}<td class="tot">${total(k).toLocaleString()}</td></tr>
+      <tr class="sub"><td colspan="4"><b class="or">Orange ${sum((s) => s.orange ?? 0)}</b> · Pegs ${sum((s) => s.pegsHit)} · Best shot ${best((s) => s.biggestShot).toLocaleString()} · Free balls ${sum((s) => s.freeBalls)}</td></tr>`;
+  }).join('');
+  const happy = final && winner === me;
+  const hostBtn = !final ? `<button class="btn primary" id="b-next">Round 2 · ${esc(L.names[1])} starts</button>` : '<button class="btn primary" id="b-nextstage">Next Stage</button>';
+  const wait = !final ? `Waiting for ${esc(L.names[0])} to start round 2…` : `Waiting for ${esc(L.names[0])} to pick the next stage…`;
+  h(`<div class="screen results online-res ${happy ? 'win' : 'lose'}">
+      ${happy ? '<div class="rays"></div>' : ''}
+      <div class="res-card duel-card">
+        <div class="medal"><img src="${heroImg(heroById(L.heroes[winner === 1 ? 1 : winner === 0 ? 0 : me]))}" alt=""/></div>
+        <div class="ribbon"><span>${esc(heading)}</span></div>
+        <div class="stage-name">${esc(LEVELS[L.stage].name)} · Online Duel</div>
+        <table class="duel-table">
+          <thead><tr><th></th><th>Round 1</th><th>Round 2</th><th>Total</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        ${n.host ? '' : `<p class="foot wait-note">${wait}</p>`}
+        <div class="row">
+          ${n.host ? hostBtn : ''}
+          <button class="btn secondary" id="b-leave">Leave Room</button>
+        </div>
+      </div></div>`);
+  if (happy) {
+    audio.play('win', { volume: 0.4 });
+    const fw = setInterval(() => {
+      if (!document.querySelector('.online-res.win')) { clearInterval(fw); return; }
+      renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
+    }, 650);
+  }
+  on('#b-next', () => {
+    if (!net?.peer) return;
+    L.round = 2; L.phase = 'play'; L.seed = Math.floor(Math.random() * 1e9); L.rid = rid();
+    sendLobby();
+    startOnlineRound();
+  });
+  on('#b-nextstage', () => {
+    view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
+    n.L = { ...newLobby(), names: L.names, phase: n.peer ? 'stage' : 'wait', stage: L.stage };
+    n.choice = RANDOM;
+    sendLobby();
+    lobby();
+  });
+  on('#b-leave', () => exitOnline());
+}
+
+function onlinePause() {
+  h(`<div class="screen">
+      <div class="panel" style="max-width:380px">
+        <h2>Menu</h2>
+        <div class="menu" style="margin:auto">
+          <button class="btn primary" id="b-cont">Back to the Duel</button>
+          <button class="btn secondary" id="b-settings">Settings</button>
+          <button class="btn danger" id="b-quit">Leave Room</button>
+        </div>
+        <div class="foot">The duel goes on while this menu is open.</div>
+      </div></div>`);
+  on('#b-cont', resume);
+  on('#b-settings', () => settingsScreen(() => pause(true), true));
+  on('#b-quit', () => exitOnline());
+}
+
+/** The room: players, invite, and whatever the current phase asks for. */
+function lobby() {
+  const n = net;
+  if (!n) return;
+  const L = n.L, me = n.host ? 0 : 1, p = profile();
+  const url = inviteUrl(n.room.key);
+  let body = '';
+  if (n.host && !n.peer) {
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    body = `<div class="invite">
+        <p>Send this link to a friend. Whoever opens it joins your room.</p>
+        <div class="join-row"><input id="i-url" type="text" readonly value="${esc(url)}" aria-label="Invite link" /><button class="btn small" id="b-copy">Copy</button>${typeof navigator.share === 'function' ? '<button class="btn small" id="b-share">Share…</button>' : ''}</div>
+        <div class="qr" aria-label="QR code of the invite link">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
+        <small>Or let them scan the code with their phone camera.</small>
+      </div>`;
+  } else if (!n.peer) {
+    body = `<p class="lobby-wait" id="l-wait">Looking for your friend's room…</p>`;
+  } else if (L.phase === 'stage') {
+    if (n.host) {
+      const cards = LEVELS.map((Lv, i) => {
+        const locked = i > (p?.unlocked ?? 0);
+        return `<div class="level-card ${locked ? 'locked' : ''} ${i === L.stage ? 'sel' : ''}" data-i="${i}" style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
+          <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
+          <div class="name">${Lv.name}</div><div class="sub">${Lv.subtitle}</div>${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
+      }).join('');
+      body = `<h3>Choose the stage</h3>
+        <div class="levels">
+          <div class="level-card random" data-i="${RANDOM_LEVEL}"><div class="rnd-face">?</div><div class="name">Random Stage</div><div class="sub">Any of your unlocked stages</div></div>
+          ${cards}</div>
+        <div class="foot">Both rounds are played on this stage, ${DUEL_BALLS} balls each plus free balls. You shoot first in round 1, ${esc(L.names[1])} in round 2.</div>`;
+    } else body = `<p class="lobby-wait">${esc(L.names[0])} is choosing the stage…</p>`;
+  } else if (L.phase === 'heroes') {
+    const ready = !!L.picks[me];
+    body = `<h3>${esc(LEVELS[L.stage].name)} · Choose your hero</h3>
+      <div class="heroes">${randomCard(n.choice === RANDOM)}${HEROES.map((hr) => {
+        const locked = !heroUnlocked(p, hr.id);
+        return `<div class="hero-card ${hr.id === n.choice ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
+          <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
+      }).join('')}</div>
+      <div class="row" style="margin-top:14px"><button class="btn primary" id="b-ready" ${ready ? 'disabled' : ''}>${ready ? 'Ready!' : 'Ready'}</button></div>`;
+  } else body = `<p class="lobby-wait">Getting ready…</p>`;
+
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel lobby stages" style="max-width:900px">
+        <h2>Online Duel</h2>
+        <div class="net-status" id="l-status"></div>
+        <div class="duel-slots">${lobbySlots()}</div>
+        ${body}
+        <div class="row" style="margin-top:14px"><button class="btn secondary small" id="b-leave">Leave Room</button></div>
+      </div></div>`);
+  lobbyStatus();
+  on('#b-back', () => exitOnline());
+  on('#b-leave', () => exitOnline());
+  on('#b-copy', () => {
+    const inp = $('#i-url') as HTMLInputElement;
+    navigator.clipboard?.writeText(url).then(() => toast('Invite link copied'), () => { inp.select(); toast('Select the link and copy it'); });
+  });
+  on('#b-share', () => { navigator.share?.({ title: 'Glowpeg Grove', text: 'Join my duel in Glowpeg Grove!', url }).catch(() => {}); });
+  ui.querySelectorAll<HTMLElement>('.lobby .level-card').forEach((el) =>
+    el.addEventListener('click', () => {
+      const i = Number(el.dataset.i);
+      if (i > (p?.unlocked ?? 0)) { toast('Unlock it in the Adventure first'); return; }
+      if (!net?.host || !net.peer) return;
+      net.L.stage = resolveLevel(i);
+      net.L.phase = 'heroes';
+      net.L.picks = [null, null];
+      net.choice = RANDOM;
+      sendLobby();
+      lobby();
+    }),
+  );
+  ui.querySelectorAll<HTMLElement>('.lobby .hero-card').forEach((el) =>
+    el.addEventListener('click', () => {
+      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
+      if (!net) return;
+      net.choice = el.dataset.id!;
+      // changing the hero after Ready takes the Ready back
+      if (net.L.picks[me]) { net.L.picks[me] = null; if (!net.host) net.room.send({ t: 'pick', hero: null }); else sendLobby(); refreshSlots(); }
+      ui.querySelectorAll<HTMLElement>('.lobby .hero-card').forEach((c) => c.classList.toggle('sel', c === el));
+      const b = $('#b-ready') as HTMLButtonElement | null;
+      if (b) { b.disabled = false; b.textContent = 'Ready'; }
+    }),
+  );
+  on('#b-ready', () => {
+    if (!net) return;
+    const hero = resolveHero(net.choice);
+    net.L.picks[me] = hero;
+    if (net.host) { hostMaybeStart(); if (net.L.phase === 'heroes') sendLobby(); }
+    else net.room.send({ t: 'pick', hero });
+    if (net.L.phase === 'heroes') { refreshSlots(); const b = $('#b-ready') as HTMLButtonElement | null; if (b) { b.disabled = true; b.textContent = 'Ready!'; } }
+  });
+}
+
+/** The two players at the top of the room. */
+function lobbySlots() {
+  const n = net!, L = n.L, me = n.host ? 0 : 1;
+  const slot = (k: number) => {
+    const name = L.names[k];
+    const pick = L.phase === 'heroes' || L.phase === 'play' ? L.picks[k] : null;
+    if (k !== me && !n.peer) return `<div class="duel-slot empty" style="--pc:${DUEL_COLORS[k]}"><div class="rnd-face">?</div><span><b>${n.host ? 'Waiting for a friend…' : 'Host'}</b><small>&nbsp;</small></span></div>`;
+    const sub = L.phase === 'heroes' ? (pick ? `Ready · ${esc(heroById(pick).name)}` : 'Choosing a hero…') : k === 0 ? 'Host' : 'Guest';
+    return `<div class="duel-slot" id="l-slot${k}" style="--pc:${DUEL_COLORS[k]}">${pick ? `<img src="${heroImg(heroById(pick))}" alt=""/>` : '<div class="rnd-face">✦</div>'}<span><b>${esc(k === me ? `${myName()} (you)` : name || '…')}</b><small>${sub}</small></span></div>`;
+  };
+  return `${slot(0)}<span class="vs">VS</span>${slot(1)}`;
+}
+const refreshSlots = () => { const el = ui.querySelector('.lobby .duel-slots'); if (el && net) el.innerHTML = lobbySlots(); };
+
+/** The connection line at the top of the room (refreshed without rebuilding the screen). */
+function lobbyStatus() {
+  const n = net, el = ui.querySelector<HTMLElement>('#l-status');
+  if (!n || !el) return;
+  const on = n.room.online;
+  const peer = n.peer ? n.room.peerList.find(([id]) => id === n.peer)?.[1] : undefined;
+  let txt = on ? `<i class="dot ok"></i>Connected · encrypted` : `<i class="dot"></i>Connecting…`;
+  if (peer?.away) txt += ` · <b>${esc(peer.name)}'s connection dropped</b>`;
+  if (n.verClash) txt += ` · <b>Your friend has version ${esc(n.verClash)} (you: ${VERSION}). Both should reload the game.</b>`;
+  if (!n.host && !n.peer && Date.now() - n.since > 12000) txt += ' · <b>No one is in this room. Check the link, or ask your friend to open the room again.</b>';
+  el.innerHTML = txt;
+}
+
 function results(r: GameResult) {
   if (mode === 'endless') { endlessWave(r); return; }
   if (mode === 'duel') { duelRoundEnd(r); return; }
+  if (mode === 'online') { onlineRoundEnd(r); return; }
   const p = profile();
   const i = currentLevel;
   const L = LEVELS[i];
@@ -1105,10 +1571,12 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 window.addEventListener('resize', () => { if (!view) renderer.resize(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && view && !view.paused) pause();
+  // (an online duel goes on without this device: no pause menu to dismiss when coming back)
+  if (document.hidden && view && !view.paused && mode !== 'online') pause();
 });
 
-initPWA(() => !view);
+// an update never reloads the page in the middle of a stage or while in an online room
+initPWA(() => !view && !net);
 onInstallChange(() => {
   // the browser may announce its own install bar a moment after the start screen appears (then ours goes)
   const slot = ui.querySelector<HTMLElement>('#install-slot');
