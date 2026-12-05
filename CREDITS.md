@@ -74,8 +74,8 @@ flame and air noise), mixed with a synthetic plate reverb:
 - Wall tap: log drum. Slow-mo swell: suspended cymbal and timpani rolls. Gong: gong and timpani.
   Rumble: bass drum, timpani, cymbal. Fever bucket and fireworks: glockenspiel glissandi, sleigh bells,
   timpani, bass drum. UI and shot: marimba and harp. Free ball, power, win and fail: piano, harp, bell tree.
-  Shield crack `ice1`–`ice3`: the opening crack of three glass-break recordings (Miscellania), lowered
-  slightly, in a stereo room reverb with pre-delay and early reflections (`tools/icecrack.py`).
+  Shield splinter `ice`: the fine shard tinkle after the impact in two glass-break recordings (Miscellania),
+  with a soft attack and the same plate reverb as the peg chimes (`tools/icecrack.py`).
 
 Files were re-encoded to MP3 for the web.
 
