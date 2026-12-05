@@ -52,7 +52,7 @@ There are **20 hand-built stages**, from Mossy Meadow to Frostmill Ruins:
 
 ### Heroes
 
-There are **11 heroes**. A green peg triggers the hero's power. In Adventure, new heroes join as you progress; until then they show only as ??? with the stage that unlocks them.
+There are **11 heroes**. A green peg triggers the hero's power: a glowing spark flies from the peg to the hero's portrait, which flares up. The first time a hero's power goes off in the Adventure or a Duel, the game pauses once and a card explains it (green peg → hero → power); this happens once per profile and hero. In Adventure, new heroes join as you progress; until then they show only as ??? with the stage that unlocks them.
 
 | Hero | Power | Effect |
 | --- | --- | --- |

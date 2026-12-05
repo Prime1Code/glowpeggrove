@@ -359,8 +359,9 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     onHeroInfo: () => heroInfo(),
     onCheckpoint: () => {},
     powerIntro: (heroId) => {
+      // the one-time power card is part of the Adventure and the Duel; the other modes only show the spark
       const p = profile();
-      if (!p) return false;
+      if (!p || (mode !== 'adventure' && mode !== 'duel')) return false;
       const seen = (p.powerTips ??= {});
       if (seen[heroId]) return false;
       seen[heroId] = Date.now();

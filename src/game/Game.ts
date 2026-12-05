@@ -885,17 +885,11 @@ export class Game {
     this.applyPower(outcome, peg, ball);
   }
 
-  /** The power's name at the green peg; off when the view shows its own hero cut-in instead. */
-  powerPopups = true;
-  private powerPopup(text: string, x: number, y: number, color: string, big?: boolean) {
-    if (this.powerPopups) this.ev.popup(text, x, y, color, big);
-  }
-
   private applyPower(p: PowerId, peg: Peg, ball: Ball | null) {
     switch (p) {
       case 'farsight':
         this.powerCharges += 3;
-        this.powerPopup('Far Sight x3', peg.x, peg.y + 0.7, '#9cd0ff', true);
+        this.ev.popup('Far Sight x3', peg.x, peg.y + 0.7, '#9cd0ff', true);
         break;
       case 'twinspark':
         if (ball) {
@@ -903,16 +897,16 @@ export class Game {
           const pos = ball.body.getPosition();
           const sx = pos.x, sy = pos.y, svx = -v.x || 2, svy = Math.max(v.y, 3);
           this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
-          this.powerPopup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
+          this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
         }
         break;
       case 'emberball':
         // charges the NEXT shot: the cannon loads a fireball (see shotFire)
         this.powerCharges += 1;
-        this.powerPopup('Emberball ready!', peg.x, peg.y + 0.7, '#ff9a4a', true);
+        this.ev.popup('Emberball ready!', peg.x, peg.y + 0.7, '#ff9a4a', true);
         break;
       case 'rumble': {
-        this.powerPopup('Rumble Burst!', peg.x, peg.y + 0.7, '#d6ff7a', true);
+        this.ev.popup('Rumble Burst!', peg.x, peg.y + 0.7, '#d6ff7a', true);
         const near = this.pegs.filter((q) => !q.removed && !q.lit && Math.hypot(q.x - peg.x, q.y - peg.y) < 2.7);
         near.forEach((q, i) => this.chainQueue.push({ peg: q, from: peg, t: this.time + 0.02 * i }));
         if (ball) {
@@ -926,33 +920,33 @@ export class Game {
       case 'lilypad':
         this.powerCharges += 1;
         this.postStep.push(() => this.spawnLily());
-        this.powerPopup('Lily Leap!', peg.x, peg.y + 0.7, '#8affc0', true);
+        this.ev.popup('Lily Leap!', peg.x, peg.y + 0.7, '#8affc0', true);
         break;
       case 'vinechain':
         // charges the NEXT shot: the vines grow from every peg that ball hits (see shoot)
         this.powerCharges += 1;
-        this.powerPopup('Vine Chain ready!', peg.x, peg.y + 0.7, '#b6ff8a', true);
+        this.ev.popup('Vine Chain ready!', peg.x, peg.y + 0.7, '#b6ff8a', true);
         break;
       case 'starfall':
         this.starfall(peg);
-        this.powerPopup('Starfall!', peg.x, peg.y + 0.7, '#fff1a0', true);
+        this.ev.popup('Starfall!', peg.x, peg.y + 0.7, '#fff1a0', true);
         break;
       case 'arrow':
         // charges the NEXT shot: its first peg contact looses the arrow (see onBeginContact)
         this.powerCharges += 1;
-        this.powerPopup('Piercing Arrow ready!', peg.x, peg.y + 0.7, '#c8ff9a', true);
+        this.ev.popup('Piercing Arrow ready!', peg.x, peg.y + 0.7, '#c8ff9a', true);
         break;
       case 'flippers':
         // charges the NEXT shot: the flippers rise for exactly that one shot (see shotFlippers)
         this.powerCharges += 1;
-        this.powerPopup('Flippers ready!', peg.x, peg.y + 0.7, '#8ae0ff', true);
+        this.ev.popup('Flippers ready!', peg.x, peg.y + 0.7, '#8ae0ff', true);
         break;
       case 'luckyspin':
         break;
       case 'shadowstep':
         // charges the next miss: a ball falling off the bottom reappears at the top once
         this.powerCharges += 1;
-        this.powerPopup('Shadow Step ready!', peg.x, peg.y + 0.7, '#d0a8ff', true);
+        this.ev.popup('Shadow Step ready!', peg.x, peg.y + 0.7, '#d0a8ff', true);
         break;
     }
   }

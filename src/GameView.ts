@@ -47,31 +47,11 @@ export interface GameViewCallbacks {
   /** the hero badge was tapped: explain the active hero's power */
   onHeroInfo(): void;
   onCheckpoint(snap: LevelSnapshot): void;
-  /** a hero's power goes off for the first time: true when the game should explain it (once per profile and hero) */
+  /** a hero's power goes off: true when the game should explain it now (Adventure and Duel, once per profile and hero) */
   powerIntro?(heroId: string): boolean;
 }
 
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
-
-/**
- * Preview of the clearer power feedback (light spark to the hero + hero cut-in). Off in the released game
- * until it is approved: on in development, or with ?powerfx or #powerfx in the address.
- */
-const POWER_FX = import.meta.env.DEV || /[?&]powerfx\b/.test(location.search) || location.hash === '#powerfx';
-/** One short line per power for the hero cut-in. */
-const POWER_BLURB: Record<string, string> = {
-  farsight: 'See the full bounce path for 3 shots',
-  twinspark: 'Your ball splits in two!',
-  emberball: 'Next ball burns through pegs',
-  rumble: 'A shockwave lights nearby pegs!',
-  lilypad: 'A lily pad bounces your ball back once',
-  vinechain: 'Next ball grows vines to nearby pegs',
-  starfall: 'Shooting stars strike the field!',
-  arrow: 'Next shot fires a piercing arrow',
-  shadowstep: 'A missed ball drops in again from the top',
-  flippers: 'Paddles for your next shot: tap to flip',
-  luckyspin: 'Spin the wheel of fortune!',
-};
 
 export class GameView {
   game: Game;
@@ -185,8 +165,6 @@ export class GameView {
     };
     this.game = new Game(level, heroId, ev, snapshot);
     this.game.settingsSlowMo = settings.slowMo;
-    this.game.powerPopups = !POWER_FX; // the hero cut-in names the power instead
-    this.r.powerFx = POWER_FX;
     if (duel) { this.game.startDuel(duel.heroes, DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
     if (endless) {
       this.game.score = endless.score;
@@ -530,20 +508,11 @@ export class GameView {
   }
 
   private onPower(id: string, x: number, y: number) {
-    const hb = this.els['h-hero'];
     const col = this.game.hero.color;
-    if (POWER_FX) {
-      // the very first time a hero's power goes off, the game stops for a moment and explains it
-      if (id === this.game.hero.power && this.cb.powerIntro?.(this.game.hero.id)) {
-        this.powerIntro(id, x, y, col);
-      } else {
-        // the green peg sends a spark to the hero, who then answers with the power
-        this.powerSpark(x, y, col);
-        this.powerCutIn(id, col);
-      }
-    } else {
-      hb.classList.remove('glow'); void hb.offsetWidth; hb.classList.add('glow');
-    }
+    // the very first time a hero's power goes off (Adventure and Duel), the game stops for a moment and
+    // explains it; otherwise the green peg sends a spark to the hero, who then answers with the power
+    if (id === this.game.hero.power && this.cb.powerIntro?.(this.game.hero.id)) this.powerIntro(id, x, y, col);
+    else this.powerSpark(x, y, col);
     this.r.emit(x, y, 60, col, { speed: 6, life: 1.1, size: 0.3, shape: 1, grav: 1 });
     switch (id) {
       case 'rumble':
@@ -667,22 +636,6 @@ export class GameView {
       this.paused = false;
       this.powerSpark(x, y, col);
     };
-  }
-
-  /** The hero slides in over the top of the field with the power's name and one line on what it does. */
-  private powerCutIn(id: string, col: string) {
-    this.fx.querySelector('.power-cutin')?.remove();
-    const f = this.r.fieldRect;
-    const el = document.createElement('div');
-    el.className = 'power-cutin';
-    el.style.setProperty('--hc', col);
-    el.style.left = `${f.x}px`;
-    el.style.width = `${f.w}px`;
-    el.style.top = `${f.y + f.h * 0.14}px`;
-    el.style.fontSize = `${Math.max(13, Math.min(22, f.w / 30))}px`;
-    el.innerHTML = `<div class="pc-band"><img src="${heroImg(this.game.hero)}" alt=""/><div class="pc-txt"><b>${esc(powerName(id as never))}</b><span>${esc(POWER_BLURB[id] ?? '')}</span></div></div>`;
-    this.fx.appendChild(el);
-    setTimeout(() => el.remove(), 2100);
   }
 
   private onFever(peg: Peg) {
