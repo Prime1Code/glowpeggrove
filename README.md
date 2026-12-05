@@ -42,7 +42,7 @@ There are **20 hand-built stages**, from Mossy Meadow to Frostmill Ruins:
 | 16–20 | Barnacle Reef, Fortune Mill, Warden's Watch, Mushroom Manor, Frostmill Ruins |
 
 - Pegs can be static, orbiting or sliding.
-- **Crystal shields** (Warden's Watch, Mushroom Manor, Frostmill Ruins): a shielded peg needs two hits. The first one shatters the shield; fireballs and hero powers go straight through.
+- **Crystal shields** (Warden's Watch, Mushroom Manor, Frostmill Ruins): a shielded peg needs two hits. The first one shatters the shield with a short crack of ice; fireballs and hero powers go straight through.
 - Each stage has its own painted backdrop and an animated shader layer: pollen, embers, lagoon ripples, glints or snow.
 - Every stage has the same star goals: 60,000, 130,000 and 220,000 points. Clearing a stage with a single ball always earns all 3 stars.
 
@@ -126,7 +126,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 
 - **Music**: 14 tracks by Kevin MacLeod (CC-BY 4.0). They are shuffled during stages, and the same track never plays twice in a row.
 - **Extreme Fever**: Beethoven's "Ode to Joy" (public-domain recording).
-- **Sound effects**: CC0 sound effects built from orchestral samples. Peg-hit chimes rise in pitch with every hit.
+- **Sound effects**: CC0 sound effects built from orchestral samples. Peg-hit chimes rise in pitch with every hit. The ice crack of the crystal shields is synthesized (`tools/icecrack.py`).
 
 ### Settings and devices
 
