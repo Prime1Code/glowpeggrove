@@ -1,11 +1,11 @@
-// Installable app (PWA): service worker registration and the "Install App" prompt.
+// Installable app (PWA): service worker registration, updates, and when to show our own install hint.
+// Chromium browsers (Chrome, Edge, Samsung Internet, Opera) show their own standard install bar; the game
+// leaves it alone and only shows its own hint where there is no such bar (iPhone/iPad, Firefox, in-app browsers).
 
-interface InstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-let deferred: InstallPromptEvent | null = null;
+/** The browser announced its own install UI (beforeinstallprompt), so ours is not needed. */
+let nativeInstall = false;
+/** Chromium fires beforeinstallprompt a moment after load: wait for it before offering our hint there. */
+let waitedForNative = !('onbeforeinstallprompt' in window);
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
 
@@ -30,36 +30,20 @@ export function isInAppBrowser() {
 let installed = false;
 
 /**
- * How this browser can install the game:
- * 'prompt' – it offers its own install dialog; 'ios' – Share → Add to Home Screen;
- * 'inapp' – first open the page in a real browser; 'menu' – via the browser menu (phones without a dialog);
- * null – nothing to offer (already running as the app, installed, or an embedded preview copy).
+ * Which install hint of our own the start screen shows:
+ * 'ios' – Share → Add to Home Screen; 'inapp' – first open the page in a real browser;
+ * 'menu' – via the browser menu (phones whose browser shows no install bar of its own);
+ * null – none (the browser shows its own install bar, the game runs as the app, is installed, or this is
+ * an embedded preview copy that cannot be installed).
  */
-export type InstallMode = 'prompt' | 'ios' | 'inapp' | 'menu' | null;
+export type InstallMode = 'ios' | 'inapp' | 'menu' | null;
 export function installMode(): InstallMode {
-  if (isStandalone() || installed || !window.isSecureContext) return null;
+  if (isStandalone() || installed || nativeInstall || !window.isSecureContext) return null;
   if (!document.querySelector('link[rel="manifest"]')) return null; // e.g. an embedded preview copy
-  if (deferred) return 'prompt';
   if (isInAppBrowser()) return 'inapp';
   if (isIOS()) return 'ios';
-  if (matchMedia('(pointer: coarse)').matches) return 'menu';
-  return null; // desktop browsers without an install dialog: don't nag
-}
-
-/** True when the menu should offer an "Install App" button. */
-export function canInstall() {
-  return installMode() !== null;
-}
-
-/** Shows the browser's install dialog; returns false when there is none (iOS: show instructions). */
-export async function promptInstall(): Promise<boolean> {
-  if (!deferred) return false;
-  const e = deferred;
-  deferred = null;
-  await e.prompt();
-  await e.userChoice.catch(() => null);
-  notify();
-  return true;
+  if (matchMedia('(pointer: coarse)').matches && waitedForNative) return 'menu';
+  return null; // desktop browsers: they show their own install icon, or have none (don't nag)
 }
 
 export function onInstallChange(f: () => void) {
@@ -80,13 +64,13 @@ export function reloadIfUpdated() {
 /** `canReload` tells whether reloading now is harmless (no stage in progress). */
 export function initPWA(canReload: () => boolean = () => true) {
   canReloadNow = canReload;
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferred = e as InstallPromptEvent;
+  // no preventDefault(): the browser shows its standard install bar / address-bar icon as usual
+  window.addEventListener('beforeinstallprompt', () => {
+    nativeInstall = true;
     notify();
   });
+  if (!waitedForNative) setTimeout(() => { waitedForNative = true; notify(); }, 3000);
   window.addEventListener('appinstalled', () => {
-    deferred = null;
     installed = true;
     notify();
   });

@@ -8,7 +8,7 @@ import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { VERSION } from './version';
-import { initPWA, canInstall, promptInstall, onInstallChange, reloadIfUpdated, installMode } from './pwa';
+import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
@@ -82,18 +82,13 @@ function installHintWanted() {
   try { return Date.now() - Number(localStorage.getItem(INSTALL_HINT_KEY) || 0) > 7 * 864e5; } catch { return true; }
 }
 function installHintHTML() {
-  const mode = installMode();
-  const btn = mode === 'prompt' ? 'Install' : mode === 'inapp' ? 'How?' : 'Show me';
+  const btn = installMode() === 'inapp' ? 'How?' : 'Show me';
   return `<div class="install-hint" id="install-hint">
       <img src="${import.meta.env.BASE_URL}icons/icon-192.png" alt="" />
       <div class="txt"><b>Get the app</b><span>Full screen, on your home screen, offline too.</span></div>
       <button class="btn small" id="b-hint-install">${btn}</button>
       <button class="hint-x" id="b-hint-close" aria-label="Close">×</button>
     </div>`;
-}
-/** Install button: the browser's own dialog where there is one, otherwise step-by-step help. */
-function doInstall(back: () => void) {
-  void promptInstall().then((shown) => { if (!shown) installHelp(back); });
 }
 
 function splash() {
@@ -113,7 +108,7 @@ function splash() {
   });
 }
 function wireInstallHint() {
-  on('#b-hint-install', () => doInstall(splash));
+  on('#b-hint-install', () => installHelp(splash));
   on('#b-hint-close', () => {
     try { localStorage.setItem(INSTALL_HINT_KEY, String(Date.now())); } catch { /* private mode */ }
     $('#install-hint')?.remove();
@@ -138,7 +133,6 @@ function title() {
         <button class="btn secondary" id="b-stats">Statistics</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>
         <button class="btn secondary" id="b-profiles">Save / Load</button>
-        <button class="btn secondary" id="b-install"${canInstall() ? '' : ' hidden'}>Install App</button>
       </div>
       <div class="menu-icons">
         <button class="ibtn" id="b-settings" title="Settings" aria-label="Settings">${ICONS.gear}</button>
@@ -158,7 +152,6 @@ function title() {
   on('#b-profiles', () => profilesScreen(false));
   on('#b-settings', () => settingsScreen(title));
   on('#b-credits', () => credits());
-  on('#b-install', () => doInstall(title));
   on('#b-mute', () => {
     // muting remembers the chosen volume; turning the music back on restores it
     if (settings.musicVolume > 0) { settings.musicLast = settings.musicVolume; settings.musicVolume = 0; }
@@ -1016,14 +1009,14 @@ function credits() {
 }
 
 /** Step-by-step install help for browsers without an install dialog. */
-function installHelp(back: () => void = title) {
+function installHelp(back: () => void) {
   const mode = installMode();
   const steps = mode === 'inapp'
     ? `<p>This page is open inside another app (for example WhatsApp), which cannot install games.</p>
        <ol>
          <li>Tap the menu (<b>⋮</b> or <b>…</b>) at the top or bottom of the screen.</li>
          <li>Choose <b>Open in browser</b> (or <b>Open in Chrome</b> / <b>Open in Safari</b>).</li>
-         <li>In the browser, use <b>Install App</b> on the start screen.</li>
+         <li>In the browser, install it from the bar or menu it offers, or use <b>Get the app</b> on the start screen.</li>
        </ol>`
     : mode === 'ios'
       ? `<ol>
@@ -1082,9 +1075,7 @@ document.addEventListener('visibilitychange', () => {
 
 initPWA(() => !view);
 onInstallChange(() => {
-  const b = ui.querySelector<HTMLButtonElement>('#b-install');
-  if (b) b.hidden = !canInstall();
-  // the browser's install dialog often becomes available a moment after the start screen appears
+  // the browser may announce its own install bar a moment after the start screen appears (then ours goes)
   const slot = ui.querySelector<HTMLElement>('#install-slot');
   if (slot) { slot.innerHTML = installHintWanted() ? installHintHTML() : ''; wireInstallHint(); }
 });
