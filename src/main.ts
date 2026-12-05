@@ -99,7 +99,9 @@ function splash() {
       <div id="install-slot">${installHintWanted() ? installHintHTML() : ''}</div>
     </div>`);
   wireInstallHint();
-  $('#splash').addEventListener('pointerdown', (e) => {
+  // 'click', not 'pointerdown': a press that already swapped the screen would let its click fall through to
+  // whatever button of the next screen sits under the finger (e.g. Heroes in the middle of the title menu)
+  $('#splash').addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('#install-hint')) return; // the hint has its own buttons
     audio.unlock();
     audio.playMenu();
@@ -417,7 +419,7 @@ function heroInfo() {
         <div class="row" style="margin-top:14px"><button class="btn primary" id="b-cont">Got it</button></div>
       </div></div>`);
   on('#b-cont', resume);
-  ui.querySelector('.hero-info')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) resume(); });
+  ui.querySelector('.hero-info')?.addEventListener('pointerdown', (e) => { if (e.target === e.currentTarget) resume(); });
 }
 function resume() {
   ui.innerHTML = '';
