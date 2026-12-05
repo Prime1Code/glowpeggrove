@@ -8,7 +8,7 @@ import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { VERSION } from './version';
-import { initPWA, canInstall, promptInstall, onInstallChange } from './pwa';
+import { initPWA, canInstall, promptInstall, onInstallChange, reloadIfUpdated } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
@@ -90,6 +90,7 @@ function splash() {
 }
 
 function title() {
+  reloadIfUpdated(); // a new version arrived during the last stage: switch to it now
   audio.playMenu();
   const p = profile();
   // drop a mid-stage save made with an older version of the level layout
@@ -1033,7 +1034,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && view && !view.paused) pause();
 });
 
-initPWA();
+initPWA(() => !view);
 onInstallChange(() => {
   const b = ui.querySelector<HTMLButtonElement>('#b-install');
   if (b) b.hidden = !canInstall();

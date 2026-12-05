@@ -42,7 +42,20 @@ export function onInstallChange(f: () => void) {
   listeners.add(f);
 }
 
-export function initPWA() {
+let updateReady = false;
+let canReloadNow: () => boolean = () => true;
+
+/**
+ * A new version was deployed and its service worker has taken over: reload into it as soon as no stage is
+ * running (otherwise the open app would keep playing the old code and sounds until it is fully restarted).
+ */
+export function reloadIfUpdated() {
+  if (updateReady && canReloadNow()) location.reload();
+}
+
+/** `canReload` tells whether reloading now is harmless (no stage in progress). */
+export function initPWA(canReload: () => boolean = () => true) {
+  canReloadNow = canReload;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e as InstallPromptEvent;
@@ -53,10 +66,24 @@ export function initPWA() {
     notify();
   });
   if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
+    // a page that already had a worker gets a new one only through an update (the first install claims it too)
+    const hadWorker = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadWorker) return;
+      updateReady = true;
+      reloadIfUpdated();
+    });
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js')
         .then(() => navigator.serviceWorker.ready)
-        .then((reg) => { if (isStandalone()) reg.active?.postMessage('cache-music'); })
+        .then((reg) => {
+          if (isStandalone()) reg.active?.postMessage('cache-music');
+          // an installed app is often only sent to the background, never restarted: look for a new version
+          // whenever it comes back to the front, and once an hour while it stays open
+          const check = () => { reg.update().catch(() => {}); };
+          document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+          setInterval(check, 60 * 60 * 1000);
+        })
         .catch(() => { /* not available here (e.g. embedded preview) */ });
     });
   }
