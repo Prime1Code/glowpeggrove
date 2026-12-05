@@ -70,31 +70,41 @@ function decDigest(g: Game, a: unknown[]): Digest {
   const [score, balls, charges, spun, motes, boss, state, fever, lit, removed, broken, armor, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
   const keys = Object.keys(g.stats);
   const st = Object.fromEntries(keys.map((k, i) => [k, stats[i] ?? 0])) as Game['stats'];
+  // (the same key order as Game.digest(): the two are compared as JSON)
   return {
-    sides: [], lit: unbits(lit), removed: unbits(removed), broken: unbits(broken), armor: unbits(armor),
-    state: STATES[state], fever: !!fever, ...(boss >= 0 ? { boss } : {}),
+    sides: [], lit: unbits(lit), removed: unbits(removed), broken: unbits(broken), state: STATES[state], fever: !!fever,
     solo: { score, balls, charges, spun: spun >= 0 ? (POWERS[spun] as PowerId) : null, stats: st, motes },
+    ...(boss >= 0 ? { boss } : {}), armor: unbits(armor),
   };
 }
 
-/** Moving pegs follow their path exactly, so only those that differ from it (normally none) are kept. */
+/** Moving pegs follow their path almost exactly: each value is kept as its tiny difference from the path,
+ *  counted in steps of 2^-56 (normally 0, ±1, ±2 …), or in full where that would not give the very same number. */
+const ULP = 2 ** 56;
+const pathOf = (g: Game, id: number, time: number) => {
+  const peg = g.pegs[id], P = Game.pegPose(peg.def, time + DT), P0 = Game.pegPose(peg.def, time);
+  return [P.x, P.y, P.a, (P.x - P0.x) / DT, (P.y - P0.y) / DT, (P.a - P0.a) / DT];
+};
 function encKin(g: Game, w: WireKin): unknown[] {
-  const extra: number[][] = [];
+  const extra: unknown[][] = [];
   for (const row of w.pegs) {
-    const peg = g.pegs[row[0]], P = Game.pegPose(peg.def, w.time + DT), P0 = Game.pegPose(peg.def, w.time);
-    const pred = [P.x, P.y, P.a, (P.x - P0.x) / DT, (P.y - P0.y) / DT, (P.a - P0.a) / DT];
-    if (pred.some((v, i) => v !== row[i + 1])) extra.push(row);
+    const pred = pathOf(g, row[0], w.time);
+    const vals = pred.map((p, i) => {
+      const v = row[i + 1], k = (v - p) * ULP;
+      return Number.isInteger(k) && Math.abs(k) < 1e6 && p + k / ULP === v ? k : [v];
+    });
+    if (vals.some((v) => v !== 0)) extra.push([row[0], ...vals]);
   }
   return [w.time, ...w.bucket, extra];
 }
 function decKin(g: Game, a: unknown[]): WireKin {
-  const [time, bx, by, bvx, bvy, extra] = a as [number, number, number, number, number, number[][]];
+  const [time, bx, by, bvx, bvy, extra] = a as [number, number, number, number, number, unknown[][]];
+  const given = new Map(extra.map((r) => [r[0] as number, r.slice(1) as (number | number[])[]]));
   const pegs: number[][] = [];
-  const given = new Map(extra.map((r) => [r[0], r]));
   for (const peg of g.pegs) {
     if (!peg.def.motion || peg.removed) continue;
-    const P = Game.pegPose(peg.def, time + DT), P0 = Game.pegPose(peg.def, time);
-    pegs.push(given.get(peg.id) ?? [peg.id, P.x, P.y, P.a, (P.x - P0.x) / DT, (P.y - P0.y) / DT, (P.a - P0.a) / DT]);
+    const pred = pathOf(g, peg.id, time), d = given.get(peg.id);
+    pegs.push([peg.id, ...pred.map((p, i) => { const v = d?.[i]; return v === undefined ? p : Array.isArray(v) ? v[0] : p + v / ULP; })]);
   }
   return { time, bucket: [bx, by, bvx, bvy], pegs };
 }
