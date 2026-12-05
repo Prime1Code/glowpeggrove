@@ -133,6 +133,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - **Ghost replays**: every solo stage (Adventure, Quick Play, Challenges, Daily, Wildwood) is recorded. After a stage: *Watch Replay*, *Save* or *Share*. The replay menu keeps up to 40 saved and the last 8 recent ones.
   - A replay stores only the inputs (seed, aim, shots, flips) plus short checks, and plays back through the same fixed-step physics, at 1×, 2× or 4×. A shared link (`#replay=…`, about 10 KB, deflate-compressed) opens the replay directly; no server involved.
 - **Online co-op**: in an online room the host switches between *Duel* and *Co-op vs. Boss*. In co-op both players take turns on one of the four boss maps (tougher bosses, 9 balls each), share the multiplier and fight the boss together. The results show the boss's health, the team score and each player's boss damage; after a win the host can go straight to the next boss.
+- **Co-op** (local): the same boss fights on one device, like the Duel: pick a boss, both players pick a hero, take turns with 9 balls each. After a win, *Next Boss* moves on to the next map.
 - Daily, Wildwood and co-op games do not count for stars, records or achievements.
 
 ### Graphics

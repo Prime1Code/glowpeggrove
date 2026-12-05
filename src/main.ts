@@ -45,7 +45,7 @@ const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
 /** the Duel being played: stage, heroes, round (1 or 2) and the finished rounds */
 /** `picks` keeps what the players chose ('random' included), `heroes` who actually plays (a random pick is drawn
  *  when the duel starts, and drawn again for a rematch). */
-let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][] } | null = null;
+let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][]; coop?: boolean } | null = null;
 let currentChallenge: Challenge | null = null;
 /** the stage started through startStage (daily, Wildwood, replays): what its end and pause menu do */
 let stageHooks: { end: (r: GameResult) => void; exit?: () => void; restart?: () => void } | null = null;
@@ -198,6 +198,7 @@ function modesScreen() {
           ${item('b-wild', 'Wildwood Run', 'A roguelike trek: relics, curses, a shop and a boss at the end.')}
           ${item('b-daily', 'Daily Challenge', `Today's stage, hero and rule, the same for everyone.`)}
           ${item('b-duel', 'Duel', 'Two players, one field, two rounds.')}
+          ${item('b-coop', 'Co-op', 'Two players, one device: fight a boss together.')}
           ${item('b-online', 'Online Duel &amp; Co-op', 'Duel a friend, or fight a boss together, on two devices.')}
           ${item('b-replays', 'Ghost Replays', 'Watch, keep and share your replays.')}
         </div>
@@ -208,6 +209,7 @@ function modesScreen() {
   on('#b-chal', () => challengesScreen());
   on('#b-endless', () => endlessScreen());
   on('#b-duel', () => levelSelect('duel'));
+  on('#b-coop', () => coopSelect());
   on('#b-online', () => onlineMenu());
   on('#b-wild', () => chapter.wildMenu());
   on('#b-daily', () => chapter.dailyScreen());
@@ -404,7 +406,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
       return true;
     },
   }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined,
-  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round } : undefined), extra);
+  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.coop ? { coop: { balls: COOP_BALLS } } : {}) } : undefined), extra);
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
@@ -455,7 +457,7 @@ function pause(again = false) {
         <h2>Paused</h2>
         <div class="menu" style="margin:auto">
           <button class="btn primary" id="b-cont">Resume</button>
-          <button class="btn secondary" id="b-restart">${mode === 'endless' ? 'Restart Run' : mode === 'duel' ? 'Restart Duel' : 'Restart Stage'}</button>
+          <button class="btn secondary" id="b-restart">${mode === 'endless' ? 'Restart Run' : mode === 'duel' ? (duelRun?.coop ? 'Restart Fight' : 'Restart Duel') : 'Restart Stage'}</button>
           <button class="btn secondary" id="b-settings">Settings</button>
           ${canSave ? '<button class="btn secondary" id="b-save">Save &amp; Quit</button>' : ''}
           <button class="btn danger" id="b-quit">Quit to Menu</button>
@@ -613,16 +615,17 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
 
 // ---------------- duel ----------------
 /** Both players pick a hero (the same one is allowed). */
-function duelHeroes(levelIdx: number) {
+function duelHeroes(levelIdx: number, coop = false) {
   const p = profile();
   const prev = duelRun?.levelPick === levelIdx ? duelRun.picks : null;
-  const def = levelIdx === RANDOM_LEVEL ? RANDOM : LEVELS[levelIdx].heroId;
+  // (a co-op map's hero may still be locked: then the pick starts on Random)
+  const def = levelIdx === RANDOM_LEVEL || !heroUnlocked(p, levelById(levelIdx).heroId) ? RANDOM : levelById(levelIdx).heroId;
   const pick: [string, string] = prev ? [...prev] : [def, def];
   const names: [string, string] = ['Player 1', 'Player 2'];
   let slot = 0;
   // Player 1 picks first; "Next: Player 2" hands over, after that the button starts the duel
   let p2Seen = !!prev;
-  const goLabel = () => (slot === 0 && !p2Seen ? 'Next: Player 2' : 'Start Duel');
+  const goLabel = () => (slot === 0 && !p2Seen ? 'Next: Player 2' : coop ? 'Start the Fight' : 'Start Duel');
   const slotInner = (k: number) => {
     if (pick[k] === RANDOM) return `<div class="rnd-face">?</div><span><b>${names[k]}</b><small>Random hero</small></span>`;
     const hr = heroById(pick[k]);
@@ -631,9 +634,9 @@ function duelHeroes(levelIdx: number) {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel">
-        <h2>Duel · Choose Heroes</h2>
-        <p class="foot" style="margin:-8px 0 12px">${levelIdx === RANDOM_LEVEL ? 'Random stage' : esc(LEVELS[levelIdx].name)} · tap a player above to switch between them. Both may pick the same hero.</p>
-        <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join('<span class="vs">VS</span>')}</div>
+        <h2>${coop ? 'Co-op' : 'Duel'} · Choose Heroes</h2>
+        <p class="foot" style="margin:-8px 0 12px">${levelIdx === RANDOM_LEVEL ? 'Random stage' : esc(levelById(levelIdx).name)} · tap a player above to switch between them. Both may pick the same hero.</p>
+        <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join(`<span class="vs">${coop ? '&amp;' : 'VS'}</span>`)}</div>
         <div class="heroes">${randomCard(pick[slot] === RANDOM)}${HEROES.map((hr) => {
           const locked = !heroUnlocked(p, hr.id);
           return `<div class="hero-card ${hr.id === pick[slot] ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
@@ -641,7 +644,7 @@ function duelHeroes(levelIdx: number) {
         }).join('')}</div>
         <div class="row" style="margin-top:16px"><button class="btn primary" id="b-go">${goLabel()}</button></div>
       </div></div>`);
-  on('#b-back', () => levelSelect('duel'));
+  on('#b-back', () => (coop ? coopSelect() : levelSelect('duel')));
   on('#b-go', () => {
     if (slot === 0 && !p2Seen) {
       slot = 1; p2Seen = true; refresh();
@@ -650,7 +653,7 @@ function duelHeroes(levelIdx: number) {
       ui.querySelector('.screen')?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    duelRun = { level: resolveLevel(levelIdx), levelPick: levelIdx, picks: [...pick], heroes: [resolveHero(pick[0]), resolveHero(pick[1])], names, round: 1, rounds: [] };
+    duelRun = { level: coop ? levelIdx : resolveLevel(levelIdx), levelPick: levelIdx, picks: [...pick], heroes: [resolveHero(pick[0]), resolveHero(pick[1])], names, round: 1, rounds: [], coop };
     startDuelRound();
   });
   // choosing only moves highlights and updates the two player slots; the screen is not rebuilt
@@ -683,6 +686,7 @@ function startDuelRound() {
 function duelRoundEnd(r: GameResult) {
   const d = duelRun;
   if (!d || !r.duel) return;
+  if (d.coop) { localCoopEnd(r); return; }
   d.rounds.push(r.duel);
   // Duel keeps its own best scores: the best single round on this stage, by either player
   const p = profile();
@@ -734,6 +738,87 @@ function duelRoundEnd(r: GameResult) {
   on('#b-next', () => { leave(); d.round = 2; startDuelRound(); });
   on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; d.level = resolveLevel(d.levelPick); startDuelRound(); });
   on('#b-setup', () => { leave(); renderer.showMenu(); duelHeroes(d.level); });
+  on('#b-menu', () => { leave(); duelRun = null; renderer.showMenu(); title(); });
+}
+
+// ---------------- local co-op ----------------
+/** Co-op on one device: choose one of the boss maps (the same as online). */
+function coopSelect() {
+  mode = 'duel';
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel stages">
+        <h2>Co-op · Choose a Boss</h2>
+        <div class="levels">${coopCards(duelRun?.coop ? duelRun.level : -1)}</div>
+        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each.</div>
+      </div></div>`);
+  on('#b-back', modesScreen);
+  ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => duelHeroes(Number(el.dataset.i), true)));
+}
+const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out!';
+function coopCards(sel: number) {
+  return COOP_LEVELS.map((Lv) => {
+    const b = Lv.pegs.find((pg) => pg.boss)!.boss!;
+    return `<div class="level-card ${Lv.id === sel ? 'sel' : ''}" data-i="${Lv.id}" style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
+      <div class="num">♛</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
+      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP</div></div>`;
+  }).join('');
+}
+/** The co-op results card (local and online). */
+function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [string, string]; sides?: DuelSide[]; won: boolean; hp?: number; max?: number; boss?: string; me?: number; foot?: string; buttons: string }) {
+  const rows = [0, 1].map((k) => {
+    const hr = heroById(o.heroes[k]), s = o.sides?.[k];
+    return `<tr style="--pc:${DUEL_COLORS[k]}">
+      <th><img src="${heroImg(hr)}" alt=""/><span><b>${esc(o.names[k])}${k === o.me ? ' (you)' : ''}</b><small>${esc(hr.name)}</small></span></th>
+      <td>${(s?.stats.boss ?? 0).toLocaleString()}</td><td>${(s?.stats.orange ?? 0).toLocaleString()}</td><td class="tot">${(s?.score ?? 0).toLocaleString()}</td></tr>`;
+  }).join('');
+  const total = (o.sides ?? []).reduce((a, s) => a + s.score, 0);
+  const boss = o.boss ?? 'The boss';
+  const hpPct = o.hp !== undefined && o.max ? Math.round((o.hp / o.max) * 100) : 100;
+  return `<div class="screen results online-res ${o.won ? 'win' : 'lose'}">
+      ${o.won ? '<div class="rays"></div>' : ''}
+      <div class="res-card duel-card">
+        <div class="medal"><img src="${heroImg(heroById(o.heroes[o.me ?? 0]))}" alt=""/></div>
+        <div class="ribbon"><span>${o.won ? 'Victory Together!' : 'The Boss Prevails'}</span></div>
+        <div class="stage-name">${esc(levelById(o.stage).name)} · Co-op</div>
+        <div class="coop-hp"><div class="coop-hp-bar"><i style="width:${hpPct}%"></i></div><small>${o.won ? `${esc(boss)} is defeated` : `${esc(boss)} has ${o.hp ?? '?'} of ${o.max ?? '?'} health left`}</small></div>
+        <div class="score-label">Team score</div>
+        <div class="big-score done">${total.toLocaleString()}</div>
+        <table class="duel-table">
+          <thead><tr><th></th><th>Boss damage</th><th>Orange</th><th>Score</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        ${o.foot ?? ''}
+        <div class="row">${o.buttons}</div>
+      </div></div>`;
+}
+function coopFireworks(won: boolean) {
+  if (!won) return;
+  audio.play('win', { volume: 0.4 });
+  const fw = setInterval(() => {
+    if (!document.querySelector('.online-res.win')) { clearInterval(fw); return; }
+    renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
+  }, 650);
+}
+function localCoopEnd(r: GameResult) {
+  const d = duelRun!;
+  const won = r.won;
+  h(coopCardHTML({
+    stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name,
+    buttons: `${won ? '<button class="btn primary" id="b-cnext">Next Boss</button><button class="btn secondary" id="b-cagain">Fight Again</button>' : '<button class="btn primary" id="b-cagain">Try Again</button>'}
+      <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
+  }));
+  coopFireworks(won);
+  const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
+  on('#b-cagain', () => { leave(); d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
+  on('#b-cnext', () => {
+    leave();
+    d.level = 200 + ((d.level - 200 + 1) % COOP_LEVELS.length);
+    d.levelPick = d.level;
+    d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])];
+    startDuelRound();
+  });
+  on('#b-csetup', () => { leave(); renderer.showMenu(); duelHeroes(d.level, true); });
   on('#b-menu', () => { leave(); duelRun = null; renderer.showMenu(); title(); });
 }
 
@@ -1073,42 +1158,14 @@ function onlineResults() {
 
 /** Co-op: how the fight against the boss went, and who did what. */
 function coopResults() {
-  const n = net!, L = n.L, me = n.host ? 0 : 1, C = L.coop, sides = L.rounds[0];
+  const n = net!, L = n.L, me = n.host ? 0 : 1, C = L.coop;
   const won = !!C?.won;
-  const rows = [0, 1].map((k) => {
-    const hr = heroById(L.heroes[k]), s = sides?.[k];
-    return `<tr style="--pc:${DUEL_COLORS[k]}">
-      <th><img src="${heroImg(hr)}" alt=""/><span><b>${esc(L.names[k])}${k === me ? ' (you)' : ''}</b><small>${esc(hr.name)}</small></span></th>
-      <td>${(s?.stats.boss ?? 0).toLocaleString()}</td><td>${(s?.stats.orange ?? 0).toLocaleString()}</td><td class="tot">${(s?.score ?? 0).toLocaleString()}</td></tr>`;
-  }).join('');
-  const total = (sides ?? []).reduce((a, s) => a + s.score, 0);
-  const hpPct = C ? Math.round((C.hp / C.max) * 100) : 100;
-  h(`<div class="screen results online-res ${won ? 'win' : 'lose'}">
-      ${won ? '<div class="rays"></div>' : ''}
-      <div class="res-card duel-card">
-        <div class="medal"><img src="${heroImg(heroById(L.heroes[me]))}" alt=""/></div>
-        <div class="ribbon"><span>${won ? 'Victory Together!' : 'The Boss Prevails'}</span></div>
-        <div class="stage-name">${esc(levelById(L.stage).name)} · Co-op</div>
-        <div class="coop-hp"><div class="coop-hp-bar"><i style="width:${hpPct}%"></i></div><small>${won ? `${esc(C!.name)} is defeated` : `${esc(C?.name ?? 'The boss')} has ${C?.hp ?? '?'} of ${C?.max ?? '?'} health left`}</small></div>
-        <div class="score-label">Team score</div>
-        <div class="big-score done">${total.toLocaleString()}</div>
-        <table class="duel-table">
-          <thead><tr><th></th><th>Boss damage</th><th>Orange</th><th>Score</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-        ${n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`}
-        <div class="row">
-          ${n.host ? `<button class="btn primary" id="b-nextstage">${won ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}
-          <button class="btn secondary" id="b-leave">Leave Room</button>
-        </div>
-      </div></div>`);
-  if (won) {
-    audio.play('win', { volume: 0.4 });
-    const fw = setInterval(() => {
-      if (!document.querySelector('.online-res.win')) { clearInterval(fw); return; }
-      renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
-    }, 650);
-  }
+  h(coopCardHTML({
+    stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me,
+    foot: n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
+    buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
+  }));
+  coopFireworks(won);
   on('#b-nextstage', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
     const next = won ? 200 + ((L.stage - 200 + 1) % COOP_LEVELS.length) : L.stage;
@@ -1158,15 +1215,9 @@ function lobby() {
   } else if (L.phase === 'stage') {
     const kindTabs = `<div class="tabs"><button class="tab ${L.kind === 'duel' ? 'on' : ''}" id="t-duel">Duel</button><button class="tab ${L.kind === 'coop' ? 'on' : ''}" id="t-coop">Co-op vs. Boss</button></div>`;
     if (n.host && L.kind === 'coop') {
-      const cards = COOP_LEVELS.map((Lv) => {
-        const b = Lv.pegs.find((pg) => pg.boss)!.boss!;
-        return `<div class="level-card ${Lv.id === L.stage ? 'sel' : ''}" data-i="${Lv.id}" style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
-          <div class="num">♛</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
-          <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP</div></div>`;
-      }).join('');
       body = `${kindTabs}<h3>Choose the boss</h3>
-        <div class="levels">${cards}</div>
-        <div class="foot">One game, together: you take turns, ${COOP_BALLS} balls each plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out!</div>`;
+        <div class="levels">${coopCards(L.stage)}</div>
+        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each.</div>`;
     } else if (n.host) {
       const cards = LEVELS.map((Lv, i) => {
         const locked = i > (p?.unlocked ?? 0);
