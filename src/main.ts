@@ -764,6 +764,9 @@ function achievementsScreen() {
   on('#b-back', title);
 }
 
+/** A challenge opens once the Adventure has unlocked both its stage and its hero (index of the stage needed). */
+const challengeStage = (c: Challenge) => Math.max(c.level, heroStage(c.hero));
+
 function challengesScreen() {
   const p = profile()!;
   mode = 'challenge';
@@ -771,22 +774,28 @@ function challengesScreen() {
   const cards = CHALLENGES.map((c) => {
     const L = LEVELS[c.level], hr = heroById(c.hero);
     const ok = !!p.challenges[c.id];
-    return `<div class="chal-card ${ok ? 'ok' : ''}" data-id="${c.id}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
+    const need = challengeStage(c);
+    const locked = need > p.unlocked;
+    const heroKnown = heroUnlocked(p, c.hero);
+    return `<div class="chal-card ${ok ? 'ok' : ''} ${locked ? 'locked' : ''}" data-id="${c.id}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
       <img class="hero" src="${heroImg(hr)}" alt=""/>
-      <div class="chal-txt"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span><small>${esc(L.name)} · ${esc(hr.name)}${c.balls ? ` · ${c.balls} balls` : ''}</small></div>
-      <div class="chal-state">${ok ? '✓' : '▶'}</div>
+      <div class="chal-txt"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span><small>${locked
+        ? `Unlocks with stage ${need + 1} of the Adventure`
+        : `${esc(L.name)} · ${heroKnown ? esc(hr.name) : '???'}${c.balls ? ` · ${c.balls} balls` : ''}`}</small></div>
+      <div class="chal-state">${locked ? '<i class="lock"></i>' : ok ? '✓' : '▶'}</div>
     </div>`;
   }).join('');
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel wide">
         <h2>Challenges</h2>
-        <p class="foot" style="margin:-6px 0 10px">${done} of ${CHALLENGES.length} completed · Pull off special shots, combos and catches. The run ends as soon as the goal is met.</p>
+        <p class="foot" style="margin:-6px 0 10px">${done} of ${CHALLENGES.length} completed · Pull off special shots, combos and catches. The run ends as soon as the goal is met. New challenges open as you progress in the Adventure.</p>
         <div class="chal-list">${cards}</div>
       </div></div>`);
   on('#b-back', modesScreen);
   ui.querySelectorAll<HTMLElement>('.chal-card').forEach((el) => el.addEventListener('click', () => {
     const c = challengeById(el.dataset.id!)!;
+    if (challengeStage(c) > p.unlocked) { toast(`Reach stage ${challengeStage(c) + 1} in the Adventure first!`); return; }
     startLevel(c.level, c.hero, 'challenge', undefined, c);
   }));
 }
