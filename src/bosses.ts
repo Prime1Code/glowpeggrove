@@ -2,7 +2,7 @@
 // three times), every orange peg lit sends a spark for two more, and each third of its health lost makes it rage.
 // They end a Wildwood Run and are the maps of the online co-op.
 
-import { arc, clean, line, mirror, ring, STAR_GOALS, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
+import { arc, clean, line, mirror, ring, LEVELS, STAR_GOALS, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
 
 type Theme = LevelDef['theme'];
 
@@ -98,4 +98,11 @@ export const COOP_LEVELS: LevelDef[] = MAPS.map((m, i) => build(m, 200 + i, 1.5,
 /** Whether a stage has a boss. */
 export function isBossLevel(l: LevelDef) {
   return l.pegs.some((p) => p.boss);
+}
+
+/** Any stage by id: adventure stages (0…), Wildwood bosses (100…), co-op maps (200…). */
+export function levelById(id: number): LevelDef {
+  if (id >= 200) return COOP_LEVELS[id - 200] ?? COOP_LEVELS[0];
+  if (id >= 100) return BOSS_LEVELS[id - 100] ?? BOSS_LEVELS[0];
+  return LEVELS[id] ?? LEVELS[0];
 }
