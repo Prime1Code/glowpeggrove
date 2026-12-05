@@ -129,7 +129,7 @@ There are **11 heroes**. A green peg triggers the hero's power. In Adventure, ne
 
 - **Music**: 14 tracks by Kevin MacLeod (CC-BY 4.0). They are shuffled during stages, and the same track never plays twice in a row.
 - **Extreme Fever**: Beethoven's "Ode to Joy" (public-domain recording).
-- **Sound effects**: CC0 sound effects built from orchestral samples. Peg-hit chimes rise in pitch with every hit. The crystal shields crack with the opening snap of real glass-break recordings from the same library (`tools/icecrack.py`).
+- **Sound effects**: CC0 sound effects built from orchestral samples. Peg-hit chimes rise in pitch with every hit. The crystal shields crack with the opening snap of real glass-break recordings from the same library, in the same kind of reverb (`tools/icecrack.py`).
 
 ### Settings and devices
 
