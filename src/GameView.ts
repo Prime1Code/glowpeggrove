@@ -47,7 +47,7 @@ export interface GameViewCallbacks {
   /** the hero badge was tapped: explain the active hero's power */
   onHeroInfo(): void;
   onCheckpoint(snap: LevelSnapshot): void;
-  /** a hero's power goes off: true when the game should explain it now (Adventure and Duel, once per profile and hero) */
+  /** a hero's power goes off: true when the game should explain it now (Adventure only, once per profile and hero) */
   powerIntro?(heroId: string): boolean;
 }
 
@@ -509,7 +509,7 @@ export class GameView {
 
   private onPower(id: string, x: number, y: number) {
     const col = this.game.hero.color;
-    // the very first time a hero's power goes off (Adventure and Duel), the game stops for a moment and
+    // the very first time a hero's power goes off (Adventure), the game stops for a moment and
     // explains it; otherwise the green peg sends a spark to the hero, who then answers with the power
     if (id === this.game.hero.power && this.cb.powerIntro?.(this.game.hero.id)) this.powerIntro(id, x, y, col);
     else this.powerSpark(x, y, col);
