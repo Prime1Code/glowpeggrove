@@ -55,6 +55,14 @@ export interface LevelSnapshot {
   time: number;
   /** Number of pegs in the layout when saved; a mismatch means the level changed and the save is dropped. */
   pegCount?: number;
+  /** the mode the stage was played in (older saves: Adventure) */
+  mode?: 'adventure' | 'quick';
+}
+
+/** Best score and stars per stage index, kept separately for each mode. */
+export interface StageRecords {
+  highscores: Record<number, number>;
+  stars: Record<number, number>;
 }
 
 export interface SaveSlot {
@@ -62,6 +70,7 @@ export interface SaveSlot {
   created: number;
   updated: number;
   unlocked: number; // highest unlocked level index (0-based)
+  /** Adventure records: best score per stage (stars below); `cleared` and `unlocked` are Adventure progress too */
   highscores: Record<number, number>;
   cleared: Record<number, boolean>;
   aced: Record<number, boolean>; // cleared all pegs
@@ -79,6 +88,10 @@ export interface SaveSlot {
   inProgress: LevelSnapshot | null;
   /** Endless mode records: best score and most waves cleared in one run */
   endless?: { best: number; waves: number };
+  /** Quick Play records (its own best scores and stars, they never count for the Adventure) */
+  quick?: StageRecords;
+  /** Duel records: best single-round score per stage (either player) */
+  duel?: { highscores: Record<number, number> };
 }
 
 export interface Totals {
@@ -110,6 +123,10 @@ export function normalizeSlot(s: SaveSlot): SaveSlot {
     }
     s.starsV = STARS_VERSION;
   }
+  // every mode keeps its own records. Saves from before the split had Quick Play scores mixed into the
+  // Adventure ones; they cannot be told apart, so Quick Play starts with a copy of them.
+  s.quick ??= { highscores: { ...(s.highscores ?? {}) }, stars: { ...(s.stars ?? {}) } };
+  s.duel ??= { highscores: {} };
   // stages added later: clearing a stage always unlocks the one after it
   for (const k of Object.keys(s.cleared ?? {})) if (s.cleared[Number(k)]) s.unlocked = Math.max(s.unlocked ?? 0, Number(k) + 1);
   return s;
@@ -153,7 +170,7 @@ export function writeSlots(slots: (SaveSlot | null)[]) {
 }
 export function newSlot(name: string): SaveSlot {
   const now = Date.now();
-  return { name, created: now, updated: now, unlocked: 0, highscores: {}, cleared: {}, aced: {}, stars: {}, starsV: STARS_VERSION, ach: {}, challenges: {}, totals: emptyTotals(), totalScore: 0, inProgress: null };
+  return { name, created: now, updated: now, unlocked: 0, highscores: {}, cleared: {}, aced: {}, stars: {}, starsV: STARS_VERSION, ach: {}, challenges: {}, totals: emptyTotals(), totalScore: 0, inProgress: null, quick: { highscores: {}, stars: {} }, duel: { highscores: {} } };
 }
 export function getActiveIndex(): number {
   return read<number>(ACTIVE_KEY, -1);

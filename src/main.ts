@@ -145,7 +145,7 @@ function title() {
       <div class="version" title="Build ${VERSION}">${VERSION}</div>
       <div class="foot">Total score: ${(p?.totalScore ?? 0).toLocaleString()} · ★ ${p ? totalStars(p) : 0} / ${LEVELS.length * 3} · Achievements ${p ? Object.keys(p.ach).length : 0} / ${ACHIEVEMENTS.length}</div>
     </div>`);
-  on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.levelId === resume.levelId ? 'adventure' : 'quick', resume));
+  on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.mode ?? 'adventure', resume));
   on('#b-play', () => modesScreen());
   on('#b-heroes', () => heroesScreen());
   on('#b-ach', () => achievementsScreen());
@@ -194,9 +194,11 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
   const p = profile()!;
   const cards = LEVELS.map((L, i) => {
     const locked = i > p.unlocked;
-    const best = p.highscores[i];
+    // every mode shows its own records
+    const rec = m === 'adventure' ? p : m === 'quick' ? p.quick! : null;
+    const best = rec ? rec.highscores[i] : p.duel!.highscores[i];
     const hero = heroById(L.heroId);
-    const nStars = p.stars[i] ?? 0;
+    const nStars = rec?.stars[i] ?? 0;
     const stars = [0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('');
     return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div>
@@ -204,7 +206,7 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
       <div class="name">${L.name}</div>
       <div class="sub">${L.subtitle}</div>
       <div class="best">${best ? `Best: ${best.toLocaleString()}` : locked ? 'Locked' : 'New!'}</div>
-      <div class="stars" title="Stars at ${L.stars.map((t) => t.toLocaleString()).join(' / ')} points">${stars}</div>
+      ${rec ? `<div class="stars" title="Stars at ${L.stars.map((t) => t.toLocaleString()).join(' / ')} points">${stars}</div>` : ''}
       ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}
     </div>`;
   }).join('');
@@ -392,7 +394,7 @@ function pause(again = false) {
   on('#b-save', () => {
     const p = profile();
     if (p && view?.checkpoint) {
-      p.inProgress = view.checkpoint;
+      p.inProgress = { ...view.checkpoint, mode: mode === 'quick' ? 'quick' : 'adventure' };
       persist();
       toast('Game saved!');
     }
@@ -583,6 +585,13 @@ function duelRoundEnd(r: GameResult) {
   const d = duelRun;
   if (!d || !r.duel) return;
   d.rounds.push(r.duel);
+  // Duel keeps its own best scores: the best single round on this stage, by either player
+  const p = profile();
+  if (p) {
+    const hs = (p.duel ??= { highscores: {} }).highscores;
+    const top = Math.max(r.duel[0].score, r.duel[1].score);
+    if ((hs[d.level] ?? 0) < top) { hs[d.level] = top; persist(); }
+  }
   const total = (k: number) => d.rounds.reduce((a, rd) => a + rd[k].score, 0);
   const final = d.round >= 2;
   const t0 = total(0), t1 = total(1);
@@ -637,18 +646,21 @@ function results(r: GameResult) {
   const L = LEVELS[i];
   const chal = mode === 'challenge' ? currentChallenge : null;
   const chalDone = !!r.challenge?.done;
-  // stars and highscores only count for the stage as designed, not for challenge variants
+  // stars and highscores only count for the stage as designed, not for challenge variants;
+  // Adventure and Quick Play each keep their own (a Quick Play score never shows up in the Adventure)
   const starCount = chal ? 0 : starsFor(L, r.score, r.won, r.stats.shots);
   let newBest = false, newStars = false;
   let fresh: Achievement[] = [];
   if (p) {
-    if (r.won) {
+    // clearing stages (and unlocking the next one) is Adventure progress
+    if (r.won && mode === 'adventure') {
       p.cleared[i] = true;
-      if (mode === 'adventure' && i + 1 < LEVELS.length) p.unlocked = Math.max(p.unlocked, i + 1);
+      if (i + 1 < LEVELS.length) p.unlocked = Math.max(p.unlocked, i + 1);
     }
-    if (!chal) {
-      if ((p.highscores[i] ?? 0) < r.score) { p.highscores[i] = r.score; newBest = true; }
-      if ((p.stars[i] ?? 0) < starCount) { p.stars[i] = starCount; newStars = true; }
+    const rec = mode === 'adventure' ? p : mode === 'quick' ? p.quick! : null;
+    if (rec) {
+      if ((rec.highscores[i] ?? 0) < r.score) { rec.highscores[i] = r.score; newBest = true; }
+      if ((rec.stars[i] ?? 0) < starCount) { rec.stars[i] = starCount; newStars = true; }
     }
     p.totalScore = Object.values(p.highscores).reduce((a, b) => a + b, 0);
     p.inProgress = null;
@@ -694,7 +706,7 @@ function results(r: GameResult) {
         ${nextHero && mode === 'adventure' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
         ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} stages. Try for higher scores in Quick Play!</p>` : ''}
         <div class="row">
-          ${!chal && r.won && i + 1 < LEVELS.length ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
+          ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.unlocked) ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
           <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Replay' : 'Try Again'}</button>
           <button class="btn secondary" id="b-menu">${chal ? 'Challenges' : 'Stages'}</button>
         </div>
