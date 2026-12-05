@@ -10,7 +10,7 @@ const abs = (p) => new URL(p, scope).href;
 const CORE_PREFIX = 'gg-core-' + new URL(scope).pathname + '@';
 const CORE = CORE_PREFIX + VERSION;
 const MUSIC = 'gg-music-v1'; // music is cached the first time a track plays
-/** sub-folders served by another copy of the game (with its own service worker) */
+/** the retired /mp/ preview: its old address is left to the network (it is gone) */
 const NESTED = ['mp/'];
 
 // Every file is fetched with this version in the query: GitHub Pages and its CDN keep files for up to
