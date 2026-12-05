@@ -380,10 +380,10 @@ export class Game {
   private static flipMemo = new WeakMap<LevelDef, FlipperGeom>();
 
   /** Bucket x position at game time t (it sweeps side to side). */
-  static bucketTargetX(t: number) {
+  static bucketTargetX(t: number, min = BUCKET_HALF + 0.15) {
     // it swings right up to the walls: the gap left there (0.15 minus the rim) is far too narrow
-    // for the ball to drop through
-    return FIELD_W / 2 + Math.sin(t * 0.55) * (FIELD_W / 2 - BUCKET_HALF - 0.15);
+    // for the ball to drop through. With flippers up it swings the same way, only between their tips.
+    return FIELD_W / 2 + Math.sin(t * 0.55) * (FIELD_W / 2 - min);
   }
 
   /** Bucket walls (shared by the real world and the aim-preview world). */
@@ -1356,11 +1356,10 @@ export class Game {
   }
 
   /** Sets the velocities of the bucket and moving pegs for the step that ends at game time `time`. */
-  /** `bucketMin` > 0 (flippers up): the bucket stays that far from the walls, and glides there and back. */
+  /** `bucketMin` > 0 (flippers up): the bucket sweeps on a narrower path, keeping its centre that far from the walls. */
   private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0) {
-    let bx = Game.bucketTargetX(time);
+    const bx = bucketMin > 0 ? Game.bucketTargetX(time, bucketMin) : Game.bucketTargetX(time);
     const bp = bucket.getPosition();
-    if (bucketMin > 0) bx = Math.max(bucketMin, Math.min(FIELD_W - bucketMin, bx));
     if (fever) {
       if (bp.y > -5) bucket.setTransform(new Vec2(bx, -10), 0);
       bucket.setLinearVelocity(new Vec2(0, 0));
