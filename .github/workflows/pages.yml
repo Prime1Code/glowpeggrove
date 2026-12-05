@@ -27,6 +27,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # test preview: the `next-chapter` branch, built into /nc/ (skipped while that branch does not exist)
+      - name: Build next-chapter preview
+        run: |
+          if git ls-remote --exit-code --heads origin next-chapter >/dev/null; then
+            git fetch --depth 1 origin next-chapter
+            git worktree add nc-src FETCH_HEAD
+            (cd nc-src && npm ci && npx tsc && npx vite build --outDir ../dist/nc --emptyOutDir)
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
