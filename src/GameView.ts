@@ -59,7 +59,8 @@ export class GameView {
   private running = true;
   paused = false;
   private lastMult = 1;
-  private ended = false;
+  /** the stage is over (the results screen takes over) */
+  ended = false;
   /** Duel: whose turn the HUD last showed */
   private duelTurn = 0;
   private keys = new Set<string>();

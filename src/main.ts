@@ -370,6 +370,8 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
 /** Show the pause menu; `again` re-opens it from a sub-screen (settings) while still paused. */
 function pause(again = false) {
   if (!view || (view.paused && !again)) return;
+  // the stage is over: its results screen stays (leaving the app must not swap it for the pause menu)
+  if (view.ended) return;
   view.paused = true;
   const canSave = !!profile() && mode !== 'challenge' && mode !== 'endless' && mode !== 'duel';
   h(`<div class="screen">
