@@ -727,7 +727,7 @@ select {
 .ach-new .ach { text-align: left; animation: tileIn 0.45s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(1.6s + var(--k) * 0.15s); background: rgba(30, 14, 60, 0.6); }
 .ach-new .ach-txt span { color: #e4dcff; }
 
-.chal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; align-content: start; }
+.chal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; align-content: start; }
 .chal-card {
   position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; cursor: pointer; overflow: hidden; min-width: 0;
   border: 4px solid #ffe9b8; box-shadow: 0 0 0 2px #7a3c10, 0 5px 0 #4a2208; background: var(--bgimg) center / cover; transition: transform 0.15s;
@@ -741,6 +741,10 @@ select {
 .chal-txt span { font-size: 14px; color: #ffe9c2; line-height: 1.25; }
 .chal-txt small { font-size: 12px; color: var(--yellow); margin-top: 2px; }
 .chal-state { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; font-family: var(--display); font-size: 20px; color: #fff; background: radial-gradient(circle at 40% 30%, #ffb05a, #e0601a); box-shadow: 0 3px 0 #7a2a04; }
+.chal-card.locked { filter: grayscale(1) brightness(0.7); cursor: not-allowed; }
+.chal-card.locked:hover { transform: none; }
+.chal-card.locked .chal-state { background: rgba(255, 255, 255, 0.12); box-shadow: none; }
+.chal-state .lock { width: 18px; height: 22px; background: url('/ui/lock.webp') center / contain no-repeat; filter: invert(1); }
 .chal-card.ok .chal-state { background: radial-gradient(circle at 40% 30%, #8affb0, #22b060); box-shadow: 0 3px 0 #0a5a2a; }
 .hud-level.chal span { color: #fff3c0; }
 .hud-level.done { animation: chalDone 1s ease-in-out 3; }
