@@ -33,6 +33,8 @@ export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean;
 ];
 /** chance that the red wheel lands on a good mod */
 export const RED_GOOD = 2 / 3;
+/** mods on one fight's wheel: two thirds of them good */
+export const RED_POOL = 7;
 export const redMod = (id: RedMod) => RED_MODS.find((m) => m.id === id)!;
 /** Giant Ball radius, Big Bucket half width */
 export const GIANT_R = 0.34;
@@ -390,6 +392,8 @@ export class Game {
   coop = false;
   /** red pegs still to appear (one at a time, it moves every turn like the purple one) */
   redLeft = 0;
+  /** this fight's red wheel (see pickRedPool) */
+  readonly redPool: RedMod[];
   /** a red peg's mod: won this turn (for the next one), and in force this turn */
   nextMod: RedMod | null = null;
   mod: RedMod | null = null;
@@ -421,6 +425,7 @@ export class Game {
     this.rng = mulberry32(this.seed);
     this.ballsLeft = level.balls;
     this.redLeft = level.red ?? 0;
+    this.redPool = level.red ? Game.pickRedPool(this.seed) : [];
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
     Game.playablePegs(level).forEach((def, id) => {
@@ -1210,19 +1215,33 @@ export class Game {
     this.applyPower(p, peg, ball);
   }
 
-  /** Lucky Spin: the wheel has stopped. */
+  /** The mods on this fight's red wheel: 5 good and 2 bad ones, drawn from the seed with an rng of their own
+   *  (so both devices of an online game agree, and the game's own draws stay as they were); good and bad alternate. */
+  static pickRedPool(seed: number): RedMod[] {
+    const r = mulberry32((seed ^ 0x2545f491) >>> 0);
+    const pick = (good: boolean, n: number) => {
+      const ids = RED_MODS.filter((m) => m.good === good).map((m) => m.id);
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      return ids.slice(0, n);
+    };
+    const nGood = Math.round(RED_POOL * RED_GOOD), good = pick(true, nGood), bad = pick(false, RED_POOL - nGood);
+    // wheel order: the bad slices spread out between the good ones
+    const out: RedMod[] = [];
+    good.forEach((g, i) => { out.push(g); if (i % 2 === 0 && bad.length) out.push(bad.shift()!); });
+    return [...out, ...bad];
+  }
   /** A red peg: its wheel decides now which mod the next shot gets (shown once it has stopped). */
   private redHit(peg: Peg) {
     this.redLeft--;
     // a good mod two times in three, a bad one otherwise; within each side all are equally likely
     const good = this.rng() < RED_GOOD;
-    const pool = RED_MODS.filter((m) => m.good === good);
-    const mod = pool[Math.floor(this.rng() * pool.length)].id;
+    const pool = this.redPool.filter((id) => redMod(id).good === good);
+    const mod = pool[Math.floor(this.rng() * pool.length)];
     // a Lucky Spin wheel is already turning: no second wheel, the mod is simply won
     if (this.spinHold > 0) { this.nextMod = mod; this.ev.popup(`Next shot: ${redMod(mod).name}`, peg.x, peg.y + 0.7, '#ff8aa0', true); return; }
     this.redPending = { mod, peg };
     this.spinHold = 2.1;
-    this.ev.redSpin?.(RED_MODS.findIndex((m) => m.id === mod), peg.x, peg.y);
+    this.ev.redSpin?.(this.redPool.indexOf(mod), peg.x, peg.y);
   }
 
   /** The turn starts: last turn's mod is over, a won one takes effect. */
