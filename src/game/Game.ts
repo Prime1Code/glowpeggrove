@@ -1753,9 +1753,9 @@ export class Game {
 
   /** Sets the velocities of the bucket and moving pegs for the step that ends at game time `time`. */
   /** `bucketMin` > 0 (flippers up): the bucket sweeps on a narrower path, keeping its centre that far from the walls. */
-  /** Boss Stun: the bosses' lag grows while they are stunned and shrinks afterwards (they catch up at double speed). */
+  /** Boss Stun: the bosses' lag grows while they are stunned and shrinks afterwards (they catch up at triple speed). */
   private static lagStep(lag: number, stunned: boolean) {
-    return stunned ? lag + DT : lag > 0 ? Math.max(0, lag - DT) : 0;
+    return stunned ? lag + DT : lag > 0 ? Math.max(0, lag - 2 * DT) : 0;
   }
 
   private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0, speed = 1, lag = 0) {
