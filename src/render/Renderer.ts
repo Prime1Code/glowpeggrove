@@ -328,7 +328,8 @@ export class Renderer {
   private fever = 0;
   private feverTarget = 0;
   private lilyAlpha = 0;
-  private lastVineCount = 0;
+  /** links already drawn: a count would miss new ones when old ones fade in the same frame */
+  private seenLinks = new WeakSet<object>();
   private parallax = 0;
   fieldRect = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
   portrait = false;
@@ -693,7 +694,7 @@ export class Renderer {
     this.binHitT = -1;
     this.zoom = this.zoomTarget = 1;
     this.particles.length = 0;
-    this.lastVineCount = 0;
+    this.seenLinks = new WeakSet();
     this.shake = 0;
     this.focus.copy(this.baseCenter);
     this.focusTarget.copy(this.baseCenter);
@@ -1447,11 +1448,24 @@ export class Renderer {
     this.updatePortals(t);
 
     // vine links -> particle strands
-    if (g.vineLinks.length > this.lastVineCount) {
-      for (let i = this.lastVineCount; i < g.vineLinks.length; i++) {
-        const v = g.vineLinks[i];
+    {
+      for (const v of g.vineLinks) {
+        if (this.seenLinks.has(v)) continue;
+        this.seenLinks.add(v);
         const len = Math.hypot(v.bx - v.ax, v.by - v.ay);
         if (v.kind === 'arrow') { this.spawnArrow(v.ax, v.ay, v.bx, v.by, v.t); continue; }
+        if (v.kind === 'buddy') {
+          // Orange Buddy: a comet of sparks flies from peg to peg over a glowing orange trail, and bursts at the buddy
+          const n = Math.max(16, Math.round(len * 7));
+          const nx = -(v.by - v.ay) / (len || 1), ny = (v.bx - v.ax) / (len || 1);
+          for (let k = 0; k <= n; k++) {
+            const f = k / n, wob = Math.sin(f * Math.PI) * 0.3;
+            this.emit(v.ax + (v.bx - v.ax) * f + nx * wob, v.ay + (v.by - v.ay) * f + ny * wob, 1, k % 3 ? '#ffa040' : '#fff0b0', { speed: 0.25, life: 0.55 + f * 0.6, size: 0.38, grav: 0, drag: 0, shape: 1 });
+          }
+          this.emit(v.ax, v.ay, 26, '#fff0b0', { dir: Math.atan2(v.by - v.ay, v.bx - v.ax), spread: 0.06, speed: len / 0.3, drag: 0, grav: 0, life: 0.22, size: 0.45, shape: 1 });
+          this.emit(v.bx, v.by, 24, '#ffc060', { speed: 4, life: 0.7, size: 0.32, grav: 0, shape: 1 });
+          continue;
+        }
         if (v.kind === 'star') {
           // Starfall streak from the sky / Piercing Arrow trail: a straight line of sparks
           const n = Math.max(8, Math.round(len * 3));
@@ -1473,7 +1487,6 @@ export class Renderer {
         }
       }
     }
-    this.lastVineCount = g.vineLinks.length;
     this.shadowFx = Math.max(0, this.shadowFx - dt * 1.4);
 
     // bucket

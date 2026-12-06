@@ -7,9 +7,9 @@ import { GOLD_MOTES, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods'
 export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
 
 /** Co-op red peg: its wheel picks a mod for the next shot (the partner's, as the players take turns). */
-export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket' | 'spark' | 'clover' | 'breaker' | 'ember' | 'magnet' | 'surge'
+export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket' | 'spark' | 'clover' | 'breaker' | 'buddy' | 'magnet' | 'surge'
   | 'heal' | 'fog' | 'armor' | 'smallbucket' | 'shuffle' | 'racing' | 'leaky' | 'iron';
-/** In wheel order (good and bad mixed); each slice is as likely as any other. */
+/** In wheel order (good and bad mixed); a good one comes up two times in three (see RED_GOOD). */
 export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean; desc: string }[] = [
   { id: 'stun', name: 'Boss Stun', short: 'Stun', good: true, desc: 'The boss stands frozen, its shields drop and every hit does double damage.' },
   { id: 'heal', name: 'Boss Heals', short: 'Heal', good: false, desc: 'The boss heals 4 hit points.' },
@@ -27,7 +27,7 @@ export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean;
   { id: 'leaky', name: 'Leaky Bucket', short: 'Leaky', good: false, desc: 'A bucket catch gives no free ball.' },
   { id: 'breaker', name: 'Shield Breaker', short: 'Breaker', good: true, desc: 'Every crystal shield on the field shatters.' },
   { id: 'iron', name: 'Iron Crystals', short: 'Iron', good: false, desc: 'Six pegs grow crystal shields.' },
-  { id: 'ember', name: 'Ember Shot', short: 'Ember', good: true, desc: 'The ball is an Emberball: it burns through every peg in its way.' },
+  { id: 'buddy', name: 'Orange Buddy', short: 'Buddy', good: true, desc: 'Every orange peg the ball touches sends a spark to another orange peg and lights it too.' },
   { id: 'magnet', name: 'Magnet Ball', short: 'Magnet', good: true, desc: 'The ball is drawn towards orange pegs and the boss.' },
   { id: 'surge', name: 'Multiplier Surge', short: 'Surge', good: true, desc: 'The multiplier is one step higher for this shot.' },
 ];
@@ -145,7 +145,7 @@ export const FIRE_R = 0.42;
 export const ARROW_SPEED = 28;
 export const PEG_R = 0.24;
 export const BRICK_T = 0.3;
-export type LinkKind = 'vine' | 'star' | 'arrow' | 'spark' | 'blast';
+export type LinkKind = 'vine' | 'star' | 'arrow' | 'spark' | 'blast' | 'buddy';
 export const CANNON = { x: FIELD_W / 2, y: FIELD_H - 0.3 };
 /** Aim limit either side of straight down: a little above horizontal, so the top corners are reachable. */
 export const AIM_MAX = 1.68;
@@ -783,7 +783,7 @@ export class Game {
       this.activePowerShot = 'vinechain';
     }
     if (fire) {
-      if (chargeFire && this.mod !== 'ember') this.powerCharges--;
+      if (chargeFire) this.powerCharges--;
       this.activePowerShot = 'emberball';
     }
     if (cp === 'lilypad' && this.powerCharges > 0) this.powerCharges--;
@@ -976,6 +976,8 @@ export class Game {
     if (peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'portal') this.specialHit(peg, ball);
     // vines only grow from pegs the ball itself hits, so they never set off further vines
     if (this.activePowerShot === 'vinechain' && !chained) this.vineFrom(peg);
+    // Orange Buddy: an orange peg the ball touches lights a random other orange peg (that one sets off no further buddy)
+    if (this.mod === 'buddy' && ball && !chained && peg.kind === 'orange') this.buddyFrom(peg);
 
     // a boss stage: every orange peg sends a spark into the boss
     const near = this.bosses.length ? this.nearBoss(peg.x, peg.y) : null;
@@ -1148,6 +1150,14 @@ export class Game {
     cands.forEach((o, i) => {
       this.chainQueue.push({ peg: o.p, from: peg, t: this.time + 0.12 * (i + 1) });
     });
+  }
+  private buddyFrom(peg: Peg) {
+    const queued = new Set(this.chainQueue.map((c) => c.peg));
+    const cands = this.pegs.filter((p) => p.kind === 'orange' && !p.removed && !p.lit && p !== peg && !queued.has(p));
+    if (!cands.length) return;
+    const buddy = cands[Math.floor(this.rng() * cands.length)];
+    this.chainQueue.push({ peg: buddy, from: peg, t: this.time + 0.15, kind: 'buddy' });
+    this.ev.popup('Buddy!', buddy.x, buddy.y + 0.8, '#ffb070', true);
   }
   chainQueue: { peg: Peg; from: { x: number; y: number }; t: number; kind?: LinkKind }[] = [];
   vineLinks: { ax: number; ay: number; bx: number; by: number; t: number; kind?: LinkKind }[] = [];
@@ -1865,7 +1875,7 @@ export class Game {
   }
 
   private shotFire() {
-    return this.mod === 'ember' || this.chargeFire() || (this.mods.emberEvery > 0 && (this.stats.shots + 1) % this.mods.emberEvery === 0);
+    return this.chargeFire() || (this.mods.emberEvery > 0 && (this.stats.shots + 1) % this.mods.emberEvery === 0);
   }
   private chargeFire() {
     return this.chargePower === 'emberball' && this.powerCharges > 0;
