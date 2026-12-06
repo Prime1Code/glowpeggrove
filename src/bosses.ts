@@ -21,6 +21,8 @@ interface BossMap {
   orangeCount: number;
   /** orange pegs in the co-op version when more than in the Wildwood finale (maps whose boss outlasts its oranges) */
   coopOrange?: number;
+  /** the co-op boss's hit points when not the usual 1.5 times the Wildwood ones */
+  coopHp?: number;
   pegs: () => PegDef[];
 }
 
@@ -182,7 +184,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'canyon', sky1: [0.5, 0.28, 0.2], sky2: [0.98, 0.7, 0.45], hill: [0.4, 0.22, 0.15], accent: [1.0, 0.75, 0.45], moon: 0, variant: 2 },
     boss: { name: 'The Chainlord', hp: 44, r: 1.0, color: [0.88, 0.52, 0.3], rage: ['oranges', 'shields'] },
     at: { x: 10, y: 10.3, motion: { type: 'slide', dx: 6.2, dy: 0, period: 9 } },
-    orangeCount: 20,
+    orangeCount: 20, coopOrange: 22, coopHp: 62,
     pegs: () => [
       // six chains, each swinging the other way from the one above it
       ...[1.6, 2.9, 4.2, 5.5, 6.8, 8.1].flatMap((y, i) =>
@@ -235,8 +237,8 @@ function lift(pegs: PegDef[]): PegDef[] {
 }
 
 function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef {
-  const boss = (b: BossDef, at: BossMap['at']): PegDef => ({ x: at.x, y: at.y, shape: 'round', motion: at.motion, boss: { ...b, hp: Math.round(b.hp * hpScale) } });
-  const bosses = [boss(m.boss, m.at), ...(m.twin ? [boss(m.twin.boss, m.twin.at)] : [])];
+  const boss = (b: BossDef, at: BossMap['at'], hp?: number): PegDef => ({ x: at.x, y: at.y, shape: 'round', motion: at.motion, boss: { ...b, hp: hp ?? Math.round(b.hp * hpScale) } });
+  const bosses = [boss(m.boss, m.at, id >= 200 ? m.coopHp : undefined), ...(m.twin ? [boss(m.twin.boss, m.twin.at)] : [])];
   return {
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
     orangeCount: id >= 200 ? m.coopOrange ?? m.orangeCount : m.orangeCount, balls,
