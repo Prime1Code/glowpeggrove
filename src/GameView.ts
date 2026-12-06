@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, type GameEvents, type Peg, type DuelSide } from './game/Game';
+import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, RED_MODS, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroImg, powerName } from './heroes';
@@ -171,6 +171,8 @@ export class GameView {
         this.popup('Crack!', peg.x, peg.y + 0.5, '#bfeaff');
       },
       luckySpin: (i, x, y) => this.luckyWheel(i, x, y),
+      redSpin: (i, x, y) => this.redWheel(i, x, y),
+      modStart: (m) => this.onModStart(m),
       perfectClear: (pts) => {
         setTimeout(() => {
           if (this.ended) return;
@@ -289,6 +291,7 @@ export class GameView {
     this.hud.innerHTML = `
       <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? 'Co-op' : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
       ${this.game.bosses.map((B, i) => `<div class="boss-bar" id="h-boss${i || ''}"><b>${esc(B.def.name)}</b><div class="hp"><i id="h-bosshp${i || ''}"></i></div><span id="h-bossn${i || ''}"></span></div>`).join('')}
+      ${this.game.level.red ? '<div class="mod-chip" id="h-mod" hidden><i></i><span id="h-modt"></span></div>' : ''}
       ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
       ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
@@ -401,6 +404,11 @@ export class GameView {
       // a second boss's bar sits just below the first one (the duel bar holds the top right)
       const a = this.r.worldToScreen(left ? 0.3 : FIELD_W - 7.3, FIELD_H - 0.25 - (id === 'h-boss1' ? 0.85 : 0));
       set(el, { left: px(a.x), top: px(a.y), width: px(7 * s), fontSize: px(Math.max(11, 0.36 * s)) });
+    }
+    // red peg mod: under the boss bar(s)
+    if (E['h-mod']) {
+      const a = this.r.worldToScreen(0.3, FIELD_H - 0.25 - 0.85 * this.game.bosses.length);
+      set(E['h-mod'], { left: px(a.x), top: px(a.y), fontSize: px(Math.max(11, 0.36 * s)) });
     }
     const rb = E['h-replay'];
     if (rb) {
@@ -603,7 +611,7 @@ export class GameView {
     const c = PEG_COLORS[peg.kind];
     this.r.emit(peg.x, peg.y, peg.kind === 'orange' ? 14 : 8, c, { speed: 2.5, life: 0.6, size: 0.22, grav: 2 });
     this.r.emit(peg.x, peg.y, 4, '#ffffff', { speed: 1.2, life: 0.35, size: 0.3, grav: 0, shape: 1 });
-    if (peg.kind !== 'purple') this.popup(`${pts}`, peg.x, peg.y + 0.45, peg.kind === 'orange' ? '#ffb070' : peg.kind === 'green' ? '#8aff9a' : '#a8d0ff');
+    if (peg.kind !== 'purple') this.popup(`${pts}`, peg.x, peg.y + 0.45, peg.kind === 'orange' ? '#ffb070' : peg.kind === 'green' ? '#8aff9a' : peg.kind === 'red' ? '#ff8aa0' : '#a8d0ff');
     if (peg.kind === 'orange') this.r.addShake(0.12);
     this.updateHud();
   }
@@ -1063,30 +1071,73 @@ export class GameView {
     setTimeout(() => el.remove(), 2700);
   }
 
+  /** Red peg mod: a chip under the boss bar shows the mod won (for the next shot) and the one in force. */
+  private modKey = '';
+  private modChip() {
+    const el = this.els['h-mod'];
+    if (!el) return;
+    const g = this.game, m = g.mod ?? g.nextMod, next = !g.mod && !!g.nextMod;
+    const key = `${m}|${next}`;
+    if (key === this.modKey) return;
+    this.modKey = key;
+    el.hidden = !m;
+    if (!m) return;
+    const M = redMod(m);
+    el.classList.toggle('bad', !M.good);
+    el.classList.toggle('next', next);
+    this.els['h-modt'].textContent = next ? `Next shot: ${M.name}` : M.name;
+    el.title = M.desc;
+  }
+
+  /** A red peg's mod takes effect for this turn. */
+  private onModStart(m: RedMod) {
+    const M = redMod(m);
+    audio.play(M.good ? 'magic' : 'out', { volume: 0.5, rate: 1.2 });
+    // after the turn banner (whose turn it is comes first)
+    // after the turn banner (whose turn it is comes first), and after a boss's rage
+    const wait = (this.duel ? 900 : 0) + (this.fx.querySelector('.banner.rage') ? 1900 : 0);
+    setTimeout(() => { if (!this.ended) this.banner(M.name, M.desc, false, `rage mod${M.good ? '' : ' bad'}`); }, wait);
+    if (m === 'bloom') for (const p of this.game.pegs) if (p.kind === 'orange' && !p.lit && !p.removed) this.r.emit(p.x, p.y, 6, '#ffb070', { speed: 2, life: 0.6, size: 0.2, grav: 0, shape: 1 });
+    this.updateHud();
+  }
+
+  /** Red peg: a ruby wheel of mods spins in over the field. */
+  private redWheel(index: number, x: number, y: number) {
+    this.wheel(RED_MODS.map((m) => m.short), RED_MODS.map((m, k) => m.good ? ['#3fbf6a', '#2f9a58', '#5ad07a', '#28864c'][k % 4] : ['#d8344a', '#a8203a'][k % 2]),
+      index, redMod(RED_MODS[index].id).name, 'Red Peg', 'red');
+    this.r.emit(x, y, 30, '#ff3a5a', { speed: 5, life: 0.8, shape: 1 });
+  }
+
   /** Lucky Spin: a wheel of fortune spins in over the field and stops on the outcome. */
   private luckyWheel(index: number, x: number, y: number) {
-    const f = this.r.fieldRect;
-    const n = LUCKY_WHEEL.length, seg = 360 / n;
     const COLS = ['#ff6a5a', '#ffd45a', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a', '#5affd0', '#ff7ab8', '#b8e86a', '#6ab0ff'];
     const SHORT: Record<string, string> = { twinspark: 'Twin Spark', rumble: 'Rumble', starfall: 'Starfall', farsight: 'Far Sight', arrow: 'Arrow', emberball: 'Emberball', vinechain: 'Vines', flippers: 'Flippers', freeball: 'Free Ball', jackpot: '25K!' };
     const label = (o: string) => o === 'freeball' ? 'Free Ball!' : o === 'jackpot' ? 'Jackpot!' : powerName(o as never);
+    this.wheel(LUCKY_WHEEL.map((o) => SHORT[o] ?? o), LUCKY_WHEEL.map((_, k) => COLS[k % COLS.length]), index, label(LUCKY_WHEEL[index]), 'Lucky Spin', '');
+    this.r.emit(x, y, 30, '#ffd45a', { speed: 5, life: 0.8, shape: 1 });
+  }
+
+  /** A wheel of fortune spins in over the field and stops on slice `index`. */
+  private wheel(names: string[], cols: string[], index: number, result: string, title: string, cls: string) {
+    const f = this.r.fieldRect;
+    const n = names.length, seg = 360 / n;
     const size = Math.min(window.innerWidth * 0.8, f.w * 0.5, f.h * 0.75);
     const R = 100;
-    const slices = LUCKY_WHEEL.map((o, k) => {
+    const slices = names.map((o, k) => {
       const a0 = (k * seg - 90 - seg / 2) * Math.PI / 180, a1 = ((k + 1) * seg - 90 - seg / 2) * Math.PI / 180;
       const p0 = `${(R + R * Math.cos(a0)).toFixed(2)},${(R + R * Math.sin(a0)).toFixed(2)}`, p1 = `${(R + R * Math.cos(a1)).toFixed(2)},${(R + R * Math.sin(a1)).toFixed(2)}`;
-      return `<path d="M${R},${R} L${p0} A${R},${R} 0 0 1 ${p1} Z" fill="${COLS[k % COLS.length]}"/>`
-        + `<text transform="rotate(${k * seg} ${R} ${R}) translate(${R} ${R * 0.42}) rotate(90)" class="wl">${SHORT[o] ?? o}</text>`;
+      return `<path d="M${R},${R} L${p0} A${R},${R} 0 0 1 ${p1} Z" fill="${cols[k]}"/>`
+        + `<text transform="rotate(${k * seg} ${R} ${R}) translate(${R} ${R * 0.42}) rotate(90)" class="wl">${o}</text>`;
     }).join('');
     const el = document.createElement('div');
-    el.className = 'lwheel';
+    el.className = `lwheel ${cls}`;
     el.style.setProperty('--s', `${size}px`);
     el.style.left = `${f.x + f.w / 2}px`;
     el.style.top = `${f.y + f.h * 0.46}px`;
     // land on the outcome: several full turns plus the slice's angle (slice k sits at k * seg clockwise from the top)
     const turn = 360 * 5 + (360 - index * seg) + (Math.random() - 0.5) * seg * 0.6;
     el.style.setProperty('--turn', `${turn}deg`);
-    el.innerHTML = `<i class="glow"></i><div class="disc"><svg viewBox="0 0 200 200">${slices}<circle cx="100" cy="100" r="99" class="rim"/></svg></div><i class="hub"></i><i class="ptr"></i><b class="res">${label(LUCKY_WHEEL[index])}</b><small>Lucky Spin</small>`;
+    el.innerHTML = `<i class="glow"></i><div class="disc"><svg viewBox="0 0 200 200">${slices}<circle cx="100" cy="100" r="99" class="rim"/></svg></div><i class="hub"></i><i class="ptr"></i><b class="res">${esc(result)}</b><small>${esc(title)}</small>`;
     this.fx.appendChild(el);
     audio.play('magic', { volume: 0.6, rate: 1.1 });
     // ticks that slow down with the wheel
@@ -1097,10 +1148,9 @@ export class GameView {
       audio.play('spring', { volume: 0.4, rate: 1.4 });
       el.classList.add('done');
       const w = this.r.screenToWorld(f.x + f.w / 2, f.y + f.h * 0.46);
-      this.r.emit(w.x, w.y, 60, '#ffe28a', { speed: 7, life: 1, shape: 1 });
+      this.r.emit(w.x, w.y, 60, cls === 'red' ? '#ff8aa0' : '#ffe28a', { speed: 7, life: 1, shape: 1 });
     }, 1850);
     setTimeout(() => el.remove(), 3300);
-    this.r.emit(x, y, 30, '#ffd45a', { speed: 5, life: 0.8, shape: 1 });
   }
 
   private flash(a: number) {
@@ -1141,6 +1191,7 @@ export class GameView {
       const rp = this.extra.replay;
       const gdt = rp ? dt * rp.speed : dt;
       g.update(gdt);
+      this.modChip();
       online?.link.frame(dt);
       (rp ?? this.extra.link)?.frame(gdt);
       if (rp) {

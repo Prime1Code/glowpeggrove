@@ -219,6 +219,8 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef
   return {
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
     orangeCount: m.orangeCount, balls, stars: STAR_GOALS,
+    // co-op from the sixth map on: two red pegs
+    ...(id >= 205 && id < 300 ? { red: 2 } : {}),
     // the bosses go first, so any peg in their way is the one left out
     pegs: clean([...bosses, ...m.pegs()]),
   };

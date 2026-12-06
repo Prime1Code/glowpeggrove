@@ -797,14 +797,14 @@ function unlockCoop(stage: number) {
   persist();
   return COOP_LEVELS[next];
 }
-const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out!';
+const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod.';
 function coopCards(sel: number) {
   const open = coopOpen();
   return COOP_LEVELS.map((Lv, i) => {
     const b = coopBossInfo(Lv.id), locked = i > open;
     return `<div class="level-card ${Lv.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-i="${Lv.id}" ${locked ? 'data-locked="1"' : ''} style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
-      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP</div>
+      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP${Lv.red ? ' · <span class="red-dot" title="Red pegs"></span>' : ''}</div>
       <div class="best">${locked ? 'Locked' : i < open ? 'Defeated ✦' : 'New!'}</div>${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
   }).join('');
 }
@@ -1778,6 +1778,7 @@ function howTo() {
           <li><span class="peg-dot" style="background:var(--blue)"></span><b>Blue pegs</b> are worth 10 points, orange 100.</li>
           <li><span class="peg-dot" style="background:var(--purple)"></span><b>The purple peg</b> moves each turn and is worth 500.</li>
           <li><span class="peg-dot" style="background:var(--green)"></span><b>Green pegs</b> trigger your hero's magic power.</li>
+          <li><span class="peg-dot" style="background:var(--red)"></span><b>The red peg</b> (co-op, from the sixth map on) moves each turn like the purple one. Its wheel gives the next shot a mod: the boss stunned, new orange pegs, a giant ball, a ball more or a bigger bucket.</li>
           <li>Every orange peg you clear raises your <b>score multiplier</b>, up to x10.</li>
           <li>Catch the ball in the <b>moving basket</b> for a free ball. Scoring 25,000, 75,000 and 125,000 in a single shot also earns free balls.</li>
           <li>Hitting the last orange peg sets off <b>Extreme Fever</b>. Land the ball in a bonus bin for up to 100,000 points. Every ball you have left adds 10,000.</li>

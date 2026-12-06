@@ -4,7 +4,21 @@ import { heroById, type Hero, type PowerId } from '../heroes';
 import type { LevelSnapshot } from '../storage';
 import { GOLD_MOTES, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods';
 
-export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss';
+export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
+
+/** Co-op red peg: its wheel picks a mod for the next shot (the partner's, as the players take turns). */
+export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket';
+export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean; desc: string }[] = [
+  { id: 'stun', name: 'Boss Stun', short: 'Stun', good: true, desc: 'The boss stands frozen, its shields drop and every hit does double damage.' },
+  { id: 'bloom', name: 'Orange Bloom', short: 'Bloom', good: true, desc: 'Three blue pegs blossom orange.' },
+  { id: 'giant', name: 'Giant Ball', short: 'Giant', good: true, desc: 'A ball almost twice the size.' },
+  { id: 'gift', name: 'Gift', short: 'Gift', good: true, desc: 'One ball more.' },
+  { id: 'bigbucket', name: 'Big Bucket', short: 'Bucket', good: true, desc: 'A bucket half as wide again.' },
+];
+export const redMod = (id: RedMod) => RED_MODS.find((m) => m.id === id)!;
+/** Giant Ball radius, Big Bucket half width */
+export const GIANT_R = 0.34;
+export const BIG_BUCKET_HALF = 3.2;
 /** powers that are stored as charges for later shots (the others act at once) */
 export const CHARGED_POWERS: PowerId[] = ['farsight', 'emberball', 'lilypad', 'vinechain', 'shadowstep', 'flippers', 'arrow'];
 
@@ -45,6 +59,8 @@ export interface Ball {
   banked?: boolean;
   /** carries a charged Piercing Arrow, loosed at its first peg contact */
   arrow?: boolean;
+  /** Giant Ball: its radius (else the usual one) */
+  r?: number;
   /** game time of its last boss hit (a contact hurts the boss once, not every step) */
   bossAt?: number;
   /** position before the latest physics step (for render interpolation) */
@@ -81,6 +97,10 @@ export interface GameEvents {
   shieldBreak(peg: Peg): void;
   /** Lucky Spin: the wheel starts turning and will stop on LUCKY_WHEEL[index]. */
   luckySpin(index: number, x: number, y: number): void;
+  /** a red peg: its wheel starts turning and will stop on RED_MODS[index] */
+  redSpin?(index: number, x: number, y: number): void;
+  /** a red peg's mod takes effect: for the turn now starting */
+  modStart?(mod: RedMod): void;
   /** Every peg was hit before the fever celebration: bonus points. */
   perfectClear(points: number): void;
   /** stage cleared with only a few balls: the Sharpshooter bonus */
@@ -167,7 +187,7 @@ function mulberry32(a: number) {
 
 type BodyState = { x: number; y: number; a: number; vx: number; vy: number; w: number };
 /** Everything that moves on its own (bucket, moving pegs) at one instant. */
-type KinState = { time: number; bucket: { x: number; y: number; vx: number; vy: number }; pegs: Map<number, BodyState> };
+type KinState = { time: number; bucket: { x: number; y: number; vx: number; vy: number }; pegs: Map<number, BodyState>; lag: number };
 /** Online duel: what the device whose turn it is did, stamped with the physics step it happened at. */
 export type NetEvent =
   | { t: 'shoot'; s: number; a: number; st: WireKin }
@@ -177,7 +197,7 @@ export type NetEvent =
   | { t: 'end'; s: number; d: Digest }
   | { t: 'ck'; s: number; b: number[][]; f: number[] };
 /** The moving parts of a KinState as they travel (static pegs are the same on both devices). */
-export type WireKin = { time: number; bucket: [number, number, number, number]; pegs: number[][] };
+export type WireKin = { time: number; bucket: [number, number, number, number]; pegs: number[][]; lag?: number };
 /** Everything a turn decides, to check both devices agree (and to fix the watcher if not). */
 export type Digest = {
   sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: GameState; fever: boolean;
@@ -187,6 +207,8 @@ export type Digest = {
   boss?: number; armor?: number[];
   /** each boss's hit points (a stage with more than one boss) */
   bosses?: number[];
+  /** red pegs: still to come, the mod won, the mod in force, the bosses' lag (ms) */
+  red?: [number, string, string, number];
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -344,6 +366,21 @@ export class Game {
   }
   /** Co-op: both players fight the same boss and win or lose together */
   coop = false;
+  /** red pegs still to appear (one at a time, it moves every turn like the purple one) */
+  redLeft = 0;
+  /** a red peg's mod: won this turn (for the next one), and in force this turn */
+  nextMod: RedMod | null = null;
+  mod: RedMod | null = null;
+  private redPending: { mod: RedMod; peg: Peg } | null = null;
+  /** Boss Stun: how many seconds the bosses' motion is behind the clock (it catches up afterwards) */
+  bossLag = 0;
+  /** the bucket's half width (Big Bucket makes it wider) */
+  get bucketHalf() { return this.mod === 'bigbucket' ? BIG_BUCKET_HALF : BUCKET_HALF; }
+  /** how far in from the walls the bucket's centre swings (0 = the usual) */
+  private bucketMin(flippers: boolean) {
+    const extra = this.bucketHalf - BUCKET_HALF;
+    return flippers ? this.flip.bucketMin + extra : extra > 0 ? this.bucketHalf + 0.15 : 0;
+  }
   /** a Wildwood Run stage ended because the score target was reached */
   targetMet = false;
 
@@ -355,6 +392,7 @@ export class Game {
     this.seed = snapshot?.seed ?? seed ?? Math.floor(Math.random() * 1e9);
     this.rng = mulberry32(this.seed);
     this.ballsLeft = level.balls;
+    this.redLeft = level.red ?? 0;
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
     Game.playablePegs(level).forEach((def, id) => {
@@ -394,6 +432,7 @@ export class Game {
     this.bucketBody = ws.bucket;
     this.adoptWorld(ws);
     this.pickPurple();
+    this.pickRed();
   }
 
   /** Radius around the cannon pivot that no peg may ever enter (barrel + ball + margin). */
@@ -488,10 +527,10 @@ export class Game {
   }
 
   /** Bucket walls (shared by the real world and the aim-preview world). */
-  private static addBucketFixtures(body: Body) {
+  private static addBucketFixtures(body: Body, half = BUCKET_HALF) {
     const rim = { restitution: 0.5, friction: 0.1, userData: { type: 'bucket' } as Tag };
-    body.createFixture(new Box(0.12, 0.5, new Vec2(-BUCKET_HALF, 0.05), 0), rim);
-    body.createFixture(new Box(0.12, 0.5, new Vec2(BUCKET_HALF, 0.05), 0), rim);
+    body.createFixture(new Box(0.12, 0.5, new Vec2(-half, 0.05), 0), rim);
+    body.createFixture(new Box(0.12, 0.5, new Vec2(half, 0.05), 0), rim);
   }
 
   /** Position and angle of a (possibly moving) peg at game time t. */
@@ -703,7 +742,7 @@ export class Game {
     this.bucketBody = ws.bucket;
     this.adoptWorld(ws);
     this.bucketX = this.bucketPrevX = this.bucketBody.getPosition().x;
-    const ball = this.spawnBall(p.x, p.y, v.x, v.y, false, fire);
+    const ball = this.spawnBall(p.x, p.y, v.x, v.y, false, fire, this.shotRadius(fire));
     // carry-over powers for this shot
     const cp = this.chargePower;
     this.flippersOn = flippers;
@@ -726,9 +765,13 @@ export class Game {
     return true;
   }
 
-  private spawnBall(x: number, y: number, vx: number, vy: number, wisp = false, fire = false): Ball {
+  /** the shot ball's radius: Emberball, Giant Ball or the usual */
+  private shotRadius(fire: boolean) { return fire ? FIRE_R : this.mod === 'giant' ? GIANT_R : BALL_R; }
+
+  private spawnBall(x: number, y: number, vx: number, vy: number, wisp = false, fire = false, r = fire ? FIRE_R : BALL_R): Ball {
     const ball = { fire, alive: true, slowTime: 0, age: 0, wisp, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
-    ball.body = Game.makeBall(this.world, x, y, vx, vy, { type: 'ball', ball }, fire ? FIRE_R : BALL_R);
+    if (r !== BALL_R && !fire) ball.r = r;
+    ball.body = Game.makeBall(this.world, x, y, vx, vy, { type: 'ball', ball }, r);
     this.balls.push(ball);
     return ball;
   }
@@ -864,7 +907,8 @@ export class Game {
     if (peg.kind === 'purple') this.stats.purple++;
     const M = this.mods;
     const base = peg.kind === 'orange' ? 100 * M.orangeMult : peg.kind === 'purple' ? 500 * M.purpleMult
-      : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind] : 10 * M.blueMult;
+      : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind]
+      : peg.kind === 'red' ? 250 : 10 * M.blueMult;
     const mult = this.multiplier; // multiplier before this hit counts
     const pts = base * mult;
     this.addScore(pts);
@@ -898,6 +942,7 @@ export class Game {
       this.ev.popup(`+${pts}`, peg.x, peg.y + 0.5, '#e7a6ff', true);
     }
     if (peg.kind === 'green') this.triggerPower(peg, ball);
+    if (peg.kind === 'red') this.redHit(peg);
     if (peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'portal') this.specialHit(peg, ball);
     // vines only grow from pegs the ball itself hits, so they never set off further vines
     if (this.activePowerShot === 'vinechain' && !chained) this.vineFrom(peg);
@@ -985,6 +1030,7 @@ export class Game {
 
   private damageBoss(B: Boss, dmg: number, x: number, y: number) {
     if (B.hp <= 0) return;
+    if (this.mod === 'stun') dmg *= 2;
     dmg = Math.min(dmg, B.hp);
     B.hp -= dmg;
     B.flash = this.time;
@@ -1118,7 +1164,46 @@ export class Game {
   }
 
   /** Lucky Spin: the wheel has stopped. */
+  /** A red peg: its wheel decides now which mod the next shot gets (shown once it has stopped). */
+  private redHit(peg: Peg) {
+    this.redLeft--;
+    const mod = RED_MODS[Math.floor(this.rng() * RED_MODS.length)].id;
+    // a Lucky Spin wheel is already turning: no second wheel, the mod is simply won
+    if (this.spinHold > 0) { this.nextMod = mod; this.ev.popup(`Next shot: ${redMod(mod).name}`, peg.x, peg.y + 0.7, '#ff8aa0', true); return; }
+    this.redPending = { mod, peg };
+    this.spinHold = 2.1;
+    this.ev.redSpin?.(RED_MODS.findIndex((m) => m.id === mod), peg.x, peg.y);
+  }
+
+  /** The turn starts: last turn's mod is over, a won one takes effect. */
+  private startMod() {
+    this.mod = this.nextMod;
+    this.nextMod = null;
+    const m = this.mod;
+    if (!m) return;
+    if (m === 'stun') {
+      // its shields drop
+      for (const p of this.pegs) if (p.armored && p.shield > 0 && !p.removed) { p.shield = 0; this.ev.shieldBreak(p); }
+    } else if (m === 'bloom') {
+      const list = this.shuffle(this.pegs.filter((p) => !p.removed && !p.lit && p.kind === 'blue' && !p.def.boss)).slice(0, 3);
+      for (const p of list) p.kind = 'orange';
+      this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+    } else if (m === 'gift') {
+      this.ballsLeft++;
+      this.stats.freeBalls++;
+      this.ev.freeBall('Gift!', CANNON.x, CANNON.y - 2);
+    }
+    this.ev.modStart?.(m);
+  }
+
   private finishSpin() {
+    const rp = this.redPending;
+    if (rp) {
+      this.redPending = null;
+      this.nextMod = rp.mod;
+      const M = redMod(rp.mod);
+      this.ev.popup(`Next shot: ${M.name}`, rp.peg.x, rp.peg.y + 0.7, M.good ? '#9aff9a' : '#ff8aa0', true);
+    }
     const sp = this.spinPending;
     this.spinPending = null;
     if (!sp) return;
@@ -1249,6 +1334,14 @@ export class Game {
     }
   }
 
+  /** The red peg moves on every turn (until both have been hit); never on a peg of another colour. */
+  private pickRed() {
+    for (const p of this.pegs) if (p.kind === 'red' && !p.lit) p.kind = 'blue';
+    if (this.redLeft <= 0 || this.feverActive) return;
+    const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit && !p.def.boss);
+    if (blues.length) blues[Math.floor(this.rng() * blues.length)].kind = 'red';
+  }
+
   private pickPurple() {
     for (const p of this.pegs) if (p.kind === 'purple' && !p.lit) p.kind = 'blue';
     const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit);
@@ -1266,7 +1359,7 @@ export class Game {
     for (const peg of this.pegs) {
       const m = peg.def.motion;
       if (!m || peg.removed) continue;
-      const { x: tx, y: ty, a: ta } = Game.pegPose(peg.def, this.time + dt);
+      const { x: tx, y: ty, a: ta } = Game.pegPose(peg.def, this.time + dt - (peg.def.boss ? this.bossLag : 0));
       if (peg.body) {
         if (snap || dt === 0) {
           peg.body.setTransform(new Vec2(tx, ty), ta);
@@ -1363,7 +1456,8 @@ export class Game {
     for (const b of this.balls) { const q = b.body.getPosition(); b.prevX = q.x; b.prevY = q.y; }
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
-    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.flippersVisible ? this.flip.bucketMin : 0, this.mods.bucketSpeed);
+    this.bossLag = Game.lagStep(this.bossLag, this.mod === 'stun');
+    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.bucketMin(this.flippersVisible), this.mods.bucketSpeed, this.bossLag);
     if (this.flipperBodies.length) this.driveFlippers();
     this.world.step(DT, 8, 3);
     this.bucketX = this.bucketBody.getPosition().x;
@@ -1460,7 +1554,7 @@ export class Game {
 
     // the shot is over once every ball is gone AND every delayed chain (vines, rumble, starfall, arrow) and
     // the lucky wheel have played out: pegs they light later would otherwise stay lit on the field
-    if ((this.state === 'shot' || this.state === 'fever') && this.balls.length === 0 && this.chainQueue.length === 0 && !this.spinPending) {
+    if ((this.state === 'shot' || this.state === 'fever') && this.balls.length === 0 && this.chainQueue.length === 0 && !this.spinPending && !this.redPending) {
       this.shotEndTimer += DT;
       if (this.shotEndTimer > 0.15) {
         this.shotEndTimer = 0;
@@ -1580,6 +1674,8 @@ export class Game {
     }
     this.rng = mulberry32(this.seed + this.shotIndex * 7919);
     this.pickPurple();
+    this.pickRed();
+    this.startMod();
     this.state = 'aim';
     this.ev.turnStart();
   }
@@ -1603,7 +1699,7 @@ export class Game {
         ? { x: q.getPosition().x, y: q.getPosition().y, a: q.getAngle(), vx: q.getLinearVelocity().x, vy: q.getLinearVelocity().y, w: q.getAngularVelocity() }
         : { x: p.x, y: p.y, a: p.angle, vx: 0, vy: 0, w: 0 });
     }
-    return { time: this.time, bucket, pegs };
+    return { time: this.time, bucket, pegs, lag: this.bossLag };
   }
 
   private buildWorld(st: KinState, lily: boolean, flippers = false): BuiltWorld {
@@ -1611,8 +1707,8 @@ export class Game {
     Game.addWalls(world);
     const bucket = world.createBody({ type: 'kinematic', position: new Vec2(st.bucket.x, st.bucket.y) });
     bucket.setLinearVelocity(new Vec2(st.bucket.vx, st.bucket.vy));
-    Game.addBucketFixtures(bucket);
-    bucket.createFixture(new Box(BUCKET_HALF - 0.14, 0.22, new Vec2(0, -0.05), 0), { isSensor: true, userData: { type: 'bucketSensor' } as Tag });
+    Game.addBucketFixtures(bucket, this.bucketHalf);
+    bucket.createFixture(new Box(this.bucketHalf - 0.14, 0.22, new Vec2(0, -0.05), 0), { isSensor: true, userData: { type: 'bucketSensor' } as Tag });
     const bodies = new Map<Peg, Body>();
     const movers: [PegDef, Body][] = [];
     for (const peg of this.pegs) {
@@ -1657,7 +1753,12 @@ export class Game {
 
   /** Sets the velocities of the bucket and moving pegs for the step that ends at game time `time`. */
   /** `bucketMin` > 0 (flippers up): the bucket sweeps on a narrower path, keeping its centre that far from the walls. */
-  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0, speed = 1) {
+  /** Boss Stun: the bosses' lag grows while they are stunned and shrinks afterwards (they catch up at double speed). */
+  private static lagStep(lag: number, stunned: boolean) {
+    return stunned ? lag + DT : lag > 0 ? Math.max(0, lag - DT) : 0;
+  }
+
+  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0, speed = 1, lag = 0) {
     const bx = bucketMin > 0 ? Game.bucketTargetX(time * speed, bucketMin) : Game.bucketTargetX(time * speed);
     const bp = bucket.getPosition();
     if (fever) {
@@ -1665,7 +1766,7 @@ export class Game {
       bucket.setLinearVelocity(new Vec2(0, 0));
     } else bucket.setLinearVelocity(new Vec2(Math.max(-BUCKET_MAX_V, Math.min(BUCKET_MAX_V, (bx - bp.x) / DT)), 0));
     for (const [def, body] of movers) {
-      const q = Game.pegPose(def, time + DT), b = body.getPosition();
+      const q = Game.pegPose(def, time + DT - (def.boss ? lag : 0)), b = body.getPosition();
       body.setLinearVelocity(new Vec2((q.x - b.x) / DT, (q.y - b.y) / DT));
       let da = q.a - body.getAngle();
       while (da > Math.PI) da -= Math.PI * 2;
@@ -1687,7 +1788,7 @@ export class Game {
     return !this.feverActive && this.chargePower === 'flippers' && this.powerCharges > 0;
   }
   private previewKey() {
-    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.chargePower}|${this.feverActive}`;
+    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.chargePower}|${this.feverActive}|${this.mod}`;
   }
 
   /** Points where the predicted path touches a peg (Far Sight markers). */
@@ -1730,16 +1831,18 @@ export class Game {
       if (a?.type === 'peg' || b?.type === 'peg') ct.setEnabled(false);
     });
     const p = this.launchPos(), v = this.launchVelocity();
-    const ball = Game.makeBall(ws.world, p.x, p.y, v.x, v.y, { type: 'ball', ball: null as unknown as Ball }, fire ? FIRE_R : BALL_R);
+    const ball = Game.makeBall(ws.world, p.x, p.y, v.x, v.y, { type: 'ball', ball: null as unknown as Ball }, this.shotRadius(fire));
     const pts = [{ x: p.x, y: p.y }];
     const hitPts: { x: number; y: number }[] = [];
     const maxHits = extended ? 3 : 1;
     const steps = Math.round((extended ? 8 : 2) / DT);
-    let t = st.time, slow = 0, len = 0;
+    let t = st.time, slow = 0, len = 0, lag = st.lag;
+    const stunned = this.mod === 'stun';
     for (let i = 0; i < steps; i++) {
       t += DT;
       stepNo = i;
-      Game.drive(t, ws.bucket, ws.movers, this.feverActive, ws.flippers.length ? this.flip.bucketMin : 0, this.mods.bucketSpeed);
+      lag = Game.lagStep(lag, stunned);
+      Game.drive(t, ws.bucket, ws.movers, this.feverActive, this.bucketMin(ws.flippers.length > 0), this.mods.bucketSpeed, lag);
       ws.world.step(DT, 8, 3);
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }
       const q = ball.getPosition(), last = pts[pts.length - 1];
@@ -1765,11 +1868,12 @@ export class Game {
       if (q && p.def.motion) pegs.push([p.id, q.x, q.y, q.a, q.vx, q.vy, q.w]);
     }
     const b = st.bucket;
-    return { time: st.time, bucket: [b.x, b.y, b.vx, b.vy], pegs };
+    return { time: st.time, bucket: [b.x, b.y, b.vx, b.vy], pegs, ...(st.lag ? { lag: st.lag } : {}) };
   }
   private fromWire(w: WireKin): KinState {
     const st = this.captureState();
     st.time = w.time;
+    st.lag = w.lag ?? 0;
     st.bucket = { x: w.bucket[0], y: w.bucket[1], vx: w.bucket[2], vy: w.bucket[3] };
     for (const [id, x, y, a, vx, vy, wv] of w.pegs) if (st.pegs.has(id)) st.pegs.set(id, { x, y, a, vx, vy, w: wv });
     return st;
@@ -1808,6 +1912,7 @@ export class Game {
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
+      ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000)] as [number, string, string, number] } : {}),
     };
   }
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
@@ -1822,6 +1927,12 @@ export class Game {
       p.lit = lit.has(p.id) || removed.has(p.id);
       if (armor) p.armored = armor.has(p.id);
       if (p.armored) p.shield = broken.has(p.id) ? 0 : 1;
+    }
+    if (d.red) {
+      this.redLeft = d.red[0];
+      this.nextMod = (d.red[1] || null) as RedMod | null;
+      this.mod = (d.red[2] || null) as RedMod | null;
+      this.bossLag = d.red[3] / 1000;
     }
     if (d.bosses) d.bosses.forEach((hp, i) => { if (this.bosses[i]) this.bosses[i].hp = hp; });
     else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;
@@ -1843,6 +1954,7 @@ export class Game {
       for (const b of this.balls) { b.alive = false; if (b.body) this.world.destroyBody(b.body); }
       this.balls = [];
       this.chainQueue = [];
+      if (this.redPending) { this.nextMod = this.redPending.mod; this.redPending = null; }
       this.spinPending = null;
       this.spinHold = 0;
       if (d.fever && !this.feverActive) this.feverActive = true;
@@ -1874,7 +1986,7 @@ export class Game {
     switch (e.t) {
       case 'shoot': this.shoot({ a: e.a, st: e.st }); break;
       case 'flip': this.setFlip(e.h, true); break;
-      case 'spin': if (this.spinPending) { this.spinHold = 0; this.finishSpin(); } break;
+      case 'spin': if (this.spinPending || this.redPending) { this.spinHold = 0; this.finishSpin(); } break;
       case 'ck': this.applyCheckpoint(e.b, e.f); break;
       case 'shotEnd': this.remoteShotEnd(e.d); break;
       case 'end': this.remoteEndTurn(e.d); break;

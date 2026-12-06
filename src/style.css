@@ -14,6 +14,7 @@
   --blue: #2f8bff;
   --green: #4fe04a;
   --purple: #b05cff;
+  --red: #ff2a50;
   --display: 'Lilita One', 'Trebuchet MS', system-ui, sans-serif;
   --body: 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
   --stroke: 0 2px 0 #5a2a0a, 2px 0 0 #5a2a0a, -2px 0 0 #5a2a0a, 0 -2px 0 #5a2a0a, 1.5px 1.5px 0 #5a2a0a, -1.5px 1.5px 0 #5a2a0a, 1.5px -1.5px 0 #5a2a0a, -1.5px -1.5px 0 #5a2a0a, 0 5px 0 rgba(40, 14, 0, 0.55);
@@ -1064,3 +1065,27 @@ select {
   .daily-card { flex-direction: column; align-items: stretch; }
   .dc-hero { justify-content: flex-end; }
 }
+
+/* red peg: a ruby wheel, the mod banner and the chip under the boss bar */
+.lwheel.red .glow { background: radial-gradient(circle, rgba(255, 70, 100, 0.55), rgba(255, 40, 80, 0) 65%); }
+.lwheel.red .disc { box-shadow: 0 0 0 calc(var(--s) * 0.035) #ff5a7a, 0 0 0 calc(var(--s) * 0.055) #5a0818, 0 calc(var(--s) * 0.04) calc(var(--s) * 0.08) rgba(0, 0, 0, 0.55); }
+.lwheel.red svg path { stroke: #5a0818; }
+.lwheel.red .wl { font-size: 12px; stroke: #1a0408; }
+.lwheel.red .hub { background: radial-gradient(circle at 35% 30%, #ffe0e6, #ff3a5a 45%, #7a0820); }
+.lwheel.red small { color: #ff9aac; }
+.lwheel.red .res { text-shadow: 0 3px 0 #5a0818, 2px 0 0 #5a0818, -2px 0 0 #5a0818, 0 -2px 0 #5a0818, 0 0 18px rgba(255, 90, 120, 0.9); }
+.lwheel.red.done .disc { box-shadow: 0 0 0 calc(var(--s) * 0.035) #ffc0cc, 0 0 0 calc(var(--s) * 0.055) #5a0818, 0 0 calc(var(--s) * 0.2) rgba(255, 90, 120, 0.9); }
+.banner.mod { background: linear-gradient(180deg, #f0ffe8 0%, #9aff8a 45%, #2fbf5a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke-color: #0a3a14; filter: drop-shadow(0 5px 0 #062a0e) drop-shadow(0 0 26px rgba(120, 255, 140, 0.55)); }
+.banner.mod small { -webkit-text-fill-color: #e8ffe8; }
+.banner.mod.bad { background: linear-gradient(180deg, #fff0f2 0%, #ff8a9a 45%, #d8203a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke-color: #4a0612; filter: drop-shadow(0 5px 0 #3a0410) drop-shadow(0 0 26px rgba(255, 90, 110, 0.55)); }
+.banner.mod.bad small { -webkit-text-fill-color: #ffe8ec; }
+.mod-chip {
+  position: absolute; display: flex; align-items: center; gap: 0.45em; padding: 0.22em 0.75em 0.22em 0.5em; border-radius: 999px; pointer-events: auto;
+  background: rgba(10, 30, 16, 0.78); box-shadow: 0 0 0 2px #5ad07a, 0 0 12px rgba(90, 208, 122, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
+  font-family: var(--display); color: #dfffe4; text-shadow: var(--stroke-sm); white-space: nowrap; animation: modIn 0.4s cubic-bezier(.3, 1.6, .5, 1);
+}
+.mod-chip i { width: 0.8em; height: 0.8em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ff3a5a 50%, #7a0820); box-shadow: 0 0 6px #ff3a5a; }
+.mod-chip.next { opacity: 0.85; box-shadow: 0 0 0 2px rgba(90, 208, 122, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4); }
+.mod-chip.bad { background: rgba(40, 6, 12, 0.8); box-shadow: 0 0 0 2px #ff5a6a, 0 0 12px rgba(255, 90, 106, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4); color: #ffe2e6; }
+@keyframes modIn { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.red-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; vertical-align: -0.05em; background: radial-gradient(circle at 35% 30%, #fff, #ff2a50 50%, #7a0820); box-shadow: 0 0 5px #ff2a50; }

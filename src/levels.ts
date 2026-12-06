@@ -43,6 +43,8 @@ export interface LevelDef {
   /** score needed for 1, 2 and 3 stars (the stage must be cleared) */
   stars: [number, number, number];
   pegs: PegDef[];
+  /** co-op: red pegs on the stage (one at a time; each gives the next shot a mod) */
+  red?: number;
 }
 
 /** Score needed for 1, 2 and 3 stars, the same on every stage. */
