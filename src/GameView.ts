@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, RED_MODS, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/Game';
+import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, RED_GOOD, RED_MODS, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroImg, powerName } from './heroes';
@@ -1103,8 +1103,10 @@ export class GameView {
 
   /** Red peg: a ruby wheel of mods spins in over the field. */
   private redWheel(index: number, x: number, y: number) {
+    // each slice is as wide as its chance: the good ones share two thirds of the wheel
+    const nGood = RED_MODS.filter((m) => m.good).length;
     this.wheel(RED_MODS.map((m) => m.short), RED_MODS.map((m, k) => m.good ? ['#3fbf6a', '#2f9a58', '#5ad07a', '#28864c'][k % 4] : ['#d8344a', '#a8203a'][k % 2]),
-      index, redMod(RED_MODS[index].id).name, 'Red Peg', 'red');
+      index, redMod(RED_MODS[index].id).name, 'Red Peg', 'red', RED_MODS.map((m) => m.good ? RED_GOOD / nGood : (1 - RED_GOOD) / (RED_MODS.length - nGood)));
     this.r.emit(x, y, 30, '#ff3a5a', { speed: 5, life: 0.8, shape: 1 });
   }
 
@@ -1118,24 +1120,28 @@ export class GameView {
   }
 
   /** A wheel of fortune spins in over the field and stops on slice `index`. */
-  private wheel(names: string[], cols: string[], index: number, result: string, title: string, cls: string) {
+  private wheel(names: string[], cols: string[], index: number, result: string, title: string, cls: string, weights?: number[]) {
     const f = this.r.fieldRect;
-    const n = names.length, seg = 360 / n;
+    // slice widths in degrees (equal unless weighted); slice k starts at `start[k]` clockwise from the top, centred on slice 0
+    const w = weights ?? names.map(() => 1), sum = w.reduce((a, b) => a + b, 0);
+    const deg = w.map((x) => (x * 360) / sum), start: number[] = [];
+    deg.reduce((a, d, k) => (start[k] = a, a + d), -deg[0] / 2);
+    const mid = (k: number) => start[k] + deg[k] / 2;
     const size = Math.min(window.innerWidth * 0.8, f.w * 0.5, f.h * 0.75);
     const R = 100;
     const slices = names.map((o, k) => {
-      const a0 = (k * seg - 90 - seg / 2) * Math.PI / 180, a1 = ((k + 1) * seg - 90 - seg / 2) * Math.PI / 180;
+      const a0 = (start[k] - 90) * Math.PI / 180, a1 = (start[k] + deg[k] - 90) * Math.PI / 180;
       const p0 = `${(R + R * Math.cos(a0)).toFixed(2)},${(R + R * Math.sin(a0)).toFixed(2)}`, p1 = `${(R + R * Math.cos(a1)).toFixed(2)},${(R + R * Math.sin(a1)).toFixed(2)}`;
       return `<path d="M${R},${R} L${p0} A${R},${R} 0 0 1 ${p1} Z" fill="${cols[k]}"/>`
-        + `<text transform="rotate(${k * seg} ${R} ${R}) translate(${R} ${R * 0.42}) rotate(90)" class="wl">${o}</text>`;
+        + `<text transform="rotate(${mid(k).toFixed(2)} ${R} ${R}) translate(${R} ${R * 0.42}) rotate(90)" class="wl">${o}</text>`;
     }).join('');
     const el = document.createElement('div');
     el.className = `lwheel ${cls}`;
     el.style.setProperty('--s', `${size}px`);
     el.style.left = `${f.x + f.w / 2}px`;
     el.style.top = `${f.y + f.h * 0.46}px`;
-    // land on the outcome: several full turns plus the slice's angle (slice k sits at k * seg clockwise from the top)
-    const turn = 360 * 5 + (360 - index * seg) + (Math.random() - 0.5) * seg * 0.6;
+    // land on the outcome: several full turns plus the angle of the slice's middle
+    const turn = 360 * 5 + (360 - mid(index)) + (Math.random() - 0.5) * deg[index] * 0.6;
     el.style.setProperty('--turn', `${turn}deg`);
     el.innerHTML = `<i class="glow"></i><div class="disc"><svg viewBox="0 0 200 200">${slices}<circle cx="100" cy="100" r="99" class="rim"/></svg></div><i class="hub"></i><i class="ptr"></i><b class="res">${esc(result)}</b><small>${esc(title)}</small>`;
     this.fx.appendChild(el);

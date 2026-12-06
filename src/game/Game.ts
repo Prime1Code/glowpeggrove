@@ -31,6 +31,8 @@ export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean;
   { id: 'magnet', name: 'Magnet Ball', short: 'Magnet', good: true, desc: 'The ball is drawn towards orange pegs and the boss.' },
   { id: 'surge', name: 'Multiplier Surge', short: 'Surge', good: true, desc: 'The multiplier is one step higher for this shot.' },
 ];
+/** chance that the red wheel lands on a good mod */
+export const RED_GOOD = 2 / 3;
 export const redMod = (id: RedMod) => RED_MODS.find((m) => m.id === id)!;
 /** Giant Ball radius, Big Bucket half width */
 export const GIANT_R = 0.34;
@@ -1202,7 +1204,10 @@ export class Game {
   /** A red peg: its wheel decides now which mod the next shot gets (shown once it has stopped). */
   private redHit(peg: Peg) {
     this.redLeft--;
-    const mod = RED_MODS[Math.floor(this.rng() * RED_MODS.length)].id;
+    // a good mod two times in three, a bad one otherwise; within each side all are equally likely
+    const good = this.rng() < RED_GOOD;
+    const pool = RED_MODS.filter((m) => m.good === good);
+    const mod = pool[Math.floor(this.rng() * pool.length)].id;
     // a Lucky Spin wheel is already turning: no second wheel, the mod is simply won
     if (this.spinHold > 0) { this.nextMod = mod; this.ev.popup(`Next shot: ${redMod(mod).name}`, peg.x, peg.y + 0.7, '#ff8aa0', true); return; }
     this.redPending = { mod, peg };

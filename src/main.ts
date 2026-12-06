@@ -1803,7 +1803,7 @@ function howTo() {
           <li><span class="peg-dot" style="background:var(--blue)"></span><b>Blue pegs</b> are worth 10 points, orange 100.</li>
           <li><span class="peg-dot" style="background:var(--purple)"></span><b>The purple peg</b> moves each turn and is worth 500.</li>
           <li><span class="peg-dot" style="background:var(--green)"></span><b>Green pegs</b> trigger your hero's magic power.</li>
-          <li><span class="peg-dot" style="background:var(--red)"></span><b>The red peg</b> (co-op, from the sixth map on) moves each turn like the purple one. Its wheel gives the next shot one of 19 mods: 11 help (the boss stunned, new orange pegs, a giant ball, double points ...), 8 hinder (the boss heals, fog hides the aim line, a racing bucket ...).</li>
+          <li><span class="peg-dot" style="background:var(--red)"></span><b>The red peg</b> (co-op, from the sixth map on) moves each turn like the purple one. Its wheel gives the next shot one of 19 mods, a helpful one two times in three: 11 help (the boss stunned, new orange pegs, a giant ball, double points ...), 8 hinder (the boss heals, fog hides the aim line, a racing bucket ...).</li>
           <li>Co-op maps earn up to <b>three stars</b> for the team's score, as in the Adventure.</li>
           <li>Every orange peg you clear raises your <b>score multiplier</b>, up to x10.</li>
           <li>Catch the ball in the <b>moving basket</b> for a free ball. Scoring 25,000, 75,000 and 125,000 in a single shot also earns free balls.</li>
