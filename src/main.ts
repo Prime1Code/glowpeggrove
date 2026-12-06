@@ -413,6 +413,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     onPause: () => pause(),
     onHeroInfo: () => heroInfo(),
     onCheckpoint: () => {},
+    bossDown: () => coopBossDown(L.id),
     powerIntro: (heroId) => {
       // the one-time power card is part of the Adventure; the other modes only show the spark
       const p = profile();
@@ -837,10 +838,22 @@ function coopFireworks(won: boolean) {
     renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
   }, 650);
 }
+/** Local co-op: the map a defeated boss opened (unlocked the moment the boss fell, shown on the results). */
+let localOpened: { stage: number; lv: LevelDef } | null = null;
+/** A co-op boss fell (the fever starts): the next map opens right away, for both players online, so a
+ *  connection lost during the celebration cannot cost it. */
+function coopBossDown(stage: number) {
+  if (stage < 200) return; // Wildwood bosses are no co-op maps
+  const fresh = unlockCoop(stage);
+  if (!fresh) return;
+  if (net && net.L.kind === 'coop') net.opened = { rid: net.L.rid, lv: fresh };
+  else localOpened = { stage, lv: fresh };
+}
 function localCoopEnd(r: GameResult) {
   const d = duelRun!;
   const won = r.won;
-  const opened = won ? unlockCoop(d.level) : null;
+  const opened = won ? (unlockCoop(d.level) ?? (localOpened?.stage === d.level ? localOpened.lv : null)) : null;
+  localOpened = null;
   const hasNext = won && d.level - 200 + 1 < COOP_LEVELS.length;
   h(coopCardHTML({
     stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened,
@@ -903,6 +916,10 @@ let net: {
   verClash: string;
   /** co-op: the map a won fight opened (shown on that fight's results, also when they are drawn again) */
   opened?: { rid: string; lv: LevelDef };
+  /** the guest's own result of the round, kept while it waits for the host's */
+  result?: { rid: string; r: GameResult };
+  /** co-op: the other player's connection dropped after the boss fell, so this device finished the fight alone */
+  alone?: string;
 } | null = null;
 
 const JOIN_KEY = 'gg-join';
@@ -1016,8 +1033,9 @@ function onPeers() {
   const peers = n.room.peerList;
   if (n.host) {
     if (n.peer && !n.room.hasPeer(n.peer)) {
-      // the guest left: back to waiting for a player
+      // the guest left: back to waiting for a player (a co-op fight already won is finished first)
       const name = n.L.names[1];
+      if (coopWonAlone()) { n.peer = null; toast(`${name || 'Your friend'} left the room`); return; }
       n.peer = null;
       n.L = { ...newLobby(n.L.kind) };
       if (view) { view.destroy(); view = null; renderer.showMenu(); audio.playMenu(); }
@@ -1039,7 +1057,11 @@ function onPeers() {
     }
   } else {
     const hostPeer = peers.find(([, info]) => info.host);
-    if (n.peer && !n.room.hasPeer(n.peer)) { exitOnline('The host closed the room'); return; }
+    if (n.peer && !n.room.hasPeer(n.peer)) {
+      if (coopWonAlone()) { toast(`${n.L.names[0]} left the room`); return; }
+      exitOnline('The host closed the room');
+      return;
+    }
     if (hostPeer && hostPeer[1].ver !== VERSION) n.verClash = hostPeer[1].ver;
     for (const [id, info] of peers) if (!info.host && id !== n.room.me) n.room.ignore(id); // a third player is not ours to talk to
   }
@@ -1047,11 +1069,26 @@ function onPeers() {
   if (!view && ui.querySelector('.lobby')) lobbyStatus();
 }
 
+/** The other player is gone (away or left) during the play phase. */
+const peerGone = (n: NonNullable<typeof net>) => !n.peer || !n.room.hasPeer(n.peer) || !!n.room.peerList.find(([id]) => id === n.peer)?.[1].away;
+
+/** Co-op: the other player dropped out, but the boss is already down, so the fight is won: finish it on this
+ *  device instead of waiting for the rest of the celebration. True when it did. */
+function coopWonAlone() {
+  const n = net;
+  if (!n || n.L.kind !== 'coop' || n.L.phase !== 'play' || n.alone === n.L.rid) return false;
+  if (view && !view.ended && view.game.boss && view.game.boss.hp <= 0) { n.alone = n.L.rid; view.endNow(true); return true; }
+  if ((!view || view.ended) && n.result?.rid === n.L.rid && n.result.r.won) { coopFinishAlone(n.result.r); return true; }
+  return false;
+}
+
 /** In a game: a notice while the other player's connection is gone. */
 function awayCheck() {
   const n = net;
-  if (!n || !view || view.ended) return;
+  if (!n) return;
   const info = n.room.peerList.find(([id]) => id === n.peer)?.[1];
+  if (info?.away && coopWonAlone()) return;
+  if (!view || view.ended) return;
   if (info?.away) {
     view.notice(`<b>Waiting for ${esc(info.name)}…</b><small>Their connection dropped. The duel goes on as soon as they are back.</small>`,
       [{ id: 'b-nleave', label: 'Leave Room', on: () => exitOnline() }]);
@@ -1132,7 +1169,9 @@ function onlineRoundEnd(r: GameResult) {
     sendLobby();
     onlineResults();
   } else if ((n.L.phase === 'between' || n.L.phase === 'final') && n.L.rounds[n.L.round - 1]) onlineResults();
+  else if (n.L.kind === 'coop' && r.won && peerGone(n)) coopFinishAlone(r);
   else {
+    n.result = { rid: n.L.rid, r };
     h(`<div class="screen"><div class="panel" style="max-width:380px"><h2>Round Over</h2><p class="foot">Waiting for ${esc(n.L.names[0])}…</p></div></div>`);
   }
 }
@@ -1198,6 +1237,17 @@ function onlineResults() {
   on('#b-leave', () => exitOnline());
 }
 
+/** Co-op: the other player's connection dropped after the boss fell; this device shows the won fight on its own. */
+function coopFinishAlone(r: GameResult) {
+  const n = net!, L = n.L;
+  if (r.duel) L.rounds[0] = r.duel;
+  L.phase = 'final';
+  L.coop = { won: true, hp: 0, max: r.boss?.max ?? 1, name: r.boss?.name ?? 'The boss' };
+  n.ended = L.rid;
+  n.alone = L.rid;
+  coopResults();
+}
+
 /** Co-op: how the fight against the boss went, and who did what. */
 function coopResults() {
   const n = net!, L = n.L, me = n.host ? 0 : 1, C = L.coop;
@@ -1208,7 +1258,8 @@ function coopResults() {
   const opened = n.opened?.rid === L.rid ? n.opened.lv : null;
   h(coopCardHTML({
     stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened,
-    foot: n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
+    foot: n.alone === L.rid ? `<p class="foot wait-note">${esc(L.names[1 - me])}'s connection dropped during the celebration. The win counts for both of you.</p>`
+      : n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
     buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
   }));
   coopFireworks(won);

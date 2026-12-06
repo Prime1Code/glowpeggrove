@@ -82,6 +82,8 @@ export interface GameViewCallbacks {
   powerIntro?(heroId: string): boolean;
   /** a replay: leave it */
   onReplayExit?(): void;
+  /** a boss stage: the boss fell (the fever starts) */
+  bossDown?(): void;
 }
 
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
@@ -195,7 +197,8 @@ export class GameView {
       resynced: () => { this.resyncs++; this.updateHud(); },
       bossHit: (dmg, hp, _max, x, y, pts) => this.onBossHit(dmg, hp, x, y, pts),
       bossRage: (text, x, y) => {
-        this.banner(text, 'The boss rages', true);
+        // higher up and smaller than the centre banners: the turn banner that follows stays readable
+        this.banner(text, 'The boss rages', true, 'rage');
         audio.play('gong', { volume: 0.5, rate: 0.8 });
         this.r.shockwave(x, y, 2.2);
         this.r.addShake(0.8);
@@ -796,6 +799,7 @@ export class GameView {
     audio.play('gong', { volume: 0.6 });
     audio.playMusic('ode', 250);
     this.feverBanner('EXTREME FEVER!');
+    if (this.game.boss && this.game.boss.hp <= 0) this.cb.bossDown?.();
     this.r.setFever(true, !this.game.duel); // a duel has no fever bowls
     this.r.shockwave(peg.x, peg.y, 2);
     this.r.addShake(0.9);
@@ -867,6 +871,8 @@ export class GameView {
     this.aimBalls = this.game.ballsLeft;
     this.lastMult = this.game.multiplier; // each player has their own multiplier: no "x3!" fanfare on a switch
     const who = d.online ? (t === d.online.me ? 'Your turn' : `${esc(d.names[t])}'s turn`) : `${esc(d.names[t])}'s turn`;
+    // whose turn it is matters most: a centre banner still showing (e.g. Free Ball) makes way
+    this.fx.querySelectorAll('.banner:not(.rage):not(.style)').forEach((e) => e.remove());
     this.banner(who, `${esc(this.game.hero.name)} · ${this.game.ballsLeft} ball${this.game.ballsLeft === 1 ? '' : 's'} left`);
     audio.play('gem', { volume: 0.5, rate: 1.3 });
     const hb = this.els['h-hero'];
@@ -910,6 +916,11 @@ export class GameView {
     setTimeout(() => this.finish(false), 2300);
   }
 
+  /** End the stage right now (online co-op: the boss is down and the other device dropped out mid-celebration). */
+  endNow(won: boolean) {
+    this.finish(won);
+  }
+
   private finish(won: boolean) {
     if (this.ended) return;
     this.ended = true;
@@ -941,9 +952,9 @@ export class GameView {
     setTimeout(() => el.remove(), big ? 1800 : 1100);
   }
 
-  banner(text: string, sub = '', rainbow = false) {
+  banner(text: string, sub = '', rainbow = false, cls = '') {
     const el = document.createElement('div');
-    el.className = `banner${rainbow ? ' rainbow' : ''}`;
+    el.className = `banner${rainbow ? ' rainbow' : ''}${cls ? ` ${cls}` : ''}`;
     el.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
     this.fx.appendChild(el);
     setTimeout(() => el.remove(), rainbow ? 3000 : 2200);
