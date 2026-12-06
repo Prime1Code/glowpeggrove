@@ -2,7 +2,7 @@
 // too), every orange peg lit sends a spark for two more, and each third of its health lost makes it rage.
 // They end a Wildwood Run and are the maps of the online co-op.
 
-import { arc, clean, line, mirror, ring, LEVELS, STAR_GOALS, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
+import { arc, clean, line, mirror, pegDiscs, ring, LEVELS, STAR_GOALS, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
 
 type Theme = LevelDef['theme'];
 
@@ -213,6 +213,25 @@ const COOP_MAPS: BossMap[] = [
   },
 ];
 
+/** Lowest a peg may reach (its lowest edge, all along its motion): above the bucket's rim, with room for a ball. */
+const PEG_FLOOR = 1.55, SQUASH_TOP = 4.2;
+/** Lifts the low band of a map: everything below SQUASH_TOP is squeezed upwards so the lowest edge sits on
+ *  PEG_FLOOR. Each peg moves as a whole (a moving peg keeps its path), the rows keep their order. */
+function lift(pegs: PegDef[]): PegDef[] {
+  const times = Array.from({ length: 24 }, (_, i) => i * 0.75);
+  const low = (p: PegDef) => Math.min(...(p.motion ? times : [0]).flatMap((t) => pegDiscs(p, t).map((d) => d.y - d.r)));
+  const lows = pegs.map(low), m = Math.min(...lows);
+  if (m >= PEG_FLOOR) return pegs;
+  const f = (y: number) => y >= SQUASH_TOP ? y : PEG_FLOOR + ((y - m) * (SQUASH_TOP - PEG_FLOOR)) / (SQUASH_TOP - m);
+  return pegs.map((p, i) => {
+    const dy = f(lows[i]) - lows[i];
+    if (dy <= 0) return p;
+    const q: PegDef = { ...p, y: p.y + dy };
+    if (p.motion && 'cy' in p.motion) q.motion = { ...p.motion, cy: (p.motion as { cy: number }).cy + dy } as PegDef['motion'];
+    return q;
+  });
+}
+
 function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef {
   const boss = (b: BossDef, at: BossMap['at']): PegDef => ({ x: at.x, y: at.y, shape: 'round', motion: at.motion, boss: { ...b, hp: Math.round(b.hp * hpScale) } });
   const bosses = [boss(m.boss, m.at), ...(m.twin ? [boss(m.twin.boss, m.twin.at)] : [])];
@@ -224,7 +243,7 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef
     // co-op from the sixth map on: two red pegs
     ...(id >= 205 && id < 300 ? { red: 2 } : {}),
     // the bosses go first, so any peg in their way is the one left out
-    pegs: clean([...bosses, ...m.pegs()]),
+    pegs: clean([...bosses, ...lift(m.pegs())]),
   };
 }
 

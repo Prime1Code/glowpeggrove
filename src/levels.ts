@@ -109,7 +109,7 @@ export function mirror(pegs: PegDef[]): PegDef[] {
 // curved) brick centre line, over the whole motion cycle. Any peg that would
 // come closer than MIN_GAP to an earlier peg is dropped, so layouts never overlap.
 const PEG_R_DEF = 0.24, BRICK_T_DEF = 0.3, MIN_GAP = 0.03;
-function pegDiscs(d: PegDef, t: number): { x: number; y: number; r: number }[] {
+export function pegDiscs(d: PegDef, t: number): { x: number; y: number; r: number }[] {
   let x = d.x, y = d.y, ang = d.angle ?? 0;
   const m = d.motion;
   if (m?.type === 'orbit') {

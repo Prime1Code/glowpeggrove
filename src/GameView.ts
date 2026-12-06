@@ -428,6 +428,21 @@ export class GameView {
       db.classList.remove('side');
       if (port && E['h-score'].getBoundingClientRect().top < db.offsetHeight + 8) db.classList.add('side');
     }
+    this.placeDuelBar();
+  }
+  /** Landscape: the duel bar sits below the score plate, but never over the cannon (and its hero) left of it:
+   *  it moves right, or its two chips stack when the row would not fit between the cannon and the frame. */
+  private duelHtml = '';
+  private placeDuelBar() {
+    const db = this.els['h-duel'];
+    if (!db || this.hud.classList.contains('port')) return;
+    db.classList.remove('stack');
+    db.style.transform = '';
+    const clear = this.r.worldToScreen(CANNON.x + 1.15, 0).x + 6, edge = this.r.worldToScreen(FIELD_W - 0.1, 0).x;
+    let rc = db.getBoundingClientRect();
+    if (rc.left >= clear) return;
+    if (clear + rc.width > edge) { db.classList.add('stack'); rc = db.getBoundingClientRect(); }
+    if (rc.left < clear) db.style.transform = `translateX(calc(-50% + ${Math.ceil(clear - rc.left)}px))`;
   }
   static readonly TUBE_LAND = 12;
   static readonly TUBE_PORT = 6;
@@ -513,7 +528,9 @@ export class GameView {
       // the big number is the active player's score: it wears their colour
       E['h-score'].classList.add('duel');
       E['h-score'].style.setProperty('--pc', DUEL_COLORS[turn]);
-      E['h-duel'].innerHTML = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<em>×${Game.multiplierFor(d.stats.orange ?? 0, g.multTotal)}</em><i>●${d.balls}</i></span>`).join('');
+      const html = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<em>×${Game.multiplierFor(d.stats.orange ?? 0, g.multTotal)}</em><i>●${d.balls}</i></span>`).join('');
+      // wider numbers can push the bar towards the cannon: place it again when its content changes
+      if (this.duelHtml !== html) { this.duelHtml = html; E['h-duel'].innerHTML = html; this.placeDuelBar(); }
     }
     this.checkChallenge();
     this.updateFlips();
@@ -968,12 +985,29 @@ export class GameView {
   }
 
   banner(text: string, sub = '', rainbow = false, cls = '') {
+    // boss news (rage, a boss falls, a red peg's mod): on a plate, long enough to read, one after the other
+    if (cls.split(' ').includes('rage')) {
+      const now = performance.now(), at = Math.max(now, this.plateUntil);
+      this.plateUntil = at + GameView.PLATE_MS;
+      setTimeout(() => {
+        if (this.ended) return;
+        const el = document.createElement('div');
+        el.className = `banner plate ${cls}`;
+        el.innerHTML = `<span>${text}</span>${sub ? `<small>${sub}</small>` : ''}`;
+        this.fx.appendChild(el);
+        setTimeout(() => el.remove(), GameView.PLATE_MS);
+      }, at - now);
+      return;
+    }
     const el = document.createElement('div');
     el.className = `banner${rainbow ? ' rainbow' : ''}${cls ? ` ${cls}` : ''}`;
     el.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
     this.fx.appendChild(el);
     setTimeout(() => el.remove(), rainbow ? 3000 : 2200);
   }
+  /** how long a boss news plate stays (ms), and when the last queued one is gone */
+  static readonly PLATE_MS = 4800;
+  private plateUntil = 0;
 
   /** One remaining ball flies from the tube into the ball-bonus tally: +10,000 each. */
   private cashBall() {
@@ -1095,7 +1129,7 @@ export class GameView {
     audio.play(M.good ? 'magic' : 'out', { volume: 0.5, rate: 1.2 });
     // after the turn banner (whose turn it is comes first)
     // after the turn banner (whose turn it is comes first), and after a boss's rage
-    const wait = (this.duel ? 900 : 0) + (this.fx.querySelector('.banner.rage') ? 1900 : 0);
+    const wait = this.duel ? 900 : 0; // a boss's rage plate shows first: the plates queue up
     setTimeout(() => { if (!this.ended) this.banner(M.name, M.desc, false, `rage mod${M.good ? '' : ' bad'}`); }, wait);
     if (m === 'bloom' || m === 'shuffle') for (const p of this.game.pegs) if (p.kind === 'orange' && !p.lit && !p.removed) this.r.emit(p.x, p.y, 6, '#ffb070', { speed: 2, life: 0.6, size: 0.2, grav: 0, shape: 1 });
     this.updateHud();
@@ -1103,10 +1137,10 @@ export class GameView {
 
   /** Red peg: a ruby wheel of mods spins in over the field. */
   private redWheel(index: number, x: number, y: number) {
-    // each slice is as wide as its chance: the good ones share two thirds of the wheel
-    const nGood = RED_MODS.filter((m) => m.good).length;
-    this.wheel(RED_MODS.map((m) => m.short), RED_MODS.map((m, k) => m.good ? ['#3fbf6a', '#2f9a58', '#5ad07a', '#28864c'][k % 4] : ['#d8344a', '#a8203a'][k % 2]),
-      index, redMod(RED_MODS[index].id).name, 'Red Peg', 'red', RED_MODS.map((m) => m.good ? RED_GOOD / nGood : (1 - RED_GOOD) / (RED_MODS.length - nGood)));
+    // this fight's mods; each slice is as wide as its chance: the good ones share two thirds of the wheel
+    const pool = this.game.redPool.map(redMod), nGood = pool.filter((m) => m.good).length;
+    this.wheel(pool.map((m) => m.short), pool.map((m, k) => m.good ? ['#3fbf6a', '#2f9a58', '#5ad07a', '#28864c'][k % 4] : ['#d8344a', '#a8203a'][k % 2]),
+      index, pool[index].name, 'Red Peg', 'red', pool.map((m) => m.good ? RED_GOOD / nGood : (1 - RED_GOOD) / (pool.length - nGood)));
     this.r.emit(x, y, 30, '#ff3a5a', { speed: 5, life: 0.8, shape: 1 });
   }
 
