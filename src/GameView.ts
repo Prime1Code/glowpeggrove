@@ -324,8 +324,26 @@ export class GameView {
       if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; } else this.tryShoot();
     });
     this.hud.classList.remove('hidden');
+    this.fitRows();
     this.layoutHud();
     this.updateHud();
+  }
+  /** Rows above the field, left of the cannon: one per boss bar, one for the red peg's mod chip. */
+  private hudRows() { return (this.els['h-boss'] ? this.game.bosses.length : 0) + (this.els['h-mod'] ? 1 : 0); }
+  static readonly ROW = 0.85;
+  /** height of one row in field units: ROW, or more on a small screen so a row still holds a 10px label */
+  private rowU = GameView.ROW;
+  /** The view keeps room above the field for the boss rows (the room changes the scale, so settle it in a few passes). */
+  private fitRows() {
+    const rows = this.hudRows();
+    for (let k = 0; k < 4; k++) {
+      this.rowU = Math.max(GameView.ROW, 21 / this.r.fieldRect.scale);
+      const h = rows * this.rowU, want = { land: h, port: Math.max(0, h + 0.3 - 1.9) };
+      const cur = this.r.topExtra;
+      if (k > 0 && Math.abs(cur.land - want.land) < 0.01 && Math.abs(cur.port - want.port) < 0.01) break;
+      this.r.topExtra = want;
+      this.r.resize();
+    }
   }
 
   layoutHud() {
@@ -339,9 +357,10 @@ export class GameView {
     E['h-meter'].classList.toggle('horiz', port);
     E['h-tube'].classList.toggle('horiz', port);
     this.hud.classList.toggle('port', port);
+    const rowsH = this.hudRows() * this.rowU; // field units the boss rows take above the field
     if (!port) {
       const plateH = Math.min(1.5 * s, Math.max(40, f.y - 6));
-      set(E['h-level'], { display: '', left: px(f.x + f.w * 0.17), top: px(f.y - 1.45 * s), height: px(1.05 * s), fontSize: px(0.4 * s) });
+      set(E['h-level'], { display: '', left: px(f.x + f.w * 0.17), top: px(f.y - (1.45 + rowsH) * s), height: px(1.05 * s), fontSize: px(0.4 * s) });
       E['h-level'].style.setProperty('--h', px(1.05 * s));
       set(E['h-score'], { left: px(f.x + f.w * 0.725), top: px(Math.max(2, f.y - 1.75 * s)), height: px(plateH), fontSize: px(plateH * 0.58), minWidth: px(7 * s) });
       E['h-score'].style.setProperty('--h', px(plateH));
@@ -370,14 +389,16 @@ export class GameView {
       // portrait: top bar holds score + tower, bottom bar hero + balls. The tower ends 1.9 units
       // above the field so the hero standing on the launcher stays in view below it.
       const plateH = Math.max(44, 2.5 * s);
-      const top = f.y - 7.6 * s;
+      // the boss rows fit into the gap under the tower (beside the hero); more rows push the top bar up
+      const lift = Math.max(0, rowsH + 0.3 - 1.9);
+      const top = f.y - (7.6 + lift) * s;
       set(E['h-score'], { left: px(W / 2), top: px(top), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
       E['h-score'].style.setProperty('--h', px(plateH));
       if (this.challenge || this.endless || this.extra.label) {
         set(E['h-level'], { display: '', left: px(W / 2), top: px(top - 1.15 * plateH), height: px(Math.max(30, 1.7 * s)), fontSize: px(Math.max(12, 0.68 * s)) });
         E['h-level'].style.setProperty('--h', px(Math.max(30, 1.7 * s)));
       } else set(E['h-level'], { display: 'none' });
-      set(E['h-right'], { left: px(f.x + 0.1 * s), top: px(f.y - 4.7 * s), width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
+      set(E['h-right'], { left: px(f.x + 0.1 * s), top: px(f.y - (4.7 + lift) * s), width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
       const mw = Math.max(46, 2.6 * s);
       set(E['h-mult'], { width: px(mw), height: px(mw), fontSize: px(mw * 0.32) });
       set(E['h-oleft'], { display: 'none' });
@@ -395,20 +416,18 @@ export class GameView {
       const fb = Math.max(84, 4.8 * s);
       set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }
-    // boss and target bars: across the top of the field, clear of the cannon in the middle
-    for (const id of ['h-boss', 'h-boss1', 'h-target']) {
-      const el = E[id];
-      if (!el) continue;
-      const both = E['h-boss'] && E['h-target'];
-      const left = id !== 'h-target' || !both;
-      // a second boss's bar sits just below the first one (the duel bar holds the top right)
-      const a = this.r.fieldToScreen(left ? 0.3 : FIELD_W - 7.3, FIELD_H - 0.25 - (id === 'h-boss1' ? 0.85 : 0));
-      set(el, { left: px(a.x), top: px(a.y), width: px(7 * s), fontSize: px(Math.max(11, 0.36 * s)) });
-    }
-    // red peg mod: under the boss bar(s)
-    if (E['h-mod']) {
-      const a = this.r.fieldToScreen(0.3, FIELD_H - 0.25 - 0.85 * this.game.bosses.length);
-      set(E['h-mod'], { left: px(a.x), top: px(a.y), fontSize: px(Math.max(11, 0.36 * s)) });
+    // boss bars, then the red peg's mod chip: rows just above the field, left of the cannon (the view keeps room
+    // for them, so they cover no peg); the font is capped so a row stays within its height on any screen
+    const rowFont = px(Math.max(10, Math.min(0.36 * s, (this.rowU * s - 6) / 1.45)));
+    const rowIds = [...(E['h-boss'] ? this.game.bosses.map((_, i) => `h-boss${i || ''}`) : []), ...(E['h-mod'] ? ['h-mod'] : [])];
+    rowIds.forEach((id, i) => {
+      const a = this.r.fieldToScreen(0.3, FIELD_H + 0.1 + (rowIds.length - i) * this.rowU);
+      set(E[id], { left: px(a.x), top: px(a.y), fontSize: rowFont, ...(id === 'h-mod' ? { maxWidth: px(8.4 * s) } : { width: px(7 * s) }) });
+    });
+    // a Wildwood score target: across the top of the field (on the right when a boss bar is there too)
+    if (E['h-target']) {
+      const a = this.r.fieldToScreen(E['h-boss'] ? FIELD_W - 7.3 : 0.3, FIELD_H - 0.25);
+      set(E['h-target'], { left: px(a.x), top: px(a.y), width: px(7 * s), fontSize: px(Math.max(11, 0.36 * s)) });
     }
     const rb = E['h-replay'];
     if (rb) {
@@ -624,10 +643,11 @@ export class GameView {
   }
   private onResize = () => {
     this.r.resize();
+    this.fitRows();
     this.layoutHud();
     // a folding phone can report its new size in steps: lay out once more when it has settled
     clearTimeout(this.resizeLate);
-    this.resizeLate = window.setTimeout(() => { if (this.ended) return; this.r.resize(); this.layoutHud(); }, 350);
+    this.resizeLate = window.setTimeout(() => { if (this.ended) return; this.r.resize(); this.fitRows(); this.layoutHud(); }, 350);
   };
   private resizeLate = 0;
 
@@ -1352,6 +1372,7 @@ export class GameView {
 
   destroy() {
     this.running = false;
+    this.r.topExtra = { port: 0, land: 0 };
     const c = this.r.renderer.domElement;
     c.removeEventListener('pointermove', this.onMove);
     c.removeEventListener('pointerdown', this.onDown);

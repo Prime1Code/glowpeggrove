@@ -779,6 +779,8 @@ export class Renderer {
     game.pegs.forEach((_, i) => this.haloMesh!.setColorAt(i, new THREE.Color()));
   }
 
+  /** Extra room (field units) the view keeps above the field, for HUD rows a stage adds there (boss bars). */
+  topExtra = { port: 0, land: 0 };
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
@@ -788,7 +790,8 @@ export class Renderer {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     const aspect = w / h;
     this.portrait = aspect < 1.05;
-    const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -5.5, y1: FIELD_H + 7.8 } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.6 };
+    const up = this.portrait ? this.topExtra.port : this.topExtra.land;
+    const req = this.portrait ? { x0: -0.6, x1: FIELD_W + 0.6, y0: -5.5, y1: FIELD_H + 7.8 + up } : { x0: -5.4, x1: FIELD_W + 5.4, y0: -0.9, y1: FIELD_H + 2.6 + up };
     let vw = req.x1 - req.x0, vh = req.y1 - req.y0;
     if (vw / vh > aspect) vh = vw / aspect; else vw = vh * aspect;
     this.viewW = vw; this.viewH = vh;
