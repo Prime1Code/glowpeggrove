@@ -1124,6 +1124,24 @@ export class Game {
     if (done.length) this.ev.bossRage?.(`${B.def.name} ${done.join(' and ')}!`, B.peg.x, B.peg.y);
   }
 
+  /** No orange peg left but a boss still standing: it sheds three new ones (blue pegs turn orange; with too few
+   *  blue pegs left, cleared pegs grow back orange), so a fight never runs out of targets. */
+  private bossRefill() {
+    const B = this.bosses.find((b) => b.hp > 0);
+    if (!B || this.orangeLeft > 0) return;
+    const blue = (p: Peg) => !p.removed && !p.lit && p.kind === 'blue' && !p.def.boss;
+    const round = this.shuffle(this.pegs.filter((p) => blue(p) && p.def.shape === 'round'));
+    const list = [...round, ...this.shuffle(this.pegs.filter((p) => blue(p) && p.def.shape !== 'round'))].slice(0, 3);
+    if (list.length < 3) {
+      const gone = this.shuffle(this.pegs.filter((p) => p.removed && !p.def.boss && !p.def.motion && (p.kind === 'blue' || p.kind === 'orange')));
+      for (const p of gone.slice(0, 3 - list.length)) { p.removed = false; p.removing = 0; p.lit = false; p.touchCount = 0; list.push(p); }
+    }
+    if (!list.length) return;
+    for (const p of list) p.kind = 'orange';
+    this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+    this.ev.bossRage?.(`${B.def.name} sheds new orange pegs!`, B.peg.x, B.peg.y);
+  }
+
   /** Gold, bomb, ice and portal pegs from the mods, on blue round pegs picked by the seed. */
   private assignSpecials() {
     const M = this.mods;
@@ -1753,6 +1771,7 @@ export class Game {
       return;
     }
     for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
+    this.bossRefill();
     if (this.duel) {
       // players alternate; whoever is out of balls sits out; the round ends when both are out
       this.saveSide();
