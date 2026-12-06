@@ -402,17 +402,17 @@ export class GameView {
       const both = E['h-boss'] && E['h-target'];
       const left = id !== 'h-target' || !both;
       // a second boss's bar sits just below the first one (the duel bar holds the top right)
-      const a = this.r.worldToScreen(left ? 0.3 : FIELD_W - 7.3, FIELD_H - 0.25 - (id === 'h-boss1' ? 0.85 : 0));
+      const a = this.r.fieldToScreen(left ? 0.3 : FIELD_W - 7.3, FIELD_H - 0.25 - (id === 'h-boss1' ? 0.85 : 0));
       set(el, { left: px(a.x), top: px(a.y), width: px(7 * s), fontSize: px(Math.max(11, 0.36 * s)) });
     }
     // red peg mod: under the boss bar(s)
     if (E['h-mod']) {
-      const a = this.r.worldToScreen(0.3, FIELD_H - 0.25 - 0.85 * this.game.bosses.length);
+      const a = this.r.fieldToScreen(0.3, FIELD_H - 0.25 - 0.85 * this.game.bosses.length);
       set(E['h-mod'], { left: px(a.x), top: px(a.y), fontSize: px(Math.max(11, 0.36 * s)) });
     }
     const rb = E['h-replay'];
     if (rb) {
-      const a = this.r.worldToScreen(FIELD_W / 2, 0);
+      const a = this.r.fieldToScreen(FIELD_W / 2, 0);
       set(rb, { left: px(a.x), top: px(Math.min(window.innerHeight - 52, a.y + (port ? 4.2 * s : 0.15 * s))), fontSize: px(Math.max(12, Math.min(18, 0.4 * s))) });
     }
     // the ball tube always has room for a full set of balls, so it never shrinks as balls are used
@@ -430,19 +430,41 @@ export class GameView {
     }
     this.placeDuelBar();
   }
-  /** Landscape: the duel bar sits below the score plate, but never over the cannon (and its hero) left of it:
-   *  it moves right, or its two chips stack when the row would not fit between the cannon and the frame. */
+  /** The duel bar (the players' chips) stays off the field, where it would hide the aim line: above the score plate,
+   *  in one row clear of the hero on the cannon, or stacked when the row does not fit. Landscape screens too low
+   *  for that keep it below the plate, right of the cannon. In portrait it sits above the plate (or beside it). */
   private duelHtml = '';
   private placeDuelBar() {
     const db = this.els['h-duel'];
-    if (!db || this.hud.classList.contains('port')) return;
-    db.classList.remove('stack');
+    if (!db) return;
+    db.classList.remove('stack', 'above');
     db.style.transform = '';
-    const clear = this.r.worldToScreen(CANNON.x + 1.15, 0).x + 6, edge = this.r.worldToScreen(FIELD_W - 0.1, 0).x;
-    let rc = db.getBoundingClientRect();
-    if (rc.left >= clear) return;
-    if (clear + rc.width > edge) { db.classList.add('stack'); rc = db.getBoundingClientRect(); }
-    if (rc.left < clear) db.style.transform = `translateX(calc(-50% + ${Math.ceil(clear - rc.left)}px))`;
+    const W = window.innerWidth;
+    if (this.hud.classList.contains('port')) {
+      // one row when it fits the screen, else the two chips stack
+      const rc = db.getBoundingClientRect();
+      if (rc.width > W - 12) db.classList.add('stack');
+      const r2 = db.getBoundingClientRect();
+      const dx = r2.left < 6 ? 6 - r2.left : r2.right > W - 6 ? W - 6 - r2.right : 0;
+      if (dx && !db.classList.contains('side')) db.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`;
+      return;
+    }
+    const clear = this.r.fieldToScreen(CANNON.x + 1.15, 0).x + 6;
+    const fits = (edge: number) => {
+      let rc = db.getBoundingClientRect();
+      if (rc.left >= clear && rc.right <= edge) return rc;
+      if (Math.max(clear, rc.left) + rc.width > edge) { db.classList.add('stack'); rc = db.getBoundingClientRect(); }
+      const dx = rc.left < clear ? clear - rc.left : rc.right > edge ? edge - rc.right : 0;
+      if (dx) db.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`;
+      return db.getBoundingClientRect();
+    };
+    db.classList.add('above');
+    const up = fits(W - 8);
+    if (up.top >= 4 && up.left >= clear - 1) return;
+    // too little room above the plate: below it, inside the field's top right
+    db.classList.remove('above', 'stack');
+    db.style.transform = '';
+    fits(this.r.fieldToScreen(FIELD_W - 0.1, 0).x);
   }
   static readonly TUBE_LAND = 12;
   static readonly TUBE_PORT = 6;
@@ -603,7 +625,11 @@ export class GameView {
   private onResize = () => {
     this.r.resize();
     this.layoutHud();
+    // a folding phone can report its new size in steps: lay out once more when it has settled
+    clearTimeout(this.resizeLate);
+    this.resizeLate = window.setTimeout(() => { if (this.ended) return; this.r.resize(); this.layoutHud(); }, 350);
   };
+  private resizeLate = 0;
 
   private bindInput() {
     const c = this.r.renderer.domElement;
@@ -1333,6 +1359,7 @@ export class GameView {
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKey);
     window.removeEventListener('resize', this.onResize);
+    clearTimeout(this.resizeLate);
     this.hud.innerHTML = '';
     this.hud.classList.add('hidden');
     this.fx.innerHTML = '';

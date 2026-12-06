@@ -818,6 +818,7 @@ select {
 .duel-bar .dp i { font-style: normal; color: #ffe08a; }
 .duel-bar .dp em { font-style: normal; font-weight: 800; color: #1a0f2e; background: var(--pc); border-radius: 999px; padding: 1px 5px; }
 .duel-bar.stack { flex-direction: column; align-items: center; gap: 4px; }
+.duel-bar.above { top: auto; bottom: 100%; margin: 0 0 5px; }
 .duel-bar .dp.on { opacity: 1; transform: scale(1.08); border-color: var(--pc); box-shadow: 0 0 12px color-mix(in srgb, var(--pc) 70%, transparent); }
 .hud-score.duel span { background-image: linear-gradient(180deg, #ffffff 8%, color-mix(in srgb, var(--pc) 55%, #fff) 50%, var(--pc) 92%); }
 .duel-gain {

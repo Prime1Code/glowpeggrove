@@ -804,6 +804,12 @@ export class Renderer {
     this.bloom.resolution.set(w * pr * 0.5, h * pr * 0.5);
   }
 
+  /** Field point to screen in the resting view (no zoom, shake or follow), from the latest resize: for the HUD's
+   *  layout, which runs right after a resize, before the camera has caught up with the new size. */
+  fieldToScreen(x: number, y: number) {
+    const f = this.fieldRect;
+    return { x: f.x + x * f.scale, y: f.y + (FIELD_H - y) * f.scale };
+  }
   worldToScreen(x: number, y: number) {
     const v = new THREE.Vector3(x, y, 0).project(this.camera);
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
