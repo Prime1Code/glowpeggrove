@@ -21,7 +21,7 @@ export const PEG_COLORS: Record<string, THREE.Color> = {
   bomb: new THREE.Color('#ff5a2a'),
   ice: new THREE.Color('#aef0ff'),
   portal: new THREE.Color('#ff5ae6'),
-  red: new THREE.Color('#ff1f4a'),
+  red: new THREE.Color('#be0032'),
   boss: new THREE.Color('#ffffff'),
 };
 
@@ -127,19 +127,14 @@ function spriteMaterial(round: boolean, shadow: boolean) {
           : `vec3 c = t.rgb;
         if (vKind > 3.5) {
           float l = dot(c, vec3(.3, .5, .2)) * 1.9;
-          vec3 tint = vKind < 4.5 ? vec3(1., .74, .18) : vKind < 5.5 ? vec3(.36, .3, .34) : vKind < 6.5 ? vec3(.72, .96, 1.05) : vKind < 7.5 ? vec3(1., .32, .9) : vec3(1.3, .05, .12);
+          vec3 tint = vKind < 4.5 ? vec3(1., .74, .18) : vKind < 5.5 ? vec3(.36, .3, .34) : vKind < 6.5 ? vec3(.72, .96, 1.05) : vKind < 7.5 ? vec3(1., .32, .9) : vec3(1.39, .0, .11);
           c = tint * l;
           ${round ? `float q = length(vUv - .5) * 2.;
           if (vKind > 4.5 && vKind < 5.5) c = mix(c, vec3(1.3, .42, .08), smoothstep(.34, .2, q) * t.a);      // bomb: glowing fuse core
-          if (vKind > 6.5) c = mix(c, vec3(.16, .0, .26), smoothstep(.3, .18, q) * t.a);                      // portal: a dark hole
+          if (vKind > 6.5 && vKind < 7.5) c = mix(c, vec3(.16, .0, .26), smoothstep(.3, .18, q) * t.a);     // portal: a dark hole
           if (vKind > 3.5 && vKind < 4.5) c += vec3(1., .95, .7) * smoothstep(.2, .0, length(vUv - vec2(.4, .6))) * .9; // gold glint
           if (vKind > 5.5 && vKind < 6.5) c = mix(c, vec3(1.), smoothstep(.05, .0, abs(q - .5)) * .6 * t.a);  // ice: frosty ring
-          if (vKind > 7.5) { // red: deep ruby with a four-pointed sparkle
-            vec2 d = abs(vUv - .5); float lo = min(d.x, d.y), hi = max(d.x, d.y);
-            c *= .78;
-            float star = smoothstep(.0, .018, .055 * (1. - hi / .3) - lo) + smoothstep(.09, .0, length(vUv - .5)) * .6;
-            c = mix(c, vec3(1., .93, .88), clamp(star, 0., 1.) * t.a);
-          }` : ''}
+` : ''}
         }
         c = c * (1. + vGlow * 1.1) + vGlow * .35 * t.a;        // lit after a hit
         float mk = 0.;
@@ -1346,7 +1341,7 @@ export class Renderer {
           bezel.setMatrixAt(i, m4);
         }
         const pulse = 0.85 + 0.15 * Math.sin(t * 8 + p.id);
-        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3) : p.kind === 'red' ? 0.2 + 0.14 * Math.sin(t * 5) : 0);
+        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3) : 0);
         mark.setX(i, cb ? (p.kind === 'orange' ? 1 : p.kind === 'purple' ? 2 : 0) : 0);
       });
       mesh.instanceMatrix.needsUpdate = true;
