@@ -9,7 +9,7 @@ export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' |
 /** Co-op red peg: its wheel picks a mod for the next shot (the partner's, as the players take turns). */
 export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket' | 'spark' | 'clover' | 'breaker' | 'buddy' | 'magnet' | 'surge'
   | 'heal' | 'fog' | 'armor' | 'smallbucket' | 'shuffle' | 'racing' | 'leaky' | 'iron';
-/** In wheel order (good and bad mixed); a good one comes up two times in three (see RED_GOOD). */
+/** In wheel order (good and bad mixed); a good one comes up three times in four (see RED_GOOD), and always after a bad one. */
 export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean; desc: string }[] = [
   { id: 'stun', name: 'Boss Stun', short: 'Stun', good: true, desc: 'The boss stands frozen, its shields drop and every hit does double damage.' },
   { id: 'heal', name: 'Boss Heals', short: 'Heal', good: false, desc: 'The boss heals 3 hit points.' },
@@ -32,7 +32,7 @@ export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean;
   { id: 'surge', name: 'Multiplier Surge', short: 'Surge', good: true, desc: 'The multiplier is one step higher for this shot.' },
 ];
 /** chance that the red wheel lands on a good mod */
-export const RED_GOOD = 2 / 3;
+export const RED_GOOD = 3 / 4;
 /** mods on one fight's wheel: two thirds of them good */
 export const RED_POOL = 7;
 export const redMod = (id: RedMod) => RED_MODS.find((m) => m.id === id)!;
@@ -236,7 +236,7 @@ export type Digest = {
   /** each boss's hit points (a stage with more than one boss) */
   bosses?: number[];
   /** red pegs: still to come, the mod won, the mod in force, the bosses' lag (ms) */
-  red?: [number, string, string, number, number];
+  red?: [number, string, string, number, number, number?];
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -396,6 +396,8 @@ export class Game {
   coop = false;
   /** red pegs still to appear (one at a time, it moves every turn like the purple one) */
   redLeft = 0;
+  /** the last red peg wheel of this fight landed on a bad mod: the next one lands on a good one */
+  redLastBad = false;
   /** this fight's red wheel (see pickRedPool) */
   readonly redPool: RedMod[];
   /** a red peg's mod: won this turn (for the next one), and in force this turn */
@@ -1256,8 +1258,9 @@ export class Game {
   /** A red peg: its wheel decides now which mod the next shot gets (shown once it has stopped). */
   private redHit(peg: Peg) {
     this.redLeft--;
-    // a good mod two times in three, a bad one otherwise; within each side all are equally likely
-    const good = this.rng() < RED_GOOD;
+    // a good mod three times in four, and always after a bad one; within each side all are equally likely
+    const roll = this.rng(), good = this.redLastBad || roll < RED_GOOD;
+    this.redLastBad = !good;
     const pool = this.redPool.filter((id) => redMod(id).good === good);
     const mod = pool[Math.floor(this.rng() * pool.length)];
     // a Lucky Spin wheel is already turning: no second wheel, the mod is simply won
@@ -2060,7 +2063,7 @@ export class Game {
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
-      ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000)] as [number, string, string, number, number] } : {}),
+      ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
     };
   }
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
@@ -2082,6 +2085,7 @@ export class Game {
       this.mod = (d.red[2] || null) as RedMod | null;
       this.bossLag = d.red[3] / 1000;
       this.bucketOff = (d.red[4] ?? 0) / 1000;
+      this.redLastBad = !!d.red[5];
     }
     if (d.bosses) d.bosses.forEach((hp, i) => { if (this.bosses[i]) this.bosses[i].hp = hp; });
     else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;
