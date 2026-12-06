@@ -813,7 +813,7 @@ function recordCoop(stage: number, sides: DuelSide[] | undefined, won: boolean) 
   return { stars, newBest, newStars };
 }
 type CoopRec = ReturnType<typeof recordCoop>;
-const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod, for better or worse. The team score earns up to three stars.';
+const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod, for better or worse. The team score earns up to three stars.';
 function coopCards(sel: number) {
   const open = coopOpen();
   return COOP_LEVELS.map((Lv, i) => {

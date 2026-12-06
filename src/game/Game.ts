@@ -27,7 +27,7 @@ export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean;
   { id: 'leaky', name: 'Leaky Bucket', short: 'Leaky', good: false, desc: 'A bucket catch gives no free ball.' },
   { id: 'breaker', name: 'Shield Breaker', short: 'Breaker', good: true, desc: 'Every crystal shield on the field shatters.' },
   { id: 'iron', name: 'Iron Crystals', short: 'Iron', good: false, desc: 'Six pegs grow crystal shields.' },
-  { id: 'ember', name: 'Ember Shot', short: 'Ember', good: true, desc: 'The ball is an Emberball: it burns through pegs, 3 damage per boss hit.' },
+  { id: 'ember', name: 'Ember Shot', short: 'Ember', good: true, desc: 'The ball is an Emberball: it burns through every peg in its way.' },
   { id: 'magnet', name: 'Magnet Ball', short: 'Magnet', good: true, desc: 'The ball is drawn towards orange pegs and the boss.' },
   { id: 'surge', name: 'Multiplier Surge', short: 'Surge', good: true, desc: 'The multiplier is one step higher for this shot.' },
 ];
@@ -1054,7 +1054,7 @@ export class Game {
       ball.bossAt = this.time;
       ball.banked = false;
       const p = ball.body.getPosition();
-      this.damageBoss(B, (ball.fire ? 3 : 1) + this.mods.bossDmg, p.x, p.y);
+      this.damageBoss(B, 1 + this.mods.bossDmg, p.x, p.y); // an Emberball too: no hero hurts the boss more
     } else this.damageBoss(B, 1, B.peg.x, B.peg.y);
   }
 

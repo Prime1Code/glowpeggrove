@@ -1,5 +1,5 @@
-// Boss stages: a big peg with hit points in the middle of the field. Every ball contact hurts it (an Emberball
-// three times), every orange peg lit sends a spark for two more, and each third of its health lost makes it rage.
+// Boss stages: a big peg with hit points in the middle of the field. Every ball contact hurts it once (an Emberball
+// too), every orange peg lit sends a spark for two more, and each third of its health lost makes it rage.
 // They end a Wildwood Run and are the maps of the online co-op.
 
 import { arc, clean, line, mirror, ring, LEVELS, STAR_GOALS, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
