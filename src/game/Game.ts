@@ -73,6 +73,10 @@ export interface Ball {
   alive: boolean;
   slowTime: number;
   age: number;
+  /** its age when it last lit a peg or hurt a boss */
+  lastNew?: number;
+  /** drifted too long without lighting anything: it falls through the pegs to the bottom */
+  ghost?: boolean;
   wisp: boolean;
   lastHitX: number;
   lastHitY: number;
@@ -871,7 +875,7 @@ export class Game {
     const a = this.tag(c.getFixtureA());
     const b = this.tag(c.getFixtureB());
     const ball = a?.type === 'ball' ? a.ball : b?.type === 'ball' ? b.ball : null;
-    if (!ball) return;
+    if (!ball || ball.ghost) return;
     const other = a?.type === 'ball' ? b : a;
     if (!other) return;
     const pos = ball.body.getPosition();
@@ -931,6 +935,7 @@ export class Game {
 
   private hitPeg(peg: Peg, ball: Ball | null, chained = false) {
     if (peg.removed || peg.removing > 0) return;
+    if (ball && !peg.lit) ball.lastNew = ball.age;
     if (peg.kind === 'boss') { this.bossTouch(peg, ball, chained); return; }
     if (peg.lit) return;
     peg.shield = 0; // powers and the fireball go straight through a shield
@@ -1606,7 +1611,7 @@ export class Game {
       const pos = ball.body.getPosition();
       const vel = ball.body.getLinearVelocity();
       if (this.mod === 'magnet') Game.pull(ball.body, this.magnetTargets());
-      if (ball.fire) {
+      if (ball.fire && !ball.ghost) {
         // fire ball keeps momentum and passes through pegs, lighting them by overlap
         for (const p of this.pegs) {
           if (p.removed || p.lit) continue;
@@ -1618,12 +1623,17 @@ export class Game {
       if (ball.flipped) { const sp = vel.length(); if (sp > 24) ball.body.setLinearVelocity(new Vec2(vel.x * 24 / sp, vel.y * 24 / sp)); }
       // stuck detection
       if (vel.length() < 1.2) ball.slowTime += DT; else ball.slowTime = Math.max(0, ball.slowTime - DT * 2);
-      if (ball.slowTime > 1.6 || ball.age > 30) {
+      if (ball.slowTime > 1.6) {
         ball.slowTime = 0;
         const near = this.pegs.filter((p) => p.lit && !p.removed && Math.hypot(p.x - pos.x, p.y - pos.y) < 1.2);
         if (near.length) near.forEach((p) => this.removePeg(p));
         else ball.body.setLinearVelocity(new Vec2((this.rng() - 0.5) * 4, 2));
-        if (ball.age > 30) { ball.alive = false; }
+      }
+      // a ball may take as long as it likes while it keeps lighting pegs; one that has drifted for a long time
+      // without lighting anything (caught between moving pegs, say) drops through the pegs instead of vanishing
+      if (!ball.ghost && ball.age > 30 && ball.age - (ball.lastNew ?? 0) > 10) {
+        ball.ghost = true;
+        for (let f = ball.body.getFixtureList(); f; f = f.getNext()) f.setSensor(true);
       }
       if (pos.y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && this.powerCharges > 0) {
         // Shadow Step: the ball slips through the shadows and drops in again from the top
