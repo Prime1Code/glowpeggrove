@@ -237,6 +237,8 @@ export class Game {
   shotHits = 0;
   /** this shot: oranges lit, ball hits in the last blink, style steps already paid */
   private shotOrange = 0;
+  /** a boss stage: an orange peg sent its spark this shot, so a purple peg hit later in the shot hurts the boss too */
+  private shotSpark = false;
   private rapid: number[] = [];
   private rushStep = 0;
   private whirlStep = 0;
@@ -664,7 +666,7 @@ export class Game {
     this.shotScore = 0;
     this.shotHits = 0;
     this.shotTouches = 0;
-    this.shotOrange = 0; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
+    this.shotOrange = 0; this.shotSpark = false; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
     this.flipsLeft = MAX_FLIPS;
     this.freeBallThresholdsHit = 0;
     this.state = 'shot';
@@ -880,7 +882,15 @@ export class Game {
     if (this.boss && peg.kind === 'orange' && this.boss.hp > 0) {
       const B = this.boss.peg;
       this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: B.x, by: B.y, t: this.time, kind: 'spark' });
+      this.shotSpark = true;
       this.damageBoss(2, B.x, B.y);
+    }
+    // ...and after an orange spark, a purple peg in the same shot sends one more (1 hit point)
+    else if (this.boss && peg.kind === 'purple' && this.shotSpark && this.boss.hp > 0) {
+      const B = this.boss.peg;
+      this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: B.x, by: B.y, t: this.time, kind: 'spark' });
+      this.ev.popup('Combo spark!', peg.x, peg.y + 1.1, '#e7a6ff', true);
+      this.damageBoss(1, B.x, B.y);
     }
     // Last orange lit → Extreme Fever finale (a boss stage: the boss going down does that)
     if (!this.boss && peg.kind === 'orange' && this.orangeLeft === 0) this.startFever(peg);
@@ -894,7 +904,7 @@ export class Game {
       this.state = 'fever';
       this.setSlowMo(false);
       this.feverHold = 0.8; // linger in slow motion for a moment after the winning hit
-      if (!this.duel) this.postStep.push(() => Game.addFeverPillars(this.world)); // no bowls in a duel
+      if (!this.duel || this.coop) this.postStep.push(() => Game.addFeverPillars(this.world)); // no bowls in a duel (co-op has them)
       // the flippers fold away so the ball can drop into the bowls
       if (this.flippersOn || this.flipperBodies.length) this.postStep.push(() => this.removeFlippers());
       if (this.chargePower === 'flippers') this.powerCharges = 0;
@@ -981,6 +991,9 @@ export class Game {
       } else if (r === 'regrow') {
         const list = near(this.pegs.filter((p) => p.removed && p.def.shape === 'round' && !p.def.boss && !p.def.motion && p.kind === 'blue')).slice(0, 8);
         for (const p of list) { p.removed = false; p.removing = 0; p.lit = false; p.touchCount = 0; }
+        // a few of them grow back orange (new oranges: the multiplier keeps the orange hits already made)
+        for (const p of this.shuffle(list.slice()).slice(0, Math.min(3, Math.ceil(list.length / 3)))) p.kind = 'orange';
+        this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
         if (list.length) done.push('regrows its pegs');
       } else if (r === 'oranges') {
         const list = this.shuffle(this.pegs.filter((p) => open(p) && p.kind === 'blue')).slice(0, 3);
@@ -1395,7 +1408,7 @@ export class Game {
       if (pos.y < -1.2) {
         ball.alive = false;
         this.ev.ballOut(pos.x);
-        if (this.feverActive && this.feverBinHit < 0 && !this.duel) {
+        if (this.feverActive && this.feverBinHit < 0 && (!this.duel || this.coop)) {
           const bin = Math.max(0, Math.min(4, Math.floor((pos.x / FIELD_W) * 5)));
           this.feverBinHit = bin;
           this.score += FEVER_BINS[bin];

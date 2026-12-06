@@ -800,7 +800,7 @@ export class GameView {
     audio.playMusic('ode', 250);
     this.feverBanner('EXTREME FEVER!');
     if (this.game.boss && this.game.boss.hp <= 0) this.cb.bossDown?.();
-    this.r.setFever(true, !this.game.duel); // a duel has no fever bowls
+    this.r.setFever(true, !this.game.duel || this.game.coop); // a duel has no fever bowls (co-op does)
     this.r.shockwave(peg.x, peg.y, 2);
     this.r.addShake(0.9);
     this.r.firework(peg.x, peg.y);
