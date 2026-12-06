@@ -1675,7 +1675,9 @@ export class Game {
       // Everything left lights up in celebration, then win.
       for (const p of this.pegs) if (!p.removed) p.lit = true;
       // every ball left is worth a bonus; GameView cashes them in one by one (Endless carries them on)
-      this.ballBonusLeft = this.carryBalls || this.duel ? 0 : this.ballsLeft;
+      // (co-op: both players' balls, each cashed in for its owner; a duel has none)
+      this.ballBonusLeft = this.carryBalls || (this.duel && !this.coop) ? 0
+        : this.duel ? this.ballsLeft + this.duel.sides[1 - this.duel.turn].balls : this.ballsLeft;
       this.state = 'won';
       this.ev.won();
       return;
@@ -1694,6 +1696,11 @@ export class Game {
   /** Cash in one remaining ball after a won stage; returns the points (0 when none are left). */
   takeBallBonus() {
     if (this.ballBonusLeft <= 0) return 0;
+    // co-op: once this player's balls are in, the partner's follow (each scores their own)
+    if (this.duel && this.ballsLeft <= 0) {
+      const o = 1 - this.duel.turn;
+      if (this.duel.sides[o].balls > 0) { this.saveSide(); this.loadSide(o); }
+    }
     this.ballBonusLeft--;
     this.ballsLeft = Math.max(0, this.ballsLeft - 1);
     this.score += Game.BALL_BONUS;
