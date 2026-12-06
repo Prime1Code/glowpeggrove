@@ -1089,3 +1089,4 @@ select {
 .mod-chip.bad { background: rgba(40, 6, 12, 0.8); box-shadow: 0 0 0 2px #ff5a6a, 0 0 12px rgba(255, 90, 106, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4); color: #ffe2e6; }
 @keyframes modIn { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .red-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; vertical-align: -0.05em; background: radial-gradient(circle at 35% 30%, #fff, #ff2a50 50%, #7a0820); box-shadow: 0 0 5px #ff2a50; }
+@media (min-width: 700px) { .duel-card.res-card .stage-name { margin-top: 26px; } }
