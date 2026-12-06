@@ -37,6 +37,8 @@ export interface Ctx {
   /** leave the stage view for the menus */
   leaveStage(): void;
   modes(): void;
+  /** the main menu */
+  home(): void;
   heroUnlocked(id: string): boolean;
   bg: string;
 }
@@ -154,7 +156,7 @@ export function createChapter(c: Ctx) {
           <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a stage, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few solo stages show up here.'}</p>`}</div>
           <div class="foot">Replays record every shot of a solo stage (Adventure, Quick Play, Challenges, Daily, Wildwood). Share one as a link: whoever opens it watches your game, shot for shot.</div>
         </div></div>`);
-    on('#b-back', c.modes);
+    on('#b-back', c.home);
     on('#t-saved', () => replaysScreen('saved'));
     on('#t-recent', () => replaysScreen('recent'));
     c.ui.querySelectorAll<HTMLElement>('.replay-item [data-act]').forEach((b) => b.addEventListener('click', () => {
@@ -174,7 +176,7 @@ export function createChapter(c: Ctx) {
   /** The page was opened with a replay link: show it (and keep it among the saved ones). */
   async function openReplayLink(d: string) {
     const rep = await unpackReplay(d);
-    if (!rep) { toast('This replay link is broken'); c.modes(); return; }
+    if (!rep) { toast('This replay link is broken'); c.home(); return; }
     const id = importReplay(rep, d);
     const s = getReplay(id);
     if (s) void watch(s, () => replaysScreen('saved'));

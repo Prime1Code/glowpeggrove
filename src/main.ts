@@ -148,6 +148,7 @@ function title() {
       <div class="menu">
         ${resume ? `<button class="btn primary" id="b-resume">Continue: ${esc(LEVELS[resume.levelId].name)}</button>` : ''}
         <button class="btn ${resume ? '' : 'primary'}" id="b-play">Play</button>
+        <button class="btn secondary" id="b-replays">Ghost Replays</button>
         <button class="btn secondary" id="b-ach">Achievements</button>
         <button class="btn secondary" id="b-stats">Statistics</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>
@@ -165,6 +166,7 @@ function title() {
   on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.mode ?? 'adventure', resume));
   on('#b-play', () => modesScreen());
   on('#b-heroes', () => heroesScreen());
+  on('#b-replays', () => chapter.replaysScreen());
   on('#b-ach', () => achievementsScreen());
   on('#b-stats', () => statsScreen());
   on('#b-howto', () => howTo());
@@ -197,10 +199,7 @@ function modesScreen() {
           ${item('b-endless', 'Endless', 'Random stages, wave after wave.')}
           ${item('b-wild', 'Wildwood Run', 'A roguelike trek: relics, curses, a shop and a boss at the end.')}
           ${item('b-daily', 'Daily Challenge', `Today's stage, hero and rule, the same for everyone.`)}
-          ${item('b-duel', 'Duel', 'Two players, one field, two rounds.')}
-          ${item('b-coop', 'Co-op', 'Two players, one device: fight a boss together.')}
-          ${item('b-online', 'Online Duel &amp; Co-op', 'Duel a friend, or fight a boss together, on two devices.')}
-          ${item('b-replays', 'Ghost Replays', 'Watch, keep and share your replays.')}
+          ${item('b-multi', 'Multiplayer', 'Duel or co-op with a friend, on one device or online.')}
         </div>
       </div></div>`);
   on('#b-back', title);
@@ -208,12 +207,31 @@ function modesScreen() {
   on('#b-quick', () => levelSelect('quick'));
   on('#b-chal', () => challengesScreen());
   on('#b-endless', () => endlessScreen());
-  on('#b-duel', () => levelSelect('duel'));
-  on('#b-coop', () => coopSelect());
-  on('#b-online', () => onlineMenu());
+  on('#b-multi', () => multiplayerScreen());
   on('#b-wild', () => chapter.wildMenu());
   on('#b-daily', () => chapter.dailyScreen());
-  on('#b-replays', () => chapter.replaysScreen());
+}
+
+/** Multiplayer: the two-player modes, on one device or online. */
+function multiplayerScreen() {
+  const item = (id: string, name: string, desc: string, primary = false) =>
+    `<button class="btn ${primary ? 'primary' : ''}" id="${id}">${name}</button><small class="mode-desc">${desc}</small>`;
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel modes-panel">
+        <h2>Multiplayer</h2>
+        <div class="menu modes">
+          ${item('b-lduel', 'Local Duel', 'Two players, one device: one field, two rounds.', true)}
+          ${item('b-lcoop', 'Local Co-op', 'Two players, one device: fight a boss together.')}
+          ${item('b-oduel', 'Online Duel', 'Duel a friend on their own phone or computer.')}
+          ${item('b-ocoop', 'Online Co-op', 'Fight a boss together, each on your own device.')}
+        </div>
+      </div></div>`);
+  on('#b-back', modesScreen);
+  on('#b-lduel', () => levelSelect('duel'));
+  on('#b-lcoop', () => coopSelect());
+  on('#b-oduel', () => onlineMenu('duel'));
+  on('#b-ocoop', () => onlineMenu('coop'));
 }
 
 function levelSelect(m: 'adventure' | 'quick' | 'duel') {
@@ -245,12 +263,12 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel stages">
-        <h2>${m === 'adventure' ? 'Adventure' : m === 'duel' ? 'Duel · Choose a Stage' : 'Quick Play'}</h2>
+        <h2>${m === 'adventure' ? 'Adventure' : m === 'duel' ? 'Local Duel · Choose a Stage' : 'Quick Play'}</h2>
         <div class="levels">${rnd}${cards}</div>
         <div class="foot">${m === 'duel' ? `Both rounds are played on this stage. Each player has ${5} balls per round plus the free balls they earn.` : `${m === 'adventure' ? 'New heroes join along the way. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.`}</div>
       </div>
     </div>`);
-  on('#b-back', modesScreen);
+  on('#b-back', () => (m === 'duel' ? multiplayerScreen() : modesScreen()));
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) =>
     el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
@@ -634,7 +652,7 @@ function duelHeroes(levelIdx: number, coop = false) {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel">
-        <h2>${coop ? 'Co-op' : 'Duel'} · Choose Heroes</h2>
+        <h2>${coop ? 'Local Co-op' : 'Local Duel'} · Choose Heroes</h2>
         <p class="foot" style="margin:-8px 0 12px">${levelIdx === RANDOM_LEVEL ? 'Random stage' : esc(levelById(levelIdx).name)} · tap a player above to switch between them. Both may pick the same hero.</p>
         <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join(`<span class="vs">${coop ? '&amp;' : 'VS'}</span>`)}</div>
         <div class="heroes">${randomCard(pick[slot] === RANDOM)}${HEROES.map((hr) => {
@@ -748,11 +766,11 @@ function coopSelect() {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel stages">
-        <h2>Co-op · Choose a Boss</h2>
+        <h2>Local Co-op · Choose a Boss</h2>
         <div class="levels">${coopCards(duelRun?.coop ? duelRun.level : -1)}</div>
         <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each. Defeat a boss to open the next map. Both players choose from your unlocked heroes.</div>
       </div></div>`);
-  on('#b-back', modesScreen);
+  on('#b-back', multiplayerScreen);
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => {
     if (el.dataset.locked) { toast(lockedCoopText(Number(el.dataset.i))); return; }
     duelHeroes(Number(el.dataset.i), true);
@@ -908,8 +926,8 @@ function takePendingJoin() {
 
 const myName = () => profile()?.name ?? 'Player';
 const inviteUrl = (key: string) => `${location.origin}${location.pathname}#join=${key}`;
-const newLobby = (): LobbyState => ({
-  phase: 'wait', kind: 'duel', stage: 0, picks: [null, null], heroes: ['thistle', 'thistle'], names: [myName(), ''], round: 1, seed: 0, rid: '', rounds: [],
+const newLobby = (kind: 'duel' | 'coop' = 'duel'): LobbyState => ({
+  phase: 'wait', kind, stage: kind === 'coop' ? 200 : 0, picks: [null, null], heroes: ['thistle', 'thistle'], names: [myName(), ''], round: 1, seed: 0, rid: '', rounds: [],
   pool: HEROES.filter((hr) => heroUnlocked(profile(), hr.id)).map((hr) => hr.id),
 });
 /** A hero from the room's pool ('random' draws one). */
@@ -918,12 +936,13 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 /** co-op: each player's balls against the boss */
 const COOP_BALLS = 9;
 
-function onlineMenu() {
+/** Online Duel / Online Co-op: open a room of that kind, or join a friend's (an invite link joins whatever the host opened). */
+function onlineMenu(kind?: 'duel' | 'coop') {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel online-panel" style="max-width:520px">
-        <h2>Play Online</h2>
-        <p class="foot" style="margin:-6px 0 14px">Duel a friend on their own phone or computer, or team up against a boss: open a room and send them the invite link.</p>
+        <h2>${kind === 'coop' ? 'Online Co-op' : kind === 'duel' ? 'Online Duel' : 'Play Online'}</h2>
+        <p class="foot" style="margin:-6px 0 14px">${kind === 'coop' ? 'Team up against a boss, each on your own phone or computer' : 'Duel a friend on their own phone or computer'}: open a room and send them the invite link.</p>
         <div class="menu" style="margin:auto">
           <button class="btn primary" id="b-create">Open a Room</button>
         </div>
@@ -934,8 +953,8 @@ function onlineMenu() {
         </form>
         <div class="foot">Messages between you travel through public relay servers. They are end-to-end encrypted with a key that exists only in your invite link, so the relays cannot read them. Online games do not count for records or achievements.</div>
       </div></div>`);
-  on('#b-back', () => { leaveRoom(); modesScreen(); });
-  on('#b-create', () => void openRoom(newRoomKey(), true));
+  on('#b-back', () => { leaveRoom(); multiplayerScreen(); });
+  on('#b-create', () => void openRoom(newRoomKey(), true, kind ?? 'duel'));
   $('#f-join').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = ($('#i-join') as HTMLInputElement).value.trim();
@@ -945,11 +964,11 @@ function onlineMenu() {
   });
 }
 
-async function openRoom(key: string, host: boolean) {
+async function openRoom(key: string, host: boolean, kind: 'duel' | 'coop' = 'duel') {
   leaveRoom();
   const room = new Room(key, () => ({ name: myName(), host, ver: VERSION }));
   const n = (net = {
-    room, host, peer: null, L: newLobby(), link: null, choice: RANDOM, ended: '', since: Date.now(), verClash: '',
+    room, host, peer: null, L: newLobby(kind), link: null, choice: RANDOM, ended: '', since: Date.now(), verClash: '',
     timer: setInterval(() => {
       if (net !== n) return;
       if (n.host && n.peer) sendLobby(); // the host repeats the lobby state now and then (cheap, and heals anything lost)
@@ -977,14 +996,14 @@ function leaveRoom() {
   net = null;
 }
 
-/** Leave the room and go back to the Play menu (with a word on why, if the other side ended it). */
+/** Leave the room and go back to the Multiplayer menu (with a word on why, if the other side ended it). */
 function exitOnline(msg?: string) {
   leaveRoom();
   view?.destroy();
   view = null;
   renderer.showMenu();
   audio.playMenu();
-  modesScreen();
+  multiplayerScreen();
   if (msg) toast(msg);
 }
 
@@ -1000,7 +1019,7 @@ function onPeers() {
       // the guest left: back to waiting for a player
       const name = n.L.names[1];
       n.peer = null;
-      n.L = { ...newLobby() };
+      n.L = { ...newLobby(n.L.kind) };
       if (view) { view.destroy(); view = null; renderer.showMenu(); audio.playMenu(); }
       lobby();
       toast(`${name || 'Your friend'} left the room`);
@@ -1171,7 +1190,7 @@ function onlineResults() {
   });
   on('#b-nextstage', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
-    n.L = { ...newLobby(), kind: L.kind, names: L.names, phase: n.peer ? 'stage' : 'wait', stage: L.stage };
+    n.L = { ...newLobby(L.kind), names: L.names, phase: n.peer ? 'stage' : 'wait', stage: L.stage };
     n.choice = RANDOM;
     sendLobby();
     lobby();
@@ -1196,7 +1215,7 @@ function coopResults() {
   on('#b-nextstage', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
     const next = won && L.stage - 200 + 1 <= coopOpen() ? L.stage + 1 : L.stage;
-    n.L = { ...newLobby(), kind: 'coop', names: L.names, phase: n.peer ? 'stage' : 'wait', stage: next };
+    n.L = { ...newLobby('coop'), names: L.names, phase: n.peer ? 'stage' : 'wait', stage: next };
     n.choice = RANDOM;
     sendLobby();
     lobby();
@@ -1240,9 +1259,8 @@ function lobby() {
   } else if (!n.peer) {
     body = `<p class="lobby-wait" id="l-wait">Looking for your friend's room…</p>`;
   } else if (L.phase === 'stage') {
-    const kindTabs = `<div class="tabs"><button class="tab ${L.kind === 'duel' ? 'on' : ''}" id="t-duel">Duel</button><button class="tab ${L.kind === 'coop' ? 'on' : ''}" id="t-coop">Co-op vs. Boss</button></div>`;
     if (n.host && L.kind === 'coop') {
-      body = `${kindTabs}<h3>Choose the boss</h3>
+      body = `<h3>Choose the boss</h3>
         <div class="levels">${coopCards(L.stage)}</div>
         <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each. Defeat a boss and the next map opens for both of you.</div>`;
     } else if (n.host) {
@@ -1252,7 +1270,7 @@ function lobby() {
           <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
           <div class="name">${Lv.name}</div><div class="sub">${Lv.subtitle}</div>${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
       }).join('');
-      body = `${kindTabs}<h3>Choose the stage</h3>
+      body = `<h3>Choose the stage</h3>
         <div class="levels">
           <div class="level-card random" data-i="${RANDOM_LEVEL}"><div class="rnd-face">?</div><div class="name">Random Stage</div><div class="sub">Any of your unlocked stages</div></div>
           ${cards}</div>
@@ -1287,15 +1305,6 @@ function lobby() {
     navigator.clipboard?.writeText(url).then(() => toast('Invite link copied'), () => { inp.select(); toast('Select the link and copy it'); });
   });
   on('#b-share', () => { navigator.share?.({ title: 'Glowpeg Grove', text: 'Join me in Glowpeg Grove!', url }).catch(() => {}); });
-  const setKind = (k: 'duel' | 'coop') => {
-    if (!net?.host || net.L.kind === k) return;
-    net.L.kind = k;
-    net.L.stage = k === 'coop' ? 200 : 0;
-    sendLobby();
-    lobby();
-  };
-  on('#t-duel', () => setKind('duel'));
-  on('#t-coop', () => setKind('coop'));
   ui.querySelectorAll<HTMLElement>('.lobby .level-card').forEach((el) =>
     el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
@@ -1796,7 +1805,7 @@ function installHelp(back: () => void) {
 // ---------------- next chapter (daily, Wildwood, replays) ----------------
 const chapter = createChapter({
   ui, h, on, toast, esc, backBtn, profile, renderer, startStage, leaveStage,
-  modes: () => modesScreen(),
+  modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),
   bg: BG,
 });
