@@ -7,18 +7,38 @@ import { GOLD_MOTES, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods'
 export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
 
 /** Co-op red peg: its wheel picks a mod for the next shot (the partner's, as the players take turns). */
-export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket';
+export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket' | 'spark' | 'clover' | 'breaker' | 'ember' | 'magnet' | 'surge'
+  | 'heal' | 'fog' | 'armor' | 'smallbucket' | 'shuffle' | 'racing' | 'leaky' | 'iron';
+/** In wheel order (good and bad mixed); each slice is as likely as any other. */
 export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean; desc: string }[] = [
   { id: 'stun', name: 'Boss Stun', short: 'Stun', good: true, desc: 'The boss stands frozen, its shields drop and every hit does double damage.' },
+  { id: 'heal', name: 'Boss Heals', short: 'Heal', good: false, desc: 'The boss heals 4 hit points.' },
   { id: 'bloom', name: 'Orange Bloom', short: 'Bloom', good: true, desc: 'Three blue pegs blossom orange.' },
+  { id: 'fog', name: 'Fog', short: 'Fog', good: false, desc: 'No aim line for this shot.' },
   { id: 'giant', name: 'Giant Ball', short: 'Giant', good: true, desc: 'A ball almost twice the size.' },
+  { id: 'armor', name: 'Crystal Armor', short: 'Armor', good: false, desc: 'The boss wears a crystal shield: the first hit only breaks it.' },
   { id: 'gift', name: 'Gift', short: 'Gift', good: true, desc: 'One ball more.' },
+  { id: 'smallbucket', name: 'Shrunken Bucket', short: 'Shrunk', good: false, desc: 'The bucket is half as wide.' },
   { id: 'bigbucket', name: 'Big Bucket', short: 'Bucket', good: true, desc: 'A bucket half as wide again.' },
+  { id: 'shuffle', name: 'Orange Shuffle', short: 'Shuffle', good: false, desc: 'The orange pegs swap places with blue ones.' },
+  { id: 'spark', name: 'Spark Storm', short: 'Sparks', good: true, desc: 'Every orange spark hurts the boss 3 times instead of 2.' },
+  { id: 'racing', name: 'Racing Bucket', short: 'Racing', good: false, desc: 'The bucket moves much faster.' },
+  { id: 'clover', name: 'Lucky Clover', short: 'Clover', good: true, desc: 'Every point of this shot counts double.' },
+  { id: 'leaky', name: 'Leaky Bucket', short: 'Leaky', good: false, desc: 'A bucket catch gives no free ball.' },
+  { id: 'breaker', name: 'Shield Breaker', short: 'Breaker', good: true, desc: 'Every crystal shield on the field shatters.' },
+  { id: 'iron', name: 'Iron Crystals', short: 'Iron', good: false, desc: 'Six pegs grow crystal shields.' },
+  { id: 'ember', name: 'Ember Shot', short: 'Ember', good: true, desc: 'The ball is an Emberball: it burns through pegs, 3 damage per boss hit.' },
+  { id: 'magnet', name: 'Magnet Ball', short: 'Magnet', good: true, desc: 'The ball is drawn towards orange pegs and the boss.' },
+  { id: 'surge', name: 'Multiplier Surge', short: 'Surge', good: true, desc: 'The multiplier is one step higher for this shot.' },
 ];
 export const redMod = (id: RedMod) => RED_MODS.find((m) => m.id === id)!;
 /** Giant Ball radius, Big Bucket half width */
 export const GIANT_R = 0.34;
 export const BIG_BUCKET_HALF = 3.2;
+export const SMALL_BUCKET_HALF = 1.1;
+/** Racing Bucket: how much faster it sweeps; Magnet Ball: its pull (field units / s²) */
+const RACING = 1.7;
+const MAGNET = 6;
 /** powers that are stored as charges for later shots (the others act at once) */
 export const CHARGED_POWERS: PowerId[] = ['farsight', 'emberball', 'lilypad', 'vinechain', 'shadowstep', 'flippers', 'arrow'];
 
@@ -208,7 +228,7 @@ export type Digest = {
   /** each boss's hit points (a stage with more than one boss) */
   bosses?: number[];
   /** red pegs: still to come, the mod won, the mod in force, the bosses' lag (ms) */
-  red?: [number, string, string, number];
+  red?: [number, string, string, number, number];
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -375,12 +395,18 @@ export class Game {
   /** Boss Stun: how many seconds the bosses' motion is behind the clock (it catches up afterwards) */
   bossLag = 0;
   /** the bucket's half width (Big Bucket makes it wider) */
-  get bucketHalf() { return this.mod === 'bigbucket' ? BIG_BUCKET_HALF : BUCKET_HALF; }
+  get bucketHalf() { return this.mod === 'bigbucket' ? BIG_BUCKET_HALF : this.mod === 'smallbucket' ? SMALL_BUCKET_HALF : BUCKET_HALF; }
   /** how far in from the walls the bucket's centre swings (0 = the usual) */
   private bucketMin(flippers: boolean) {
     const extra = this.bucketHalf - BUCKET_HALF;
-    return flippers ? this.flip.bucketMin + extra : extra > 0 ? this.bucketHalf + 0.15 : 0;
+    return flippers ? this.flip.bucketMin + extra : extra !== 0 ? this.bucketHalf + 0.15 : 0;
   }
+  /** the bucket's sweep: its speed, and a time offset that keeps it in place when the speed changes (Racing Bucket) */
+  private bucketOff = 0;
+  private bucketSpeedFor(m: RedMod | null) { return this.mods.bucketSpeed * (m === 'racing' ? RACING : 1); }
+  get bucketSpeed() { return this.bucketSpeedFor(this.mod); }
+  /** the aim line is hidden (Fog) */
+  get fogged() { return this.mod === 'fog'; }
   /** a Wildwood Run stage ended because the score target was reached */
   targetMet = false;
 
@@ -667,7 +693,9 @@ export class Game {
     return this.duel && !this.coop ? Math.ceil((this.orangeTotal * 2) / 3) : this.orangeTotal;
   }
   get multiplier() {
-    return Game.multiplierFor(this.multHits, this.multTotal);
+    const m = Game.multiplierFor(this.multHits, this.multTotal);
+    // Multiplier Surge: one step higher
+    return this.mod === 'surge' ? ({ 1: 2, 2: 3, 3: 5, 5: 10 } as Record<number, number>)[m] ?? m : m;
   }
   /** The multiplier for `hits` of `total` orange pegs (Duel: one player's own hits). */
   static multiplierFor(hits: number, total: number) {
@@ -747,13 +775,13 @@ export class Game {
     const cp = this.chargePower;
     this.flippersOn = flippers;
     if (flippers && cp === 'flippers' && this.powerCharges > 0) this.powerCharges--;
-    if (cp === 'farsight' && this.powerCharges > 0) this.powerCharges--;
+    if (cp === 'farsight' && this.powerCharges > 0 && !this.fogged) this.powerCharges--;
     if (cp === 'vinechain' && this.powerCharges > 0) {
       this.powerCharges--;
       this.activePowerShot = 'vinechain';
     }
     if (fire) {
-      if (chargeFire) this.powerCharges--;
+      if (chargeFire && this.mod !== 'ember') this.powerCharges--;
       this.activePowerShot = 'emberball';
     }
     if (cp === 'lilypad' && this.powerCharges > 0) this.powerCharges--;
@@ -866,7 +894,7 @@ export class Game {
       ball.banked = false;
       if (ball.alive) {
         ball.alive = false;
-        if (!this.mods.leakyBucket) this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
+        if (!this.mods.leakyBucket && this.mod !== 'leaky') this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
         else this.ev.popup('Leaky Basket…', pos.x, pos.y + 1, '#c9a0ff');
         this.stats.bucket++;
         this.ev.bucketCatch(pos.x, pos.y);
@@ -953,7 +981,7 @@ export class Game {
       const B = near.peg;
       this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: B.x, by: B.y, t: this.time, kind: 'spark' });
       this.shotSpark = true;
-      this.damageBoss(near, 2, B.x, B.y);
+      this.damageBoss(near, this.mod === 'spark' ? 3 : 2, B.x, B.y);
     }
     // ...and after an orange spark, a purple peg in the same shot sends one more (1 hit point)
     else if (near && peg.kind === 'purple' && this.shotSpark) {
@@ -1030,6 +1058,13 @@ export class Game {
 
   private damageBoss(B: Boss, dmg: number, x: number, y: number) {
     if (B.hp <= 0) return;
+    // Crystal Armor: the first hit only breaks the shield
+    if (B.peg.shield > 0) {
+      B.peg.shield = 0;
+      this.stats.shields++;
+      this.ev.shieldBreak(B.peg);
+      return;
+    }
     if (this.mod === 'stun') dmg *= 2;
     dmg = Math.min(dmg, B.hp);
     B.hp -= dmg;
@@ -1177,13 +1212,32 @@ export class Game {
 
   /** The turn starts: last turn's mod is over, a won one takes effect. */
   private startMod() {
+    // the bucket keeps its place when its speed changes
+    this.bucketOff += this.time * (this.bucketSpeedFor(this.mod) - this.bucketSpeedFor(this.nextMod));
     this.mod = this.nextMod;
     this.nextMod = null;
     const m = this.mod;
     if (!m) return;
-    if (m === 'stun') {
-      // its shields drop
+    const open = (p: Peg) => !p.removed && !p.lit && !p.def.boss;
+    if (m === 'stun' || m === 'breaker') {
+      // shields drop (the boss's own crystal armor too)
       for (const p of this.pegs) if (p.armored && p.shield > 0 && !p.removed) { p.shield = 0; this.ev.shieldBreak(p); }
+    } else if (m === 'heal') {
+      const B = this.boss;
+      if (B && B.hp > 0) {
+        const n = Math.min(4, B.max - B.hp);
+        B.hp += n;
+        this.ev.popup(`+${n} HP`, B.peg.x, B.peg.y + B.def.r + 0.4, '#ff8aa0', true);
+      }
+    } else if (m === 'armor') {
+      for (const B of this.bosses) if (B.hp > 0) { B.peg.armored = true; B.peg.shield = 1; }
+    } else if (m === 'iron') {
+      for (const p of this.shuffle(this.pegs.filter((p) => open(p) && p.def.shape === 'round' && !p.shield)).slice(0, 6)) { p.armored = true; p.shield = 1; }
+    } else if (m === 'shuffle') {
+      // the orange pegs left move to other places (blue ones take theirs)
+      const pool = this.pegs.filter((p) => open(p) && (p.kind === 'orange' || p.kind === 'blue'));
+      const n = pool.filter((p) => p.kind === 'orange').length;
+      this.shuffle(pool).forEach((p, i) => { p.kind = i < n ? 'orange' : 'blue'; });
     } else if (m === 'bloom') {
       const list = this.shuffle(this.pegs.filter((p) => !p.removed && !p.lit && p.kind === 'blue' && !p.def.boss)).slice(0, 3);
       for (const p of list) p.kind = 'orange';
@@ -1325,6 +1379,7 @@ export class Game {
   }
 
   private addScore(pts: number) {
+    if (this.mod === 'clover') pts *= 2;
     this.score += pts;
     this.shotScore += pts;
     const th = [25000, 75000, 125000];
@@ -1457,7 +1512,7 @@ export class Game {
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
     this.bossLag = Game.lagStep(this.bossLag, this.mod === 'stun');
-    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.bucketMin(this.flippersVisible), this.mods.bucketSpeed, this.bossLag);
+    Game.drive(this.time, this.bucketBody, movers, this.feverActive, this.bucketMin(this.flippersVisible), this.bucketSpeed, this.bossLag, this.bucketOff);
     if (this.flipperBodies.length) this.driveFlippers();
     this.world.step(DT, 8, 3);
     this.bucketX = this.bucketBody.getPosition().x;
@@ -1498,6 +1553,7 @@ export class Game {
       ball.age += DT;
       const pos = ball.body.getPosition();
       const vel = ball.body.getLinearVelocity();
+      if (this.mod === 'magnet') Game.pull(ball.body, this.magnetTargets());
       if (ball.fire) {
         // fire ball keeps momentum and passes through pegs, lighting them by overlap
         for (const p of this.pegs) {
@@ -1753,13 +1809,34 @@ export class Game {
 
   /** Sets the velocities of the bucket and moving pegs for the step that ends at game time `time`. */
   /** `bucketMin` > 0 (flippers up): the bucket sweeps on a narrower path, keeping its centre that far from the walls. */
+  /** Magnet Ball: where the ball is drawn to (unlit orange pegs, standing bosses) */
+  private magnetTargets(bodies?: Map<Peg, Body>) {
+    const out: { x: number; y: number }[] = [];
+    for (const p of this.pegs) {
+      if (p.removed || p.lit || !(p.kind === 'orange' || (p.kind === 'boss' && this.bosses.some((B) => B.peg === p && B.hp > 0)))) continue;
+      const b = bodies?.get(p);
+      out.push(b ? b.getPosition() : { x: p.x, y: p.y });
+    }
+    return out;
+  }
+  /** Magnet Ball: a pull towards the nearest target, stronger close by */
+  private static pull(body: Body, targets: { x: number; y: number }[]) {
+    const q = body.getPosition();
+    let best = null as { x: number; y: number } | null, d = Infinity;
+    for (const t of targets) { const e = Math.hypot(t.x - q.x, t.y - q.y); if (e < d) { d = e; best = t; } }
+    if (!best || d < 0.05) return;
+    const a = MAGNET * Math.min(1, 4 / d) * body.getMass();
+    body.applyForceToCenter(new Vec2(((best.x - q.x) / d) * a, ((best.y - q.y) / d) * a), true);
+  }
+
   /** Boss Stun: the bosses' lag grows while they are stunned and shrinks afterwards (they catch up at triple speed). */
   private static lagStep(lag: number, stunned: boolean) {
     return stunned ? lag + DT : lag > 0 ? Math.max(0, lag - 2 * DT) : 0;
   }
 
-  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0, speed = 1, lag = 0) {
-    const bx = bucketMin > 0 ? Game.bucketTargetX(time * speed, bucketMin) : Game.bucketTargetX(time * speed);
+  private static drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0, speed = 1, lag = 0, off = 0) {
+    const bt = time * speed + off;
+    const bx = bucketMin > 0 ? Game.bucketTargetX(bt, bucketMin) : Game.bucketTargetX(bt);
     const bp = bucket.getPosition();
     if (fever) {
       if (bp.y > -5) bucket.setTransform(new Vec2(bx, -10), 0);
@@ -1776,7 +1853,7 @@ export class Game {
   }
 
   private shotFire() {
-    return this.chargeFire() || (this.mods.emberEvery > 0 && (this.stats.shots + 1) % this.mods.emberEvery === 0);
+    return this.mod === 'ember' || this.chargeFire() || (this.mods.emberEvery > 0 && (this.stats.shots + 1) % this.mods.emberEvery === 0);
   }
   private chargeFire() {
     return this.chargePower === 'emberball' && this.powerCharges > 0;
@@ -1788,7 +1865,7 @@ export class Game {
     return !this.feverActive && this.chargePower === 'flippers' && this.powerCharges > 0;
   }
   private previewKey() {
-    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.chargePower}|${this.feverActive}|${this.mod}`;
+    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.chargePower}|${this.feverActive}|${this.mod}|${this.pegs.filter((p) => p.kind === 'orange').length}`;
   }
 
   /** Points where the predicted path touches a peg (Far Sight markers). */
@@ -1837,13 +1914,14 @@ export class Game {
     const maxHits = extended ? 3 : 1;
     const steps = Math.round((extended ? 8 : 2) / DT);
     let t = st.time, slow = 0, len = 0, lag = st.lag;
-    const stunned = this.mod === 'stun';
+    const stunned = this.mod === 'stun', magnet = this.mod === 'magnet';
     for (let i = 0; i < steps; i++) {
       t += DT;
       stepNo = i;
       lag = Game.lagStep(lag, stunned);
-      Game.drive(t, ws.bucket, ws.movers, this.feverActive, this.bucketMin(ws.flippers.length > 0), this.mods.bucketSpeed, lag);
+      Game.drive(t, ws.bucket, ws.movers, this.feverActive, this.bucketMin(ws.flippers.length > 0), this.bucketSpeed, lag, this.bucketOff);
       ws.world.step(DT, 8, 3);
+      if (magnet) Game.pull(ball, this.magnetTargets(ws.bodies));
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }
       const q = ball.getPosition(), last = pts[pts.length - 1];
       len += Math.hypot(q.x - last.x, q.y - last.y);
@@ -1912,7 +1990,7 @@ export class Game {
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
-      ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000)] as [number, string, string, number] } : {}),
+      ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000)] as [number, string, string, number, number] } : {}),
     };
   }
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
@@ -1933,6 +2011,7 @@ export class Game {
       this.nextMod = (d.red[1] || null) as RedMod | null;
       this.mod = (d.red[2] || null) as RedMod | null;
       this.bossLag = d.red[3] / 1000;
+      this.bucketOff = (d.red[4] ?? 0) / 1000;
     }
     if (d.bosses) d.bosses.forEach((hp, i) => { if (this.bosses[i]) this.bosses[i].hp = hp; });
     else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;

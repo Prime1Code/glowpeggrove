@@ -218,7 +218,9 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef
   const bosses = [boss(m.boss, m.at), ...(m.twin ? [boss(m.twin.boss, m.twin.at)] : [])];
   return {
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
-    orangeCount: m.orangeCount, balls, stars: STAR_GOALS,
+    orangeCount: m.orangeCount, balls,
+    // co-op: the team's score; the Adventure's goals, doubled on a map with twice the balls
+    stars: id >= 200 ? STAR_GOALS.map((t) => Math.round((t * balls) / 9 / 1000) * 1000) as [number, number, number] : STAR_GOALS,
     // co-op from the sixth map on: two red pegs
     ...(id >= 205 && id < 300 ? { red: 2 } : {}),
     // the bosses go first, so any peg in their way is the one left out

@@ -680,7 +680,7 @@ export class Renderer {
   setTheme(level: LevelDef) {
     this.game = null;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
-    for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = false;
+    for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = b.shield.visible = false;
     const t = level.theme;
     this.setBackdrop(t.bg, t.accent);
     const u = this.bgMat.uniforms;
@@ -711,7 +711,7 @@ export class Renderer {
   /** Menu backdrop with no level loaded. */
   showMenu() {
     this.game = null;
-    for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = false;
+    for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = b.shield.visible = false;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     this.setBackdrop('menu', [1, 0.9, 0.75], 0.72);
     this.bgMat.uniforms.uVariant.value = 0;
@@ -1525,7 +1525,7 @@ export class Renderer {
 
   // ---------- boss ----------
   /** one face and shadow per boss (a twin map has two), each with its own copy of the material */
-  private bossViews: { mesh: THREE.Mesh; shadow: THREE.Mesh; mat: THREE.ShaderMaterial }[] = [];
+  private bossViews: { mesh: THREE.Mesh; shadow: THREE.Mesh; mat: THREE.ShaderMaterial; shield: THREE.Mesh }[] = [];
   private bossMat = new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color() }, uHp: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 } },
     transparent: true,
@@ -1575,8 +1575,8 @@ export class Renderer {
 
   private buildBoss(game: Game) {
     for (const b of this.bossViews) {
-      this.scene.remove(b.mesh, b.shadow);
-      b.mesh.geometry.dispose(); b.shadow.geometry.dispose(); b.mat.dispose(); (b.shadow.material as THREE.Material).dispose();
+      this.scene.remove(b.mesh, b.shadow, b.shield);
+      b.mesh.geometry.dispose(); b.shadow.geometry.dispose(); b.shield.geometry.dispose(); b.mat.dispose(); (b.shadow.material as THREE.Material).dispose();
     }
     this.bossViews = game.bosses.map((B) => {
       const size = (B.def.r * 2) / 0.72;
@@ -1586,8 +1586,12 @@ export class Renderer {
       const shadow = new THREE.Mesh(new THREE.PlaneGeometry(B.def.r * 2.4, B.def.r * 2.4), new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
       shadow.renderOrder = -4;
       (mat.uniforms.uColor.value as THREE.Color).setRGB(...B.def.color);
-      this.scene.add(mesh, shadow);
-      return { mesh, shadow, mat };
+      // Crystal Armor: the peg shield's glassy ring, boss-sized
+      const shield = new THREE.Mesh(new THREE.PlaneGeometry(B.def.r * 2.75, B.def.r * 2.75), this.shieldMat);
+      shield.renderOrder = 4;
+      shield.visible = false;
+      this.scene.add(mesh, shadow, shield);
+      return { mesh, shadow, mat, shield };
     });
   }
 
@@ -1608,6 +1612,12 @@ export class Renderer {
       u.uHp.value += (B.hp / B.max - u.uHp.value) * 0.2;
       u.uFlash.value = hitK;
       u.uTime.value = t + i * 3.1;
+      v.shield.visible = B.hp > 0 && B.peg.shield > 0;
+      if (v.shield.visible) {
+        v.shield.position.set(B.peg.x, B.peg.y, 0.1);
+        v.shield.rotation.z = Math.sin(t * 0.7 + i) * 0.15;
+        v.shield.scale.setScalar(1 + 0.03 * Math.sin(t * 3 + i));
+      }
     });
   }
 

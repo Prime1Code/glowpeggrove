@@ -797,19 +797,38 @@ function unlockCoop(stage: number) {
   persist();
   return COOP_LEVELS[next];
 }
-const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod.';
+/** Co-op: the team's score and stars for a map, kept in this player's profile (both players online, each in their own). */
+function recordCoop(stage: number, sides: DuelSide[] | undefined, won: boolean) {
+  const L = levelById(stage), i = stage - 200;
+  const total = (sides ?? []).reduce((a, s) => a + s.score, 0);
+  const stars = starsFor(L, total, won);
+  let newBest = false, newStars = false;
+  const p = profile();
+  if (p) {
+    const rec = (p.coop ??= { highscores: {}, stars: {} });
+    if (total > (rec.highscores[i] ?? 0)) { rec.highscores[i] = total; newBest = true; }
+    if (stars > (rec.stars[i] ?? 0)) { rec.stars[i] = stars; newStars = true; }
+    persist();
+  }
+  return { stars, newBest, newStars };
+}
+type CoopRec = ReturnType<typeof recordCoop>;
+const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod, for better or worse. The team score earns up to three stars.';
 function coopCards(sel: number) {
   const open = coopOpen();
   return COOP_LEVELS.map((Lv, i) => {
     const b = coopBossInfo(Lv.id), locked = i > open;
+    const rec = profile()?.coop, best = rec?.highscores[i] ?? 0, nStars = rec?.stars[i] ?? 0;
     return `<div class="level-card ${Lv.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-i="${Lv.id}" ${locked ? 'data-locked="1"' : ''} style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
       <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP${Lv.red ? ' · <span class="red-dot" title="Red pegs"></span>' : ''}</div>
-      <div class="best">${locked ? 'Locked' : i < open ? 'Defeated ✦' : 'New!'}</div>${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
+      <div class="best">${locked ? 'Locked' : best ? `Best: ${best.toLocaleString()}` : i < open ? 'Defeated ✦' : 'New!'}</div>
+      ${locked ? '' : `<div class="stars" title="Team stars at ${Lv.stars.map((t) => t.toLocaleString()).join(' / ')} points">${[0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('')}</div>`}
+      ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
   }).join('');
 }
 /** The co-op results card (local and online). */
-function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [string, string]; sides?: DuelSide[]; won: boolean; hp?: number; max?: number; boss?: string; me?: number; foot?: string; buttons: string; opened?: LevelDef | null }) {
+function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [string, string]; sides?: DuelSide[]; won: boolean; hp?: number; max?: number; boss?: string; me?: number; foot?: string; buttons: string; opened?: LevelDef | null; rec?: CoopRec }) {
   const rows = [0, 1].map((k) => {
     const hr = heroById(o.heroes[k]), s = o.sides?.[k];
     return `<tr style="--pc:${DUEL_COLORS[k]}">
@@ -826,8 +845,10 @@ function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [stri
         <div class="ribbon"><span>${o.won ? 'Victory Together!' : 'The Boss Prevails'}</span></div>
         <div class="stage-name">${esc(levelById(o.stage).name)} · Co-op</div>
         <div class="coop-hp"><div class="coop-hp-bar"><i style="width:${hpPct}%"></i></div><small>${o.won ? `${esc(boss)} ${boss.includes(' & ') ? 'are' : 'is'} defeated` : `${esc(boss)} ${boss.includes(' & ') ? 'have' : 'has'} ${o.hp ?? '?'} of ${o.max ?? '?'} health left`}</small></div>
+        ${o.rec ? `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < o.rec!.stars ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(levelById(o.stage).stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>` : ''}
         <div class="score-label">Team score</div>
         <div class="big-score done">${total.toLocaleString()}</div>
+        ${o.rec?.newBest ? '<div class="newbest">New Best!</div>' : o.rec?.newStars ? '<div class="newbest">New Stars!</div>' : ''}
         <table class="duel-table">
           <thead><tr><th></th><th>Boss damage</th><th>Orange</th><th>Score</th></tr></thead>
           <tbody>${rows}</tbody>
@@ -862,8 +883,9 @@ function localCoopEnd(r: GameResult) {
   const opened = won ? (unlockCoop(d.level) ?? (localOpened?.stage === d.level ? localOpened.lv : null)) : null;
   localOpened = null;
   const hasNext = won && d.level - 200 + 1 < COOP_LEVELS.length;
+  const rec = recordCoop(d.level, r.duel, won);
   h(coopCardHTML({
-    stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened,
+    stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec,
     buttons: `${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
       <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
   }));
@@ -923,6 +945,8 @@ let net: {
   verClash: string;
   /** co-op: the map a won fight opened (shown on that fight's results, also when they are drawn again) */
   opened?: { rid: string; lv: LevelDef };
+  /** co-op: this fight's team record (written once per fight, shown on every redraw of the results) */
+  rec?: { rid: string; r: CoopRec };
   /** the guest's own result of the round, kept while it waits for the host's */
   result?: { rid: string; r: GameResult };
   /** co-op: the other player's connection dropped after the boss fell, so this device finished the fight alone */
@@ -1263,8 +1287,9 @@ function coopResults() {
   const fresh = won ? unlockCoop(L.stage) : null;
   if (fresh) n.opened = { rid: L.rid, lv: fresh };
   const opened = n.opened?.rid === L.rid ? n.opened.lv : null;
+  if (n.rec?.rid !== L.rid) n.rec = { rid: L.rid, r: recordCoop(L.stage, L.rounds[0], won) };
   h(coopCardHTML({
-    stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened,
+    stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r,
     foot: n.alone === L.rid ? `<p class="foot wait-note">${esc(L.names[1 - me])}'s connection dropped during the celebration. The win counts for both of you.</p>`
       : n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
     buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won && L.stage - 200 + 1 < COOP_LEVELS.length ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
@@ -1778,7 +1803,8 @@ function howTo() {
           <li><span class="peg-dot" style="background:var(--blue)"></span><b>Blue pegs</b> are worth 10 points, orange 100.</li>
           <li><span class="peg-dot" style="background:var(--purple)"></span><b>The purple peg</b> moves each turn and is worth 500.</li>
           <li><span class="peg-dot" style="background:var(--green)"></span><b>Green pegs</b> trigger your hero's magic power.</li>
-          <li><span class="peg-dot" style="background:var(--red)"></span><b>The red peg</b> (co-op, from the sixth map on) moves each turn like the purple one. Its wheel gives the next shot a mod: the boss stunned, new orange pegs, a giant ball, a ball more or a bigger bucket.</li>
+          <li><span class="peg-dot" style="background:var(--red)"></span><b>The red peg</b> (co-op, from the sixth map on) moves each turn like the purple one. Its wheel gives the next shot one of 19 mods: 11 help (the boss stunned, new orange pegs, a giant ball, double points ...), 8 hinder (the boss heals, fog hides the aim line, a racing bucket ...).</li>
+          <li>Co-op maps earn up to <b>three stars</b> for the team's score, as in the Adventure.</li>
           <li>Every orange peg you clear raises your <b>score multiplier</b>, up to x10.</li>
           <li>Catch the ball in the <b>moving basket</b> for a free ball. Scoring 25,000, 75,000 and 125,000 in a single shot also earns free balls.</li>
           <li>Hitting the last orange peg sets off <b>Extreme Fever</b>. Land the ball in a bonus bin for up to 100,000 points. Every ball you have left adds 10,000.</li>

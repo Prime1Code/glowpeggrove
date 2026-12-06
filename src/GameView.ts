@@ -1097,7 +1097,7 @@ export class GameView {
     // after the turn banner (whose turn it is comes first), and after a boss's rage
     const wait = (this.duel ? 900 : 0) + (this.fx.querySelector('.banner.rage') ? 1900 : 0);
     setTimeout(() => { if (!this.ended) this.banner(M.name, M.desc, false, `rage mod${M.good ? '' : ' bad'}`); }, wait);
-    if (m === 'bloom') for (const p of this.game.pegs) if (p.kind === 'orange' && !p.lit && !p.removed) this.r.emit(p.x, p.y, 6, '#ffb070', { speed: 2, life: 0.6, size: 0.2, grav: 0, shape: 1 });
+    if (m === 'bloom' || m === 'shuffle') for (const p of this.game.pegs) if (p.kind === 'orange' && !p.lit && !p.removed) this.r.emit(p.x, p.y, 6, '#ffb070', { speed: 2, life: 0.6, size: 0.2, grav: 0, shape: 1 });
     this.updateHud();
   }
 
@@ -1241,7 +1241,7 @@ export class GameView {
     if (this.challenge && !this.ended && ++this.chalTick % 10 === 0) this.checkChallenge();
     if (g.state === 'aim' && this.els['h-fire']?.classList.contains('flip')) { this.els['h-fire'].classList.remove('flip'); this.els['h-fire'].textContent = 'FIRE'; }
     const extended = g.chargePower === 'farsight' && g.powerCharges > 0;
-    const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended) && !this.watching;
+    const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended) && !this.watching && !g.fogged;
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
   }
 

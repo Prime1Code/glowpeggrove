@@ -96,6 +96,8 @@ export interface SaveSlot {
   duel?: { highscores: Record<number, number> };
   /** co-op boss maps open one by one: the index of the last one open (0 = only the first) */
   coopUnlocked?: number;
+  /** co-op records: best team score and stars per map (index 0 = the first map) */
+  coop?: StageRecords;
 }
 
 export interface Totals {
