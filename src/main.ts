@@ -769,7 +769,7 @@ function coopSelect() {
       <div class="panel stages">
         <h2>Local Co-op · Choose a Boss</h2>
         <div class="levels">${coopCards(duelRun?.coop ? duelRun.level : -1)}</div>
-        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss to open the next map. Both players choose from your unlocked heroes.</div>
+        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss to open the next map (online, a map won with a friend further along opens for you too, but skips nothing). Both players choose from your unlocked heroes.</div>
       </div></div>`);
   on('#b-back', multiplayerScreen);
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => {
@@ -787,15 +787,34 @@ const coopBossInfo = (id: number) => {
 };
 /** balls per player on a co-op map */
 const coopBalls = (id: number) => levelById(id).balls;
-const lockedCoopText = (id: number) => `Defeat ${coopBoss(id - 1).name} first`;
-/** A co-op map was won: the next one opens (for every player in the game). Returns the newly opened map, if any. */
+/** the co-op maps this profile has won (older profiles: every map before the open one) */
+const coopWonSet = () => {
+  const p = profile(), s = new Set(p?.coopWon ?? []);
+  for (let i = 0; i < (p?.coopUnlocked ?? 0); i++) s.add(i);
+  return s;
+};
+/** A co-op map is open when it is next in this profile's own line, or once it was won (also with a friend further along). */
+const coopIsOpen = (i: number) => i <= coopOpen() || coopWonSet().has(i);
+/** the boss to beat for a locked map: the one before it, or (if that one was won with a friend) this profile's next map */
+const lockedCoopText = (id: number) => {
+  const prev = id - 200 - 1;
+  return `Defeat ${coopBoss(200 + (coopWonSet().has(prev) ? coopOpen() : prev)).name} first`;
+};
+/** A co-op map was won (by every player in the game, each in their own profile): it counts as won, and this
+ *  profile's own line moves on only past maps it has won, so winning a later map with a friend opens that map
+ *  but skips nothing. Returns the newly opened next map, if any. */
 function unlockCoop(stage: number) {
   const p = profile();
-  const next = stage - 200 + 1;
-  if (!p || next >= COOP_LEVELS.length || next <= (p.coopUnlocked ?? 0)) return null;
-  p.coopUnlocked = next;
+  if (!p || stage < 200) return null;
+  const i = stage - 200;
+  const won = (p.coopWon ??= []);
+  if (!won.includes(i)) won.push(i);
+  const all = coopWonSet(), before = p.coopUnlocked ?? 0;
+  let u = before;
+  while (u + 1 < COOP_LEVELS.length && all.has(u)) u++;
+  p.coopUnlocked = u;
   persist();
-  return COOP_LEVELS[next];
+  return u > before ? COOP_LEVELS[u] : null;
 }
 /** Co-op: the team's score and stars for a map, kept in this player's profile (both players online, each in their own). */
 function recordCoop(stage: number, sides: DuelSide[] | undefined, won: boolean) {
@@ -815,14 +834,14 @@ function recordCoop(stage: number, sides: DuelSide[] | undefined, won: boolean) 
 type CoopRec = ReturnType<typeof recordCoop>;
 const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod, for better or worse. The team score earns up to three stars.';
 function coopCards(sel: number) {
-  const open = coopOpen();
+  const won = coopWonSet();
   return COOP_LEVELS.map((Lv, i) => {
-    const b = coopBossInfo(Lv.id), locked = i > open;
+    const b = coopBossInfo(Lv.id), locked = !coopIsOpen(i);
     const rec = profile()?.coop, best = rec?.highscores[i] ?? 0, nStars = rec?.stars[i] ?? 0;
     return `<div class="level-card ${Lv.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-i="${Lv.id}" ${locked ? 'data-locked="1"' : ''} style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
       <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP${Lv.red ? ' · <span class="red-dot" title="Red pegs"></span>' : ''}</div>
-      <div class="best">${locked ? 'Locked' : best ? `Best: ${best.toLocaleString()}` : i < open ? 'Defeated ✦' : 'New!'}</div>
+      <div class="best">${locked ? 'Locked' : best ? `Best: ${best.toLocaleString()}` : won.has(i) ? 'Defeated ✦' : 'New!'}</div>
       ${locked ? '' : `<div class="stars" title="Team stars at ${Lv.stars.map((t) => t.toLocaleString()).join(' / ')} points">${[0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('')}</div>`}
       ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
   }).join('');
@@ -1297,7 +1316,7 @@ function coopResults() {
   coopFireworks(won);
   on('#b-nextstage', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
-    const next = won && L.stage - 200 + 1 <= coopOpen() ? L.stage + 1 : L.stage;
+    const next = won && L.stage - 200 + 1 < COOP_LEVELS.length && coopIsOpen(L.stage - 200 + 1) ? L.stage + 1 : L.stage;
     n.L = { ...newLobby('coop'), names: L.names, phase: n.peer ? 'stage' : 'wait', stage: next };
     n.choice = RANDOM;
     sendLobby();
