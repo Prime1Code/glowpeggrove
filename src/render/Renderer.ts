@@ -673,7 +673,7 @@ export class Renderer {
   setTheme(level: LevelDef) {
     this.game = null;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
-    for (const m of [this.bossMesh, this.bossShadow]) if (m) m.visible = false;
+    for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = false;
     const t = level.theme;
     this.setBackdrop(t.bg, t.accent);
     const u = this.bgMat.uniforms;
@@ -704,7 +704,7 @@ export class Renderer {
   /** Menu backdrop with no level loaded. */
   showMenu() {
     this.game = null;
-    for (const m of [this.bossMesh, this.bossShadow]) if (m) m.visible = false;
+    for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = false;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     this.setBackdrop('menu', [1, 0.9, 0.75], 0.72);
     this.bgMat.uniforms.uVariant.value = 0;
@@ -1514,8 +1514,8 @@ export class Renderer {
   }
 
   // ---------- boss ----------
-  private bossMesh: THREE.Mesh | null = null;
-  private bossShadow: THREE.Mesh | null = null;
+  /** one face and shadow per boss (a twin map has two), each with its own copy of the material */
+  private bossViews: { mesh: THREE.Mesh; shadow: THREE.Mesh; mat: THREE.ShaderMaterial }[] = [];
   private bossMat = new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color() }, uHp: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 } },
     transparent: true,
@@ -1564,34 +1564,41 @@ export class Renderer {
   });
 
   private buildBoss(game: Game) {
-    for (const m of [this.bossMesh, this.bossShadow]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
-    this.bossMesh = this.bossShadow = null;
-    const B = game.boss;
-    if (!B) return;
-    const size = (B.def.r * 2) / 0.72;
-    this.bossMesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), this.bossMat);
-    this.bossMesh.renderOrder = 3;
-    this.bossShadow = new THREE.Mesh(new THREE.PlaneGeometry(B.def.r * 2.4, B.def.r * 2.4), new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
-    this.bossShadow.renderOrder = -4;
-    (this.bossMat.uniforms.uColor.value as THREE.Color).setRGB(...B.def.color);
-    this.scene.add(this.bossMesh, this.bossShadow);
+    for (const b of this.bossViews) {
+      this.scene.remove(b.mesh, b.shadow);
+      b.mesh.geometry.dispose(); b.shadow.geometry.dispose(); b.mat.dispose(); (b.shadow.material as THREE.Material).dispose();
+    }
+    this.bossViews = game.bosses.map((B) => {
+      const size = (B.def.r * 2) / 0.72;
+      const mat = this.bossMat.clone();
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+      mesh.renderOrder = 3;
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(B.def.r * 2.4, B.def.r * 2.4), new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
+      shadow.renderOrder = -4;
+      (mat.uniforms.uColor.value as THREE.Color).setRGB(...B.def.color);
+      this.scene.add(mesh, shadow);
+      return { mesh, shadow, mat };
+    });
   }
 
   private updateBoss(g: Game, t: number) {
-    const B = g.boss, m = this.bossMesh;
-    if (!B || !m || !this.bossShadow) return;
-    const gone = B.hp <= 0 && g.state === 'won';
-    m.visible = this.bossShadow.visible = !gone || g.time - B.flash < 0.6;
-    const hitK = Math.max(0, 1 - (g.time - B.flash) * 5);
-    const s = (B.hp <= 0 ? Math.max(0.01, 1 - (g.time - B.flash) * 1.6) : 1) * (1 + hitK * 0.12) * (1 + 0.025 * Math.sin(t * 2.4));
-    m.position.set(B.peg.x, B.peg.y, -0.04);
-    m.scale.set(s, s, 1);
-    this.bossShadow.position.set(B.peg.x + 0.14, B.peg.y - 0.2, -2.1);
-    this.bossShadow.scale.set(s, s, 1);
-    const u = this.bossMat.uniforms;
-    u.uHp.value += (B.hp / B.max - u.uHp.value) * 0.2;
-    u.uFlash.value = hitK;
-    u.uTime.value = t;
+    g.bosses.forEach((B, i) => {
+      const v = this.bossViews[i];
+      if (!v) return;
+      const { mesh: m, shadow } = v;
+      // a fallen boss shrinks away
+      m.visible = shadow.visible = B.hp > 0 || g.time - B.flash < 0.6;
+      const hitK = Math.max(0, 1 - (g.time - B.flash) * 5);
+      const s = (B.hp <= 0 ? Math.max(0.01, 1 - (g.time - B.flash) * 1.6) : 1) * (1 + hitK * 0.12) * (1 + 0.025 * Math.sin(t * 2.4 + i * 1.7));
+      m.position.set(B.peg.x, B.peg.y, -0.04);
+      m.scale.set(s, s, 1);
+      shadow.position.set(B.peg.x + 0.14, B.peg.y - 0.2, -2.1);
+      shadow.scale.set(s, s, 1);
+      const u = v.mat.uniforms;
+      u.uHp.value += (B.hp / B.max - u.uHp.value) * 0.2;
+      u.uFlash.value = hitK;
+      u.uTime.value = t + i * 3.1;
+    });
   }
 
   dispose() {

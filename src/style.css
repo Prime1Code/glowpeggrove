@@ -943,6 +943,7 @@ select {
 .boss-bar .hp, .target-bar .hp { height: 0.62em; border-radius: 999px; background: rgba(0, 0, 0, 0.55); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
 .boss-bar .hp i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff4a3a, #ffb04a); transition: width 0.35s ease; box-shadow: 0 0 10px rgba(255, 110, 60, 0.8); }
 .boss-bar.hit { animation: bossHit 0.3s ease; }
+.boss-bar.down { opacity: 0.45; filter: grayscale(0.8); }
 @keyframes bossHit { 40% { transform: translateY(2px) scale(1.03); box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(255, 120, 80, 0.9); } }
 .target-bar { box-shadow: 0 0 0 2px rgba(150, 230, 255, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4); color: #e2f6ff; }
 .target-bar .hp i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #4ac8ff, #9affd0); transition: width 0.35s ease; }

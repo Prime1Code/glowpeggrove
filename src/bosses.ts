@@ -14,6 +14,10 @@ interface BossMap {
   theme: Theme;
   boss: BossDef;
   at: { x: number; y: number; motion?: Motion };
+  /** a second boss on the same field (a twin map) */
+  twin?: { boss: BossDef; at: { x: number; y: number; motion?: Motion } };
+  /** balls per player (co-op) when not the usual */
+  balls?: number;
   orangeCount: number;
   pegs: () => PegDef[];
 }
@@ -80,20 +84,150 @@ const MAPS: BossMap[] = [
   },
 ];
 
+const TAU = Math.PI * 2;
+/** A chain of pegs: round pegs linked by short bricks, the whole row swinging from side to side. */
+function chain(y: number, x0: number, x1: number, links: number, motion: Motion, wave = 0): PegDef[] {
+  const out: PegDef[] = [];
+  const step = (x1 - x0) / links;
+  for (let i = 0; i <= links; i++) {
+    const x = x0 + i * step, yy = y + wave * Math.sin(i * 0.9);
+    out.push({ x, y: yy, shape: 'round', motion });
+    if (i < links) {
+      const xn = x + step, yn = y + wave * Math.sin((i + 1) * 0.9);
+      out.push({ x: (x + xn) / 2, y: (yy + yn) / 2, shape: 'brick', len: step - 0.62, angle: Math.atan2(yn - yy, step), motion });
+    }
+  }
+  return out;
+}
+
+/** The co-op maps beyond the four Wildwood bosses (co-op only). */
+const COOP_MAPS: BossMap[] = [
+  {
+    key: 'drake', name: "Ember Drake's Spire", subtitle: 'Its fire wheels round and round', heroId: 'ember',
+    theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
+    boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['oranges', 'regrow'] },
+    at: { x: 10, y: 7.6 },
+    orangeCount: 15,
+    pegs: () => {
+      const p: PegDef[] = [];
+      // three spiral arms wheeling round the drake
+      for (let k = 0; k < 3; k++) for (let i = 0; i < 10; i++) {
+        const a = (k * TAU) / 3 + i * 0.36, r = 1.75 + i * 0.27;
+        p.push({ x: 10 + Math.cos(a) * r, y: 7.6 + Math.sin(a) * r, shape: 'round', motion: { type: 'orbit', cx: 10, cy: 7.6, speed: 0.34 } });
+      }
+      p.push(...arc(10, 7.6, 5.6, Math.PI * 1.12, Math.PI * 1.88, 11, 'brick'));
+      p.push(...line(1.4, 3, 1.4, 12, 7), ...mirror(line(1.4, 3, 1.4, 12, 7)));
+      p.push(...line(2.6, 1.4, 6, 1.4, 4), ...mirror(line(2.6, 1.4, 6, 1.4, 4)));
+      return p;
+    },
+  },
+  {
+    key: 'roc', name: "Storm Roc's Eyrie", subtitle: 'It circles high above the nest', heroId: 'starmane',
+    theme: { bg: 'summit', sky1: [0.3, 0.38, 0.6], sky2: [0.8, 0.86, 0.95], hill: [0.3, 0.34, 0.42], accent: [0.85, 0.9, 1.0], moon: 0, variant: 6 },
+    boss: { name: 'The Storm Roc', hp: 38, r: 0.95, color: [0.55, 0.68, 1.0], rage: ['shields', 'regrow'] },
+    at: { x: 13, y: 8, motion: { type: 'orbit', cx: 10, cy: 8, speed: 0.3 } },
+    orangeCount: 15,
+    pegs: () => [
+      // the nest: woven brick arcs low in the field, with eggs (round pegs) in it
+      ...arc(10, 6.2, 4.6, Math.PI * 1.15, Math.PI * 1.85, 10, 'brick'),
+      ...arc(10, 6.6, 3.6, Math.PI * 1.18, Math.PI * 1.82, 8, 'brick'),
+      ...line(7.2, 2.6, 12.8, 2.6, 6), ...line(8, 3.5, 12, 3.5, 5),
+      { x: 10, y: 8, shape: 'round' }, ...ring(10, 8, 0.9, 6),
+      // wind columns rising and falling at the sides
+      ...line(1.6, 3, 1.6, 11, 6, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 4 }),
+      ...mirror(line(1.6, 3, 1.6, 11, 6, 'round', { type: 'slide', dx: 0, dy: 0.9, period: 4, phase: Math.PI })),
+      ...line(3.2, 4.5, 3.2, 10.5, 5), ...mirror(line(3.2, 4.5, 3.2, 10.5, 5)),
+      ...line(2.6, 1.3, 5.6, 1.3, 4), ...mirror(line(2.6, 1.3, 5.6, 1.3, 4)),
+    ],
+  },
+  {
+    key: 'queen', name: "Toadstool Queen's Ring", subtitle: 'Step into the fairy ring, if you dare', heroId: 'fennick',
+    theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
+    boss: { name: 'The Toadstool Queen', hp: 40, r: 1.0, color: [0.98, 0.45, 0.78], rage: ['regrow', 'oranges'] },
+    at: { x: 10, y: 7.4 },
+    orangeCount: 16,
+    pegs: () => [
+      // three rings, turning against each other
+      ...ring(10, 7.4, 2.0, 10, 'round', { type: 'orbit', cx: 10, cy: 7.4, speed: 0.5 }),
+      ...ring(10, 7.4, 3.0, 16, 'round', { type: 'orbit', cx: 10, cy: 7.4, speed: -0.34 }),
+      ...ring(10, 7.4, 4.05, 17, 'brick', { type: 'orbit', cx: 10, cy: 7.4, speed: 0.2 }),
+      // little rings in the corners
+      ...ring(2.6, 2.6, 1.0, 7), ...ring(17.4, 2.6, 1.0, 7),
+      ...ring(2.4, 10.4, 0.9, 6), ...ring(17.6, 10.4, 0.9, 6),
+    ],
+  },
+  {
+    key: 'golem', name: "Crystal Golem's Maze", subtitle: 'Walls of glass, and something in them', heroId: 'grumble',
+    theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
+    boss: { name: 'The Crystal Golem', hp: 42, r: 1.15, color: [0.72, 0.52, 1.0], rage: ['shields', 'oranges'] },
+    at: { x: 10, y: 9.8, motion: { type: 'slide', dx: 5.2, dy: 0, period: 10 } },
+    orangeCount: 16,
+    pegs: () => {
+      const p: PegDef[] = [];
+      // maze walls: rows of bricks with a gap that moves from row to row, round pegs in the corridors
+      const rows = [2.2, 4.0, 5.8, 7.6];
+      rows.forEach((y, r) => {
+        const gap = [14, 5, 12, 7][r];
+        for (let x = 2.2; x <= 17.8; x += 1.3) if (Math.abs(x - gap) > 1.3) p.push({ x, y, shape: 'brick', len: 1.0, angle: 0 });
+        if (r < rows.length - 1) for (let x = 3; x <= 17; x += 2) p.push({ x: x + (r % 2), y: y + 0.9, shape: 'round' });
+      });
+      p.push(...line(1.2, 3, 1.2, 12, 7), ...mirror(line(1.2, 3, 1.2, 12, 7)));
+      return p;
+    },
+  },
+  {
+    key: 'chain', name: "Chainlord's Gorge", subtitle: 'Rows of chains, and a lord above them', heroId: 'roxy',
+    theme: { bg: 'canyon', sky1: [0.5, 0.28, 0.2], sky2: [0.98, 0.7, 0.45], hill: [0.4, 0.22, 0.15], accent: [1.0, 0.75, 0.45], moon: 0, variant: 2 },
+    boss: { name: 'The Chainlord', hp: 44, r: 1.0, color: [0.88, 0.52, 0.3], rage: ['oranges', 'shields'] },
+    at: { x: 10, y: 10.3, motion: { type: 'slide', dx: 6.2, dy: 0, period: 9 } },
+    orangeCount: 20,
+    pegs: () => [
+      // six chains, each swinging the other way from the one above it
+      ...[1.6, 2.9, 4.2, 5.5, 6.8, 8.1].flatMap((y, i) =>
+        chain(y, 2.6, 17.4, 9, { type: 'slide', dx: 1.25, dy: 0, period: 5.5 + (i % 3) * 0.8, phase: i % 2 ? Math.PI : 0 }, 0.18)),
+      ...line(0.9, 2.5, 0.9, 11.5, 7), ...mirror(line(0.9, 2.5, 0.9, 11.5, 7)),
+    ],
+  },
+  {
+    key: 'twins', name: "The Twin Wardens' Court", subtitle: 'Sun and Moon, and twice the balls', heroId: 'mossbeard',
+    theme: { bg: 'colosseum', sky1: [0.35, 0.3, 0.5], sky2: [0.95, 0.8, 0.6], hill: [0.3, 0.25, 0.3], accent: [1.0, 0.9, 0.6], moon: 1, variant: 4 },
+    boss: { name: 'The Sun Warden', hp: 30, r: 0.9, color: [1.0, 0.82, 0.3], rage: ['oranges'] },
+    at: { x: 6.6, y: 7.6, motion: { type: 'orbit', cx: 10, cy: 7.6, speed: 0.3 } },
+    twin: { boss: { name: 'The Moon Warden', hp: 30, r: 0.9, color: [0.6, 0.72, 1.0], rage: ['shields'] }, at: { x: 13.4, y: 7.6, motion: { type: 'orbit', cx: 10, cy: 7.6, speed: 0.3 } } },
+    balls: 18,
+    orangeCount: 26,
+    pegs: () => {
+      const p: PegDef[] = [];
+      // the court's heart, inside the wardens' circle
+      p.push({ x: 10, y: 7.6, shape: 'round' }, ...ring(10, 7.6, 1.0, 7), ...ring(10, 7.6, 1.85, 12, 'round', { type: 'orbit', cx: 10, cy: 7.6, speed: -0.25 }));
+      // the stands: arcs outside the circle
+      p.push(...arc(10, 7.6, 5.4, Math.PI * 1.08, Math.PI * 1.92, 14), ...arc(10, 7.6, 6.3, Math.PI * 1.15, Math.PI * 1.85, 10, 'brick'));
+      // a field of pegs below
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) p.push({ x: 3.4 + c * 1.9 + (r % 2) * 0.95, y: 0.9 + r * 0.75, shape: 'round' });
+      // side towers
+      p.push(...line(1.2, 4, 1.2, 12.5, 8), ...mirror(line(1.2, 4, 1.2, 12.5, 8)));
+      p.push(...line(2.4, 6.5, 2.4, 11.5, 5), ...mirror(line(2.4, 6.5, 2.4, 11.5, 5)));
+      p.push(...ring(3.4, 12.6, 0.7, 5), ...ring(16.6, 12.6, 0.7, 5));
+      return p;
+    },
+  },
+];
+
 function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef {
-  const boss: PegDef = { x: m.at.x, y: m.at.y, shape: 'round', motion: m.at.motion, boss: { ...m.boss, hp: Math.round(m.boss.hp * hpScale) } };
+  const boss = (b: BossDef, at: BossMap['at']): PegDef => ({ x: at.x, y: at.y, shape: 'round', motion: at.motion, boss: { ...b, hp: Math.round(b.hp * hpScale) } });
+  const bosses = [boss(m.boss, m.at), ...(m.twin ? [boss(m.twin.boss, m.twin.at)] : [])];
   return {
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
     orangeCount: m.orangeCount, balls, stars: STAR_GOALS,
-    // the boss goes first, so any peg in its way is the one left out
-    pegs: clean([boss, ...m.pegs()]),
+    // the bosses go first, so any peg in their way is the one left out
+    pegs: clean([...bosses, ...m.pegs()]),
   };
 }
 
 /** Wildwood Run finales (the run's own balls are used). */
 export const BOSS_LEVELS: LevelDef[] = MAPS.map((m, i) => build(m, 100 + i, 1, 12));
-/** Online co-op maps: tougher bosses; each player brings their own balls. */
-export const COOP_LEVELS: LevelDef[] = MAPS.map((m, i) => build(m, 200 + i, 1.5, 9));
+/** Co-op maps: tougher bosses; each player brings their own balls (twice as many against two bosses). */
+export const COOP_LEVELS: LevelDef[] = [...MAPS, ...COOP_MAPS].map((m, i) => build(m, 200 + i, 1.5, m.balls ?? 9));
 
 /** Whether a stage has a boss. */
 export function isBossLevel(l: LevelDef) {

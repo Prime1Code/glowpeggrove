@@ -425,7 +425,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
       return true;
     },
   }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined,
-  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.coop ? { coop: { balls: COOP_BALLS } } : {}) } : undefined), extra);
+  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined), extra);
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
@@ -769,7 +769,7 @@ function coopSelect() {
       <div class="panel stages">
         <h2>Local Co-op · Choose a Boss</h2>
         <div class="levels">${coopCards(duelRun?.coop ? duelRun.level : -1)}</div>
-        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each. Defeat a boss to open the next map. Both players choose from your unlocked heroes.</div>
+        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss to open the next map. Both players choose from your unlocked heroes.</div>
       </div></div>`);
   on('#b-back', multiplayerScreen);
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => {
@@ -780,6 +780,13 @@ function coopSelect() {
 /** Index of the last co-op map this profile has open (they open one by one). */
 const coopOpen = () => Math.min(COOP_LEVELS.length - 1, profile()?.coopUnlocked ?? 0);
 const coopBoss = (id: number) => levelById(id).pegs.find((pg) => pg.boss)!.boss!;
+/** a co-op map's bosses: their names and hit points together ("2 bosses" on a twin map) */
+const coopBossInfo = (id: number) => {
+  const bs = levelById(id).pegs.filter((pg) => pg.boss).map((pg) => pg.boss!);
+  return { name: bs.length > 1 ? `${bs.length} bosses` : bs[0].name, hp: bs.reduce((a, b) => a + b.hp, 0) };
+};
+/** balls per player on a co-op map */
+const coopBalls = (id: number) => levelById(id).balls;
 const lockedCoopText = (id: number) => `Defeat ${coopBoss(id - 1).name} first`;
 /** A co-op map was won: the next one opens (for every player in the game). Returns the newly opened map, if any. */
 function unlockCoop(stage: number) {
@@ -794,7 +801,7 @@ const COOP_RULES = 'Two players, one game: you take turns, each with your own ba
 function coopCards(sel: number) {
   const open = coopOpen();
   return COOP_LEVELS.map((Lv, i) => {
-    const b = coopBoss(Lv.id), locked = i > open;
+    const b = coopBossInfo(Lv.id), locked = i > open;
     return `<div class="level-card ${Lv.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-i="${Lv.id}" ${locked ? 'data-locked="1"' : ''} style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
       <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP</div>
@@ -818,7 +825,7 @@ function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [stri
         <div class="medal"><img src="${heroImg(heroById(o.heroes[o.me ?? 0]))}" alt=""/></div>
         <div class="ribbon"><span>${o.won ? 'Victory Together!' : 'The Boss Prevails'}</span></div>
         <div class="stage-name">${esc(levelById(o.stage).name)} · Co-op</div>
-        <div class="coop-hp"><div class="coop-hp-bar"><i style="width:${hpPct}%"></i></div><small>${o.won ? `${esc(boss)} is defeated` : `${esc(boss)} has ${o.hp ?? '?'} of ${o.max ?? '?'} health left`}</small></div>
+        <div class="coop-hp"><div class="coop-hp-bar"><i style="width:${hpPct}%"></i></div><small>${o.won ? `${esc(boss)} ${boss.includes(' & ') ? 'are' : 'is'} defeated` : `${esc(boss)} ${boss.includes(' & ') ? 'have' : 'has'} ${o.hp ?? '?'} of ${o.max ?? '?'} health left`}</small></div>
         <div class="score-label">Team score</div>
         <div class="big-score done">${total.toLocaleString()}</div>
         <table class="duel-table">
@@ -1153,7 +1160,7 @@ function startOnlineRound() {
   startLevel(L.stage, L.heroes[first], 'online', undefined, undefined, {
     heroes: L.heroes, names: [me === 0 ? 'You' : L.names[0], me === 1 ? 'You' : L.names[1]], first, round: L.round,
     online: { link: n.link, me, seed: L.seed },
-    ...(L.kind === 'coop' ? { coop: { balls: COOP_BALLS } } : {}),
+    ...(L.kind === 'coop' ? { coop: { balls: coopBalls(L.stage) } } : {}),
   });
   awayCheck();
 }
@@ -1260,7 +1267,7 @@ function coopResults() {
     stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened,
     foot: n.alone === L.rid ? `<p class="foot wait-note">${esc(L.names[1 - me])}'s connection dropped during the celebration. The win counts for both of you.</p>`
       : n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
-    buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
+    buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won && L.stage - 200 + 1 < COOP_LEVELS.length ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
   }));
   coopFireworks(won);
   on('#b-nextstage', () => {
@@ -1313,7 +1320,7 @@ function lobby() {
     if (n.host && L.kind === 'coop') {
       body = `<h3>Choose the boss</h3>
         <div class="levels">${coopCards(L.stage)}</div>
-        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each. Defeat a boss and the next map opens for both of you.</div>`;
+        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss and the next map opens for both of you.</div>`;
     } else if (n.host) {
       const cards = LEVELS.map((Lv, i) => {
         const locked = i > (p?.unlocked ?? 0);

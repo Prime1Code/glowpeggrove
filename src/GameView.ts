@@ -195,7 +195,7 @@ export class GameView {
         }, this.game.stats.perfect ? 5300 : 2900);
       },
       resynced: () => { this.resyncs++; this.updateHud(); },
-      bossHit: (dmg, hp, _max, x, y, pts) => this.onBossHit(dmg, hp, x, y, pts),
+      bossHit: (dmg, hp, _max, x, y, pts, i) => this.onBossHit(dmg, hp, x, y, pts, i),
       bossRage: (text, x, y) => {
         // higher up and smaller than the centre banners: the turn banner that follows stays readable
         this.banner(text, 'The boss rages', true, 'rage');
@@ -239,7 +239,7 @@ export class GameView {
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
     if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
     if (duel && !duel.coop) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first · ${esc(this.game.hero.name)}`); }, 400);
-    const intro = extra.intro ?? (duel?.coop && this.game.boss ? [this.game.boss.def.name, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first`] as [string, string] : null);
+    const intro = extra.intro ?? (duel?.coop && this.game.boss ? [this.game.bossName, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first`] as [string, string] : null);
     if (intro) setTimeout(() => { if (!this.ended) this.banner(intro[0], intro[1]); }, 400);
     if (duel?.online) this.updateWatch();
     // entrance sparkle
@@ -288,7 +288,7 @@ export class GameView {
     const h = this.game.hero;
     this.hud.innerHTML = `
       <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? 'Co-op' : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
-      ${this.game.boss ? `<div class="boss-bar" id="h-boss"><b>${esc(this.game.boss.def.name)}</b><div class="hp"><i id="h-bosshp"></i></div><span id="h-bossn"></span></div>` : ''}
+      ${this.game.bosses.map((B, i) => `<div class="boss-bar" id="h-boss${i || ''}"><b>${esc(B.def.name)}</b><div class="hp"><i id="h-bosshp${i || ''}"></i></div><span id="h-bossn${i || ''}"></span></div>`).join('')}
       ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
       ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
@@ -393,12 +393,13 @@ export class GameView {
       set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }
     // boss and target bars: across the top of the field, clear of the cannon in the middle
-    for (const id of ['h-boss', 'h-target']) {
+    for (const id of ['h-boss', 'h-boss1', 'h-target']) {
       const el = E[id];
       if (!el) continue;
       const both = E['h-boss'] && E['h-target'];
-      const left = id === 'h-boss' || !both;
-      const a = this.r.worldToScreen(left ? 0.3 : FIELD_W - 7.3, FIELD_H - 0.25);
+      const left = id !== 'h-target' || !both;
+      // a second boss's bar sits just below the first one (the duel bar holds the top right)
+      const a = this.r.worldToScreen(left ? 0.3 : FIELD_W - 7.3, FIELD_H - 0.25 - (id === 'h-boss1' ? 0.85 : 0));
       set(el, { left: px(a.x), top: px(a.y), width: px(7 * s), fontSize: px(Math.max(11, 0.36 * s)) });
     }
     const rb = E['h-replay'];
@@ -480,11 +481,14 @@ export class GameView {
       if (m > this.lastMult) { audio.play('gem', { rate: 0.8 + m * 0.05 }); this.banner(`x${m}`, 'Multiplier'); }
       this.lastMult = m;
     }
-    E['h-oleft'].textContent = g.boss ? `Boss ${g.boss.hp} / ${g.boss.max}` : this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
-    if (g.boss && E['h-boss']) {
-      E['h-bosshp'].style.width = `${(g.boss.hp / g.boss.max) * 100}%`;
-      E['h-bossn'].textContent = `${g.boss.hp} / ${g.boss.max}`;
-    }
+    E['h-oleft'].textContent = g.boss ? `Boss ${g.bossHp} / ${g.bossMax}` : this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
+    g.bosses.forEach((B, i) => {
+      const k = i || '', bar = E[`h-boss${k}`];
+      if (!bar) return;
+      E[`h-bosshp${k}`].style.width = `${(B.hp / B.max) * 100}%`;
+      E[`h-bossn${k}`].textContent = `${B.hp} / ${B.max}`;
+      bar.classList.toggle('down', B.hp <= 0);
+    });
     if (g.mods.target && E['h-target']) {
       E['h-targethp'].style.width = `${Math.min(100, (g.score / g.mods.target) * 100)}%`;
       E['h-targetn'].textContent = `${Math.min(g.score, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;
@@ -604,8 +608,8 @@ export class GameView {
     this.updateHud();
   }
 
-  private onBossHit(dmg: number, hp: number, x: number, y: number, pts: number) {
-    const B = this.game.boss!;
+  private onBossHit(dmg: number, hp: number, x: number, y: number, pts: number, i = 0) {
+    const B = this.game.bosses[i] ?? this.game.boss!;
     const col = `rgb(${B.def.color.map((c) => Math.round(c * 255)).join(',')})`;
     audio.play(dmg >= 3 ? 'boom' : 'tap', { volume: dmg >= 3 ? 0.6 : 0.55, rate: 0.6 + Math.random() * 0.1, minGap: 0.04 });
     audio.play('gem', { volume: 0.3, rate: 0.7 + (1 - hp / B.max) * 0.6, minGap: 0.05 });
@@ -614,11 +618,13 @@ export class GameView {
     this.popup(`-${dmg}`, B.peg.x + (Math.random() - 0.5) * 0.8, B.peg.y + B.def.r + 0.3, '#ff8a7a', dmg >= 3);
     if (pts) this.popup(`+${pts.toLocaleString()}`, x, y + 0.6, '#ffd0a0');
     if (hp <= 0) {
-      this.feverBanner(`${B.def.name.replace(/^The /, '').toUpperCase()} FALLS!`, 'clear');
+      // the last boss standing: the big banner; one of two: a word that the other one is still there
+      if (this.game.bossHp <= 0) this.feverBanner(`${B.def.name.replace(/^The /, '').toUpperCase()} FALLS!`, 'clear');
+      else this.banner(`${esc(B.def.name)} falls!`, `${esc(this.game.boss!.def.name)} still stands`, true, 'rage');
       this.r.firework(B.peg.x, B.peg.y);
       this.r.shockwave(B.peg.x, B.peg.y, 3);
     }
-    const bar = this.els['h-boss'];
+    const bar = this.els[`h-boss${i || ''}`];
     if (bar) { bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit'); }
     this.updateHud();
   }
@@ -658,6 +664,7 @@ export class GameView {
   }
 
   private onPegRemoved(peg: Peg) {
+    if (peg.kind === 'boss') return; // a fallen boss of a twin map: its own burst came with the last hit
     const c = PEG_COLORS[peg.kind];
     this.r.emit(peg.x, peg.y, 10, c, { speed: 3.5, life: 0.7, size: 0.26, grav: 5 });
     audio.play('pop', { volume: 0.22, rate: 0.95 + Math.random() * 0.1, minGap: 0.035 });
@@ -909,7 +916,7 @@ export class GameView {
     audio.play('fail', { volume: 0.8 });
     audio.setDuck(0.5);
     const B = this.game.boss;
-    if (B) this.banner(`${esc(B.def.name)} survives`, `${B.hp} of ${B.max} hit points left`);
+    if (B) this.banner(`${esc(this.game.bosses.filter((b) => b.hp > 0).map((b) => b.def.name).join(' & '))} ${this.game.bosses.filter((b) => b.hp > 0).length > 1 ? 'survive' : 'survives'}`, `${this.game.bossHp} of ${this.game.bossMax} hit points left`);
     else if (this.duel) this.banner('Round Over', 'Both players are out of balls');
     else if (this.game.mods.target) this.banner('Out of Balls', `${(this.game.mods.target - this.game.score).toLocaleString()} points short of the target`);
     else this.banner('Out of Balls', `${this.game.orangeLeft} orange pegs remained`);
@@ -933,7 +940,7 @@ export class GameView {
       challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
       duel: this.duel ? g.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })) : undefined,
       motes: g.motes, targetMet: g.targetMet,
-      boss: g.boss ? { hp: g.boss.hp, max: g.boss.max, name: g.boss.def.name } : undefined,
+      boss: g.boss ? { hp: g.bossHp, max: g.bossMax, name: g.bossName } : undefined,
     });
   }
 

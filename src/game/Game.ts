@@ -52,6 +52,9 @@ export interface Ball {
   prevY: number;
 }
 
+/** A boss on the field: its peg, its kind, hit points, rage thirds reached, last hit and rages still due. */
+export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number }
+
 export type GameState = 'aim' | 'shot' | 'clearing' | 'fever' | 'won' | 'lost';
 
 export interface GameEvents {
@@ -86,7 +89,7 @@ export interface GameEvents {
   /** online duel: the watcher's replay differed from the shooter's game and was corrected */
   resynced?(): void;
   /** the boss took damage (points already scored) */
-  bossHit?(dmg: number, hp: number, max: number, x: number, y: number, points: number): void;
+  bossHit?(dmg: number, hp: number, max: number, x: number, y: number, points: number, index: number): void;
   /** the boss lost another third of its hit points and does something about it */
   bossRage?(text: string, x: number, y: number): void;
   /** a special peg went off: a bomb blast, a portal jump, gold */
@@ -182,6 +185,8 @@ export type Digest = {
   solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; motes: number };
   /** boss hit points, pegs that wear a shield */
   boss?: number; armor?: number[];
+  /** each boss's hit points (a stage with more than one boss) */
+  bosses?: number[];
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -316,8 +321,27 @@ export class Game {
   readonly mods: Mods;
   /** Wildwood Run currency picked up in this stage (gold pegs) */
   motes = 0;
-  /** the boss of a boss stage (its peg is in `pegs` as kind 'boss') */
-  boss: { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number } | null = null;
+  /** the bosses of a boss stage (their pegs are in `pegs` as kind 'boss'); most have one, a twin map two */
+  bosses: Boss[] = [];
+  /** the boss: the first one still standing (once all have fallen, the last one) */
+  get boss(): Boss | null {
+    return this.bosses.find((b) => b.hp > 0) ?? this.bosses[this.bosses.length - 1] ?? null;
+  }
+  /** all bosses' hit points together, and their total */
+  get bossHp() { return this.bosses.reduce((a, b) => a + b.hp, 0); }
+  get bossMax() { return this.bosses.reduce((a, b) => a + b.max, 0); }
+  /** the bosses' names: "The Sun Warden & The Moon Warden" */
+  get bossName() { return this.bosses.map((b) => b.def.name).join(' & '); }
+  /** the standing boss closest to a point (where an orange peg's spark flies) */
+  private nearBoss(x: number, y: number) {
+    let best: Boss | null = null, d = Infinity;
+    for (const b of this.bosses) {
+      if (b.hp <= 0) continue;
+      const e = Math.hypot(b.peg.x - x, b.peg.y - y);
+      if (e < d) { d = e; best = b; }
+    }
+    return best;
+  }
   /** Co-op: both players fight the same boss and win or lose together */
   coop = false;
   /** a Wildwood Run stage ended because the score target was reached */
@@ -337,7 +361,7 @@ export class Game {
       const armored = !!def.shield && def.shape === 'round' && !def.boss;
       const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: armored ? 1 : 0, armored };
       this.pegs.push(peg);
-      if (def.boss) this.boss = { peg, def: def.boss, hp: def.boss.hp, max: def.boss.hp, phase: 0, flash: -9, rage: 0 };
+      if (def.boss) this.bosses.push({ peg, def: def.boss, hp: def.boss.hp, max: def.boss.hp, phase: 0, flash: -9, rage: 0 });
     });
 
     // Assign colours (or restore them from a snapshot)
@@ -829,7 +853,7 @@ export class Game {
 
   private hitPeg(peg: Peg, ball: Ball | null, chained = false) {
     if (peg.removed || peg.removing > 0) return;
-    if (peg.kind === 'boss') { this.bossTouch(ball, chained); return; }
+    if (peg.kind === 'boss') { this.bossTouch(peg, ball, chained); return; }
     if (peg.lit) return;
     peg.shield = 0; // powers and the fireball go straight through a shield
     peg.lit = true;
@@ -879,21 +903,22 @@ export class Game {
     if (this.activePowerShot === 'vinechain' && !chained) this.vineFrom(peg);
 
     // a boss stage: every orange peg sends a spark into the boss
-    if (this.boss && peg.kind === 'orange' && this.boss.hp > 0) {
-      const B = this.boss.peg;
+    const near = this.bosses.length ? this.nearBoss(peg.x, peg.y) : null;
+    if (near && peg.kind === 'orange') {
+      const B = near.peg;
       this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: B.x, by: B.y, t: this.time, kind: 'spark' });
       this.shotSpark = true;
-      this.damageBoss(2, B.x, B.y);
+      this.damageBoss(near, 2, B.x, B.y);
     }
     // ...and after an orange spark, a purple peg in the same shot sends one more (1 hit point)
-    else if (this.boss && peg.kind === 'purple' && this.shotSpark && this.boss.hp > 0) {
-      const B = this.boss.peg;
+    else if (near && peg.kind === 'purple' && this.shotSpark) {
+      const B = near.peg;
       this.vineLinks.push({ ax: peg.x, ay: peg.y, bx: B.x, by: B.y, t: this.time, kind: 'spark' });
       this.ev.popup('Combo spark!', peg.x, peg.y + 1.1, '#e7a6ff', true);
-      this.damageBoss(1, B.x, B.y);
+      this.damageBoss(near, 1, B.x, B.y);
     }
-    // Last orange lit → Extreme Fever finale (a boss stage: the boss going down does that)
-    if (!this.boss && peg.kind === 'orange' && this.orangeLeft === 0) this.startFever(peg);
+    // Last orange lit → Extreme Fever finale (a boss stage: the bosses going down do that)
+    if (!this.bosses.length && peg.kind === 'orange' && this.orangeLeft === 0) this.startFever(peg);
   }
 
   /** Extreme Fever: the stage is won as soon as this shot is over. */
@@ -945,8 +970,8 @@ export class Game {
   }
 
   /** A ball (or a power) touched the boss. */
-  private bossTouch(ball: Ball | null, chained: boolean) {
-    const B = this.boss;
+  private bossTouch(peg: Peg, ball: Ball | null, chained: boolean) {
+    const B = this.bosses.find((b) => b.peg === peg);
     if (!B || B.hp <= 0) return;
     if (ball && !chained) {
       // one contact hurts once: the fireball overlaps the boss for a while, a bouncing ball touches it again and again
@@ -954,13 +979,12 @@ export class Game {
       ball.bossAt = this.time;
       ball.banked = false;
       const p = ball.body.getPosition();
-      this.damageBoss((ball.fire ? 3 : 1) + this.mods.bossDmg, p.x, p.y);
-    } else this.damageBoss(1, B.peg.x, B.peg.y);
+      this.damageBoss(B, (ball.fire ? 3 : 1) + this.mods.bossDmg, p.x, p.y);
+    } else this.damageBoss(B, 1, B.peg.x, B.peg.y);
   }
 
-  private damageBoss(dmg: number, x: number, y: number) {
-    const B = this.boss;
-    if (!B || B.hp <= 0) return;
+  private damageBoss(B: Boss, dmg: number, x: number, y: number) {
+    if (B.hp <= 0) return;
     dmg = Math.min(dmg, B.hp);
     B.hp -= dmg;
     B.flash = this.time;
@@ -969,18 +993,23 @@ export class Game {
     if (this.shotHits > this.stats.maxCombo) this.stats.maxCombo = this.shotHits;
     const pts = 400 * dmg * this.multiplier;
     this.addScore(pts);
-    this.ev.bossHit?.(dmg, B.hp, B.max, x, y, pts);
-    if (B.hp <= 0) { this.startFever(B.peg); return; }
+    this.ev.bossHit?.(dmg, B.hp, B.max, x, y, pts, this.bosses.indexOf(B));
+    if (B.hp <= 0) {
+      // the last boss standing falls: fever; one of several: it leaves the field
+      if (this.bossHp <= 0) this.startFever(B.peg);
+      else this.removePeg(B.peg);
+      return;
+    }
     // each third of its hit points lost: it rages once the shot is over
     const phase = Math.floor((1 - B.hp / B.max) * 3);
     if (phase > B.phase) { B.rage += phase - B.phase; B.phase = phase; }
   }
 
   /** The boss rages (between turns, so new shields and pegs are part of the next shot's world). */
-  private bossRage() {
-    const B = this.boss!;
+  private bossRage(B: Boss) {
     B.rage--;
-    const open = (p: Peg) => !p.removed && !p.lit && p.def.shape === 'round' && !p.def.boss && !p.def.motion;
+    // shields and new orange pegs also land on moving pegs (a map can be nearly all of them)
+    const open = (p: Peg) => !p.removed && !p.lit && p.def.shape === 'round' && !p.def.boss;
     const near = (list: Peg[]) => list.sort((a, b) => Math.hypot(a.x - B.peg.x, a.y - B.peg.y) - Math.hypot(b.x - B.peg.x, b.y - B.peg.y));
     const done: string[] = [];
     for (const r of B.def.rage) {
@@ -1450,8 +1479,10 @@ export class Game {
 
   /** The peg whose hit would win the stage (slow motion as a ball comes close), if there is one. */
   private finisher() {
-    const B = this.boss;
-    if (B) return B.hp > 0 && B.hp <= 1 + this.mods.bossDmg ? B.peg : null;
+    if (this.bosses.length) {
+      const alive = this.bosses.filter((b) => b.hp > 0);
+      return alive.length === 1 && alive[0].hp <= 1 + this.mods.bossDmg ? alive[0].peg : null;
+    }
     return this.orangeLeft === 1 ? this.pegs.find((p) => p.kind === 'orange' && !p.lit && !p.removed) ?? null : null;
   }
 
@@ -1530,7 +1561,7 @@ export class Game {
       this.ev.won();
       return;
     }
-    while (this.boss && this.boss.rage > 0 && this.boss.hp > 0) this.bossRage();
+    for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
     if (this.duel) {
       // players alternate; whoever is out of balls sits out; the round ends when both are out
       this.saveSide();
@@ -1774,7 +1805,8 @@ export class Game {
       state: this.state,
       fever: this.feverActive,
       ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, stats: { ...this.stats }, motes: this.motes } }),
-      ...(this.boss ? { boss: this.boss.hp } : {}),
+      ...(this.bosses.length ? { boss: this.bossHp } : {}),
+      ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
     };
   }
@@ -1791,7 +1823,8 @@ export class Game {
       if (armor) p.armored = armor.has(p.id);
       if (p.armored) p.shield = broken.has(p.id) ? 0 : 1;
     }
-    if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;
+    if (d.bosses) d.bosses.forEach((hp, i) => { if (this.bosses[i]) this.bosses[i].hp = hp; });
+    else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;
     if (d.solo) {
       const o = d.solo;
       this.score = o.score; this.ballsLeft = o.balls; this.powerCharges = o.charges; this.spunPower = o.spun; this.stats = { ...o.stats }; this.motes = o.motes;
