@@ -750,22 +750,40 @@ function coopSelect() {
       <div class="panel stages">
         <h2>Co-op · Choose a Boss</h2>
         <div class="levels">${coopCards(duelRun?.coop ? duelRun.level : -1)}</div>
-        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each.</div>
+        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each. Defeat a boss to open the next map. Both players choose from your unlocked heroes.</div>
       </div></div>`);
   on('#b-back', modesScreen);
-  ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => duelHeroes(Number(el.dataset.i), true)));
+  ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => {
+    if (el.dataset.locked) { toast(lockedCoopText(Number(el.dataset.i))); return; }
+    duelHeroes(Number(el.dataset.i), true);
+  }));
+}
+/** Index of the last co-op map this profile has open (they open one by one). */
+const coopOpen = () => Math.min(COOP_LEVELS.length - 1, profile()?.coopUnlocked ?? 0);
+const coopBoss = (id: number) => levelById(id).pegs.find((pg) => pg.boss)!.boss!;
+const lockedCoopText = (id: number) => `Defeat ${coopBoss(id - 1).name} first`;
+/** A co-op map was won: the next one opens (for every player in the game). Returns the newly opened map, if any. */
+function unlockCoop(stage: number) {
+  const p = profile();
+  const next = stage - 200 + 1;
+  if (!p || next >= COOP_LEVELS.length || next <= (p.coopUnlocked ?? 0)) return null;
+  p.coopUnlocked = next;
+  persist();
+  return COOP_LEVELS[next];
 }
 const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss, an Emberball three times; every orange peg sends a spark. Defeat it before your balls run out!';
 function coopCards(sel: number) {
-  return COOP_LEVELS.map((Lv) => {
-    const b = Lv.pegs.find((pg) => pg.boss)!.boss!;
-    return `<div class="level-card ${Lv.id === sel ? 'sel' : ''}" data-i="${Lv.id}" style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
-      <div class="num">♛</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
-      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP</div></div>`;
+  const open = coopOpen();
+  return COOP_LEVELS.map((Lv, i) => {
+    const b = coopBoss(Lv.id), locked = i > open;
+    return `<div class="level-card ${Lv.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-i="${Lv.id}" ${locked ? 'data-locked="1"' : ''} style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
+      <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
+      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP</div>
+      <div class="best">${locked ? 'Locked' : i < open ? 'Defeated ✦' : 'New!'}</div>${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
   }).join('');
 }
 /** The co-op results card (local and online). */
-function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [string, string]; sides?: DuelSide[]; won: boolean; hp?: number; max?: number; boss?: string; me?: number; foot?: string; buttons: string }) {
+function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [string, string]; sides?: DuelSide[]; won: boolean; hp?: number; max?: number; boss?: string; me?: number; foot?: string; buttons: string; opened?: LevelDef | null }) {
   const rows = [0, 1].map((k) => {
     const hr = heroById(o.heroes[k]), s = o.sides?.[k];
     return `<tr style="--pc:${DUEL_COLORS[k]}">
@@ -788,6 +806,7 @@ function coopCardHTML(o: { stage: number; names: [string, string]; heroes: [stri
           <thead><tr><th></th><th>Boss damage</th><th>Orange</th><th>Score</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
+        ${o.opened ? `<div class="unlock"><img src="${heroImg(heroById(o.opened.heroId))}" alt=""/><span>New boss map unlocked: <b>${esc(o.opened.name)}</b>!</span></div>` : ''}
         ${o.foot ?? ''}
         <div class="row">${o.buttons}</div>
       </div></div>`;
@@ -803,9 +822,11 @@ function coopFireworks(won: boolean) {
 function localCoopEnd(r: GameResult) {
   const d = duelRun!;
   const won = r.won;
+  const opened = won ? unlockCoop(d.level) : null;
+  const hasNext = won && d.level - 200 + 1 < COOP_LEVELS.length;
   h(coopCardHTML({
-    stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name,
-    buttons: `${won ? '<button class="btn primary" id="b-cnext">Next Boss</button><button class="btn secondary" id="b-cagain">Fight Again</button>' : '<button class="btn primary" id="b-cagain">Try Again</button>'}
+    stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened,
+    buttons: `${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
       <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
   }));
   coopFireworks(won);
@@ -813,7 +834,7 @@ function localCoopEnd(r: GameResult) {
   on('#b-cagain', () => { leave(); d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
   on('#b-cnext', () => {
     leave();
-    d.level = 200 + ((d.level - 200 + 1) % COOP_LEVELS.length);
+    d.level += 1;
     d.levelPick = d.level;
     d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])];
     startDuelRound();
@@ -862,6 +883,8 @@ let net: {
   since: number;
   /** a peer runs another version of the game */
   verClash: string;
+  /** co-op: the map a won fight opened (shown on that fight's results, also when they are drawn again) */
+  opened?: { rid: string; lv: LevelDef };
 } | null = null;
 
 const JOIN_KEY = 'gg-join';
@@ -1160,15 +1183,19 @@ function onlineResults() {
 function coopResults() {
   const n = net!, L = n.L, me = n.host ? 0 : 1, C = L.coop;
   const won = !!C?.won;
+  // a won map opens the next one for both players (each in their own profile)
+  const fresh = won ? unlockCoop(L.stage) : null;
+  if (fresh) n.opened = { rid: L.rid, lv: fresh };
+  const opened = n.opened?.rid === L.rid ? n.opened.lv : null;
   h(coopCardHTML({
-    stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me,
+    stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened,
     foot: n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
     buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
   }));
   coopFireworks(won);
   on('#b-nextstage', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
-    const next = won ? 200 + ((L.stage - 200 + 1) % COOP_LEVELS.length) : L.stage;
+    const next = won && L.stage - 200 + 1 <= coopOpen() ? L.stage + 1 : L.stage;
     n.L = { ...newLobby(), kind: 'coop', names: L.names, phase: n.peer ? 'stage' : 'wait', stage: next };
     n.choice = RANDOM;
     sendLobby();
@@ -1217,7 +1244,7 @@ function lobby() {
     if (n.host && L.kind === 'coop') {
       body = `${kindTabs}<h3>Choose the boss</h3>
         <div class="levels">${coopCards(L.stage)}</div>
-        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each.</div>`;
+        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each. Defeat a boss and the next map opens for both of you.</div>`;
     } else if (n.host) {
       const cards = LEVELS.map((Lv, i) => {
         const locked = i > (p?.unlocked ?? 0);
@@ -1273,6 +1300,7 @@ function lobby() {
     el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
       if (i < 100 && i > (p?.unlocked ?? 0)) { toast('Unlock it in the Adventure first'); return; }
+      if (el.dataset.locked) { toast(lockedCoopText(i)); return; }
       if (!net?.host || !net.peer) return;
       net.L.stage = i >= 100 ? i : resolveLevel(i);
       net.L.phase = 'heroes';

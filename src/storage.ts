@@ -94,6 +94,8 @@ export interface SaveSlot {
   powerTips?: Record<string, number>;
   /** Duel records: best single-round score per stage (either player) */
   duel?: { highscores: Record<number, number> };
+  /** co-op boss maps open one by one: the index of the last one open (0 = only the first) */
+  coopUnlocked?: number;
 }
 
 export interface Totals {
