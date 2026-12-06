@@ -12,7 +12,7 @@ export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket' | 'spark'
 /** In wheel order (good and bad mixed); a good one comes up two times in three (see RED_GOOD). */
 export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean; desc: string }[] = [
   { id: 'stun', name: 'Boss Stun', short: 'Stun', good: true, desc: 'The boss stands frozen, its shields drop and every hit does double damage.' },
-  { id: 'heal', name: 'Boss Heals', short: 'Heal', good: false, desc: 'The boss heals 4 hit points.' },
+  { id: 'heal', name: 'Boss Heals', short: 'Heal', good: false, desc: 'The boss heals 3 hit points.' },
   { id: 'bloom', name: 'Orange Bloom', short: 'Bloom', good: true, desc: 'Three blue pegs blossom orange.' },
   { id: 'fog', name: 'Fog', short: 'Fog', good: false, desc: 'No aim line for this shot.' },
   { id: 'giant', name: 'Giant Ball', short: 'Giant', good: true, desc: 'A ball almost twice the size.' },
@@ -1277,7 +1277,7 @@ export class Game {
     } else if (m === 'heal') {
       const B = this.boss;
       if (B && B.hp > 0) {
-        const n = Math.min(4, B.max - B.hp);
+        const n = Math.min(3, B.max - B.hp);
         B.hp += n;
         this.ev.popup(`+${n} HP`, B.peg.x, B.peg.y + B.def.r + 0.4, '#ff8aa0', true);
       }

@@ -19,6 +19,8 @@ interface BossMap {
   /** balls per player (co-op) when not the usual */
   balls?: number;
   orangeCount: number;
+  /** orange pegs in the co-op version when more than in the Wildwood finale (maps whose boss outlasts its oranges) */
+  coopOrange?: number;
   pegs: () => PegDef[];
 }
 
@@ -57,7 +59,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'frostmill', sky1: [0.35, 0.45, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.3, 0.45, 0.7], accent: [0.8, 0.95, 1.0], moon: 1, variant: 6 },
     boss: { name: 'The Frost Colossus', hp: 38, r: 1.3, color: [0.55, 0.85, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 8.6 },
-    orangeCount: 13,
+    orangeCount: 13, coopOrange: 16,
     pegs: () => [
       ...ring(10, 8.6, 2.2, 16),
       ...ring(10, 8.6, 3.3, 18, 'brick', { type: 'orbit', cx: 10, cy: 8.6, speed: 0.25 }),
@@ -72,7 +74,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.35], sky2: [0.45, 0.8, 0.65], hill: [0.08, 0.3, 0.22], accent: [0.6, 1.0, 0.7], moon: 1, variant: 4 },
     boss: { name: 'The Mire Hydra', hp: 34, r: 1.0, color: [0.35, 0.95, 0.75], rage: ['oranges', 'shields'] },
     at: { x: 10, y: 8.4, motion: { type: 'slide', dx: 3.2, dy: 1.6, period: 7 } },
-    orangeCount: 12,
+    orangeCount: 12, coopOrange: 15,
     pegs: () => {
       const p: PegDef[] = [];
       for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) p.push({ x: 2 + c * 2 + (r % 2), y: 2 + r * 1.3, shape: 'round' });
@@ -126,7 +128,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'summit', sky1: [0.3, 0.38, 0.6], sky2: [0.8, 0.86, 0.95], hill: [0.3, 0.34, 0.42], accent: [0.85, 0.9, 1.0], moon: 0, variant: 6 },
     boss: { name: 'The Storm Roc', hp: 38, r: 0.95, color: [0.55, 0.68, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 13, y: 8, motion: { type: 'orbit', cx: 10, cy: 8, speed: 0.3 } },
-    orangeCount: 15,
+    orangeCount: 15, coopOrange: 18,
     pegs: () => [
       // the nest: woven brick arcs low in the field, with eggs (round pegs) in it
       ...arc(10, 6.2, 4.6, Math.PI * 1.15, Math.PI * 1.85, 10, 'brick'),
@@ -161,7 +163,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
     boss: { name: 'The Crystal Golem', hp: 42, r: 1.15, color: [0.72, 0.52, 1.0], rage: ['shields', 'oranges'] },
     at: { x: 10, y: 9.8, motion: { type: 'slide', dx: 5.2, dy: 0, period: 10 } },
-    orangeCount: 16,
+    orangeCount: 16, coopOrange: 20,
     pegs: () => {
       const p: PegDef[] = [];
       // maze walls: rows of bricks with a gap that moves from row to row, round pegs in the corridors
@@ -237,7 +239,7 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef
   const bosses = [boss(m.boss, m.at), ...(m.twin ? [boss(m.twin.boss, m.twin.at)] : [])];
   return {
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
-    orangeCount: m.orangeCount, balls,
+    orangeCount: id >= 200 ? m.coopOrange ?? m.orangeCount : m.orangeCount, balls,
     // co-op: the team's score (a won fight usually brings 100K-165K, the twin map 160K-375K)
     stars: id >= 200 ? (m.twin ? [100000, 200000, 300000] : [60000, 120000, 180000]) : STAR_GOALS,
     // co-op from the sixth map on: two red pegs
