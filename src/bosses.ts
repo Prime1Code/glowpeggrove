@@ -303,7 +303,7 @@ export function levelById(id: number): LevelDef {
 export const MASTERY_MAX = 3;
 export const MASTERY_NAMES = ['Normal', 'Mastery I', 'Mastery II', 'Mastery III'];
 /** boss hit points added per mastery level */
-export const MASTERY_HP = 3;
+export const MASTERY_HP = 5;
 /** a mastery boss acts on its own every this many shots */
 export const masteryEvery = (m: number) => Math.max(2, 5 - m);
 const mastered = new Map<string, LevelDef>();

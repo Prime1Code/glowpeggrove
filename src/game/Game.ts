@@ -435,7 +435,7 @@ export class Game {
   nextCurses: BossAbility[] = [];
   curses: BossAbility[] = [];
   /** chance that a red wheel lands on a good mod (fairer odds against a mastery boss) */
-  get redGood() { return RED_GOOD; }
+  get redGood() { return this.level.mastery ? 2 / 3 : RED_GOOD; }
   /** how far in from the walls the bucket's centre swings (0 = the usual) */
   private bucketMin(flippers: boolean) {
     const extra = this.bucketHalf - BUCKET_HALF;
@@ -1866,7 +1866,7 @@ export class Game {
     for (const B of this.bosses) {
       const k = B.def.every;
       // healing only comes with its rage
-      const list = B.abilities;
+      const list = B.abilities.filter((a) => a !== 'heal');
       if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0 && list.length) this.bossAct(B, [list[B.turn++ % list.length]], 'The boss strikes');
     }
     this.bossRefill();
