@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, RED_GOOD, RED_MODS, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
-import { heroImg, powerName } from './heroes';
+import { heroById, heroImg, powerName } from './heroes';
 import { audio, type SfxName } from './audio';
 import type { LevelSnapshot, Settings } from './storage';
 import { goalProgress, goalLabel, type Challenge } from './progress';
@@ -266,6 +266,16 @@ export class GameView {
     const t = this.game.duel?.turn ?? 0;
     tag.innerHTML = w ? `<i style="--pc:${DUEL_COLORS[t]}"></i>${esc(this.duel!.names[t])} is playing…` : '';
     tag.classList.toggle('hidden', !w);
+    this.placeWatch();
+  }
+  /** The 'is playing' label: top centre in portrait; in landscape over the left column, clear of the badges. */
+  private placeWatch() {
+    const tag = this.els['h-watch'];
+    if (!tag) return;
+    if (this.r.portrait) { tag.style.left = ''; tag.style.top = ''; return; }
+    const f = this.r.fieldRect, s = f.scale, h = tag.offsetHeight || 26;
+    tag.style.left = `${Math.max(tag.offsetWidth / 2 + 6, f.x - 2.6 * s)}px`;
+    tag.style.top = `${Math.max(4, f.y + 0.1 * s - h - 6)}px`;
   }
   /** online duel: a notice over the field (the other player is away) or null to remove it */
   notice(html: string | null, buttons: { id: string; label: string; on: () => void }[] = []) {
@@ -290,8 +300,8 @@ export class GameView {
     const h = this.game.hero;
     this.hud.innerHTML = `
       <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? 'Co-op' : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
-      ${this.game.bosses.map((B, i) => `<div class="boss-bar" id="h-boss${i || ''}"><b>${esc(B.def.name)}</b><div class="hp"><i id="h-bosshp${i || ''}"></i></div><span id="h-bossn${i || ''}"></span></div>`).join('')}
-      ${this.game.level.red ? '<div class="mod-chip" id="h-mod" hidden><i></i><span id="h-modt"></span></div>' : ''}
+      ${this.game.bosses.map((B, i) => `<div class="boss-name" id="h-boss${i || ''}">${esc(B.def.name)}</div>`).join('')}
+      ${this.game.level.red ? `<div class="mod-chip" id="h-mod" hidden><img src="${import.meta.env.BASE_URL}hud/peg_red.webp" alt=""/><span id="h-modt"></span></div>` : ''}
       ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
       ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
@@ -324,12 +334,25 @@ export class GameView {
       if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; } else this.tryShoot();
     });
     this.hud.classList.remove('hidden');
-    this.fitRows();
-    this.layoutHud();
+    this.relayout();
     this.updateHud();
   }
+  /** Room above the field, then the HUD, then more room if something at the top still runs off the screen. */
+  private relayout() {
+    this.fitRows();
+    this.layoutHud();
+    for (let k = 0; k < 4; k++) {
+      const tops = ['h-duel', 'h-level', 'h-boss', 'h-boss1', 'h-score', 'h-pause'].map((id) => this.els[id]).filter((e) => e && getComputedStyle(e).display !== 'none').map((e) => e!.getBoundingClientRect().top);
+      const top = Math.min(...tops, Infinity);
+      if (top >= 4) break;
+      const key = this.r.portrait ? 'port' : 'land';
+      this.r.topExtra = { ...this.r.topExtra, [key]: this.r.topExtra[key] + (4 - top) / this.r.fieldRect.scale + 0.05 };
+      this.r.resize();
+      this.layoutHud();
+    }
+  }
   /** Rows above the field, left of the cannon: one per boss bar, one for the red peg's mod chip. */
-  private hudRows() { return (this.els['h-boss'] ? this.game.bosses.length : 0) + (this.els['h-mod'] ? 1 : 0); }
+  private hudRows() { return this.els['h-boss'] ? this.game.bosses.length : 0; }
   static readonly ROW = 0.85;
   /** height of one row in field units: ROW, or more on a small screen so a row still holds a 10px label */
   private rowU = GameView.ROW;
@@ -360,9 +383,9 @@ export class GameView {
     const rowsH = this.hudRows() * this.rowU; // field units the boss rows take above the field
     if (!port) {
       const plateH = Math.min(1.5 * s, Math.max(40, f.y - 6));
-      set(E['h-level'], { display: '', left: px(f.x + f.w * 0.17), top: px(f.y - (1.45 + rowsH) * s), height: px(1.05 * s), fontSize: px(0.4 * s) });
+      set(E['h-level'], { display: this.duel?.coop ? 'none' : '', left: px(f.x + f.w * 0.17), top: px(f.y - (1.45 + rowsH) * s), height: px(1.05 * s), fontSize: px(0.4 * s) });
       E['h-level'].style.setProperty('--h', px(1.05 * s));
-      set(E['h-score'], { left: px(f.x + f.w * 0.725), top: px(Math.max(2, f.y - 1.75 * s)), height: px(plateH), fontSize: px(plateH * 0.58), minWidth: px(7 * s) });
+      set(E['h-score'], { left: px(f.x + f.w / 2), top: px(Math.max(2, f.y - 1.75 * s)), height: px(plateH), fontSize: px(plateH * 0.58), minWidth: px(7 * s) });
       E['h-score'].style.setProperty('--h', px(plateH));
       set(E['h-pause'], { left: px(f.x + f.w - 1.55 * s), top: px(Math.max(2, f.y - 1.8 * s)), width: px(1.45 * s), height: px(1.45 * s) });
       set(E['h-left'], { left: px(f.x - 4.6 * s), top: px(f.y + 0.1 * s), width: px(4.0 * s), gap: px(0.25 * s) });
@@ -416,14 +439,19 @@ export class GameView {
       const fb = Math.max(84, 4.8 * s);
       set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }
-    // boss bars, then the red peg's mod chip: rows just above the field, left of the cannon (the view keeps room
-    // for them, so they cover no peg); the font is capped so a row stays within its height on any screen
-    const rowFont = px(Math.max(10, Math.min(0.36 * s, (this.rowU * s - 6) / 1.45)));
-    const rowIds = [...(E['h-boss'] ? this.game.bosses.map((_, i) => `h-boss${i || ''}`) : []), ...(E['h-mod'] ? ['h-mod'] : [])];
+    // boss names: rows just above the field, left of the cannon (the view keeps room for them, so they cover no
+    // peg); the font is capped so a row stays within its height on any screen. Hit points show over the boss itself.
+    const rowFont = px(Math.max(10, Math.min(0.4 * s, (this.rowU * s - 6) / 1.45)));
+    const rowIds = E['h-boss'] ? this.game.bosses.map((_, i) => `h-boss${i || ''}`) : [];
     rowIds.forEach((id, i) => {
-      const a = this.r.fieldToScreen(0.3, FIELD_H + 0.1 + (rowIds.length - i) * this.rowU);
-      set(E[id], { left: px(a.x), top: px(a.y), fontSize: rowFont, ...(id === 'h-mod' ? { maxWidth: px(8.4 * s) } : { width: px(7 * s) }) });
+      const a = this.r.fieldToScreen(0.6, FIELD_H + 0.1 + (rowIds.length - i) * this.rowU);
+      set(E[id], { left: px(a.x), top: px(a.y), fontSize: rowFont, maxWidth: px(8.4 * s) });
     });
+    // the red peg's mod: in the field's top left corner, where no map has a peg
+    if (E['h-mod']) {
+      const a = this.r.fieldToScreen(0, FIELD_H);
+      set(E['h-mod'], { left: px(a.x + 0.12 * s), top: px(a.y + 0.12 * s), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
+    }
     // a Wildwood score target: across the top of the field (on the right when a boss bar is there too)
     if (E['h-target']) {
       const a = this.r.fieldToScreen(E['h-boss'] ? FIELD_W - 7.3 : 0.3, FIELD_H - 0.25);
@@ -442,16 +470,12 @@ export class GameView {
     this.updateHud();
     // Duel bar: below the score plate in landscape; in portrait above it, or beside it when the
     // plate sits too close to the top edge (near-square screens)
-    const db = E['h-duel'];
-    if (db) {
-      db.classList.remove('side');
-      if (port && E['h-score'].getBoundingClientRect().top < db.offsetHeight + 8) db.classList.add('side');
-    }
     this.placeDuelBar();
+    this.placeWatch();
   }
-  /** The duel bar (the players' chips) stays off the field, where it would hide the aim line: above the score plate,
-   *  in one row clear of the hero on the cannon, or stacked when the row does not fit. Landscape screens too low
-   *  for that keep it below the plate, right of the cannon. In portrait it sits above the plate (or beside it). */
+  /** The duel bar (the players' badges) stays off the field, where it would hide the aim line: one row above the
+   *  score plate, stacked when the row does not fit, clamped to the screen, and lifted above the boss names when
+   *  they would collide. */
   private duelHtml = '';
   private placeDuelBar() {
     const db = this.els['h-duel'];
@@ -459,31 +483,27 @@ export class GameView {
     db.classList.remove('stack', 'above');
     db.style.transform = '';
     const W = window.innerWidth;
-    if (this.hud.classList.contains('port')) {
-      // one row when it fits the screen, else the two chips stack
-      const rc = db.getBoundingClientRect();
-      if (rc.width > W - 12) db.classList.add('stack');
+    const clamp = () => {
       const r2 = db.getBoundingClientRect();
       const dx = r2.left < 6 ? 6 - r2.left : r2.right > W - 6 ? W - 6 - r2.right : 0;
-      if (dx && !db.classList.contains('side')) db.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`;
+      if (dx) db.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`;
+    };
+    if (this.hud.classList.contains('port')) {
+      // one row when it fits the screen, else the two badges stack (the view keeps room above, see relayout)
+      if (db.getBoundingClientRect().width > W - 12) db.classList.add('stack');
+      clamp();
       return;
     }
-    const clear = this.r.fieldToScreen(CANNON.x + 1.15, 0).x + 6;
-    const fits = (edge: number) => {
-      let rc = db.getBoundingClientRect();
-      if (rc.left >= clear && rc.right <= edge) return rc;
-      if (Math.max(clear, rc.left) + rc.width > edge) { db.classList.add('stack'); rc = db.getBoundingClientRect(); }
-      const dx = rc.left < clear ? clear - rc.left : rc.right > edge ? edge - rc.right : 0;
-      if (dx) db.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`;
-      return db.getBoundingClientRect();
-    };
+    // landscape: above the score plate, which sits over the cannon; never over the boss names left of it
     db.classList.add('above');
-    const up = fits(W - 8);
-    if (up.top >= 4 && up.left >= clear - 1) return;
-    // too little room above the plate: below it, inside the field's top right
-    db.classList.remove('above', 'stack');
-    db.style.transform = '';
-    fits(this.r.fieldToScreen(FIELD_W - 0.1, 0).x);
+    if (db.getBoundingClientRect().width > W - 12) db.classList.add('stack');
+    clamp();
+    const rc = db.getBoundingClientRect();
+    const names = ['h-boss', 'h-boss1'].map((id) => this.els[id]).filter(Boolean).map((e) => e!.getBoundingClientRect()).filter((n) => n.right > rc.left && n.left < rc.right);
+    if (names.length) {
+      const lift = rc.bottom - (Math.min(...names.map((n) => n.top)) - 5);
+      if (lift > 0) db.style.transform = `${db.style.transform || 'translateX(-50%)'} translateY(${-Math.ceil(lift)}px)`;
+    }
   }
   static readonly TUBE_LAND = 12;
   static readonly TUBE_PORT = 6;
@@ -546,13 +566,7 @@ export class GameView {
       this.lastMult = m;
     }
     E['h-oleft'].textContent = g.boss ? `Boss ${g.bossHp} / ${g.bossMax}` : this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
-    g.bosses.forEach((B, i) => {
-      const k = i || '', bar = E[`h-boss${k}`];
-      if (!bar) return;
-      E[`h-bosshp${k}`].style.width = `${(B.hp / B.max) * 100}%`;
-      E[`h-bossn${k}`].textContent = `${B.hp} / ${B.max}`;
-      bar.classList.toggle('down', B.hp <= 0);
-    });
+    g.bosses.forEach((B, i) => E[`h-boss${i || ''}`]?.classList.toggle('down', B.hp <= 0));
     if (g.mods.target && E['h-target']) {
       E['h-targethp'].style.width = `${Math.min(100, (g.score / g.mods.target) * 100)}%`;
       E['h-targetn'].textContent = `${Math.min(g.score, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;
@@ -569,7 +583,11 @@ export class GameView {
       // the big number is the active player's score: it wears their colour
       E['h-score'].classList.add('duel');
       E['h-score'].style.setProperty('--pc', DUEL_COLORS[turn]);
-      const html = g.duelSides.map((d, i) => `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><b>${esc(this.duel!.names[i])}</b>${d.score.toLocaleString()}<em>×${Game.multiplierFor(d.stats.orange ?? 0, g.multTotal)}</em><i>●${d.balls}</i></span>`).join('');
+      const html = g.duelSides.map((d, i) => {
+        const m = Game.multiplierFor(d.stats.orange ?? 0, g.multTotal);
+        return `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><i class="av" style="background-image:url(${heroImg(heroById(this.duel!.heroes[i]))})"></i>`
+          + `<b>${esc(this.duel!.names[i])}</b><span class="sc">${d.score.toLocaleString()}</span><em class="m${m}">x${m}</em><i class="bl">${d.balls}</i></span>`;
+      }).join('');
       // wider numbers can push the bar towards the cannon: place it again when its content changes
       if (this.duelHtml !== html) { this.duelHtml = html; E['h-duel'].innerHTML = html; this.placeDuelBar(); }
     }
@@ -643,11 +661,10 @@ export class GameView {
   }
   private onResize = () => {
     this.r.resize();
-    this.fitRows();
-    this.layoutHud();
+    this.relayout();
     // a folding phone can report its new size in steps: lay out once more when it has settled
     clearTimeout(this.resizeLate);
-    this.resizeLate = window.setTimeout(() => { if (this.ended) return; this.r.resize(); this.fitRows(); this.layoutHud(); }, 350);
+    this.resizeLate = window.setTimeout(() => { if (this.ended) return; this.r.resize(); this.relayout(); }, 350);
   };
   private resizeLate = 0;
 
@@ -686,7 +703,8 @@ export class GameView {
     audio.play('gem', { volume: 0.3, rate: 0.7 + (1 - hp / B.max) * 0.6, minGap: 0.05 });
     this.r.emit(x, y, 16 + dmg * 6, col, { speed: 4 + dmg, life: 0.7, size: 0.28, grav: 2, shape: 1 });
     this.r.addShake(0.15 + dmg * 0.08);
-    this.popup(`-${dmg}`, B.peg.x + (Math.random() - 0.5) * 0.8, B.peg.y + B.def.r + 0.3, '#ff8a7a', dmg >= 3);
+    this.popup(`-${dmg}`, B.peg.x + B.def.r + 0.5, B.peg.y + (Math.random() - 0.5) * 0.6, '#ff8a7a', dmg >= 3);
+    this.bossHpTag(i, hp, B.max);
     if (pts) this.popup(`+${pts.toLocaleString()}`, x, y + 0.6, '#ffd0a0');
     if (hp <= 0) {
       // the last boss standing: the big banner; one of two: a word that the other one is still there
@@ -698,6 +716,28 @@ export class GameView {
     const bar = this.els[`h-boss${i || ''}`];
     if (bar) { bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit'); }
     this.updateHud();
+  }
+
+  /** A boss's hit points, shown for a moment just above it after a hit (it follows the boss as it moves). */
+  private hpTags: { el: HTMLElement; i: number; until: number }[] = [];
+  private bossHpTag(i: number, hp: number, max: number) {
+    let t = this.hpTags.find((x) => x.i === i);
+    if (!t) { const el = document.createElement('div'); el.className = 'boss-hp'; this.fx.appendChild(el); t = { el, i, until: 0 }; this.hpTags.push(t); }
+    t.el.textContent = `${Math.max(0, hp)} / ${max}`;
+    t.el.classList.remove('show'); void t.el.offsetWidth; t.el.classList.add('show');
+    t.until = performance.now() + 1600;
+    this.placeHpTags();
+  }
+  private placeHpTags() {
+    const now = performance.now();
+    for (const t of this.hpTags) {
+      if (now > t.until) { t.el.classList.remove('show'); continue; }
+      const B = this.game.bosses[t.i];
+      if (!B) continue;
+      const a = this.r.worldToScreen(B.peg.x, B.peg.y + B.def.r + 0.2);
+      t.el.style.left = `${a.x}px`; t.el.style.top = `${a.y}px`;
+      t.el.style.fontSize = `${Math.max(13, 0.5 * this.r.fieldRect.scale)}px`;
+    }
   }
 
   private onSpecial(kind: 'gold' | 'bomb' | 'portal', x: number, y: number, x2?: number, y2?: number) {
@@ -1165,7 +1205,7 @@ export class GameView {
     const M = redMod(m);
     el.classList.toggle('bad', !M.good);
     el.classList.toggle('next', next);
-    this.els['h-modt'].textContent = next ? `Next shot: ${M.name}` : M.name;
+    this.els['h-modt'].textContent = M.name;
     el.title = M.desc;
   }
 
@@ -1233,6 +1273,7 @@ export class GameView {
       audio.play('gem', { volume: 0.8 });
       audio.play('spring', { volume: 0.4, rate: 1.4 });
       el.classList.add('done');
+      if (cls === 'red') el.querySelector('small')!.textContent = 'Next shot';
       const w = this.r.screenToWorld(f.x + f.w / 2, f.y + f.h * 0.46);
       this.r.emit(w.x, w.y, 60, cls === 'red' ? '#ff8aa0' : '#ffe28a', { speed: 7, life: 1, shape: 1 });
     }, 1850);
@@ -1278,6 +1319,7 @@ export class GameView {
       const gdt = rp ? dt * rp.speed : dt;
       g.update(gdt);
       this.modChip();
+      if (this.hpTags.length) this.placeHpTags();
       online?.link.frame(dt);
       (rp ?? this.extra.link)?.frame(gdt);
       if (rp) {

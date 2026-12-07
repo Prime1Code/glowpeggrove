@@ -806,20 +806,40 @@ select {
 
 /* ---------- duel HUD ---------- */
 .duel-bar {
-  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; display: flex; gap: 6px;
-  font-family: var(--body); font-size: max(11px, 0.36em); line-height: 1; pointer-events: none;
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; display: flex; gap: 0.35em;
+  font-family: var(--display); font-size: max(12px, 0.42em); line-height: 1; pointer-events: none; letter-spacing: 0.02em;
 }
+/* a player's badge: the HUD's gold-rimmed chip, the hero's portrait in a ring of the player's colour */
 .duel-bar .dp {
-  display: flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; color: #fff3d6; white-space: nowrap;
-  background: rgba(20, 10, 40, 0.78); border: 2px solid color-mix(in srgb, var(--pc) 45%, transparent); opacity: 0.72;
-  transition: opacity .2s, transform .2s, box-shadow .2s;
+  position: relative; display: flex; align-items: center; gap: 0.4em; height: 2.1em; box-sizing: border-box; white-space: nowrap;
+  padding: 0 0.15em 0.08em 0; color: #fff; text-shadow: var(--stroke-sm);
+  border: solid transparent; border-width: 0 0.95em 0 1.05em; border-image: url('/hud/chip.webp') 0 38 fill / 0 0.95em 0 1.05em stretch;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)) saturate(0.7) brightness(0.82); transition: filter .25s, transform .25s;
 }
-.duel-bar .dp b { color: var(--pc); font-weight: 800; }
-.duel-bar .dp i { font-style: normal; color: #ffe08a; }
-.duel-bar .dp em { font-style: normal; font-weight: 800; color: #1a0f2e; background: var(--pc); border-radius: 999px; padding: 1px 5px; }
-.duel-bar.stack { flex-direction: column; align-items: center; gap: 4px; }
+.duel-bar .dp .av {
+  flex: none; width: 1.75em; height: 1.75em; margin-left: -0.75em; border-radius: 50%; background: #221448 center / cover no-repeat;
+  box-shadow: 0 0 0 0.12em #1c0f30, 0 0 0 0.22em var(--pc), 0 0 0 0.3em #f0c45a, 0 2px 4px 0.3em rgba(0, 0, 0, 0.35);
+}
+.duel-bar .dp b { font-weight: 400; color: var(--pc); max-width: 7em; overflow: hidden; text-overflow: ellipsis; filter: brightness(1.15); }
+.duel-bar .dp .sc {
+  font-variant-numeric: tabular-nums; background: linear-gradient(180deg, #fffbe6 10%, #ffe07a 55%, #ffb63a 90%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: none; filter: drop-shadow(0 1.5px 0 #1c0f30) drop-shadow(0 0 1px #1c0f30);
+}
+.duel-bar .dp em {
+  flex: none; display: grid; place-items: center; width: 1.65em; height: 1.65em; font-style: normal; font-size: 0.82em; padding-bottom: 0.08em; box-sizing: border-box;
+  background: url('/hud/medal_1.webp') center / contain no-repeat; text-shadow: 0 1.5px 0 #1e1250, 1.5px 0 0 #1e1250, -1.5px 0 0 #1e1250, 0 -1.5px 0 #1e1250;
+}
+.duel-bar .dp em.m2 { background-image: url('/hud/medal_2.webp'); }
+.duel-bar .dp em.m3 { background-image: url('/hud/medal_3.webp'); }
+.duel-bar .dp em.m5 { background-image: url('/hud/medal_5.webp'); }
+.duel-bar .dp em.m10 { background-image: url('/hud/medal_10.webp'); }
+.duel-bar .dp .bl { font-style: normal; font-size: 0.9em; display: flex; align-items: center; gap: 0.2em; color: #eafcff; }
+.duel-bar .dp .bl::before { content: ''; width: 0.75em; height: 0.75em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 25%, #cfe6ff 55%, #7d9cc8 100%); box-shadow: 0 0 0 1px #1c0f30; }
+.duel-bar.stack { flex-direction: column; align-items: center; gap: 0.3em; }
 .duel-bar.above { top: auto; bottom: 100%; margin: 0 0 5px; }
-.duel-bar .dp.on { opacity: 1; transform: scale(1.08); border-color: var(--pc); box-shadow: 0 0 12px color-mix(in srgb, var(--pc) 70%, transparent); }
+.duel-bar .dp.on { filter: drop-shadow(0 0 3px var(--pc)) drop-shadow(0 0 9px var(--pc)) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)) brightness(1.08); transform: scale(1.06); }
+.duel-bar .dp.on .av { animation: avPulse 1.4s ease-in-out infinite; }
+@keyframes avPulse { 50% { box-shadow: 0 0 0 0.12em #1c0f30, 0 0 0 0.22em var(--pc), 0 0 0 0.3em #fff3c0, 0 0 0.9em 0.4em var(--pc); } }
 .hud-score.duel span { background-image: linear-gradient(180deg, #ffffff 8%, color-mix(in srgb, var(--pc) 55%, #fff) 50%, var(--pc) 92%); }
 .duel-gain {
   position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; z-index: 5;
@@ -936,6 +956,19 @@ select {
 .net-notice .row { margin-top: 12px; justify-content: center; }
 
 /* ---------- next chapter: boss and target bars, replay controls ---------- */
+.boss-name {
+  position: absolute; box-sizing: border-box; padding: 0.18em 0.75em 0.22em; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  font-family: var(--display); color: #ffe2d6; text-shadow: var(--stroke-sm); background: rgba(24, 8, 30, 0.62); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+.boss-name.hit { animation: bossHit 0.3s ease; }
+.boss-name.down { opacity: 0.45; filter: grayscale(0.8); text-decoration: line-through; }
+.boss-hp {
+  position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; opacity: 0; z-index: 4;
+  font-family: var(--display); color: #fff; font-variant-numeric: tabular-nums; padding: 0.1em 0.55em 0.16em; border-radius: 999px;
+  background: rgba(24, 8, 30, 0.72); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.7), 0 3px 8px rgba(0, 0, 0, 0.45); text-shadow: var(--stroke-sm);
+}
+.boss-hp.show { animation: hpTag 1.6s ease forwards; }
+@keyframes hpTag { 0% { opacity: 0; transform: translate(-50%, -70%) scale(0.7); } 12% { opacity: 1; transform: translate(-50%, -100%) scale(1.12); } 22% { transform: translate(-50%, -100%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -125%); } }
 .boss-bar, .target-bar {
   position: absolute; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5em;
   padding: 0.25em 0.7em; border-radius: 999px; background: rgba(24, 8, 30, 0.62); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
@@ -1082,7 +1115,7 @@ select {
   background: rgba(10, 30, 16, 0.78); box-shadow: 0 0 0 2px #5ad07a, 0 0 12px rgba(90, 208, 122, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
   font-family: var(--display); color: #dfffe4; text-shadow: var(--stroke-sm); white-space: nowrap; animation: modIn 0.4s cubic-bezier(.3, 1.6, .5, 1);
 }
-.mod-chip i { width: 0.8em; height: 0.8em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ff3a5a 50%, #7a0820); box-shadow: 0 0 6px #ff3a5a; }
+.mod-chip img { width: 1.15em; height: 1.15em; margin: -0.1em 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .mod-chip.next { opacity: 0.85; box-shadow: 0 0 0 2px rgba(90, 208, 122, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4); }
 .mod-chip.bad { background: rgba(40, 6, 12, 0.8); box-shadow: 0 0 0 2px #ff5a6a, 0 0 12px rgba(255, 90, 106, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4); color: #ffe2e6; }
 @keyframes modIn { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }

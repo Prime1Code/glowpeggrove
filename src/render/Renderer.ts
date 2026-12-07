@@ -97,6 +97,9 @@ function flipperShape(F: FlipperGeom, grow = 0) {
 
 const KIND_INDEX: Record<string, number> = { blue: 0, orange: 1, green: 2, purple: 3, gold: 4, bomb: 5, ice: 6, portal: 7, red: 8 };
 
+/** The hero standing on the launcher (left out for now: the score plate sits over the cannon). */
+const SHOW_HERO = false;
+
 /**
  * Sprite shader for instanced pegs. The atlas holds the four peg colours
  * (round: side by side, bricks: stacked). `shadow` renders the same sprite as a
@@ -847,6 +850,8 @@ export class Renderer {
 
   /** Picks the hero's animation frame and places it standing on the launcher hub. */
   private updateHero(dt: number, aim: number) {
+    this.heroMesh.visible = SHOW_HERO;
+    if (!SHOW_HERO) return;
     const a = this.heroAnim, tex = this.heroMat.map;
     if (!a || !tex) return;
     this.heroT += dt;
