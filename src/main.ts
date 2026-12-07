@@ -2,7 +2,7 @@ import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type StageExtras } from './GameView';
 import { createChapter, type StageMode } from './chapter';
-import { coopLevel, levelById, masteryEvery, COOP_LEVELS, MASTERY_HP, MASTERY_MAX, MASTERY_NAMES } from './bosses';
+import { coopLevel, levelById, masteryEvery, COOP_LEVELS, MASTERY_MAX, MASTERY_NAMES } from './bosses';
 import { takeReplayHash, type ReplayRecorder } from './replay';
 import type { LevelDef } from './levels';
 import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/room';
@@ -856,9 +856,10 @@ const masteryDone = (i: number) => profile()?.coopMastery?.[i] ?? ((profile()?.c
 function pickMastery(id: number, go: (m: number) => void) {
   const i = id - 200, open = masteryOpen(i), done = masteryDone(i);
   if (open <= 0) { go(0); return; }
-  const L = levelById(id), hp = coopBossInfo(id).hp, nb = L.pegs.filter((p) => p.boss).length;
+  const L = levelById(id), hp = coopBossInfo(id).hp;
+  const hpAt = (m: number) => coopLevel(id, m).pegs.reduce((s, p) => s + (p.boss?.hp ?? 0), 0);
   const line = (m: number) => m === 0 ? `The map as it is · ${hp} HP`
-    : `${hp + MASTERY_HP * m * nb} HP · ${m} random new abilit${m > 1 ? 'ies' : 'y'} each fight · strikes every ${masteryEvery(m) === 2 ? '2nd' : masteryEvery(m) === 3 ? '3rd' : '4th'} shot · +${m} red peg${m > 1 ? 's' : ''}${m >= 2 ? ' · +1 green peg' : ''}`;
+    : `${hpAt(m)} HP · ${m} random new abilit${m > 1 ? 'ies' : 'y'} each fight · strikes every ${masteryEvery(m) === 2 ? '2nd' : masteryEvery(m) === 3 ? '3rd' : '4th'} shot · +${m} red peg${m > 1 ? 's' : ''}${m >= 2 ? ' · +1 green peg' : ''}`;
   const sheet = document.createElement('div');
   sheet.className = 'mpick';
   sheet.innerHTML = `<div class="panel" role="dialog" aria-label="Choose the mastery level">

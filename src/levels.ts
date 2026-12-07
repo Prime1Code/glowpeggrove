@@ -60,6 +60,8 @@ export interface LevelDef {
   green?: number;
   /** co-op mastery level (0 = the map as it is) */
   mastery?: number;
+  /** co-op: each boss's hit points at Mastery I, II and III (tuned per map) */
+  masteryHp?: number[];
 }
 
 /** Score needed for 1, 2 and 3 stars, the same on every stage. */

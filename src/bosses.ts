@@ -24,6 +24,8 @@ interface BossMap {
   /** the co-op boss's hit points when not the usual 1.5 times the Wildwood ones */
   coopHp?: number;
   pegs: () => PegDef[];
+  /** each co-op boss's hit points at Mastery I, II and III (otherwise MASTERY_HP more per level) */
+  masteryHp?: [number, number, number];
   /** extra pegs in the co-op version only (the Wildwood finale keeps the plain map) */
   coopPegs?: () => PegDef[];
 }
@@ -268,6 +270,7 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef
   return {
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
     orangeCount: id >= 200 ? m.coopOrange ?? m.orangeCount : m.orangeCount, balls,
+    ...(id >= 200 && m.masteryHp ? { masteryHp: m.masteryHp } : {}),
     // co-op: the team's score (a won fight usually brings 100K-165K, the twin map 160K-375K)
     stars: id >= 200 ? (m.twin ? [100000, 200000, 300000] : [60000, 120000, 180000]) : STAR_GOALS,
     // co-op from the sixth map on: two red pegs
@@ -317,7 +320,7 @@ export function coopLevel(id: number, m = 0): LevelDef {
   if (!out) {
     const pegs = L.pegs.map((p) => {
       if (!p.boss) return p;
-      return { ...p, boss: { ...p.boss, hp: p.boss.hp + MASTERY_HP * m, learn: m, every: masteryEvery(m) } };
+      return { ...p, boss: { ...p.boss, hp: L.masteryHp?.[m - 1] ?? p.boss.hp + MASTERY_HP * m, learn: m, every: masteryEvery(m) } };
     });
     out = { ...L, pegs, red: (L.red ?? 0) + m, green: m >= 2 ? 1 : 0, mastery: m };
     mastered.set(key, out);
