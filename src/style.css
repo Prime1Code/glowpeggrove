@@ -806,7 +806,7 @@ select {
 
 /* ---------- duel HUD ---------- */
 .duel-bar {
-  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; display: flex; gap: 0.35em;
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; display: flex; gap: 1em;
   font-family: var(--display); font-size: max(12px, 0.42em); line-height: 1; pointer-events: none; letter-spacing: 0.02em;
 }
 /* a player's badge: the HUD's gold-rimmed chip, the hero's portrait in a ring of the player's colour */
@@ -835,7 +835,7 @@ select {
 .duel-bar .dp em.m10 { background-image: url('/hud/medal_10.webp'); }
 .duel-bar .dp .bl { font-style: normal; font-size: 0.9em; display: flex; align-items: center; gap: 0.2em; color: #eafcff; }
 .duel-bar .dp .bl::before { content: ''; width: 0.75em; height: 0.75em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 25%, #cfe6ff 55%, #7d9cc8 100%); box-shadow: 0 0 0 1px #1c0f30; }
-.duel-bar.stack { flex-direction: column; align-items: center; gap: 0.3em; }
+.duel-bar.stack { flex-direction: column; align-items: center; gap: 0.45em; }
 .duel-bar.above { top: auto; bottom: 100%; margin: 0 0 5px; }
 .duel-bar .dp.on { filter: drop-shadow(0 0 3px var(--pc)) drop-shadow(0 0 9px var(--pc)) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)) brightness(1.08); transform: scale(1.06); }
 .duel-bar .dp.on .av { animation: avPulse 1.4s ease-in-out infinite; }
@@ -880,7 +880,6 @@ select {
 .duel-table tr.win td.tot { color: #fff; text-shadow: 0 0 12px var(--pc); }
 .duel-table tr.sub td { font-size: 12px; font-weight: 400; opacity: 0.75; padding: 0 6px 8px; text-align: left; border-bottom: 1px dashed rgba(255, 230, 180, 0.18); }
 #hud.port .duel-bar { top: auto; bottom: 100%; margin: 0 0 6px; }
-#hud.port .duel-bar.side { top: 50%; bottom: auto; left: auto; right: 100%; transform: translateY(-50%); margin: 0 calc(var(--h) * 0.985 + 6px) 0 0; flex-direction: column; align-items: flex-end; gap: 3px; }
 .duel-table tbody th b { white-space: nowrap; }
 .duel-table tr.sub b.or { color: #ffa14a; font-weight: 800; }
 
@@ -956,19 +955,17 @@ select {
 .net-notice .row { margin-top: 12px; justify-content: center; }
 
 /* ---------- next chapter: boss and target bars, replay controls ---------- */
-.boss-name {
-  position: absolute; box-sizing: border-box; padding: 0.18em 0.75em 0.22em; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
-  font-family: var(--display); color: #ffe2d6; text-shadow: var(--stroke-sm); background: rgba(24, 8, 30, 0.62); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
-}
-.boss-name.hit { animation: bossHit 0.3s ease; }
-.boss-name.down { opacity: 0.45; filter: grayscale(0.8); text-decoration: line-through; }
 .boss-hp {
-  position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; opacity: 0; z-index: 4;
-  font-family: var(--display); color: #fff; font-variant-numeric: tabular-nums; padding: 0.1em 0.55em 0.16em; border-radius: 999px;
-  background: rgba(24, 8, 30, 0.72); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.7), 0 3px 8px rgba(0, 0, 0, 0.45); text-shadow: var(--stroke-sm);
+  position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; opacity: 0; z-index: 4; transition: opacity .35s, translate .35s;
+  display: flex; align-items: baseline; gap: 0.45em; translate: 0 6px;
+  font-family: var(--display); color: #fff; font-variant-numeric: tabular-nums; padding: 0.12em 0.65em 0.18em; border-radius: 999px;
+  background: rgba(24, 8, 30, 0.74); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.7), 0 3px 8px rgba(0, 0, 0, 0.45); text-shadow: var(--stroke-sm);
 }
-.boss-hp.show { animation: hpTag 1.6s ease forwards; }
-@keyframes hpTag { 0% { opacity: 0; transform: translate(-50%, -70%) scale(0.7); } 12% { opacity: 1; transform: translate(-50%, -100%) scale(1.12); } 22% { transform: translate(-50%, -100%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -125%); } }
+.boss-hp b { font-weight: 400; font-size: 0.78em; color: #ffcfbf; }
+.boss-hp.show { opacity: 1; translate: 0 0; }
+.boss-hp.below { transform: translate(-50%, 0); }
+.boss-hp.bump span { display: inline-block; animation: hpBump .3s ease; }
+@keyframes hpBump { 40% { transform: scale(1.25); color: #ffd0a0; } }
 .boss-bar, .target-bar {
   position: absolute; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5em;
   padding: 0.25em 0.7em; border-radius: 999px; background: rgba(24, 8, 30, 0.62); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
