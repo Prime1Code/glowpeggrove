@@ -1,3 +1,3 @@
 /** Build number shown in the main menu; it matches the published test build (v35, v36 ...). */
-export const BUILD = 92;
+export const BUILD = 93;
 export const VERSION = `v${BUILD}`;
