@@ -24,6 +24,8 @@ interface BossMap {
   /** the co-op boss's hit points when not the usual 1.5 times the Wildwood ones */
   coopHp?: number;
   pegs: () => PegDef[];
+  /** extra pegs in the co-op version only (the Wildwood finale keeps the plain map) */
+  coopPegs?: () => PegDef[];
 }
 
 const MAPS: BossMap[] = [
@@ -33,6 +35,13 @@ const MAPS: BossMap[] = [
     boss: { name: 'The Thornking', hp: 30, r: 1.05, color: [0.42, 0.9, 0.32], rage: ['shields'] },
     at: { x: 10, y: 10.2, motion: { type: 'slide', dx: 4, dy: 0, period: 9 } },
     orangeCount: 12,
+    coopPegs: () => [
+      // bramble crowns high in the corners, thorn posts beside the king's path, a hedge under the arch
+      ...line(2.8, 12.8, 7.0, 13.4, 5), ...mirror(line(2.8, 12.8, 7.0, 13.4, 5)),
+      ...line(3.0, 9.6, 3.0, 12.0, 3), ...mirror(line(3.0, 9.6, 3.0, 12.0, 3)),
+      { x: 4.2, y: 5.6, shape: 'round' }, { x: 15.8, y: 5.6, shape: 'round' },
+      ...arc(10, 1.2, 3.0, Math.PI * 0.25, Math.PI * 0.75, 5),
+    ],
     pegs: () => [
       ...ring(4.2, 5.6, 1.6, 10), ...ring(15.8, 5.6, 1.6, 10),
       ...arc(10, 2.4, 4.6, Math.PI * 0.14, Math.PI * 0.86, 9, 'brick'),
@@ -48,6 +57,10 @@ const MAPS: BossMap[] = [
     boss: { name: 'The Lantern Wyrm', hp: 32, r: 0.95, color: [1.0, 0.62, 0.22], rage: ['regrow', 'oranges'] },
     at: { x: 10, y: 10.5, motion: { type: 'orbit', cx: 10, cy: 7.5, speed: 0.32 } },
     orangeCount: 12,
+    coopPegs: () => [
+      // four hanging lanterns in the corners of the den
+      ...[[3.3, 10.4], [3.3, 3.0]].flatMap(([x, y]) => { const l = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.85, 6, 'round', undefined, Math.PI / 2)]; return [...l, ...mirror(l)]; }),
+    ],
     pegs: () => [
       ...ring(10, 7.5, 1.25, 8), { x: 10, y: 7.5, shape: 'round' },
       ...ring(10, 7.5, 4.7, 24),
@@ -62,6 +75,12 @@ const MAPS: BossMap[] = [
     boss: { name: 'The Frost Colossus', hp: 38, r: 1.3, color: [0.55, 0.85, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 8.6 },
     orangeCount: 13, coopOrange: 16,
+    coopPegs: () => [
+      // snowflakes in the upper corners, icicles by the walls, a snowdrift under the giant
+      ...[[4.2, 11.8]].flatMap(([x, y]) => { const f = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.85, 6)]; return [...f, ...mirror(f)]; }),
+      ...line(3.6, 4.6, 3.6, 7.2, 3), ...mirror(line(3.6, 4.6, 3.6, 7.2, 3)),
+      ...arc(10, -0.4, 3.4, Math.PI * 0.3, Math.PI * 0.7, 5),
+    ],
     pegs: () => [
       ...ring(10, 8.6, 2.2, 16),
       ...ring(10, 8.6, 3.3, 18, 'brick', { type: 'orbit', cx: 10, cy: 8.6, speed: 0.25 }),
@@ -77,6 +96,13 @@ const MAPS: BossMap[] = [
     boss: { name: 'The Mire Hydra', hp: 34, r: 1.0, color: [0.35, 0.95, 0.75], rage: ['oranges', 'shields'] },
     at: { x: 10, y: 8.4, motion: { type: 'slide', dx: 3.2, dy: 1.6, period: 7 } },
     orangeCount: 12, coopOrange: 15,
+    coopPegs: () => [
+      // reeds along the top, lily pads in the rings, stepping stones beside the bog
+      ...line(2.8, 12.6, 7.0, 13.2, 4), ...mirror(line(2.8, 12.6, 7.0, 13.2, 4)),
+      { x: 3.6, y: 10.2, shape: 'round' }, { x: 16.4, y: 10.2, shape: 'round' },
+      ...line(2.2, 7.3, 5.0, 7.3, 3), ...mirror(line(2.2, 7.3, 5.0, 7.3, 3)),
+      ...line(4.6, 11.4, 6.2, 12.0, 2, 'brick'), ...mirror(line(4.6, 11.4, 6.2, 12.0, 2, 'brick')),
+    ],
     pegs: () => {
       const p: PegDef[] = [];
       for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) p.push({ x: 2 + c * 2 + (r % 2), y: 2 + r * 1.3, shape: 'round' });
@@ -112,6 +138,11 @@ const COOP_MAPS: BossMap[] = [
     boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['oranges', 'regrow'] },
     at: { x: 10, y: 7.6 },
     orangeCount: 15,
+    coopPegs: () => [
+      // fire bowls in the upper corners, embers rising by the walls
+      ...[[4.4, 11.6]].flatMap(([x, y]) => { const b = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.9, 6, 'round', undefined, Math.PI / 2)]; return [...b, ...mirror(b)]; }),
+      ...line(3.0, 4.8, 3.0, 9.6, 4), ...mirror(line(3.0, 4.8, 3.0, 9.6, 4)),
+    ],
     pegs: () => {
       const p: PegDef[] = [];
       // three spiral arms wheeling round the drake
@@ -131,6 +162,13 @@ const COOP_MAPS: BossMap[] = [
     boss: { name: 'The Storm Roc', hp: 38, r: 0.95, color: [0.55, 0.68, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 13, y: 8, motion: { type: 'orbit', cx: 10, cy: 8, speed: 0.3 } },
     orangeCount: 15, coopOrange: 18,
+    coopPegs: () => [
+      // clouds in the upper corners, gusts beside the roc's flight path, a second ring of eggs
+      ...line(2.8, 12.2, 6.4, 12.2, 4), ...line(3.4, 13.0, 5.8, 13.0, 3),
+      ...mirror([...line(2.8, 12.2, 6.4, 12.2, 4), ...line(3.4, 13.0, 5.8, 13.0, 3)]),
+      ...line(4.7, 5.2, 4.7, 10.4, 4), ...mirror(line(4.7, 5.2, 4.7, 10.4, 4)),
+      ...ring(10, 8, 1.65, 10, 'round', undefined, Math.PI / 10),
+    ],
     pegs: () => [
       // the nest: woven brick arcs low in the field, with eggs (round pegs) in it
       ...arc(10, 6.2, 4.6, Math.PI * 1.15, Math.PI * 1.85, 10, 'brick'),
@@ -150,6 +188,13 @@ const COOP_MAPS: BossMap[] = [
     boss: { name: 'The Toadstool Queen', hp: 40, r: 1.0, color: [0.98, 0.45, 0.78], rage: ['regrow', 'oranges'] },
     at: { x: 10, y: 7.4 },
     orangeCount: 16,
+    coopPegs: () => [
+      // toadstool caps and stalks along the walls, a garland on top, a path of stones below
+      ...arc(3.6, 6.4, 1.2, Math.PI * 0.12, Math.PI * 0.88, 5), ...mirror(arc(3.6, 6.4, 1.2, Math.PI * 0.12, Math.PI * 0.88, 5)),
+      ...line(1.3, 4.4, 1.3, 8.8, 4), ...mirror(line(1.3, 4.4, 1.3, 8.8, 4)),
+      ...line(5.2, 12.6, 7.4, 13.2, 3), ...mirror(line(5.2, 12.6, 7.4, 13.2, 3)),
+      ...line(7.4, 2.2, 12.6, 2.2, 5),
+    ],
     pegs: () => [
       // three rings, turning against each other
       ...ring(10, 7.4, 2.0, 10, 'round', { type: 'orbit', cx: 10, cy: 7.4, speed: 0.5 }),
@@ -228,7 +273,7 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef
     // co-op from the sixth map on: two red pegs
     ...(id >= 205 && id < 300 ? { red: 2 } : {}),
     // the bosses go first, so any peg in their way is the one left out
-    pegs: clean([...bosses, ...lift(m.pegs())]),
+    pegs: clean([...bosses, ...lift([...m.pegs(), ...(id >= 200 && m.coopPegs ? m.coopPegs() : [])])]),
   };
 }
 
