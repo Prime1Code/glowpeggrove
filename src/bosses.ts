@@ -56,7 +56,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'cavern', sky1: [0.05, 0.04, 0.14], sky2: [0.35, 0.2, 0.55], hill: [0.08, 0.1, 0.12], accent: [1.0, 0.8, 0.5], moon: 1, variant: 5 },
     boss: { name: 'The Lantern Wyrm', hp: 32, r: 0.95, color: [1.0, 0.62, 0.22], rage: ['regrow', 'oranges'] },
     at: { x: 10, y: 10.5, motion: { type: 'orbit', cx: 10, cy: 7.5, speed: 0.32 } },
-    orangeCount: 12, coopOrange: 17, coopHp: 55,
+    orangeCount: 12, coopOrange: 17, coopHp: 60,
     coopPegs: () => [
       // four hanging lanterns in the corners of the den
       ...[[3.3, 10.4], [3.3, 3.0]].flatMap(([x, y]) => { const l = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.85, 6, 'round', undefined, Math.PI / 2)]; return [...l, ...mirror(l)]; }),
@@ -74,7 +74,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'frostmill', sky1: [0.35, 0.45, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.3, 0.45, 0.7], accent: [0.8, 0.95, 1.0], moon: 1, variant: 6 },
     boss: { name: 'The Frost Colossus', hp: 38, r: 1.3, color: [0.55, 0.85, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 8.6 },
-    orangeCount: 13, coopOrange: 22, coopHp: 64,
+    orangeCount: 13, coopOrange: 22, coopHp: 66,
     coopPegs: () => [
       // snowflakes in the upper corners, icicles by the walls, a snowdrift under the giant
       ...[[4.2, 11.8]].flatMap(([x, y]) => { const f = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.85, 6)]; return [...f, ...mirror(f)]; }),
@@ -137,7 +137,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
     boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['oranges', 'regrow'] },
     at: { x: 10, y: 7.6 },
-    orangeCount: 15, coopOrange: 20, coopHp: 62,
+    orangeCount: 15, coopOrange: 20, coopHp: 68,
     coopPegs: () => [
       // fire bowls in the upper corners, embers rising by the walls
       ...[[4.4, 11.6]].flatMap(([x, y]) => { const b = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.9, 6, 'round', undefined, Math.PI / 2)]; return [...b, ...mirror(b)]; }),
@@ -161,7 +161,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'summit', sky1: [0.3, 0.38, 0.6], sky2: [0.8, 0.86, 0.95], hill: [0.3, 0.34, 0.42], accent: [0.85, 0.9, 1.0], moon: 0, variant: 6 },
     boss: { name: 'The Storm Roc', hp: 38, r: 0.95, color: [0.55, 0.68, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 13, y: 8, motion: { type: 'orbit', cx: 10, cy: 8, speed: 0.3 } },
-    orangeCount: 15, coopOrange: 24, coopHp: 63,
+    orangeCount: 15, coopOrange: 24, coopHp: 65,
     coopPegs: () => [
       // clouds in the upper corners, gusts beside the roc's flight path, a second ring of eggs
       ...line(2.8, 12.2, 6.4, 12.2, 4), ...line(3.4, 13.0, 5.8, 13.0, 3),
