@@ -32,10 +32,16 @@ export interface BossDef {
   rage: BossAbility[];
   /** co-op mastery: besides raging at each third of its health, it uses one ability (in turn) every so many shots */
   every?: number;
+  /** co-op mastery: this many more abilities, drawn for each fight from the mastery pool (see Game.bossAbilities) */
+  learn?: number;
 }
 
 /** What a boss does when it rages (all of them) or acts on its own (one at a time, in turn). */
-export type BossAbility = 'shields' | 'regrow' | 'oranges' | 'armor' | 'shuffle' | 'heal';
+export type BossAbility = 'shields' | 'regrow' | 'oranges' | 'armor' | 'shuffle' | 'heal'
+  // curses on the next shot (mastery)
+  | 'fog' | 'shrink' | 'racing' | 'leaky'
+  // crystal shields on pegs all over the field (mastery)
+  | 'crystals';
 
 export interface LevelDef {
   id: number;

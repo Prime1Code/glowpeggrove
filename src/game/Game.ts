@@ -31,7 +31,18 @@ export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean;
   { id: 'magnet', name: 'Magnet Ball', short: 'Magnet', good: true, desc: 'The ball is drawn towards orange pegs and the boss.' },
   { id: 'surge', name: 'Multiplier Surge', short: 'Surge', good: true, desc: 'The multiplier is one step higher for this shot.' },
 ];
-/** chance that the red wheel lands on a good mod */
+/** a mastery boss's curses on the next shot, as its banner says them */
+const CURSE_TEXT: Partial<Record<BossAbility, string>> = {
+  fog: 'casts a fog over the next shot', shrink: 'shrinks the bucket for the next shot', racing: 'sets the bucket racing for the next shot', leaky: 'cracks the bucket: no free ball next shot',
+};
+/** what a mastery boss can learn (a few drawn for each fight) */
+export const LEARN_POOL: BossAbility[] = ['shields', 'regrow', 'oranges', 'armor', 'shuffle', 'heal', 'fog', 'shrink', 'racing', 'leaky', 'crystals'];
+/** names of the boss abilities (mastery sheet, README) */
+export const ABILITY_NAMES: Record<BossAbility, string> = {
+  shields: 'crystal shields', regrow: 'regrowing pegs', oranges: 'new orange pegs', armor: 'crystal armour', shuffle: 'orange shuffle',
+  heal: 'healing (when it rages)', fog: 'fog on the next shot', shrink: 'a shrunken bucket', racing: 'a racing bucket', leaky: 'a leaky bucket', crystals: 'crystals all over the field',
+};
+/** chance that the red wheel lands on a good mod (mastery: two in three, see Game.redGood) */
 export const RED_GOOD = 3 / 4;
 /** mods on one fight's wheel: two thirds of them good */
 export const RED_POOL = 7;
@@ -97,7 +108,7 @@ export interface Ball {
 }
 
 /** A boss on the field: its peg, its kind, hit points, rage thirds reached, last hit and rages still due. */
-export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number; /** next ability it uses on its own (mastery) */ turn: number }
+export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number; /** next ability it uses on its own (mastery) */ turn: number; /** what it can do this fight: its own abilities and those drawn for it (mastery) */ abilities: BossAbility[] }
 
 export type GameState = 'aim' | 'shot' | 'clearing' | 'fever' | 'won' | 'lost';
 
@@ -239,6 +250,8 @@ export type Digest = {
   red?: [number, string, string, number, number, number?];
   /** co-op mastery: each boss's next ability, and where the orange pegs are (bosses shuffle and shed them) */
   bt?: number[]; orange?: number[];
+  /** co-op mastery: the boss's curses cast (for the next shot) and in force */
+  cu?: [string, string];
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -414,7 +427,15 @@ export class Game {
   /** Boss Stun: how many seconds the bosses' motion is behind the clock (it catches up afterwards) */
   bossLag = 0;
   /** the bucket's half width (Big Bucket makes it wider) */
-  get bucketHalf() { return (this.mod === 'bigbucket' ? BIG_BUCKET_HALF : this.mod === 'smallbucket' ? SMALL_BUCKET_HALF : BUCKET_HALF) * this.mods.bucketScale; }
+  get bucketHalf() {
+    const big = this.mod === 'bigbucket', small = this.mod === 'smallbucket' || this.curses.includes('shrink');
+    return (big && !small ? BIG_BUCKET_HALF : small && !big ? SMALL_BUCKET_HALF : BUCKET_HALF) * this.mods.bucketScale;
+  }
+  /** a mastery boss's curses: cast this turn (for the next shot), and in force this shot */
+  nextCurses: BossAbility[] = [];
+  curses: BossAbility[] = [];
+  /** chance that a red wheel lands on a good mod (fairer odds against a mastery boss) */
+  get redGood() { return RED_GOOD; }
   /** how far in from the walls the bucket's centre swings (0 = the usual) */
   private bucketMin(flippers: boolean) {
     const extra = this.bucketHalf - BUCKET_HALF;
@@ -422,10 +443,10 @@ export class Game {
   }
   /** the bucket's sweep: its speed, and a time offset that keeps it in place when the speed changes (Racing Bucket) */
   private bucketOff = 0;
-  private bucketSpeedFor(m: RedMod | null) { return this.mods.bucketSpeed * (m === 'racing' ? RACING : 1); }
-  get bucketSpeed() { return this.bucketSpeedFor(this.mod); }
+  private bucketSpeedFor(m: RedMod | null, c: readonly BossAbility[]) { return this.mods.bucketSpeed * (m === 'racing' || c.includes('racing') ? RACING : 1); }
+  get bucketSpeed() { return this.bucketSpeedFor(this.mod, this.curses); }
   /** the aim line is hidden (Fog) */
-  get fogged() { return this.mod === 'fog'; }
+  get fogged() { return this.mod === 'fog' || this.curses.includes('fog'); }
   /** a Wildwood Run stage ended because the score target was reached */
   targetMet = false;
 
@@ -445,8 +466,9 @@ export class Game {
       const armored = !!def.shield && def.shape === 'round' && !def.boss;
       const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: armored ? 1 : 0, armored };
       this.pegs.push(peg);
-      if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0, turn: 0 }); }
+      if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0, turn: 0, abilities: [] }); }
     });
+    this.bosses.forEach((B, i) => { B.abilities = Game.bossAbilities(B.def, this.seed, i); });
 
     // Assign colours (or restore them from a snapshot)
     if (snapshot) {
@@ -915,7 +937,7 @@ export class Game {
       ball.banked = false;
       if (ball.alive) {
         ball.alive = false;
-        if (!this.mods.leakyBucket && this.mod !== 'leaky') this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
+        if (!this.mods.leakyBucket && this.mod !== 'leaky' && !this.curses.includes('leaky')) this.pendingFreeBalls.push({ reason: 'Free Ball!', x: pos.x, y: pos.y });
         else this.ev.popup('Leaky Basket…', pos.x, pos.y + 1, '#c9a0ff');
         this.stats.bucket++;
         this.ev.bucketCatch(pos.x, pos.y);
@@ -1122,14 +1144,8 @@ export class Game {
   /** The boss rages (between turns, so new shields and pegs are part of the next shot's world). */
   private bossRage(B: Boss) {
     B.rage--;
-    this.bossAct(B, B.def.rage);
+    this.bossAct(B, B.abilities);
   }
-  /** how many shots until the bosses act on their own again (mastery; 0 = never) */
-  get bossActIn() {
-    const k = this.bosses.find((b) => b.hp > 0)?.def.every;
-    return k ? k - (this.shotIndex % k) : 0;
-  }
-
   /** A boss uses its abilities: all of them when it rages, one (in turn) when it acts on its own (mastery). */
   private bossAct(B: Boss, abilities: readonly BossAbility[], kicker?: string) {
     // shields and new orange pegs also land on moving pegs (a map can be nearly all of them)
@@ -1162,6 +1178,13 @@ export class Game {
       } else if (r === 'heal') {
         const n = Math.min(3, B.max - B.hp);
         if (n > 0) { B.hp += n; this.ev.popup(`+${n} HP`, B.peg.x, B.peg.y + B.def.r + 0.4, '#ff8aa0', true); done.push(`heals ${n} hit points`); }
+      } else if (r === 'crystals') {
+        const list = this.shuffle(this.pegs.filter((p) => open(p) && !p.shield)).slice(0, 6);
+        for (const p of list) { p.armored = true; p.shield = 1; }
+        if (list.length) done.push('grows crystals all over the field');
+      } else if (CURSE_TEXT[r] && !this.nextCurses.includes(r)) {
+        this.nextCurses.push(r);
+        done.push(CURSE_TEXT[r]!);
       }
     }
     if (done.length) this.ev.bossRage?.(`${B.def.name} ${done.join(' and ')}!`, B.peg.x, B.peg.y, kicker);
@@ -1282,6 +1305,16 @@ export class Game {
     this.applyPower(p, peg, ball);
   }
 
+  /** A boss's abilities in a fight: its own, and with mastery `learn` more drawn from LEARN_POOL by the seed (with an
+   *  rng of their own, so both devices of an online game agree). */
+  static bossAbilities(def: BossDef, seed: number, index: number): BossAbility[] {
+    const n = def.learn ?? 0;
+    if (n <= 0) return [...def.rage];
+    const r = mulberry32(((seed ^ 0x6d2b79f5) + index * 1013) >>> 0);
+    const pool = LEARN_POOL.filter((a) => !def.rage.includes(a));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return [...def.rage, ...pool.slice(0, n)];
+  }
   /** The mods on this fight's red wheel: 5 good and 2 bad ones, drawn from the seed with an rng of their own
    *  (so both devices of an online game agree, and the game's own draws stay as they were); good and bad alternate. */
   static pickRedPool(seed: number): RedMod[] {
@@ -1301,7 +1334,7 @@ export class Game {
   private redHit(peg: Peg) {
     this.redLeft--;
     // a good mod three times in four, and always after a bad one; within each side all are equally likely
-    const roll = this.rng(), good = this.redLastBad || roll < RED_GOOD;
+    const roll = this.rng(), good = this.redLastBad || roll < this.redGood;
     this.redLastBad = !good;
     const pool = this.redPool.filter((id) => redMod(id).good === good);
     const mod = pool[Math.floor(this.rng() * pool.length)];
@@ -1315,9 +1348,11 @@ export class Game {
   /** The turn starts: last turn's mod is over, a won one takes effect. */
   private startMod() {
     // the bucket keeps its place when its speed changes
-    this.bucketOff += this.time * (this.bucketSpeedFor(this.mod) - this.bucketSpeedFor(this.nextMod));
+    this.bucketOff += this.time * (this.bucketSpeedFor(this.mod, this.curses) - this.bucketSpeedFor(this.nextMod, this.nextCurses));
     this.mod = this.nextMod;
     this.nextMod = null;
+    this.curses = this.nextCurses;
+    this.nextCurses = [];
     const m = this.mod;
     if (!m) return;
     const open = (p: Peg) => !p.removed && !p.lit && !p.def.boss;
@@ -1830,7 +1865,9 @@ export class Game {
     // mastery: every few shots each boss also uses one of its abilities, in turn
     for (const B of this.bosses) {
       const k = B.def.every;
-      if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0 && B.def.rage.length) this.bossAct(B, [B.def.rage[B.turn++ % B.def.rage.length]], 'The boss strikes');
+      // healing only comes with its rage
+      const list = B.abilities;
+      if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0 && list.length) this.bossAct(B, [list[B.turn++ % list.length]], 'The boss strikes');
     }
     this.bossRefill();
     if (this.duel) {
@@ -2111,7 +2148,7 @@ export class Game {
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
-      ...(this.level.mastery ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id) } : {}),
+      ...(this.level.mastery ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
       ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
     };
   }
@@ -2137,6 +2174,7 @@ export class Game {
       this.redLastBad = !!d.red[5];
     }
     if (d.bt) d.bt.forEach((t, i) => { if (this.bosses[i]) this.bosses[i].turn = t; });
+    if (d.cu) { const c = (s: string) => (s ? s.split(',') : []) as BossAbility[]; this.nextCurses = c(d.cu[0]); this.curses = c(d.cu[1]); }
     if (d.orange) {
       const o = new Set(d.orange);
       for (const p of this.pegs) if (!p.def.boss && (p.kind === 'orange' || p.kind === 'blue')) p.kind = o.has(p.id) ? 'orange' : 'blue';
