@@ -377,7 +377,8 @@ export class GameView {
       set(E['h-power'], { fontSize: px(Math.max(12, 0.38 * s)), height: px(0.95 * s) });
       set(E['h-bcount'], { width: px(1.5 * s), height: px(1.5 * s), fontSize: px(0.72 * s) });
       const colX = f.x + f.w + 0.75 * s, colW = 3.4 * s;
-      const fw = 3.3 * s, fireTop = f.y + f.h - fw - 0.05 * s;
+      // FIRE ends flush with the frame's bottom rail (its outer edge, 0.38 units below the field)
+      const fw = 3.3 * s, fireTop = Math.min(window.innerHeight - 4, f.y + f.h + 0.38 * s) - fw;
       set(E['h-fire'], { left: px(colX + colW / 2 - fw / 2), top: px(fireTop), width: px(fw), height: px(fw), fontSize: px(0.76 * s) });
       E['h-tube'].style.flexDirection = 'column-reverse';
       E['h-left'].style.flexDirection = 'column';
