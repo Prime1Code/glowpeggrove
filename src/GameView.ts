@@ -373,31 +373,35 @@ export class GameView {
       set(E['h-hero'], { width: px(3.4 * s), height: px(3.4 * s) });
       set(E['h-power'], { fontSize: px(Math.max(12, 0.38 * s)), height: px(0.95 * s) });
       set(E['h-bcount'], { width: px(1.5 * s), height: px(1.5 * s), fontSize: px(0.72 * s) });
-      set(E['h-right'], { left: px(f.x + f.w + 0.55 * s), top: px(f.y + 0.1 * s), width: px(3.4 * s), gap: px(0.1 * s) });
+      const colX = f.x + f.w + 0.75 * s, colW = 3.4 * s;
+      set(E['h-right'], { left: px(colX), top: px(f.y + 0.1 * s), width: px(colW), gap: px(0.1 * s) });
       set(E['h-mult'], { width: px(2.6 * s), height: px(2.6 * s), fontSize: px(0.78 * s) });
-      const th = Math.min(10.6 * s, f.h - 6.4 * s);
-      set(E['h-meter'], { width: px(th * 160 / 960), height: px(th) });
+      // the tower is as wide as it looks in portrait next to the badge (2.1 units), whatever its height: its
+      // caps keep their shape and only the glass tube between them gets shorter (see .tower in style.css)
+      const towerW = (h: number) => Math.min(2.1 * s, h / 3);
+      E['h-meter'].style.setProperty('--k', `${0.75 * towerW(Math.min(10.6 * s, f.h - 7 * s)) / 160}px`);
+      const th = Math.min(10.6 * s, f.h - 7 * s);
+      set(E['h-meter'], { width: px(towerW(th)), height: px(th) });
       set(E['h-oleft'], { display: '', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
-      set(E['h-fire'], { left: px(f.x + f.w + 0.4 * s), top: px(f.y + f.h - 2.8 * s), width: px(2.7 * s), height: px(2.7 * s), fontSize: px(0.62 * s) });
+      const fw = 3.3 * s, fireTop = f.y + f.h - fw - 0.05 * s;
+      set(E['h-fire'], { left: px(colX + colW / 2 - fw / 2), top: px(fireTop), width: px(fw), height: px(fw), fontSize: px(0.76 * s) });
       E['h-tube'].style.flexDirection = 'column-reverse';
       E['h-left'].style.flexDirection = 'column';
       E['h-right'].style.flexDirection = 'column';
       // keep clear space between the right column (multiplier, tower, orange count) and FIRE
-      const fireTop = f.y + f.h - 2.8 * s;
       const over = E['h-right'].getBoundingClientRect().bottom - (fireTop - 0.45 * s);
       if (over > 0) {
         const th2 = Math.max(3 * s, th - over);
-        set(E['h-meter'], { width: px(th2 * 160 / 960), height: px(th2) });
+        set(E['h-meter'], { width: px(towerW(th2)), height: px(th2) });
+        E['h-meter'].style.setProperty('--k', `${0.75 * towerW(th2) / 160}px`);
       }
     } else {
-      // portrait: the score plate sits straight over the cannon, the players' badges above it, and the
-      // multiplier tower above those (the view keeps room for all of it, see relayout)
+      // portrait: the score plate sits straight over the cannon, the multiplier tower above it, and the
+      // players' badges above the tower (the view keeps room for all of it, see relayout)
       const plateH = Math.max(44, 2.5 * s);
       const top = this.r.fieldToScreen(0, FIELD_H + 0.6).y - 0.1 * s - plateH; // just above the frame's top rail
       set(E['h-score'], { left: px(W / 2), top: px(top), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
       E['h-score'].style.setProperty('--h', px(plateH));
-      this.placeDuelBar();
-      const above = E['h-duel'] ? E['h-duel'].getBoundingClientRect().top : top;
       const mw = Math.max(46, 2.6 * s);
       set(E['h-mult'], { width: px(mw), height: px(mw), fontSize: px(mw * 0.32) });
       set(E['h-oleft'], { display: 'none' });
@@ -405,14 +409,19 @@ export class GameView {
       const tw = f.w - 0.2 * s - mw - 0.3 * s;
       set(E['h-meter'], { width: px(tw), height: px(tw * 160 / 960) });
       set(E['h-right'], { left: px(f.x + 0.1 * s), top: '0px', width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
-      const rowTop = above - 0.3 * s - E['h-right'].offsetHeight;
+      const rowTop = top - 0.3 * s - E['h-right'].offsetHeight;
       set(E['h-right'], { top: px(rowTop) });
+      // the badges hang off the score plate: lift them over the tower
+      if (E['h-duel']) E['h-duel'].style.marginBottom = px(top - rowTop + 0.7 * s); // clear of the gem markers on the tower
+      this.placeDuelBar();
+      const above = E['h-duel'] ? E['h-duel'].getBoundingClientRect().top : rowTop;
       if (this.challenge || this.endless || this.extra.label) {
         const lh = Math.max(30, 1.7 * s);
-        set(E['h-level'], { display: '', left: px(W / 2), top: px(rowTop - 0.2 * s - lh), height: px(lh), fontSize: px(Math.max(12, 0.68 * s)) });
+        set(E['h-level'], { display: '', left: px(W / 2), top: px(above - 0.2 * s - lh), height: px(lh), fontSize: px(Math.max(12, 0.68 * s)) });
         E['h-level'].style.setProperty('--h', px(lh));
       } else set(E['h-level'], { display: 'none' });
-      set(E['h-left'], { left: px(f.x + 0.1 * s), top: px(f.y + f.h + 0.4 * s), width: px(Math.max(120, f.w - 100)), gap: px(6) });
+      const fireL = Math.min(W - Math.max(84, 4.8 * s) - 4, f.x + f.w - Math.max(84, 4.8 * s));
+      set(E['h-left'], { left: px(f.x + 0.1 * s), top: px(f.y + f.h + 1.0 * s), width: px(Math.max(120, fireL - f.x - 0.1 * s - 8)), gap: px(6) });
       E['h-left'].style.flexDirection = 'row';
       set(E['h-hero'], { width: px(3.0 * s), height: px(3.0 * s) });
       set(E['h-power'], { fontSize: px(Math.max(11, 0.62 * s)), height: px(1.5 * s) });
@@ -421,7 +430,7 @@ export class GameView {
       const pb = Math.max(42, 2.4 * s);
       set(E['h-pause'], { left: px(Math.min(W - pb - 6, f.x + f.w - pb)), top: px(top + (plateH - pb) / 2), width: px(pb), height: px(pb) });
       const fb = Math.max(84, 4.8 * s);
-      set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
+      set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.9 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }
     // the red peg's mod: flush in the top left corner of the frame (walls at x = 0, ceiling at FIELD_H + 0.6),
     // where no map has a peg
@@ -469,6 +478,7 @@ export class GameView {
       return;
     }
     // landscape: above the score plate, which sits over the cannon
+    db.style.marginBottom = '';
     db.classList.add('above');
     if (db.getBoundingClientRect().width > W - 12) db.classList.add('stack');
     clamp();
@@ -507,10 +517,11 @@ export class GameView {
       steps.forEach((st, i) => {
         const t = document.createElement('div');
         t.className = 'gem';
-        // window spans 11.875%..81.67% of the tower's length (see hud.py geometry)
-        const along = 11.875 + (st / g.multTotal) * (100 - 11.875 - 18.333);
-        if (!port) t.style.bottom = `${along}%`;
-        else t.style.left = `${along}%`;
+        // window spans 11.875%..81.67% of the tower's length (see hud.py geometry); upright, the caps keep
+        // their shape, so the window runs from 114 art px above the foot to 176 below the top (--k: px per art px)
+        const k = st / g.multTotal;
+        if (!port) t.style.bottom = `calc(var(--k, 1px) * 114 + (100% - var(--k, 1px) * 290) * ${k})`;
+        else t.style.left = `${11.875 + k * (100 - 11.875 - 18.333)}%`;
         t.innerHTML = `<b>${labels[i]}</b>`;
         meter.appendChild(t);
       });

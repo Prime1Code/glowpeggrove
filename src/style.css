@@ -254,6 +254,10 @@ select {
 /* score tower: glass column, glowing liquid, crystal finial, gem markers */
 .tower { position: relative; flex: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
 .tower .frame { position: absolute; inset: 0; background: url('/hud/tower.webp') center / 100% 100% no-repeat; pointer-events: none; }
+/* upright tower (landscape): caps keep their shape at any width (a little flattened), only the glass tube in
+   between gives (--k = screen px per art px along the length; the art is 160x960: finial and cap 0-190, foot 850-960) */
+.tower:not(.horiz) .frame { background: none; border: solid transparent; border-width: calc(var(--k, 1px) * 190) 0 calc(var(--k, 1px) * 110);
+  border-image: url('/hud/tower.webp') 190 0 110 fill / calc(var(--k, 1px) * 190) 0 calc(var(--k, 1px) * 110) stretch; }
 .tower .win { position: absolute; left: 32.5%; right: 32.5%; top: 18.33%; bottom: 11.875%; border-radius: 99px; overflow: hidden; background: linear-gradient(90deg, #120a26, #2a1c50 50%, #120a26); }
 .tower .fill {
   position: absolute; left: 0; bottom: 0; width: 100%; transition: height 0.5s cubic-bezier(.3, 1.4, .5, 1), width 0.5s cubic-bezier(.3, 1.4, .5, 1);
@@ -269,6 +273,7 @@ select {
 .tower.hot .fill { animation: bubbles 0.9s linear infinite, hotPulse 0.8s ease-in-out infinite; }
 @keyframes hotPulse { 50% { filter: brightness(1.35) saturate(1.2); } }
 .tower.horiz .frame { background-image: url('/hud/tower_h.webp'); }
+.tower:not(.horiz) .win { top: calc(var(--k, 1px) * 176); bottom: calc(var(--k, 1px) * 114); }
 .tower.horiz .win { left: 11.875%; right: 18.333%; top: 32.5%; bottom: 32.5%; background: linear-gradient(180deg, #120a26, #2a1c50 50%, #120a26); }
 .tower.horiz .fill { top: 0; bottom: auto; background:
     radial-gradient(circle at 20% 30%, rgba(255, 255, 220, 0.75) 0 6%, transparent 7%) 0 0 / 50px 100%,
