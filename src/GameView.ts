@@ -382,16 +382,19 @@ export class GameView {
       set(E['h-mult'], { width: px(2.6 * s), height: px(2.6 * s), fontSize: px(0.78 * s) });
       set(E['h-oleft'], { display: '', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
       // The right column (multiplier, tower, orange count) ends clear of FIRE (or at the field's foot without
-      // it) and grows upwards until the tower has its full length, beyond the field's top where the screen
-      // has room (near-square screens), but never into the players' badges.
+      // it) and reaches up to the top row of the HUD (the players' badges, else the score plate), so the
+      // multiplier badge lines up with it; never into the badges when they reach over the column.
       const bottom = E['h-fire'].classList.contains('hidden') ? f.y + f.h : fireTop - 0.45 * s;
       this.placeDuelBar();
-      let minTop = 8;
-      const db = E['h-duel']?.getBoundingClientRect();
-      if (db && db.width && db.right > colX - 6 && db.left < colX + colW + 6) minTop = Math.max(minTop, db.bottom + 8);
+      const shown = (id: string) => { const e = E[id]; return e && getComputedStyle(e).display !== 'none' ? e : null; };
+      const rects = ['h-score', 'h-level', 'h-pause'].map(shown).filter(Boolean).map((e) => e!.getBoundingClientRect());
+      const duel = shown('h-duel');
+      const badges = duel ? [...duel.children].map((c) => c.getBoundingClientRect()) : [];
+      let minTop = 4; // the HUD's top margin (see relayout)
+      for (const r of badges) if (r.right > colX - 6 && r.left < colX + colW + 6) minTop = Math.max(minTop, r.bottom + 8);
+      const rowTop = Math.min(...[...rects, ...badges].map((r) => r.top), f.y);
       const fixed = 2.6 * s + 0.9 * s + 2 * 0.1 * s; // badge, orange count and the gaps between
-      const full = 11 * s;
-      const colTop = Math.min(f.y + 0.1 * s, Math.max(minTop, bottom - fixed - full));
+      const colTop = Math.max(minTop, rowTop);
       // the tower is as wide as it looks in portrait next to the badge (2.1 units), whatever its height: its
       // caps keep their shape and only the glass tube between them gets shorter (see .tower in style.css)
       const towerW = (h: number) => Math.min(2.1 * s, h / 3);
@@ -399,7 +402,7 @@ export class GameView {
         set(E['h-meter'], { width: px(towerW(h)), height: px(h) });
         E['h-meter'].style.setProperty('--k', `${0.75 * towerW(h) / 160}px`);
       };
-      const th = Math.max(3 * s, Math.min(full, bottom - colTop - fixed));
+      const th = Math.max(3 * s, bottom - colTop - fixed);
       set(E['h-right'], { left: px(colX), top: px(colTop), width: px(colW), gap: px(0.1 * s) });
       setTower(th);
       // the parts may be a little taller than reckoned: give the difference back from the tower
