@@ -1,5 +1,5 @@
 import { World, Vec2, Circle, Box, Edge, Polygon, type Body, type Fixture, type Contact } from 'planck';
-import { FIELD_H, FIELD_W, type BossDef, type LevelDef, type PegDef } from '../levels';
+import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type LevelDef, type PegDef } from '../levels';
 import { heroById, type Hero, type PowerId } from '../heroes';
 import type { LevelSnapshot } from '../storage';
 import { GOLD_MOTES, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods';
@@ -97,7 +97,7 @@ export interface Ball {
 }
 
 /** A boss on the field: its peg, its kind, hit points, rage thirds reached, last hit and rages still due. */
-export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number }
+export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number; /** next ability it uses on its own (mastery) */ turn: number }
 
 export type GameState = 'aim' | 'shot' | 'clearing' | 'fever' | 'won' | 'lost';
 
@@ -139,7 +139,7 @@ export interface GameEvents {
   /** the boss took damage (points already scored) */
   bossHit?(dmg: number, hp: number, max: number, x: number, y: number, points: number, index: number): void;
   /** the boss lost another third of its hit points and does something about it */
-  bossRage?(text: string, x: number, y: number): void;
+  bossRage?(text: string, x: number, y: number, kicker?: string): void;
   /** a special peg went off: a bomb blast, a portal jump, gold */
   special?(kind: 'gold' | 'bomb' | 'portal', x: number, y: number, x2?: number, y2?: number): void;
 }
@@ -237,6 +237,8 @@ export type Digest = {
   bosses?: number[];
   /** red pegs: still to come, the mod won, the mod in force, the bosses' lag (ms) */
   red?: [number, string, string, number, number, number?];
+  /** co-op mastery: each boss's next ability, and where the orange pegs are (bosses shuffle and shed them) */
+  bt?: number[]; orange?: number[];
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -443,7 +445,7 @@ export class Game {
       const armored = !!def.shield && def.shape === 'round' && !def.boss;
       const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: armored ? 1 : 0, armored };
       this.pegs.push(peg);
-      if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0 }); }
+      if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0, turn: 0 }); }
     });
 
     // Assign colours (or restore them from a snapshot)
@@ -461,7 +463,7 @@ export class Game {
       this.rng = mulberry32(this.seed + this.shotIndex * 7919);
     } else {
       const idx = this.shuffle(this.pegs.filter((p) => !p.def.boss).map((p) => p.id));
-      const nGreen = 2 + this.mods.extraGreen, nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange);
+      const nGreen = 2 + this.mods.extraGreen + (level.green ?? 0), nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange);
       idx.slice(0, nOrange).forEach((i) => (this.pegs[i].kind = 'orange'));
       idx.slice(nOrange, nOrange + nGreen).forEach((i) => (this.pegs[i].kind = 'green'));
       this.assignSpecials();
@@ -1120,11 +1122,21 @@ export class Game {
   /** The boss rages (between turns, so new shields and pegs are part of the next shot's world). */
   private bossRage(B: Boss) {
     B.rage--;
+    this.bossAct(B, B.def.rage);
+  }
+  /** how many shots until the bosses act on their own again (mastery; 0 = never) */
+  get bossActIn() {
+    const k = this.bosses.find((b) => b.hp > 0)?.def.every;
+    return k ? k - (this.shotIndex % k) : 0;
+  }
+
+  /** A boss uses its abilities: all of them when it rages, one (in turn) when it acts on its own (mastery). */
+  private bossAct(B: Boss, abilities: readonly BossAbility[], kicker?: string) {
     // shields and new orange pegs also land on moving pegs (a map can be nearly all of them)
     const open = (p: Peg) => !p.removed && !p.lit && p.def.shape === 'round' && !p.def.boss;
     const near = (list: Peg[]) => list.sort((a, b) => Math.hypot(a.x - B.peg.x, a.y - B.peg.y) - Math.hypot(b.x - B.peg.x, b.y - B.peg.y));
     const done: string[] = [];
-    for (const r of B.def.rage) {
+    for (const r of abilities) {
       if (r === 'shields') {
         const list = near(this.pegs.filter((p) => open(p) && !p.shield)).slice(0, 6);
         for (const p of list) { p.armored = true; p.shield = 1; }
@@ -1141,9 +1153,18 @@ export class Game {
         for (const p of list) p.kind = 'orange';
         this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
         if (list.length) done.push('sheds new orange pegs');
+      } else if (r === 'armor') {
+        if (!(B.peg.armored && B.peg.shield > 0)) { B.peg.armored = true; B.peg.shield = 1; done.push('grows crystal armour'); }
+      } else if (r === 'shuffle') {
+        const pool = this.pegs.filter((p) => !p.removed && !p.lit && !p.def.boss && (p.kind === 'orange' || p.kind === 'blue'));
+        const n = pool.filter((p) => p.kind === 'orange').length;
+        if (n) { this.shuffle(pool).forEach((p, i) => { p.kind = i < n ? 'orange' : 'blue'; }); done.push('shuffles the orange pegs'); }
+      } else if (r === 'heal') {
+        const n = Math.min(3, B.max - B.hp);
+        if (n > 0) { B.hp += n; this.ev.popup(`+${n} HP`, B.peg.x, B.peg.y + B.def.r + 0.4, '#ff8aa0', true); done.push(`heals ${n} hit points`); }
       }
     }
-    if (done.length) this.ev.bossRage?.(`${B.def.name} ${done.join(' and ')}!`, B.peg.x, B.peg.y);
+    if (done.length) this.ev.bossRage?.(`${B.def.name} ${done.join(' and ')}!`, B.peg.x, B.peg.y, kicker);
   }
 
   /** No orange peg left but a boss still standing: it sheds three new ones (blue pegs turn orange; with too few
@@ -1806,6 +1827,11 @@ export class Game {
       return;
     }
     for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
+    // mastery: every few shots each boss also uses one of its abilities, in turn
+    for (const B of this.bosses) {
+      const k = B.def.every;
+      if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0 && B.def.rage.length) this.bossAct(B, [B.def.rage[B.turn++ % B.def.rage.length]], 'The boss strikes');
+    }
     this.bossRefill();
     if (this.duel) {
       // players alternate; whoever is out of balls sits out; the round ends when both are out
@@ -2085,6 +2111,7 @@ export class Game {
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
+      ...(this.level.mastery ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id) } : {}),
       ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
     };
   }
@@ -2108,6 +2135,12 @@ export class Game {
       this.bossLag = d.red[3] / 1000;
       this.bucketOff = (d.red[4] ?? 0) / 1000;
       this.redLastBad = !!d.red[5];
+    }
+    if (d.bt) d.bt.forEach((t, i) => { if (this.bosses[i]) this.bosses[i].turn = t; });
+    if (d.orange) {
+      const o = new Set(d.orange);
+      for (const p of this.pegs) if (!p.def.boss && (p.kind === 'orange' || p.kind === 'blue')) p.kind = o.has(p.id) ? 'orange' : 'blue';
+      this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
     }
     if (d.bosses) d.bosses.forEach((hp, i) => { if (this.bosses[i]) this.bosses[i].hp = hp; });
     else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;

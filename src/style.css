@@ -1242,3 +1242,17 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wt-branches b { font-family: var(--display); font-weight: 400; }
 .pawn-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .heroes.swap .hero-card.picked { box-shadow: inset 0 0 0 3px #4fe04a; }
+
+/* co-op mastery: three chips on a map card (a red peg each: tougher boss, more red pegs) */
+.level-card .mast { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; z-index: 1; }
+.mchip {
+  width: 34px; height: 34px; min-width: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+  font-family: var(--display); font-size: 14px; color: #fff; text-shadow: 0 1px 0 #3a0610, 1px 0 0 #3a0610, -1px 0 0 #3a0610;
+  background: url('/hud/peg_red.webp') center / contain no-repeat; filter: grayscale(1) brightness(0.5); transition: transform 0.12s;
+}
+.mchip.open { filter: none; }
+.mchip.done { filter: drop-shadow(0 0 5px rgba(255, 210, 60, 0.95)); box-shadow: inset 0 0 0 2px #f0c45a; }
+.mchip:not([data-locked]):hover { transform: scale(1.15); }
+.mchip.big { width: 42px; height: 42px; font-size: 17px; cursor: default; }
+@media (hover: none) { .mchip { width: 38px; height: 38px; } }
+.mod-chip.strike { translate: -100% 0; }

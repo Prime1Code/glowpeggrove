@@ -2,7 +2,7 @@
 // too), every orange peg lit sends a spark for two more, and each third of its health lost makes it rage.
 // They end a Wildwood Run and are the maps of the online co-op.
 
-import { arc, clean, lift, line, mirror, ring, LEVELS, STAR_GOALS, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
+import { arc, clean, lift, line, mirror, ring, LEVELS, STAR_GOALS, type BossAbility, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
 
 type Theme = LevelDef['theme'];
 
@@ -247,4 +247,37 @@ export function levelById(id: number): LevelDef {
   if (id >= 200) return COOP_LEVELS[id - 200] ?? COOP_LEVELS[0];
   if (id >= 100) return BOSS_LEVELS[id - 100] ?? BOSS_LEVELS[0];
   return LEVELS[id] ?? LEVELS[0];
+}
+
+// ---------------- co-op mastery ----------------
+// Three stars on a co-op map open its mastery levels, one after the other (three stars on a level open the next).
+// Each level: +3 hit points and one more ability for every boss, which also uses one of its abilities on its own,
+// in turn, every few shots (every 4th at level I, then one shot sooner per level, at most every 2nd shot),
+// one red peg more per fight (on every map), and from level II one green peg more.
+export const MASTERY_MAX = 3;
+export const MASTERY_NAMES = ['Normal', 'Mastery I', 'Mastery II', 'Mastery III'];
+/** the abilities a boss learns with mastery, in this order (those it already has are skipped) */
+const LEARN: BossAbility[] = ['shields', 'armor', 'regrow', 'shuffle', 'heal'];
+/** boss hit points added per mastery level */
+export const MASTERY_HP = 3;
+/** a mastery boss acts on its own every this many shots */
+export const masteryEvery = (m: number) => Math.max(2, 5 - m);
+const mastered = new Map<string, LevelDef>();
+/** A co-op map at a mastery level (the same object each time, so per-level caches keep working). */
+export function coopLevel(id: number, m = 0): LevelDef {
+  const L = levelById(id);
+  if (id < 200 || m <= 0) return L;
+  m = Math.min(MASTERY_MAX, m);
+  const key = `${id}:${m}`;
+  let out = mastered.get(key);
+  if (!out) {
+    const pegs = L.pegs.map((p) => {
+      if (!p.boss) return p;
+      const extra = LEARN.filter((a) => !p.boss!.rage.includes(a)).slice(0, m);
+      return { ...p, boss: { ...p.boss, hp: p.boss.hp + MASTERY_HP * m, rage: [...p.boss.rage, ...extra], every: masteryEvery(m) } };
+    });
+    out = { ...L, pegs, red: (L.red ?? 0) + m, green: m >= 2 ? 1 : 0, mastery: m };
+    mastered.set(key, out);
+  }
+  return out;
 }

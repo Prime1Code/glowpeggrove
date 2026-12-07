@@ -198,9 +198,9 @@ export class GameView {
       },
       resynced: () => { this.resyncs++; this.updateHud(); },
       bossHit: (dmg, hp, _max, x, y, pts, i) => this.onBossHit(dmg, hp, x, y, pts, i),
-      bossRage: (text, x, y) => {
+      bossRage: (text, x, y, kicker) => {
         // higher up and smaller than the centre banners: the turn banner that follows stays readable
-        this.banner(text, 'The boss rages', true, 'rage');
+        this.banner(text, kicker ?? 'The boss rages', true, 'rage');
         audio.play('gong', { volume: 0.5, rate: 0.8 });
         this.r.shockwave(x, y, 2.2);
         this.r.addShake(0.8);
@@ -299,7 +299,8 @@ export class GameView {
   private buildHud() {
     const h = this.game.hero;
     this.hud.innerHTML = `
-      <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? 'Co-op' : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
+      <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? (this.level.mastery ? `Co-op · Mastery ${['', 'I', 'II', 'III'][this.level.mastery]}` : 'Co-op') : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
+      ${this.game.level.mastery ? `<div class="mod-chip bad strike" id="h-strike" title="Mastery: the boss uses one of its abilities on its own every ${this.game.boss?.def.every ?? 0} shots"><img src="${import.meta.env.BASE_URL}hud/peg_red.webp" alt=""/><span id="h-striket"></span></div>` : ''}
       ${this.game.level.red ? `<div class="mod-chip" id="h-mod" hidden><img src="${import.meta.env.BASE_URL}hud/peg_red.webp" alt=""/><span id="h-modt"></span></div>` : ''}
       ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
       ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
@@ -453,6 +454,11 @@ export class GameView {
     if (E['h-mod']) {
       const a = this.r.fieldToScreen(0, FIELD_H + 0.6);
       set(E['h-mod'], { left: px(a.x + 3), top: px(a.y + 3), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
+    }
+    // co-op mastery: when the boss strikes next, in the top right corner (the mirror of the mod chip)
+    if (E['h-strike']) {
+      const a = this.r.fieldToScreen(FIELD_W, FIELD_H + 0.6);
+      set(E['h-strike'], { left: px(a.x - 3), top: px(a.y + 3), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
     }
     // a Wildwood score target: across the top of the field (on the right when a boss bar is there too)
     if (E['h-target']) {
@@ -1219,6 +1225,18 @@ export class GameView {
     setTimeout(() => el.remove(), 2700);
   }
 
+  /** Co-op mastery: how many shots until the boss strikes on its own. */
+  private strikeKey = -1;
+  private strikeChip() {
+    const el = this.els['h-striket'];
+    if (!el || this.game.state !== 'aim') return;
+    const n = this.game.boss ? this.game.bossActIn : 0;
+    if (n === this.strikeKey) return;
+    this.strikeKey = n;
+    this.els['h-strike'].hidden = !n;
+    el.textContent = n === 1 ? 'Boss strikes after this shot' : `Boss strikes in ${n} shots`;
+  }
+
   /** Red peg mod: a chip under the boss bar shows the mod won (for the next shot) and the one in force. */
   private modKey = '';
   private modChip() {
@@ -1347,6 +1365,7 @@ export class GameView {
       const gdt = rp ? dt * rp.speed : dt;
       g.update(gdt);
       this.modChip();
+      this.strikeChip();
       if (this.hpTags.length) this.placeHpTags();
       online?.link.frame(dt);
       (rp ?? this.extra.link)?.frame(gdt);

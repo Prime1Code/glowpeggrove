@@ -29,8 +29,13 @@ export interface BossDef {
   r: number;
   /** body colour (0..1) */
   color: [number, number, number];
-  rage: ('shields' | 'regrow' | 'oranges')[];
+  rage: BossAbility[];
+  /** co-op mastery: besides raging at each third of its health, it uses one ability (in turn) every so many shots */
+  every?: number;
 }
+
+/** What a boss does when it rages (all of them) or acts on its own (one at a time, in turn). */
+export type BossAbility = 'shields' | 'regrow' | 'oranges' | 'armor' | 'shuffle' | 'heal';
 
 export interface LevelDef {
   id: number;
@@ -45,6 +50,10 @@ export interface LevelDef {
   pegs: PegDef[];
   /** co-op: red pegs on the stage (one at a time; each gives the next shot a mod) */
   red?: number;
+  /** green pegs on top of the usual two (co-op mastery) */
+  green?: number;
+  /** co-op mastery level (0 = the map as it is) */
+  mastery?: number;
 }
 
 /** Score needed for 1, 2 and 3 stars, the same on every stage. */

@@ -100,6 +100,8 @@ export interface SaveSlot {
   coopWon?: number[];
   /** co-op records: best team score and stars per map (index 0 = the first map) */
   coop?: StageRecords;
+  /** co-op mastery: per map (index), the highest mastery level won with three stars (0 = the map as it is) */
+  coopMastery?: Record<number, number>;
 }
 
 export interface Totals {
