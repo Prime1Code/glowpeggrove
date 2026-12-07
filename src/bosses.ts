@@ -34,7 +34,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'warden', sky1: [0.2, 0.35, 0.2], sky2: [0.7, 0.85, 0.5], hill: [0.2, 0.35, 0.15], accent: [0.8, 1.0, 0.6], moon: 0, variant: 3 },
     boss: { name: 'The Thornking', hp: 30, r: 1.05, color: [0.42, 0.9, 0.32], rage: ['shields'] },
     at: { x: 10, y: 10.2, motion: { type: 'slide', dx: 4, dy: 0, period: 9 } },
-    orangeCount: 12, coopHp: 45,
+    orangeCount: 12, coopOrange: 17, coopHp: 45,
     coopPegs: () => [
       // bramble crowns high in the corners, thorn posts beside the king's path, a hedge under the arch
       ...line(2.8, 12.8, 7.0, 13.4, 5), ...mirror(line(2.8, 12.8, 7.0, 13.4, 5)),
@@ -56,7 +56,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'cavern', sky1: [0.05, 0.04, 0.14], sky2: [0.35, 0.2, 0.55], hill: [0.08, 0.1, 0.12], accent: [1.0, 0.8, 0.5], moon: 1, variant: 5 },
     boss: { name: 'The Lantern Wyrm', hp: 32, r: 0.95, color: [1.0, 0.62, 0.22], rage: ['regrow', 'oranges'] },
     at: { x: 10, y: 10.5, motion: { type: 'orbit', cx: 10, cy: 7.5, speed: 0.32 } },
-    orangeCount: 12, coopHp: 51,
+    orangeCount: 12, coopOrange: 17, coopHp: 51,
     coopPegs: () => [
       // four hanging lanterns in the corners of the den
       ...[[3.3, 10.4], [3.3, 3.0]].flatMap(([x, y]) => { const l = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.85, 6, 'round', undefined, Math.PI / 2)]; return [...l, ...mirror(l)]; }),
@@ -74,7 +74,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'frostmill', sky1: [0.35, 0.45, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.3, 0.45, 0.7], accent: [0.8, 0.95, 1.0], moon: 1, variant: 6 },
     boss: { name: 'The Frost Colossus', hp: 38, r: 1.3, color: [0.55, 0.85, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 8.6 },
-    orangeCount: 13, coopOrange: 16, coopHp: 57,
+    orangeCount: 13, coopOrange: 22, coopHp: 57,
     coopPegs: () => [
       // snowflakes in the upper corners, icicles by the walls, a snowdrift under the giant
       ...[[4.2, 11.8]].flatMap(([x, y]) => { const f = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.85, 6)]; return [...f, ...mirror(f)]; }),
@@ -95,7 +95,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.35], sky2: [0.45, 0.8, 0.65], hill: [0.08, 0.3, 0.22], accent: [0.6, 1.0, 0.7], moon: 1, variant: 4 },
     boss: { name: 'The Mire Hydra', hp: 34, r: 1.0, color: [0.35, 0.95, 0.75], rage: ['oranges', 'shields'] },
     at: { x: 10, y: 8.4, motion: { type: 'slide', dx: 3.2, dy: 1.6, period: 7 } },
-    orangeCount: 12, coopOrange: 15, coopHp: 51,
+    orangeCount: 12, coopOrange: 19, coopHp: 51,
     coopPegs: () => [
       // reeds along the top, lily pads in the rings, stepping stones beside the bog
       ...line(2.8, 12.6, 7.0, 13.2, 4), ...mirror(line(2.8, 12.6, 7.0, 13.2, 4)),
@@ -137,7 +137,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
     boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['oranges', 'regrow'] },
     at: { x: 10, y: 7.6 },
-    orangeCount: 15, coopHp: 62,
+    orangeCount: 15, coopOrange: 20, coopHp: 62,
     coopPegs: () => [
       // fire bowls in the upper corners, embers rising by the walls
       ...[[4.4, 11.6]].flatMap(([x, y]) => { const b = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.9, 6, 'round', undefined, Math.PI / 2)]; return [...b, ...mirror(b)]; }),
@@ -161,7 +161,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'summit', sky1: [0.3, 0.38, 0.6], sky2: [0.8, 0.86, 0.95], hill: [0.3, 0.34, 0.42], accent: [0.85, 0.9, 1.0], moon: 0, variant: 6 },
     boss: { name: 'The Storm Roc', hp: 38, r: 0.95, color: [0.55, 0.68, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 13, y: 8, motion: { type: 'orbit', cx: 10, cy: 8, speed: 0.3 } },
-    orangeCount: 15, coopOrange: 18, coopHp: 57,
+    orangeCount: 15, coopOrange: 24, coopHp: 57,
     coopPegs: () => [
       // clouds in the upper corners, gusts beside the roc's flight path, a second ring of eggs
       ...line(2.8, 12.2, 6.4, 12.2, 4), ...line(3.4, 13.0, 5.8, 13.0, 3),
@@ -187,7 +187,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
     boss: { name: 'The Toadstool Queen', hp: 40, r: 1.0, color: [0.98, 0.45, 0.78], rage: ['regrow', 'oranges'] },
     at: { x: 10, y: 7.4 },
-    orangeCount: 16, coopHp: 64,
+    orangeCount: 16, coopOrange: 23, coopHp: 64,
     coopPegs: () => [
       // toadstool caps and stalks along the walls, a garland on top, a path of stones below
       ...arc(3.6, 6.4, 1.2, Math.PI * 0.12, Math.PI * 0.88, 5), ...mirror(arc(3.6, 6.4, 1.2, Math.PI * 0.12, Math.PI * 0.88, 5)),
