@@ -712,7 +712,7 @@ export function createChapter(c: Ctx) {
             <div class="wm-side"><div class="wm-card" id="wt-info"></div>
               <div class="wm-card"><h3>Branches</h3><div class="wt-branches">${BRANCHES.map((b) => `<div><img src="${PEG_ART[b.peg]}" alt=""/><span><b style="color:${b.hex}">${b.name}</b> · ${b.theme}</span></div>`).join('')}
                 <div><img src="${PEG_ART.red}" alt=""/><span><b style="color:#ff6a5a">Thorns</b> · up the trunk: optional heat for more Seeds</span></div></div>
-                <p class="foot" style="text-align:left;margin-top:8px">Every skill is a peg: light it with Seeds of Light to grow the tree. Skills only work in the Wildwood.</p></div>
+                <p class="foot" style="text-align:left;margin-top:8px">Every skill is a peg: light it with Seeds of Light to grow the tree. A bright peg in a golden ring can be lit now; a dark peg with a padlock needs the skill below it first. Skills only work in the Wildwood.</p></div>
             </div>
           </div>
           <div class="foot">Seeds of Light come from every Wildwood Run, more the further you get and the hotter the thorns.</div>
@@ -739,9 +739,8 @@ export function createChapter(c: Ctx) {
       }
     } else {
       const s = skillById(sel)!, br = BRANCHES[s.branch];
-      const tag = n.existing ? '' : '<span class="tag new">new</span>';
       const needs = s.needs.map((x) => skillById(x)!.name);
-      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART[br.peg]}" alt="" style="${st === 'locked' ? 'opacity:.55' : ''}"/><div><div class="kick">${br.name}</div><h3>${esc(s.name)}${tag}</h3></div></div><p>${esc(s.desc)}</p>
+      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART[br.peg]}" alt="" style="${st === 'locked' ? 'opacity:.55' : ''}"/><div><div class="kick">${br.name}</div><h3>${esc(s.name)}</h3></div></div><p>${esc(s.desc)}</p>
         <div class="wm-rows"><div><span>Cost</span><b>${s.cost} ✦</b></div>${needs.length ? `<div><span>Needs</span><span style="text-align:right">${needs.map(esc).join(s.any ? ' or ' : ' + ')}</span></div>` : ''}<div><span>Status</span><span>${st === 'own' ? 'Lit' : st === 'avail' ? 'Ready' : 'Locked'}</span></div></div>`;
       if (st !== 'own') {
         const b = document.createElement('button'); b.className = 'btn'; b.textContent = `Light it · ${s.cost} ✦`;

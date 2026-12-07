@@ -277,16 +277,14 @@ export class WildMap {
 /* ================================ THE SKILL TREE ================================ */
 
 export type TreeState = 'own' | 'avail' | 'locked';
-export interface TreeNode { id: string; x: number; y: number; r: number; art: PegArt; hex: string; icon: string; label: string; existing?: boolean; thorn?: number; root?: boolean }
+export interface TreeNode { id: string; x: number; y: number; r: number; art: PegArt; hex: string; icon: string; label: string; thorn?: number; root?: boolean }
 const LY = [770, 668, 566, 464, 362, 255], TRUNK = 600;
 const XS = [[350, 262, 205, 170, 152, 152], [472, 442, 420, 404, 394, 394], [728, 758, 780, 796, 806, 806], [850, 938, 995, 1030, 1048, 1048]];
-/** skills that were in the game before the tree grew (marked with a star) */
-const OLD = ['pockets1', 'pockets2', 'pockets3', 'reroll1', 'reroll2', 'keepsake', 'satchel', 'haggler', 'secondwind'];
 export const TREE: Record<string, TreeNode> = { heart: { id: 'heart', x: TRUNK, y: 880, r: 42, art: 'orange', hex: '#ff9a2a', icon: 'seed', label: 'Heartwood', root: true } };
 for (const s of SKILLS) {
   const b = BRANCHES[s.branch], xs = XS[s.branch];
   const [x, y, r] = ([[xs[0], LY[0]], [xs[1], LY[1]], [xs[2] - 56, LY[2] + 10], [xs[2] + 56, LY[2] - 12], [xs[3], LY[3]], [xs[4] - 56, LY[4] + 10], [xs[4] + 56, LY[4] - 12], [xs[5], LY[5], 34]] as number[][])[s.slot];
-  TREE[s.id] = { id: s.id, x, y, r: r ?? 27, art: b.peg, hex: b.hex, icon: b.icon, label: s.name, existing: OLD.includes(s.id) };
+  TREE[s.id] = { id: s.id, x, y, r: r ?? 27, art: b.peg, hex: b.hex, icon: b.icon, label: s.name };
 }
 [760, 650, 540, 430, 320].forEach((y, i) => { TREE['thorn' + i] = { id: 'thorn' + i, x: TRUNK, y, r: 24, art: 'red', hex: '#ff4a3a', icon: '', label: THORNS[i].title, thorn: i }; });
 
@@ -407,7 +405,6 @@ export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
       else if (n.art !== 'coin') icon(g, n.icon, n.r * 1.05);
     }
     if (owned && !n.root && !thorn) icon(g, 'seed', 14, { x: -n.r * 0.7 - 7, y: -n.r * 0.7 - 7, class: 'wv-spark', stroke: 'none', style: `animation-delay:${((n.x % 7) / 4).toFixed(2)}s` });
-    if (n.existing) el('image', { href: ART.star, x: n.r * 0.4, y: -n.r * 1.1, width: 20, height: 20 }, g);
     if (thorn && o.heat >= n.thorn!) el('circle', { r: n.r + 6, fill: 'none', stroke: '#ff4a3a', 'stroke-width': 4 }, g);
     const dim = st === 'locked';
     if (thorn) txt(g, n.label, { y: n.r + 16, 'font-size': 14, 'stroke-width': 4, fill: dim ? '#e0a8a0' : '#fff' });

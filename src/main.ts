@@ -301,9 +301,14 @@ const resolveHero = (id: string) => {
   return pool[Math.floor(Math.random() * pool.length)].id;
 };
 /** Shows who a random pick turned out to be, once the stage is up. */
-const revealHero = (heroId: string, delay: number) => {
+const revealHero = (heroId: string, delay: number, who = '') => {
   const hr = heroById(heroId), v = view;
-  setTimeout(() => { if (view === v && v) v.banner(esc(hr.name), `Random hero · ${esc(hr.powerName)}`); }, delay);
+  setTimeout(() => { if (view === v && v) v.banner(esc(hr.name), `${who ? `${esc(who)} · ` : ''}Random hero · ${esc(hr.powerName)}`); }, delay);
+};
+/** Duel / co-op: reveals each random pick in turn, as the first round starts. */
+const revealPicks = (picks: readonly (string | null)[], heroes: readonly string[], names: readonly string[]) => {
+  let t = 2700; // after the "Round 1" banner
+  picks.forEach((pk, k) => { if (pk === RANDOM) { revealHero(heroes[k], t, names[k]); t += 2500; } });
 };
 
 let lastEndlessPick: string | null = null;
@@ -699,6 +704,7 @@ function startDuelRound() {
   if (!duelRun) return;
   const first = duelRun.round === 1 ? 0 : 1;
   startLevel(duelRun.level, duelRun.heroes[first], 'duel');
+  if (duelRun.round === 1) revealPicks(duelRun.picks, duelRun.heroes, duelRun.names);
 }
 
 /** A duel round ended: show the score so far, then round 2 or the final result. */
@@ -1152,7 +1158,7 @@ function onNetMsg(from: string, m: NetMsg) {
     if (from !== n.peer) return;
     if (m.t === 'pick') {
       if (n.L.phase !== 'heroes') return;
-      n.L.picks[1] = typeof m.hero === 'string' && n.L.pool.includes(m.hero) ? m.hero : null;
+      n.L.picks[1] = typeof m.hero === 'string' && (m.hero === RANDOM || n.L.pool.includes(m.hero)) ? m.hero : null;
       hostMaybeStart();
       if (n.L.phase === 'heroes') { sendLobby(); refreshSlots(); }
     }
@@ -1185,7 +1191,8 @@ function onNetMsg(from: string, m: NetMsg) {
 function hostMaybeStart() {
   const n = net!, L = n.L;
   if (L.phase !== 'heroes' || !L.picks[0] || !L.picks[1]) return;
-  L.heroes = [L.picks[0], L.picks[1]];
+  // a random pick stays secret until now: the host draws it from the pool as the duel starts
+  L.heroes = [poolHero(L.picks[0], L.pool), poolHero(L.picks[1], L.pool)];
   L.round = 1;
   L.rounds = [];
   L.phase = 'play';
@@ -1205,6 +1212,7 @@ function startOnlineRound() {
     online: { link: n.link, me, seed: L.seed },
     ...(L.kind === 'coop' ? { coop: { balls: coopBalls(L.stage) } } : {}),
   });
+  if (L.round === 1) revealPicks(L.picks, L.heroes, [me === 0 ? 'You' : L.names[0], me === 1 ? 'You' : L.names[1]]);
   awayCheck();
 }
 
@@ -1435,7 +1443,8 @@ function lobby() {
   );
   on('#b-ready', () => {
     if (!net) return;
-    const hero = poolHero(net.choice, net.L.pool);
+    // Random stays Random (for both players) until the duel starts
+    const hero = net.choice === RANDOM ? RANDOM : poolHero(net.choice, net.L.pool);
     net.L.picks[me] = hero;
     if (net.host) { hostMaybeStart(); if (net.L.phase === 'heroes') sendLobby(); }
     else net.room.send({ t: 'pick', hero });
@@ -1448,10 +1457,11 @@ function lobbySlots() {
   const n = net!, L = n.L, me = n.host ? 0 : 1;
   const slot = (k: number) => {
     const name = L.names[k];
-    const pick = L.phase === 'heroes' || L.phase === 'play' ? L.picks[k] : null;
+    const pick = L.phase === 'heroes' ? L.picks[k] : L.phase === 'play' ? L.heroes[k] : null;
     if (k !== me && !n.peer) return `<div class="duel-slot empty" style="--pc:${DUEL_COLORS[k]}"><div class="rnd-face">?</div><span><b>${n.host ? 'Waiting for a friend…' : 'Host'}</b><small>&nbsp;</small></span></div>`;
-    const sub = L.phase === 'heroes' ? (pick ? `Ready · ${esc(heroById(pick).name)}` : 'Choosing a hero…') : k === 0 ? 'Host' : 'Guest';
-    return `<div class="duel-slot" id="l-slot${k}" style="--pc:${DUEL_COLORS[k]}">${pick ? `<img src="${heroImg(heroById(pick))}" alt=""/>` : '<div class="rnd-face">✦</div>'}<span><b>${esc(k === me ? `${myName()} (you)` : name || '…')}</b><small>${sub}</small></span></div>`;
+    const sub = L.phase === 'heroes' ? (pick ? `Ready · ${pick === RANDOM ? 'Random hero' : esc(heroById(pick).name)}` : 'Choosing a hero…') : k === 0 ? 'Host' : 'Guest';
+    const face = pick === RANDOM ? '<div class="rnd-face">?</div>' : pick ? `<img src="${heroImg(heroById(pick))}" alt=""/>` : '<div class="rnd-face">✦</div>';
+    return `<div class="duel-slot" id="l-slot${k}" style="--pc:${DUEL_COLORS[k]}">${face}<span><b>${esc(k === me ? `${myName()} (you)` : name || '…')}</b><small>${sub}</small></span></div>`;
   };
   return `${slot(0)}<span class="vs">${L.kind === 'coop' ? '&amp;' : 'VS'}</span>${slot(1)}`;
 }

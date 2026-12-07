@@ -131,6 +131,25 @@ export function pegDiscs(d: PegDef, t: number): { x: number; y: number; r: numbe
   }
   return out;
 }
+/** Lowest a peg may reach (its lowest edge, all along its motion): above the bucket's rim, with room for a ball. */
+const PEG_FLOOR = 1.55, SQUASH_TOP = 4.2;
+/** Lifts the low band of a map: everything below SQUASH_TOP is squeezed upwards so the lowest edge sits on
+ *  PEG_FLOOR. Each peg moves as a whole (a moving peg keeps its path), the rows keep their order. */
+export function lift(pegs: PegDef[]): PegDef[] {
+  const times = Array.from({ length: 24 }, (_, i) => i * 0.75);
+  const low = (p: PegDef) => Math.min(...(p.motion ? times : [0]).flatMap((t) => pegDiscs(p, t).map((d) => d.y - d.r)));
+  const lows = pegs.map(low), m = Math.min(...lows);
+  if (m >= PEG_FLOOR) return pegs;
+  const f = (y: number) => y >= SQUASH_TOP ? y : PEG_FLOOR + ((y - m) * (SQUASH_TOP - PEG_FLOOR)) / (SQUASH_TOP - m);
+  return pegs.map((p, i) => {
+    const dy = f(lows[i]) - lows[i];
+    if (dy <= 0) return p;
+    const q: PegDef = { ...p, y: p.y + dy };
+    if (p.motion && 'cy' in p.motion) q.motion = { ...p.motion, cy: (p.motion as { cy: number }).cy + dy } as PegDef['motion'];
+    return q;
+  });
+}
+
 export function clean(pegs: PegDef[]): PegDef[] {
   const times = pegs.some((p) => p.motion) ? Array.from({ length: 24 }, (_, i) => i * 0.75) : [0];
   const keep: PegDef[] = [];
@@ -553,112 +572,115 @@ function level20(): PegDef[] {
   // icicles hanging from the top edge
   for (const ix of [6.2, 13.8]) p.push(...line(ix, 12.9, ix, 11.4, 3));
   // snowdrifts along the bottom
-  p.push(...arc(4.6, 0.2, 3.0, Math.PI * 0.12, Math.PI * 0.7, 5, 'brick'), ...mirror(arc(4.6, 0.2, 3.0, Math.PI * 0.12, Math.PI * 0.7, 5, 'brick')));
+  p.push(...arc(4.6, 1.1, 3.0, Math.PI * 0.12, Math.PI * 0.7, 5, 'brick'), ...mirror(arc(4.6, 1.1, 3.0, Math.PI * 0.12, Math.PI * 0.7, 5, 'brick')));
   p.push(...line(1.2, 5.4, 1.2, 8.2, 4, 'round', { type: 'slide', dx: 0.6, dy: 0, period: 4.4 }));
   p.push(...mirror(line(1.2, 5.4, 1.2, 8.2, 4, 'round', { type: 'slide', dx: 0.6, dy: 0, period: 4.4, phase: Math.PI })));
   p.push(...sh(line(8.4, 2.2, 11.6, 2.2, 3)));
   return p;
 }
 
+/** A level's pegs: overlaps dropped, then the low band lifted clear of the bucket. */
+const fit = (pegs: PegDef[]) => clean(lift(clean(pegs)));
+
 export const LEVELS: LevelDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle',
     theme: { bg: 'meadow', sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
-    orangeCount: 14, stars: STAR_GOALS, balls: 12, pegs: clean(level1()),
+    orangeCount: 14, stars: STAR_GOALS, balls: 12, pegs: fit(level1()),
   },
   {
     id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
-    orangeCount: 18, stars: STAR_GOALS, balls: 11, pegs: clean(level2()),
+    orangeCount: 18, stars: STAR_GOALS, balls: 11, pegs: fit(level2()),
   },
   {
     id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
-    orangeCount: 20, stars: STAR_GOALS, balls: 10, pegs: clean(level3()),
+    orangeCount: 20, stars: STAR_GOALS, balls: 10, pegs: fit(level3()),
   },
   {
     id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
-    orangeCount: 22, stars: STAR_GOALS, balls: 10, pegs: clean(level4()),
+    orangeCount: 22, stars: STAR_GOALS, balls: 10, pegs: fit(level4()),
   },
   {
     id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
-    orangeCount: 23, stars: STAR_GOALS, balls: 10, pegs: clean(level5()),
+    orangeCount: 23, stars: STAR_GOALS, balls: 10, pegs: fit(level5()),
   },
   {
     id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
-    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level6()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(level6()),
   },
   {
     id: 6, name: 'Moonfall Falls', subtitle: 'Where the river pours into the night', heroId: 'lumi',
     theme: { bg: 'falls', sky1: [0.12, 0.12, 0.3], sky2: [0.45, 0.6, 0.9], hill: [0.1, 0.16, 0.3], accent: [0.6, 0.85, 1.0], moon: 1, variant: 4 },
-    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level7()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(level7()),
   },
   {
     id: 7, name: 'Skyreach Peaks', subtitle: 'Above the clouds the wind sings', heroId: 'grumble',
     theme: { bg: 'peaks', sky1: [0.3, 0.7, 0.9], sky2: [0.95, 0.9, 0.85], hill: [0.4, 0.28, 0.35], accent: [1.0, 0.9, 0.75], moon: 0, variant: 0 },
-    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: clean(level8()),
+    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: fit(level8()),
   },
   {
     id: 8, name: 'Crystal Grotto', subtitle: 'Old bones, new light', heroId: 'ember',
     theme: { bg: 'grotto', sky1: [0.15, 0.15, 0.18], sky2: [0.5, 0.45, 0.6], hill: [0.2, 0.2, 0.22], accent: [0.75, 0.55, 1.0], moon: 0, variant: 7 },
-    orangeCount: 27, stars: STAR_GOALS, balls: 10, pegs: clean(level9()),
+    orangeCount: 27, stars: STAR_GOALS, balls: 10, pegs: fit(level9()),
   },
   {
     id: 9, name: 'Frostthorn Thicket', subtitle: 'The last frost before the bloom', heroId: 'thistle',
     theme: { bg: 'frost', sky1: [0.35, 0.55, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.25, 0.35, 0.5], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
-    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: clean(level10()),
+    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: fit(level10()),
   },
   {
     id: 10, name: 'Starlit Pines', subtitle: 'A unicorn grazes under the stars', heroId: 'starmane',
     theme: { bg: 'pines', sky1: [0.06, 0.1, 0.22], sky2: [0.3, 0.45, 0.6], hill: [0.08, 0.14, 0.22], accent: [0.75, 0.8, 1.0], moon: 1, variant: 5 },
-    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: clean(level11()),
+    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: fit(level11()),
   },
   {
     id: 11, name: 'Skyharbor Isles', subtitle: 'Islands drifting on the wind', heroId: 'fennick',
     theme: { bg: 'isles', sky1: [0.3, 0.55, 0.5], sky2: [0.9, 0.9, 0.7], hill: [0.3, 0.4, 0.25], accent: [0.95, 1.0, 0.7], moon: 0, variant: 0 },
-    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: clean(level12()),
+    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: fit(level12()),
   },
   {
     id: 12, name: 'Sunken Colosseum', subtitle: 'An old arena beneath the waves', heroId: 'nyx',
     theme: { bg: 'colosseum', sky1: [0.1, 0.45, 0.45], sky2: [0.6, 0.95, 0.85], hill: [0.15, 0.35, 0.3], accent: [0.6, 1.0, 0.9], moon: 0, variant: 4 },
-    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: clean(level13()),
+    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: fit(level13()),
   },
   {
     id: 13, name: 'Emberstone Canyon', subtitle: 'Red rock and rolling boulders', heroId: 'ember',
     theme: { bg: 'canyon', sky1: [0.4, 0.2, 0.12], sky2: [0.95, 0.7, 0.45], hill: [0.35, 0.18, 0.1], accent: [1.0, 0.7, 0.4], moon: 0, variant: 2 },
-    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: clean(level14()),
+    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: fit(level14()),
   },
   {
     id: 14, name: 'Cloudcrest Summit', subtitle: 'The crown of the grove', heroId: 'starmane',
     theme: { bg: 'summit', sky1: [0.35, 0.65, 0.8], sky2: [0.95, 0.85, 0.85], hill: [0.45, 0.3, 0.35], accent: [1.0, 0.9, 0.8], moon: 0, variant: 0 },
-    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: clean(level15()),
+    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: fit(level15()),
   },
   {
     id: 15, name: 'Barnacle Reef', subtitle: 'Where the old ship\'s wheel still turns', heroId: 'brine',
     theme: { bg: 'reef', sky1: [0.08, 0.35, 0.5], sky2: [0.5, 0.85, 0.9], hill: [0.1, 0.3, 0.35], accent: [0.55, 0.95, 1.0], moon: 0, variant: 4 },
-    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: clean(level16()),
+    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: fit(level16()),
   },
   {
     id: 16, name: 'Fortune Mill', subtitle: 'Round and round the lucky sails', heroId: 'roxy',
     theme: { bg: 'windmill', sky1: [0.4, 0.7, 0.9], sky2: [0.98, 0.88, 0.55], hill: [0.55, 0.45, 0.15], accent: [1.0, 0.9, 0.5], moon: 0, variant: 0 },
-    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: clean(level17()),
+    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: fit(level17()),
   },
   {
     id: 17, name: 'Warden\'s Watch', subtitle: 'Crack the crystal shields of the old fort', heroId: 'roxy',
     theme: { bg: 'warden', sky1: [0.4, 0.7, 0.9], sky2: [0.9, 0.95, 0.8], hill: [0.3, 0.55, 0.25], accent: [0.75, 0.92, 1.0], moon: 0, variant: 3 },
-    orangeCount: 22, stars: STAR_GOALS, balls: 12, pegs: clean(level18()),
+    orangeCount: 22, stars: STAR_GOALS, balls: 12, pegs: fit(level18()),
   },
   {
     id: 18, name: 'Mushroom Manor', subtitle: 'A house beneath a toadstool roof', heroId: 'starmane',
     theme: { bg: 'manor', sky1: [0.35, 0.72, 0.95], sky2: [0.9, 0.95, 0.8], hill: [0.3, 0.6, 0.25], accent: [1.0, 0.75, 0.45], moon: 0, variant: 0 },
-    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: clean(level19()),
+    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: fit(level19()),
   },
   {
     id: 19, name: 'Frostmill Ruins', subtitle: 'The old mill turns in the snow', heroId: 'nyx',
     theme: { bg: 'frostmill', sky1: [0.35, 0.4, 0.75], sky2: [0.85, 0.9, 1.0], hill: [0.3, 0.45, 0.7], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
-    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: clean(level20()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(level20()),
   },
 ];
