@@ -313,7 +313,6 @@ export class GameView {
       <div class="hud-panel" id="h-right">
         <div class="mult m1" id="h-mult">x1</div>
         <div class="tower" id="h-meter"><div class="win"><div class="fill" id="h-fill"><i class="surf"></i></div></div><i class="frame"></i></div>
-        <div class="orange-left" id="h-oleft"></div>
       </div>
       <div class="flips hidden" id="h-flips"><b>FLIPS</b><span>${'<i></i>'.repeat(MAX_FLIPS)}</span><em></em></div>
       <button class="hud-btn" id="h-pause" aria-label="Pause"></button>
@@ -384,13 +383,10 @@ export class GameView {
       E['h-left'].style.flexDirection = 'column';
       E['h-right'].style.flexDirection = 'column';
       set(E['h-mult'], { width: px(2.6 * s), height: px(2.6 * s), fontSize: px(0.78 * s) });
-      // the orange count under the tower (a boss fight leaves it out: the bosses show their hit points)
-      const oleft = !this.game.bosses.length;
-      set(E['h-oleft'], { display: oleft ? '' : 'none', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
-      // The right column (multiplier, tower, orange count) ends clear of FIRE (or at the field's foot without
+      // The right column (multiplier badge and tower) ends clear of FIRE (or at the frame's bottom rail without
       // it) and reaches up to the top row of the HUD (the players' badges, else the score plate), so the
       // multiplier badge lines up with it; never into the badges when they reach over the column.
-      const bottom = E['h-fire'].classList.contains('hidden') ? f.y + f.h : fireTop - 0.45 * s;
+      const bottom = E['h-fire'].classList.contains('hidden') ? fireTop + fw : fireTop - 0.45 * s;
       this.placeDuelBar();
       const shown = (id: string) => { const e = E[id]; return e && getComputedStyle(e).display !== 'none' ? e : null; };
       const rects = ['h-score', 'h-level', 'h-pause'].map(shown).filter(Boolean).map((e) => e!.getBoundingClientRect());
@@ -399,7 +395,7 @@ export class GameView {
       let minTop = 4; // the HUD's top margin (see relayout)
       for (const r of badges) if (r.right > colX - 6 && r.left < colX + colW + 6) minTop = Math.max(minTop, r.bottom + 8);
       const rowTop = Math.min(...[...rects, ...badges].map((r) => r.top), f.y);
-      const fixed = 2.6 * s + 0.1 * s + (oleft ? 0.9 * s + 0.1 * s : 0); // badge, orange count and the gaps between
+      const fixed = 2.6 * s + 0.1 * s; // the multiplier badge and the gap under it
       const colTop = Math.max(minTop, rowTop);
       // the tower is as wide as it looks in portrait next to the badge (2.1 units), whatever its height: its
       // caps keep their shape and only the glass tube between them gets shorter (see .tower in style.css)
@@ -423,7 +419,6 @@ export class GameView {
       E['h-score'].style.setProperty('--h', px(plateH));
       const mw = Math.max(46, 2.6 * s);
       set(E['h-mult'], { width: px(mw), height: px(mw), fontSize: px(mw * 0.32) });
-      set(E['h-oleft'], { display: 'none' });
       E['h-right'].style.flexDirection = 'row';
       const tw = f.w - 0.2 * s - mw - 0.3 * s;
       set(E['h-meter'], { width: px(tw), height: px(tw * 160 / 960) });
@@ -574,7 +569,6 @@ export class GameView {
       if (m > this.lastMult) { audio.play('gem', { rate: 0.8 + m * 0.05 }); this.banner(`x${m}`, 'Multiplier'); }
       this.lastMult = m;
     }
-    E['h-oleft'].textContent = g.boss ? `Boss ${g.bossHp} / ${g.bossMax}` : this.r.portrait ? `${g.orangeLeft} left` : `${g.orangeLeft} orange left`;
     if (g.mods.target && E['h-target']) {
       E['h-targethp'].style.width = `${Math.min(100, (g.score / g.mods.target) * 100)}%`;
       E['h-targetn'].textContent = `${Math.min(g.score, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;

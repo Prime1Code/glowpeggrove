@@ -229,14 +229,13 @@ select {
 .hero-badge .ring { position: absolute; inset: 0; background: url('/hud/hero_ring.webp') center / 100% 100% no-repeat; }
 .hero-badge.glow { animation: heroGlow 0.9s ease-in-out 3; }
 @keyframes heroGlow { 50% { filter: drop-shadow(0 0 22px rgba(140, 220, 255, 0.9)) brightness(1.25); transform: scale(1.08); } }
-.power-chip, .orange-left {
+.power-chip {
   box-sizing: border-box; display: flex; align-items: center; justify-content: center; white-space: nowrap; padding: 0 1.1em 0.08em; min-width: 100%;
   font-family: var(--display); color: #fff; text-shadow: var(--stroke-sm);
   border: solid transparent; border-width: 0 0.9em; border-image: url('/hud/chip.webp') 0 38 fill / 0 0.9em stretch; padding-inline: 0.2em;
 }
 .power-chip.on { color: #fff3c0; border-image-source: url('/hud/chip_on.webp'); text-shadow: 0 1.5px 0 #4a2a00, 0 0 12px rgba(255, 220, 120, 0.9); animation: chipOn 1.6s ease-in-out infinite; }
 @keyframes chipOn { 50% { filter: drop-shadow(0 0 10px rgba(255, 170, 60, 0.9)); } }
-.orange-left { color: #ffc27a; }
 #hud.port .power-chip { min-width: 0; }
 .ball-count {
   flex: none; display: grid; place-items: center; padding-bottom: 0.08em; box-sizing: border-box;
