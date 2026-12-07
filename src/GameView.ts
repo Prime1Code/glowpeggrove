@@ -374,27 +374,37 @@ export class GameView {
       set(E['h-power'], { fontSize: px(Math.max(12, 0.38 * s)), height: px(0.95 * s) });
       set(E['h-bcount'], { width: px(1.5 * s), height: px(1.5 * s), fontSize: px(0.72 * s) });
       const colX = f.x + f.w + 0.75 * s, colW = 3.4 * s;
-      set(E['h-right'], { left: px(colX), top: px(f.y + 0.1 * s), width: px(colW), gap: px(0.1 * s) });
-      set(E['h-mult'], { width: px(2.6 * s), height: px(2.6 * s), fontSize: px(0.78 * s) });
-      // the tower is as wide as it looks in portrait next to the badge (2.1 units), whatever its height: its
-      // caps keep their shape and only the glass tube between them gets shorter (see .tower in style.css)
-      const towerW = (h: number) => Math.min(2.1 * s, h / 3);
-      E['h-meter'].style.setProperty('--k', `${0.75 * towerW(Math.min(10.6 * s, f.h - 7 * s)) / 160}px`);
-      const th = Math.min(10.6 * s, f.h - 7 * s);
-      set(E['h-meter'], { width: px(towerW(th)), height: px(th) });
-      set(E['h-oleft'], { display: '', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
       const fw = 3.3 * s, fireTop = f.y + f.h - fw - 0.05 * s;
       set(E['h-fire'], { left: px(colX + colW / 2 - fw / 2), top: px(fireTop), width: px(fw), height: px(fw), fontSize: px(0.76 * s) });
       E['h-tube'].style.flexDirection = 'column-reverse';
       E['h-left'].style.flexDirection = 'column';
       E['h-right'].style.flexDirection = 'column';
-      // keep clear space between the right column (multiplier, tower, orange count) and FIRE
-      const over = E['h-right'].getBoundingClientRect().bottom - (fireTop - 0.45 * s);
-      if (over > 0) {
-        const th2 = Math.max(3 * s, th - over);
-        set(E['h-meter'], { width: px(towerW(th2)), height: px(th2) });
-        E['h-meter'].style.setProperty('--k', `${0.75 * towerW(th2) / 160}px`);
-      }
+      set(E['h-mult'], { width: px(2.6 * s), height: px(2.6 * s), fontSize: px(0.78 * s) });
+      set(E['h-oleft'], { display: '', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
+      // The right column (multiplier, tower, orange count) ends clear of FIRE (or at the field's foot without
+      // it) and grows upwards until the tower has its full length, beyond the field's top where the screen
+      // has room (near-square screens), but never into the players' badges.
+      const bottom = E['h-fire'].classList.contains('hidden') ? f.y + f.h : fireTop - 0.45 * s;
+      this.placeDuelBar();
+      let minTop = 8;
+      const db = E['h-duel']?.getBoundingClientRect();
+      if (db && db.width && db.right > colX - 6 && db.left < colX + colW + 6) minTop = Math.max(minTop, db.bottom + 8);
+      const fixed = 2.6 * s + 0.9 * s + 2 * 0.1 * s; // badge, orange count and the gaps between
+      const full = 11 * s;
+      const colTop = Math.min(f.y + 0.1 * s, Math.max(minTop, bottom - fixed - full));
+      // the tower is as wide as it looks in portrait next to the badge (2.1 units), whatever its height: its
+      // caps keep their shape and only the glass tube between them gets shorter (see .tower in style.css)
+      const towerW = (h: number) => Math.min(2.1 * s, h / 3);
+      const setTower = (h: number) => {
+        set(E['h-meter'], { width: px(towerW(h)), height: px(h) });
+        E['h-meter'].style.setProperty('--k', `${0.75 * towerW(h) / 160}px`);
+      };
+      const th = Math.max(3 * s, Math.min(full, bottom - colTop - fixed));
+      set(E['h-right'], { left: px(colX), top: px(colTop), width: px(colW), gap: px(0.1 * s) });
+      setTower(th);
+      // the parts may be a little taller than reckoned: give the difference back from the tower
+      const over = E['h-right'].getBoundingClientRect().bottom - bottom;
+      if (over > 0) setTower(Math.max(3 * s, th - over));
     } else {
       // portrait: the score plate sits straight over the cannon, the multiplier tower above it, and the
       // players' badges above the tower (the view keeps room for all of it, see relayout)
@@ -454,7 +464,6 @@ export class GameView {
     set(E['h-tube'], port ? { width: run, height: px(bs) } : { width: px(bs), height: run });
     E['h-meter'].dataset.ticks = '';
     this.updateHud();
-    if (!port) this.placeDuelBar();
     this.placeWatch();
   }
   /** The duel bar (the players' badges) stays off the field, where it would hide the aim line: one row above the
@@ -567,11 +576,12 @@ export class GameView {
           + `<b>${esc(this.duel!.names[i])}</b><span class="sc">${d.score.toLocaleString()}</span><em class="m${m}">x${m}</em><i class="bl">${d.balls}</i></span>`;
       }).join('');
       // wider numbers can push the bar towards the cannon: place it again when its content changes
-      // in portrait the tower sits above the bar: lay the HUD out again when the bar's height changes
+      // the bar's size steers the tower (portrait: the bar sits over it; landscape: the right column grows up
+      // to it): lay the HUD out again when the size changes
       if (this.duelHtml !== html) {
-        const h0 = E['h-duel'].offsetHeight;
+        const h0 = E['h-duel'].offsetHeight, w0 = E['h-duel'].offsetWidth;
         this.duelHtml = html; E['h-duel'].innerHTML = html; this.placeDuelBar();
-        if (this.r.portrait && E['h-duel'].offsetHeight !== h0) this.relayout();
+        if (E['h-duel'].offsetHeight !== h0 || (!this.r.portrait && E['h-duel'].offsetWidth !== w0)) this.relayout();
       }
     }
     this.checkChallenge();
