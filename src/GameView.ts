@@ -275,7 +275,7 @@ export class GameView {
     if (this.r.portrait) { tag.style.left = ''; tag.style.top = ''; return; }
     const f = this.r.fieldRect, s = f.scale, h = tag.offsetHeight || 26;
     tag.style.left = `${Math.max(tag.offsetWidth / 2 + 6, f.x - 2.6 * s)}px`;
-    tag.style.top = `${Math.max(4, f.y + 0.1 * s - h - 6)}px`;
+    tag.style.top = `${Math.max(4, this.els['h-left'].getBoundingClientRect().top - h - 6)}px`;
   }
   /** online duel: a notice over the field (the other player is away) or null to remove it */
   notice(html: string | null, buttons: { id: string; label: string; on: () => void }[] = []) {
@@ -369,7 +369,10 @@ export class GameView {
       set(E['h-score'], { left: px(f.x + f.w / 2), top: px(Math.max(2, f.y - 1.75 * s)), height: px(plateH), fontSize: px(plateH * 0.58), minWidth: px(7 * s) });
       E['h-score'].style.setProperty('--h', px(plateH));
       set(E['h-pause'], { left: px(f.x + f.w - 1.55 * s), top: px(Math.max(2, f.y - 1.8 * s)), width: px(1.45 * s), height: px(1.45 * s) });
-      set(E['h-left'], { left: px(f.x - 4.6 * s), top: px(f.y + 0.1 * s), width: px(4.0 * s), gap: px(0.25 * s) });
+      // left column: the hero's portrait lines up with the frame's top rail, the ball tube runs down to the
+      // bottom rail (the rails' outer edges: 1.0 units above the field, 0.38 below)
+      const heroTop = Math.max(4, f.y - 1.0 * s);
+      set(E['h-left'], { left: px(f.x - 4.6 * s), top: px(heroTop), width: px(4.0 * s), gap: px(0.25 * s) });
       set(E['h-hero'], { width: px(3.4 * s), height: px(3.4 * s) });
       set(E['h-power'], { fontSize: px(Math.max(12, 0.38 * s)), height: px(0.95 * s) });
       set(E['h-bcount'], { width: px(1.5 * s), height: px(1.5 * s), fontSize: px(0.72 * s) });
@@ -380,7 +383,9 @@ export class GameView {
       E['h-left'].style.flexDirection = 'column';
       E['h-right'].style.flexDirection = 'column';
       set(E['h-mult'], { width: px(2.6 * s), height: px(2.6 * s), fontSize: px(0.78 * s) });
-      set(E['h-oleft'], { display: '', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
+      // the orange count under the tower (a boss fight leaves it out: the bosses show their hit points)
+      const oleft = !this.game.bosses.length;
+      set(E['h-oleft'], { display: oleft ? '' : 'none', fontSize: px(Math.max(12, 0.36 * s)), height: px(0.9 * s) });
       // The right column (multiplier, tower, orange count) ends clear of FIRE (or at the field's foot without
       // it) and reaches up to the top row of the HUD (the players' badges, else the score plate), so the
       // multiplier badge lines up with it; never into the badges when they reach over the column.
@@ -393,7 +398,7 @@ export class GameView {
       let minTop = 4; // the HUD's top margin (see relayout)
       for (const r of badges) if (r.right > colX - 6 && r.left < colX + colW + 6) minTop = Math.max(minTop, r.bottom + 8);
       const rowTop = Math.min(...[...rects, ...badges].map((r) => r.top), f.y);
-      const fixed = 2.6 * s + 0.9 * s + 2 * 0.1 * s; // badge, orange count and the gaps between
+      const fixed = 2.6 * s + 0.1 * s + (oleft ? 0.9 * s + 0.1 * s : 0); // badge, orange count and the gaps between
       const colTop = Math.max(minTop, rowTop);
       // the tower is as wide as it looks in portrait next to the badge (2.1 units), whatever its height: its
       // caps keep their shape and only the glass tube between them gets shorter (see .tower in style.css)
@@ -461,10 +466,21 @@ export class GameView {
       const a = this.r.fieldToScreen(FIELD_W / 2, 0);
       set(rb, { left: px(a.x), top: px(Math.min(window.innerHeight - 52, a.y + (port ? 4.2 * s : 0.15 * s))), fontSize: px(Math.max(12, Math.min(18, 0.4 * s))) });
     }
-    // the ball tube always has room for a full set of balls, so it never shrinks as balls are used
-    const bs = Math.max(8, 0.36 * s), cap = port ? GameView.TUBE_PORT : GameView.TUBE_LAND;
-    const run = px(cap * bs + (cap - 1) * 3);
-    set(E['h-tube'], port ? { width: run, height: px(bs) } : { width: px(bs), height: run });
+    // the ball tube keeps its length as balls are used. Portrait: room for TUBE_PORT balls. Landscape: it runs
+    // down to the frame's bottom rail and holds as many balls as fit (at least TUBE_LAND_MIN).
+    const bs = Math.max(8, 0.36 * s);
+    if (port) {
+      this.tubeCap = GameView.TUBE_PORT;
+      set(E['h-tube'], { width: px(this.tubeCap * bs + (this.tubeCap - 1) * 3), height: px(bs), minHeight: '' });
+    } else {
+      set(E['h-tube'], { width: px(bs), height: '0px', minHeight: '0px' });
+      const t = E['h-tube'].getBoundingClientRect().top;
+      const chrome = E['h-tube'].offsetHeight; // caps and padding around the balls
+      const end = Math.min(window.innerHeight - 4, f.y + f.h + 0.38 * s);
+      const run = Math.max(GameView.TUBE_LAND_MIN * (bs + 3) - 3, end - t - chrome);
+      this.tubeCap = Math.floor((run + 3) / (bs + 3));
+      set(E['h-tube'], { width: px(bs), height: px(run) });
+    }
     E['h-meter'].dataset.ticks = '';
     this.updateHud();
     this.placeWatch();
@@ -495,7 +511,8 @@ export class GameView {
     if (db.getBoundingClientRect().width > W - 12) db.classList.add('stack');
     clamp();
   }
-  static readonly TUBE_LAND = 12;
+  static readonly TUBE_LAND_MIN = 8;
+  private tubeCap = 12;
   static readonly TUBE_PORT = 6;
 
   private updateHud() {
@@ -512,7 +529,7 @@ export class GameView {
     E['h-bcount'].textContent = String(g.ballsLeft);
     const s = this.r.fieldRect.scale;
     const bs = Math.max(8, 0.36 * s);
-    const shown = Math.min(g.ballsLeft, this.r.portrait ? GameView.TUBE_PORT : GameView.TUBE_LAND);
+    const shown = Math.min(g.ballsLeft, this.tubeCap);
     E['h-tube'].innerHTML = Array.from({ length: shown }, () => `<i style="width:${bs}px;height:${bs}px"></i>`).join('');
     // score tower: liquid level + threshold gems
     const frac = Math.min(1, g.multHits / g.multTotal);
