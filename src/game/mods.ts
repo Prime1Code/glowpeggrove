@@ -39,13 +39,25 @@ export interface Mods {
   luckyCoin: boolean;
   /** the plain aim guide is this much longer (0.6 = 60 % shorter) */
   guide: number;
+  /** bucket width factor */
+  bucketScale: number;
+  /** once per stage the last ball splits in two on the first peg it hits */
+  lastSplit: boolean;
+  /** this many more green pegs */
+  extraGreen: number;
+  /** once per stage a green peg gives one more power charge (instant powers: 2,500 points) */
+  echo: boolean;
+  /** a shot that touches nothing never wins its coin toss */
+  noCoin: boolean;
+  /** boss hit points factor */
+  bossHp: number;
 }
 
 export const NO_MODS: Mods = {
   emberEvery: 0, vineExtra: 0, brittle: false, bucketCharge: 0, leakyBucket: false,
   orangeMult: 1, purpleMult: 1, blueMult: 1, startCharges: 0, bucketSpeed: 1, gravity: 1,
   shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,
-  luckyCoin: false, guide: 1,
+  luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, noCoin: false, bossHp: 1,
 };
 
 /** A full set of mods from a partial one. */

@@ -259,6 +259,8 @@ type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'w
 const newStats = () => ({
   pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
   shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
+  /** green pegs lit, and how many the stage had */
+  greens: 0, greenTotal: 0,
   shields: 0, perfect: 0, sharpshooter: 0, rushes: 0, whirls: 0,
   /** orange pegs this player lit (Duel: drives their own multiplier) */
   orange: 0,
@@ -340,6 +342,9 @@ export class Game {
   freeBallThresholdsHit = 0;
   feverActive = false;
   feverBinHit = -1;
+  /** Wildwood skills that work once per stage */
+  private lastSplitUsed = false;
+  private echoUsed = false;
   stats: GameStats = newStats();
   /** Duel mode: two players take turns on one field (null in every other mode) */
   duel: { sides: DuelSide[]; turn: number } | null = null;
@@ -407,7 +412,7 @@ export class Game {
   /** Boss Stun: how many seconds the bosses' motion is behind the clock (it catches up afterwards) */
   bossLag = 0;
   /** the bucket's half width (Big Bucket makes it wider) */
-  get bucketHalf() { return this.mod === 'bigbucket' ? BIG_BUCKET_HALF : this.mod === 'smallbucket' ? SMALL_BUCKET_HALF : BUCKET_HALF; }
+  get bucketHalf() { return (this.mod === 'bigbucket' ? BIG_BUCKET_HALF : this.mod === 'smallbucket' ? SMALL_BUCKET_HALF : BUCKET_HALF) * this.mods.bucketScale; }
   /** how far in from the walls the bucket's centre swings (0 = the usual) */
   private bucketMin(flippers: boolean) {
     const extra = this.bucketHalf - BUCKET_HALF;
@@ -438,7 +443,7 @@ export class Game {
       const armored = !!def.shield && def.shape === 'round' && !def.boss;
       const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: armored ? 1 : 0, armored };
       this.pegs.push(peg);
-      if (def.boss) this.bosses.push({ peg, def: def.boss, hp: def.boss.hp, max: def.boss.hp, phase: 0, flash: -9, rage: 0 });
+      if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0 }); }
     });
 
     // Assign colours (or restore them from a snapshot)
@@ -456,13 +461,14 @@ export class Game {
       this.rng = mulberry32(this.seed + this.shotIndex * 7919);
     } else {
       const idx = this.shuffle(this.pegs.filter((p) => !p.def.boss).map((p) => p.id));
-      const nOrange = Math.min(idx.length - 2, level.orangeCount + this.mods.extraOrange);
+      const nGreen = 2 + this.mods.extraGreen, nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange);
       idx.slice(0, nOrange).forEach((i) => (this.pegs[i].kind = 'orange'));
-      idx.slice(nOrange, nOrange + 2).forEach((i) => (this.pegs[i].kind = 'green'));
+      idx.slice(nOrange, nOrange + nGreen).forEach((i) => (this.pegs[i].kind = 'green'));
       this.assignSpecials();
       if (CHARGED_POWERS.includes(this.hero.power)) this.powerCharges = this.mods.startCharges;
     }
     this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+    this.stats.greenTotal = this.pegs.filter((p) => p.kind === 'green').length;
 
     this.bucketX = this.bucketPrevX = Game.bucketTargetX(this.time * this.mods.bucketSpeed);
     this.updateMovingPegs(0, true);
@@ -947,6 +953,7 @@ export class Game {
     this.stats.pegsHit++;
     if (this.shotHits > this.stats.maxCombo) this.stats.maxCombo = this.shotHits;
     if (peg.kind === 'purple') this.stats.purple++;
+    if (peg.kind === 'green') this.stats.greens++;
     const M = this.mods;
     const base = peg.kind === 'orange' ? 100 * M.orangeMult : peg.kind === 'purple' ? 500 * M.purpleMult
       : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind]
@@ -957,6 +964,14 @@ export class Game {
     if (peg.kind === 'orange') this.stats.orange++;
     this.ev.pegHit(peg, pts, this.shotHits);
     this.styleShots(peg, ball, chained);
+    // Last Light (Wildwood skill): the stage's last ball splits in two on the first peg it hits
+    if (M.lastSplit && !this.lastSplitUsed && ball && !ball.wisp && !chained && this.ballsLeft === 0) {
+      this.lastSplitUsed = true;
+      const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
+      const sx = pos.x, sy = pos.y, svx = -v.x || 2, svy = Math.max(v.y, 3);
+      this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
+      this.ev.popup('Last Light!', peg.x, peg.y + 0.7, '#fff3b0', true);
+    }
 
     // Long shot: big distance between consecutive hits with a lit orange.
     if (ball && !chained) {
@@ -1227,6 +1242,12 @@ export class Game {
 
   private triggerPower(peg: Peg, ball: Ball | null) {
     this.stats.powers++;
+    // Echo (Wildwood skill): the stage's first green peg gives one charge more (instant powers: 2,500 points)
+    if (this.mods.echo && !this.echoUsed) {
+      this.echoUsed = true;
+      if (CHARGED_POWERS.includes(this.chargePower)) { this.powerCharges += 1; this.ev.popup('Echo: +1 charge', peg.x, peg.y + 1.5, '#9fe8ff', true); }
+      else this.addScore(2500);
+    }
     const p = this.hero.power;
     this.ev.power(p, peg.x, peg.y);
     if (p === 'luckyspin') {
@@ -1752,7 +1773,8 @@ export class Game {
     this.state = 'clearing';
     // a shot that touched nothing at all gets a coin toss for a free ball
     if (!caught && this.shotTouches === 0) {
-      this.coinWin = this.rng() < 0.5 || this.mods.luckyCoin;
+      const heads = this.rng() < 0.5;
+      this.coinWin = !this.mods.noCoin && (heads || this.mods.luckyCoin);
       this.coinHold = 2.6;
       this.ev.coinFlip(this.coinWin);
     }

@@ -18,9 +18,11 @@ import {
 } from './replay';
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC, profileKey } from './daily';
 import {
-  loadWild, saveWild, newRun, reachable, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill,
-  relicById, curseById, NODE_INFO, SKILLS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, type RunState, type WildBook, type MapNode,
+  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
+  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, runHas, springBalls, choiceCount, thornOpen,
+  type WildBook, type MapNode,
 } from './wildwood';
+import { WildMap, drawTree, TREE, CHAPTERS, chapterOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
 
 export type StageMode = 'daily' | 'wild' | 'replay';
 export interface Ctx {
@@ -283,6 +285,7 @@ export function createChapter(c: Ctx) {
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
             <div><b>${book.bestFloor ? `${book.bestFloor}` : '–'}</b><small>Best floor</small></div>
+            ${(book.heat ?? -1) >= 0 ? `<div><b>${THORNS[book.heat!].name}</b><small>Heat (new runs)</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
             ${R ? `<button class="btn primary" id="b-wcont">Continue · Floor ${Math.max(1, R.floor + 1)} · ${R.balls} balls</button>` : ''}
@@ -301,18 +304,22 @@ export function createChapter(c: Ctx) {
     on('#b-wtree', () => wildTree());
   }
 
-  function wildHeroPick() {
-    const heroes = HEROES.filter((x) => c.heroUnlocked(x.id));
+  function wildHeroPick(first?: string) {
+    const twin = hasSkill(book, 'twinsouls');
+    const heroes = HEROES.filter((x) => c.heroUnlocked(x.id) && x.id !== first);
     h(`<div class="screen">
         ${c.backBtn()}
         <div class="panel stages" style="max-width:900px">
-          <h2>Choose your hero</h2>
+          <h2>${first ? 'Your second soul' : 'Choose your hero'}</h2>
+          ${twin ? `<p class="foot" style="margin:-4px 0 10px">Twin Souls: ${first ? `${esc(heroById(first).name)} travels with a second hero. Switch between them on the map.` : 'pick two heroes for this run.'}</p>` : ''}
           <div class="heroes">${heroes.map((hr) => `<div class="hero-card" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><small>${esc(hr.title)}</small><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>
           <div class="foot">Unlock more heroes in the Adventure.</div>
         </div></div>`);
-    on('#b-back', wildMenu);
+    on('#b-back', first ? () => wildHeroPick() : wildMenu);
     c.ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) => el.addEventListener('click', () => {
-      book.run = newRun(book, el.dataset.id!);
+      const id = el.dataset.id!;
+      if (twin && !first && heroes.length > 1) { wildHeroPick(id); return; }
+      book.run = newRun(book, first ?? id, first ? id : undefined);
       save();
       resumeRun();
     }));
@@ -327,52 +334,121 @@ export function createChapter(c: Ctx) {
     mapScreen();
   }
 
-  const relicChip = (id: string) => { const r = relicById(id); return r ? `<span class="relic r${r.rarity}" title="${esc(`${r.name}: ${r.desc}`)}">${r.glyph}</span>` : ''; };
-  const curseChip = (id: string) => { const k = curseById(id); return k ? `<span class="relic curse" title="${esc(`${k.name}: ${k.desc}`)}">${k.glyph}</span>` : ''; };
-  const runBar = () => {
-    const R = run(), hr = heroById(R.hero);
-    return `<div class="run-bar"><img src="${heroImg(hr)}" alt=""/><span class="rb-stat"><b>${R.balls}</b> balls</span><span class="rb-stat"><b>${R.motes}</b> motes</span>
+  const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" title="${esc(`${r.name}: ${r.desc}`)}">${r.glyph}</button>` : ''; };
+  const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" title="${esc(`${k.name}: ${k.desc}`)}">${k.glyph}</button>` : ''; };
+  const MOTES_HELP = 'Motes are the run\'s money. Every cleared stage pays 15 + 2 per floor (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
+  const runBar = (map = false) => {
+    const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
+    const heat = R.heat ?? -1;
+    return `<div class="run-bar">
+      <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
+      <span class="rb-stat"><b>${R.balls}</b> balls</span>
+      <span class="rb-stat"><b>${R.motes}</b> motes<button class="qm" id="b-motes" aria-label="What are motes?">?</button></span>
+      <span class="rb-stat">Floor <b>${Math.max(1, Math.min(FLOORS, R.floor + 1))}</b>/${FLOORS}</span>
+      ${heat >= 0 ? `<span class="rb-heat" title="${esc(THORNS.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${THORNS[heat].name}</span>` : ''}
+      ${R.shards ? `<span class="rb-stat" title="Purple Prize: three shards make a relic"><b>${R.shards}</b>/3 shards</span>` : ''}
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
   function wireChips() {
     c.ui.querySelectorAll<HTMLElement>('.relic').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); toast(el.title); }));
+    on('#b-motes', () => toast(MOTES_HELP));
   }
 
-  function mapScreen() {
-    const R = run(), next = new Set(reachable(R));
-    const rows = R.map.map((row, f) => {
-      const cells = row.map((n, i) => {
-        const here = f === R.floor && i === R.node, can = f === R.floor + 1 && next.has(i), past = f <= R.floor && !here;
-        const info = NODE_INFO[n.kind];
-        const lv = n.level >= 0 ? levelById(n.level) : null;
-        return `<button class="map-node k-${n.kind} ${here ? 'here' : ''} ${can ? 'can' : ''} ${past ? 'past' : ''}" data-f="${f}" data-i="${i}" ${can ? '' : 'disabled'} title="${esc(`${info.name}${lv ? ` · ${lv.name}` : ''}: ${info.desc}`)}">
-            <i>${info.glyph}</i><span>${info.name}</span>${n.target ? `<small>${fmt(stageTarget(R, n))}</small>` : lv && n.kind === 'boss' ? `<small>${esc(lv.name)}</small>` : ''}</button>`;
-      }).join('');
-      return `<div class="map-row"><span class="map-floor">${f === FLOORS - 1 ? 'Boss' : f + 1}</span><div class="map-cells">${cells}</div></div>`;
-    }).reverse().join('');
-    h(`<div class="screen">
+  let wmap: WildMap | null = null;
+  const nodeName = (n: MapNode) => (n.kind === 'boss' ? bossName(n) : NODE_INFO[n.kind].name);
+  const bossName = (n: MapNode) => levelById(n.level).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
+  const NODE_TEXT: Record<string, { reward: string; risk: number }> = {
+    stage: { reward: 'Motes + a relic', risk: 1 }, elite: { reward: 'A rarer relic + 30 more motes', risk: 3 }, shop: { reward: 'Shopping', risk: 0 },
+    spring: { reward: '', risk: 0 }, shrine: { reward: 'A rare relic, for a price', risk: 2 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
+  };
+
+  function mapScreen(sel: { f: number; i: number } | null = null) {
+    const R = run();
+    wmap?.dispose();
+    const art = (k: MapNode['kind']) => PEG_ART[NODE_ART[k].peg];
+    h(`<div class="screen wild-screen">
         ${c.backBtn()}
-        <div class="panel wild-map" style="max-width:640px">
-          <h2>Wildwood · Floor ${Math.max(1, R.floor + 2 > FLOORS ? FLOORS : R.floor + 2)}</h2>
-          ${runBar()}
+        <div class="panel wild-map2">
+          <h2>Wildwood Run</h2>
+          ${runBar(true)}
           ${R.log.length ? `<div class="run-log">${R.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
-          <div class="map">${rows}</div>
-          <div class="foot">Choose where to go next (the glowing nodes). Numbers are score targets. Tap a relic for what it does.</div>
+          <div class="wm-layout">
+            <div class="wm-box"><div class="wm-scroll" id="wm-scroll"></div><div class="wm-toast" id="wm-toast"></div><div class="wm-quick" id="wm-quick" hidden></div></div>
+            <div class="wm-side"><div class="wm-card" id="wm-info"></div>
+              <div class="wm-card wm-legend">${(['stage', 'elite', 'shop', 'spring', 'shrine', 'boss'] as const).map((k) => `<div><img src="${art(k)}" alt=""/>${k === 'boss' ? 'Boss' : NODE_INFO[k].name}</div>`).join('')}</div>
+            </div>
+          </div>
+          <div class="foot">Tap a glowing peg to choose your way. Each chapter lifts its mist when you reach it.</div>
         </div></div>`);
     R.log = [];
     save();
     wireChips();
-    on('#b-back', wildMenu);
-    // the map starts at the bottom: show the floor that is up next
-    c.ui.querySelector('.map-node.can')?.scrollIntoView({ block: 'center' });
-    c.ui.querySelectorAll<HTMLElement>('.map-node.can').forEach((el) => el.addEventListener('click', () => {
-      R.floor = Number(el.dataset.f); R.node = Number(el.dataset.i);
-      const n = R.map[R.floor][R.node];
-      if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, 3, false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
-      else if (n.kind === 'spring') { save(); springScreen(); }
-      else if (n.kind === 'shrine') { save(); shrineScreen(); }
-      else playNode(n);
-    }));
+    on('#b-back', () => { wmap?.dispose(); wildMenu(); });
+    on('#b-swap', () => { if (!R.hero2) return; [R.hero, R.hero2] = [R.hero2, R.hero]; save(); toast(`${heroById(R.hero).name} leads the way`); mapScreen(sel); });
+    const box = $('#wm-scroll');
+    const boss = R.map[FLOORS - 1][0];
+    const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), onSelect: (p) => info(p) }, heroImg(heroById(R.hero)));
+    wmap = M;
+    box.appendChild(M.svg);
+    const reachable = () => new Set(R.floor < 0 ? R.map[0].map((_, i) => i) : R.map[R.floor][R.node].next);
+    const info = (p: { f: number; i: number } | null) => {
+      M.select(p);
+      const f = p ? p.f : R.floor, i = p ? p.i : R.node;
+      const card = $('#wm-info'), quick = $('#wm-quick');
+      const ch = CHAPTERS[chapterOf(f)];
+      if (f < 0) {
+        card.innerHTML = `<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${ch.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Stages ask for a score target; your balls carry on from stage to stage.</p>`;
+        quick.hidden = true;
+        return;
+      }
+      const n = R.map[f][i], can = f === R.floor + 1 && reachable().has(i), here = f === R.floor && i === R.node;
+      const walked = (R.path ?? [])[f] === i && f <= R.floor;
+      const known = n.kind === 'boss' || chapterOf(f) <= chapterOf(R.floor) || can || walked;
+      const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.floor ? 'Passed by' : 'Further up';
+      const T = NODE_TEXT[n.kind], lv = n.level >= 0 ? levelById(n.level) : null;
+      const reward = n.kind === 'spring' ? `+${springBalls(R)} balls or −1 curse` : T.reward;
+      let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${ch.name} · ${n.kind === 'boss' ? 'Boss' : `Floor ${f + 1}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
+      if (!known) hh += '<p>This chapter is still covered in mist. Reach it and you see what waits here.</p>';
+      else {
+        hh += `<p>${esc(NODE_INFO[n.kind].desc)}${lv && n.kind !== 'boss' ? ` <span class="wm-lv">${esc(lv.name)}</span>` : ''}</p><div class="wm-rows">`;
+        if (n.target) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
+        if (n.kind === 'elite' && runHas(R, 'bark')) hh += '<div><span>Thick Bark</span><span>+2 balls</span></div>';
+        hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${'☠'.repeat(T.risk) || '–'}</span></div></div>`;
+      }
+      card.innerHTML = hh;
+      const label = ['stage', 'elite', 'boss'].includes(n.kind) ? 'Play' : 'Visit';
+      if (can) {
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.onclick = () => go(f, i); card.appendChild(b);
+        quick.innerHTML = `<img src="${art(n.kind)}" alt=""/><div class="q"><b>${esc(nodeName(n))}</b><small>${n.target ? `Target ${fmt(stageTarget(R, n))}` : reward}</small></div>`;
+        const q = document.createElement('button'); q.className = 'btn'; q.textContent = label; q.onclick = () => go(f, i); quick.appendChild(q);
+      }
+      quick.hidden = !(can && p);
+      if (here || (!p && R.floor >= 0)) card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">Tap a glowing peg above you to choose the next stop.</p>');
+    };
+    const go = (f: number, i: number) => {
+      M.travel(f, i, box, () => {
+        const ch0 = chapterOf(R.floor);
+        R.floor = f; R.node = i;
+        R.path = [...(R.path ?? []).slice(0, f), i];
+        const n = R.map[f][i];
+        const enter = () => {
+          if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, runHas(R, 'shelf') ? 4 : 3, false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
+          else if (n.kind === 'spring') { save(); springScreen(); }
+          else if (n.kind === 'shrine') { save(); shrineScreen(); }
+          else playNode(n);
+        };
+        if (chapterOf(f) !== ch0) {
+          save(); M.render();
+          const t = $('#wm-toast');
+          t.innerHTML = `<small>CHAPTER ${['I', 'II', 'III', 'IV'][chapterOf(f)]}</small>${CHAPTERS[chapterOf(f)].name}`;
+          t.classList.add('show');
+          audio.play('gem', { volume: 0.5, rate: 0.8 });
+          setTimeout(enter, 1500);
+        } else enter();
+      });
+    };
+    info(sel);
+    requestAnimationFrame(() => M.scrollTo(box));
   }
 
   function playNode(n: MapNode) {
@@ -380,10 +456,11 @@ export function createChapter(c: Ctx) {
     R.playing = true;
     save();
     const boss = n.kind === 'boss';
+    const bark = n.kind === 'elite' && runHas(R, 'bark') ? 2 : 0;
     const extra: StageExtras = {
-      seed: (R.seed + R.floor * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls, carry: true,
+      seed: (R.seed + R.floor * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true,
       label: boss ? 'Wildwood · Boss' : `Wildwood · Floor ${R.floor + 1}${n.kind === 'elite' ? ' · Elite' : ''}`,
-      intro: boss ? [L.name, `Defeat ${L.pegs.find((p) => p.boss)?.boss?.name ?? 'the boss'}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Floor ${R.floor + 1}`, `Reach ${fmt(stageTarget(R, n))} points`],
+      intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Floor ${R.floor + 1}`, `Reach ${fmt(stageTarget(R, n))} points`],
     };
     extra.link = recorder('wild', L, R.hero, extra, L.name, `Wildwood · Floor ${R.floor + 1}`);
     const rec = extra.link as ReplayRecorder;
@@ -393,11 +470,12 @@ export function createChapter(c: Ctx) {
   function stageEnd(n: MapNode, r: GameResult, idP: Promise<string | null>) {
     const R = run();
     R.playing = false;
+    R.warm = false;
     R.score += Math.max(0, r.score);
     R.balls = r.balls;
     R.motes += r.motes ?? 0;
     const boss = n.kind === 'boss', elite = n.kind === 'elite';
-    let lines: string[] = [];
+    const lines: string[] = [];
     let wind = false;
     if (r.won) {
       R.stages++;
@@ -405,9 +483,17 @@ export function createChapter(c: Ctx) {
       const gain = boss ? 0 : 15 + R.floor * 2 + (elite ? 30 : 0);
       R.motes += gain;
       if (gain) lines.push(`+${gain} motes`);
+      if (runHas(R, 'longshot') && r.stats.longShots) { R.motes += 5 * r.stats.longShots; lines.push(`Long Shot Tips: +${5 * r.stats.longShots} motes`); }
+      if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.motes * 0.1); if (k) { R.motes += k; lines.push(`Golden Hoard: +${k} motes`); } }
       if (R.relics.includes('acorns')) { R.balls++; lines.push('Acorn Cache: +1 ball'); }
+      if (runHas(R, 'encore') && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += 2; lines.push('Encore: every green peg lit, +2 balls'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
-      if (!boss) R.pending = { kind: 'relic', choices: relicChoices(R, 3, elite, 1), rare: elite };
+      let picks = elite && runHas(R, 'twintreasure') ? 2 : 1;
+      if (runHas(R, 'purpleprize') && r.stats.purple && !boss) {
+        R.shards = (R.shards ?? 0) + 1;
+        if (R.shards >= 3) { R.shards -= 3; picks++; lines.push('Purple Prize: three shards, one more relic!'); } else lines.push(`Purple Prize: shard ${R.shards}/3`);
+      }
+      if (!boss) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R) + picks - 1, elite, 1), rare: elite, picks };
     } else if (R.secondWind && !boss) {
       R.secondWind = false;
       R.balls = 3;
@@ -442,29 +528,33 @@ export function createChapter(c: Ctx) {
 
   function rewardScreen() {
     const R = run(), P = R.pending!;
+    const picks = P.picks ?? 1;
     const card = (id: string) => { const r = relicById(id); return `<button class="relic-card r${r.rarity}" data-id="${id}"><i>${r.glyph}</i><b>${esc(r.name)}</b><span>${esc(r.desc)}</span><small>${['', 'Common', 'Uncommon', 'Rare'][r.rarity]}</small></button>`; };
     const keepsake = P.kind === 'keepsake';
+    const rare = P.kind === 'relic' && P.rare;
     h(`<div class="screen">
-        <div class="panel wild-panel" style="max-width:760px">
-          <h2>${keepsake ? 'Keepsake' : 'Choose a Relic'}</h2>
+        <div class="panel wild-panel" style="max-width:820px">
+          <h2>${keepsake ? 'Keepsake' : picks > 1 ? `Choose ${picks} Relics` : 'Choose a Relic'}</h2>
           ${runBar()}
-          <p class="foot" style="text-align:center">${keepsake ? 'Your Keepsake skill lets you start with one of these.' : P.rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
+          <p class="foot" style="text-align:center">${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
           <div class="relic-cards">${P.choices.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
             ${R.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${R.rerolls} left)</button>` : ''}
+            ${!keepsake && runHas(R, 'ballbag') ? '<button class="btn secondary" id="b-bag">Ball Bag · +3 balls</button>' : ''}
             ${keepsake ? '' : '<button class="btn secondary" id="b-skip">Skip · +15 motes</button>'}
           </div>
         </div></div>`);
     wireChips();
+    const done = () => { R.pending = undefined; save(); mapScreen(); };
     c.ui.querySelectorAll<HTMLElement>('.relic-card').forEach((el) => el.addEventListener('click', () => {
       R.relics.push(el.dataset.id!);
-      R.pending = undefined;
       audio.play('gem', { volume: 0.6, rate: 1.2 });
-      save();
-      mapScreen();
+      if (picks > 1) { P.picks = picks - 1; P.choices = P.choices.filter((x) => x !== el.dataset.id); save(); rewardScreen(); return; }
+      done();
     }));
-    on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, 3, P.kind === 'relic' && P.rare, 2 + R.rerolls * 3); save(); rewardScreen(); });
-    on('#b-skip', () => { R.motes += 15; R.pending = undefined; save(); mapScreen(); });
+    on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3); save(); rewardScreen(); });
+    on('#b-bag', () => { R.balls += 3; R.log.push('Ball Bag: +3 balls instead of a relic'); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
+    on('#b-skip', () => { R.motes += 15; done(); });
   }
 
   function shopScreen() {
@@ -473,11 +563,14 @@ export function createChapter(c: Ctx) {
       const r = relicById(id), price = relicPrice(R, book, r), sold = S.sold.includes(id);
       return `<button class="relic-card r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.motes < price ? 'disabled' : ''}><i>${r.glyph}</i><b>${esc(r.name)}</b><span>${esc(r.desc)}</span><small>${sold ? 'Sold' : `${price} motes`}</small></button>`;
     }).join('');
+    const pawn = runHas(R, 'pawn') && R.relics.length;
+    const sellPrice = (id: string) => Math.round(relicPrice(R, book, relicById(id)) / 2);
     h(`<div class="screen">
-        <div class="panel wild-panel" style="max-width:760px">
-          <h2>${NODE_INFO.shop.glyph} The Wandering Shop</h2>
+        <div class="panel wild-panel" style="max-width:820px">
+          <h2>The Wandering Shop</h2>
           ${runBar()}
           <div class="relic-cards">${items}</div>
+          ${pawn ? `<h3 style="text-align:center">Pawnbroker</h3><div class="pawn-row">${R.relics.map((id) => `<button class="btn small secondary" data-sell="${id}">${relicById(id).glyph} ${esc(relicById(id).name)} · +${sellPrice(id)}</button>`).join('')}</div>` : ''}
           <div class="row" style="margin-top:12px">
             <button class="btn secondary" id="b-balls" ${R.motes < BALLS_PRICE ? 'disabled' : ''}>+3 balls · ${BALLS_PRICE} motes</button>
             ${R.curses.length ? `<button class="btn secondary" id="b-cleanse" ${R.motes < CLEANSE_PRICE ? 'disabled' : ''}>Cleanse a curse · ${CLEANSE_PRICE} motes</button>` : ''}
@@ -492,103 +585,179 @@ export function createChapter(c: Ctx) {
       audio.play('gem', { volume: 0.6 });
       save(); shopScreen();
     }));
+    c.ui.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => el.addEventListener('click', () => {
+      const id = el.dataset.sell!;
+      R.motes += sellPrice(id); R.relics = R.relics.filter((x) => x !== id);
+      toast(`${relicById(id).name} sold`);
+      save(); shopScreen();
+    }));
     on('#b-balls', () => { if (R.motes >= BALLS_PRICE) { R.motes -= BALLS_PRICE; R.balls += 3; S.balls++; save(); shopScreen(); } });
     on('#b-cleanse', () => { if (R.motes >= CLEANSE_PRICE && R.curses.length) { R.motes -= CLEANSE_PRICE; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 
   function springScreen() {
-    const R = run();
+    const R = run(), n = springBalls(R);
+    const kindred = runHas(R, 'kindred'), warm = runHas(R, 'warmhands');
     h(`<div class="screen">
-        <div class="panel wild-panel" style="max-width:560px">
-          <h2>${NODE_INFO.spring.glyph} A Quiet Spring</h2>
+        <div class="panel wild-panel" style="max-width:600px">
+          <h2>A Quiet Spring</h2>
           ${runBar()}
           <p class="foot" style="text-align:center">The water glows softly. Rest a while, or wash something away.</p>
           <div class="menu" style="margin:auto">
-            <button class="btn primary" id="b-rest">Rest · +5 balls</button>
+            <button class="btn primary" id="b-rest">Rest · +${n} balls${warm ? ' · warm hands' : ''}</button>
             ${R.curses.length ? `<button class="btn secondary" id="b-wash">Wash away ${esc(curseById(R.curses[0]).name)}</button>` : ''}
           </div>
+          ${kindred ? `<h3 style="text-align:center">Kindred · swap your hero</h3><div class="heroes swap">${HEROES.filter((x) => c.heroUnlocked(x.id)).map((hr) => `<div class="hero-card ${hr.id === R.hero ? 'picked' : ''}" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>` : ''}
         </div></div>`);
     wireChips();
-    on('#b-rest', () => { R.balls += 5; R.log.push('Rested at the spring: +5 balls'); save(); mapScreen(); });
+    on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the spring: +${n} balls${warm ? ', your next stage starts powered up' : ''}`); save(); mapScreen(); });
     on('#b-wash', () => { const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
+    c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
+      const id = el.dataset.id!;
+      if (id === R.hero) return;
+      if (id === R.hero2) R.hero2 = R.hero;
+      R.hero = id; save(); toast(`${heroById(id).name} joins the trek`); springScreen();
+    }));
+  }
+
+  /** a new curse, unless Ash Charm burns the first one */
+  function addCurse(id: string) {
+    const R = run();
+    if (R.ash) { R.ash = false; toast(`Ash Charm: ${curseById(id).name} fizzles`); return; }
+    R.curses.push(id);
   }
 
   function shrineScreen() {
     const R = run();
     const curse = randomCurse(R, 3);
+    const rite = runHas(R, 'rite') && R.curses.length;
     h(`<div class="screen">
-        <div class="panel wild-panel" style="max-width:600px">
-          <h2>${NODE_INFO.shrine.glyph} The Mossy Shrine</h2>
+        <div class="panel wild-panel" style="max-width:640px">
+          <h2>The Mossy Shrine</h2>
           ${runBar()}
           <p class="foot" style="text-align:center">An old shrine hums with power. It always asks for something in return.</p>
           <div class="menu" style="margin:auto">
             <button class="btn secondary" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>Offer 4 balls · gain a rare relic</button>
             ${curse ? `<button class="btn secondary" id="b-pact">Accept ${esc(curseById(curse).name)} (${esc(curseById(curse).desc)}) · gain a rare relic and 30 motes</button>` : ''}
+            ${rite ? `<button class="btn secondary" id="b-rite">Shrine Rite · lift ${esc(curseById(R.curses[0]).name)}</button>` : ''}
             <button class="btn primary" id="b-pass">Walk on</button>
           </div>
         </div></div>`);
     wireChips();
-    on('#b-blood', () => { R.balls -= 4; R.pending = { kind: 'relic', choices: relicChoices(R, 3, true, 9), rare: true }; save(); rewardScreen(); });
-    on('#b-pact', () => { if (curse) R.curses.push(curse); R.motes += 30; R.pending = { kind: 'relic', choices: relicChoices(R, 3, true, 11), rare: true }; save(); rewardScreen(); });
+    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt), rare: true }; save(); rewardScreen(); };
+    on('#b-blood', () => { R.balls -= 4; relic(9); });
+    on('#b-pact', () => { if (curse) addCurse(curse); R.motes += 30; relic(11); });
+    on('#b-rite', () => { const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); save(); mapScreen(); });
     on('#b-pass', () => mapScreen());
   }
 
   function endRun(won: boolean, abandoned = false) {
     const R = book.run;
     if (!R) return;
-    const seeds = seedsFor(R, won);
+    const seeds = seedsFor(R, won), heat = R.heat ?? -1;
+    const nextThorn = heat + 1, wasOpen = nextThorn > 4 || thornOpen(book, nextThorn);
     book.seeds += seeds;
     book.runs++;
     if (won) book.wins++;
+    if (won && (R.heat ?? -1) >= 0) book.heatWon = Math.max(book.heatWon ?? -1, R.heat!);
     book.bestFloor = Math.max(book.bestFloor, R.floor + 1);
     book.bestScore = Math.max(book.bestScore, R.score);
     book.run = null;
     save();
     if (abandoned) return;
+    const opened = !wasOpen && thornOpen(book, nextThorn);
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
-          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Floor ${R.floor + 1}`}</div>
+          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Floor ${R.floor + 1}`}${heat >= 0 ? ` · ${THORNS[heat].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
-          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light</small></div></div>
+          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(THORNS[heat].bonus * 100)}%)` : ''}</small></div></div>
+          ${opened ? `<div class="run-log">${THORNS[nextThorn].name} · ${THORNS[nextThorn].title} is open on the trunk of your Skill Tree: more heat, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           <div class="row"><button class="btn primary" id="b-wtree2">Skill Tree</button><button class="btn secondary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>
         </div></div>`);
     wireChips();
     if (won) audio.play('win', { volume: 0.4 });
-    on('#b-wtree2', wildTree);
-    on('#b-wagain', wildHeroPick);
+    on('#b-wtree2', () => wildTree());
+    on('#b-wagain', () => wildHeroPick());
     on('#b-wmenu', wildMenu);
   }
 
-  function wildTree() {
+  function wildTree(sel = 'heart', lit: string | null = null) {
     book = loadWild(c.profile());
-    const cols = [0, 1, 2].map((col) => SKILLS.filter((s) => s.col === col).sort((a, b) => a.row - b.row).map((s) => {
-      const have = hasSkill(book, s.id), can = canBuySkill(book, s), locked = !!s.needs && !hasSkill(book, s.needs);
-      return `<button class="skill ${have ? 'have' : ''} ${can ? 'can' : ''} ${locked ? 'locked' : ''}" data-id="${s.id}" ${have || !can ? 'disabled' : ''}>
-          <b>${esc(s.name)}</b><span>${esc(s.desc)}</span><small>${have ? 'Learned ✦' : locked ? `Needs ${esc(SKILLS.find((x) => x.id === s.needs)!.name)}` : `${s.cost} ✦`}</small></button>`;
-    }).join('<i class="skill-link"></i>'));
-    h(`<div class="screen">
+    const state = (id: string): TreeState => {
+      const n = TREE[id];
+      if (n.root) return 'own';
+      if (n.thorn !== undefined) return thornOpen(book, n.thorn) ? 'own' : 'locked';
+      const s = skillById(id)!;
+      return hasSkill(book, id) ? 'own' : skillOpen(book, s) ? 'avail' : 'locked';
+    };
+    const heat = book.heat ?? -1;
+    const lit0 = SKILLS.filter((s) => hasSkill(book, s.id)).length;
+    h(`<div class="screen wild-screen">
         ${c.backBtn()}
-        <div class="panel wild-panel" style="max-width:820px">
+        <div class="panel wild-tree2">
           <h2>Skill Tree</h2>
-          <div class="daily-stats"><div><b>${book.seeds}✦</b><small>Seeds of Light</small></div></div>
-          <div class="skill-tree">${cols.map((x) => `<div class="skill-col">${x}</div>`).join('')}</div>
-          <div class="foot">Seeds of Light come from every Wildwood Run, more the further you get. Skills only work in the Wildwood.</div>
+          <div class="wt-top">
+            <div class="wt-seeds"><span>✦</span><b>${book.seeds}</b><small>Seeds of Light</small></div>
+            <div class="wt-stat"><b>${lit0} / ${SKILLS.length}</b><small>pegs lit</small></div>
+            <div class="wt-stat"><b>${heat >= 0 ? THORNS[heat].name : 'off'}</b><small>Thorn heat</small></div>
+          </div>
+          <div class="wt-layout">
+            <div class="wt-scroll" id="wt-scroll"><svg class="wt-svg" role="img" aria-label="Skill tree"></svg></div>
+            <div class="wm-side"><div class="wm-card" id="wt-info"></div>
+              <div class="wm-card"><h3>Branches</h3><div class="wt-branches">${BRANCHES.map((b) => `<div><img src="${PEG_ART[b.peg]}" alt=""/><span><b style="color:${b.hex}">${b.name}</b> · ${b.theme}</span></div>`).join('')}
+                <div><img src="${PEG_ART.red}" alt=""/><span><b style="color:#ff6a5a">Thorns</b> · up the trunk: optional heat for more Seeds</span></div></div>
+                <p class="foot" style="text-align:left;margin-top:8px">Every skill is a peg: light it with Seeds of Light to grow the tree. Skills only work in the Wildwood.</p></div>
+            </div>
+          </div>
+          <div class="foot">Seeds of Light come from every Wildwood Run, more the further you get and the hotter the thorns.</div>
         </div></div>`);
     on('#b-back', wildMenu);
-    c.ui.querySelectorAll<HTMLElement>('.skill.can').forEach((el) => el.addEventListener('click', () => {
-      const s = SKILLS.find((x) => x.id === el.dataset.id)!;
-      if (!canBuySkill(book, s)) return;
-      book.seeds -= s.cost; book.tree.push(s.id);
-      audio.play('gem', { volume: 0.6, rate: 1.1 });
-      save(); wildTree();
-    }));
+    const svg = c.ui.querySelector<SVGSVGElement>('.wt-svg')!;
+    drawTree(svg, { state, sel, heat, onSelect: (id) => wildTree(id) }, lit);
+    const box = $('#wt-scroll');
+    const keep = wtScroll;
+    requestAnimationFrame(() => { box.scrollLeft = keep ?? (box.scrollWidth - box.clientWidth) / 2; });
+    box.addEventListener('scroll', () => { wtScroll = box.scrollLeft; });
+    // the card for the chosen peg
+    const n = TREE[sel], st = state(sel), card = $('#wt-info');
+    if (n.root) {
+      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.orange}" alt=""/><div><div class="kick">Root</div><h3>Heartwood</h3></div></div><p>The seed of the tree. Every Wildwood Run feeds it Seeds of Light: light the pegs above with them. Tap any peg to see what it does.</p>`;
+    } else if (n.thorn !== undefined) {
+      const T = THORNS[n.thorn], open = st === 'own';
+      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.red}" alt="" style="${open ? '' : 'opacity:.55'}"/><div><div class="kick">Thorns · ${T.name}</div><h3>${T.title}</h3></div></div><p>${esc(T.desc)}</p>
+        <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Heat</span><span>Includes every thorn below it</span></div><div><span>Opens</span><span>${n.thorn === 0 ? 'Defeat a boss once' : `Win a run on ${THORNS[n.thorn - 1].name}`}</span></div></div>`;
+      if (open) {
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = heat === n.thorn ? 'Turn the heat off' : `Run on ${T.name}`;
+        b.onclick = () => { book.heat = heat === n.thorn ? -1 : n.thorn!; save(); wildTree(sel); }; card.appendChild(b);
+        card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">The heat counts from your next new run on.</p>');
+      }
+    } else {
+      const s = skillById(sel)!, br = BRANCHES[s.branch];
+      const tag = n.existing ? '' : '<span class="tag new">new</span>';
+      const needs = s.needs.map((x) => skillById(x)!.name);
+      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART[br.peg]}" alt="" style="${st === 'locked' ? 'opacity:.55' : ''}"/><div><div class="kick">${br.name}</div><h3>${esc(s.name)}${tag}</h3></div></div><p>${esc(s.desc)}</p>
+        <div class="wm-rows"><div><span>Cost</span><b>${s.cost} ✦</b></div>${needs.length ? `<div><span>Needs</span><span style="text-align:right">${needs.map(esc).join(s.any ? ' or ' : ' + ')}</span></div>` : ''}<div><span>Status</span><span>${st === 'own' ? 'Lit' : st === 'avail' ? 'Ready' : 'Locked'}</span></div></div>`;
+      if (st !== 'own') {
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = `Light it · ${s.cost} ✦`;
+        b.disabled = !canBuySkill(book, s);
+        b.onclick = () => {
+          if (!canBuySkill(book, s)) return;
+          book.seeds -= s.cost; book.tree.push(s.id);
+          audio.play('gem', { volume: 0.6, rate: 1.1 });
+          save(); wildTree(sel, sel);
+        };
+        card.appendChild(b);
+        if (st === 'avail' && book.seeds < s.cost) card.insertAdjacentHTML('beforeend', `<p class="foot" style="text-align:left;margin-top:8px">${s.cost - book.seeds} more Seeds of Light needed.</p>`);
+      }
+    }
   }
+  let wtScroll: number | null = null;
 
   return { replaysScreen, openReplayLink, recorder, finishRecording, replayRowHTML, wireReplayRow, dailyScreen, wildMenu };
 }
