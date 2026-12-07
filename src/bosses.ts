@@ -34,7 +34,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'warden', sky1: [0.2, 0.35, 0.2], sky2: [0.7, 0.85, 0.5], hill: [0.2, 0.35, 0.15], accent: [0.8, 1.0, 0.6], moon: 0, variant: 3 },
     boss: { name: 'The Thornking', hp: 30, r: 1.05, color: [0.42, 0.9, 0.32], rage: ['shields'] },
     at: { x: 10, y: 10.2, motion: { type: 'slide', dx: 4, dy: 0, period: 9 } },
-    orangeCount: 12, coopHp: 47,
+    orangeCount: 12, coopHp: 45,
     coopPegs: () => [
       // bramble crowns high in the corners, thorn posts beside the king's path, a hedge under the arch
       ...line(2.8, 12.8, 7.0, 13.4, 5), ...mirror(line(2.8, 12.8, 7.0, 13.4, 5)),
@@ -137,7 +137,7 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
     boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['oranges', 'regrow'] },
     at: { x: 10, y: 7.6 },
-    orangeCount: 15, coopHp: 60,
+    orangeCount: 15, coopHp: 62,
     coopPegs: () => [
       // fire bowls in the upper corners, embers rising by the walls
       ...[[4.4, 11.6]].flatMap(([x, y]) => { const b = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.9, 6, 'round', undefined, Math.PI / 2)]; return [...b, ...mirror(b)]; }),
