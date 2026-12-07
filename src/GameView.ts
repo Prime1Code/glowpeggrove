@@ -395,17 +395,19 @@ export class GameView {
       let minTop = 4; // the HUD's top margin (see relayout)
       for (const r of badges) if (r.right > colX - 6 && r.left < colX + colW + 6) minTop = Math.max(minTop, r.bottom + 8);
       const rowTop = Math.min(...[...rects, ...badges].map((r) => r.top), f.y);
-      const fixed = 2.6 * s + 0.1 * s; // the multiplier badge and the gap under it
-      const colTop = Math.max(minTop, rowTop);
+      const gap = 0.4 * s; // between the multiplier badge and the tower
+      const fixed = 2.6 * s + gap;
+      // a little below the top row: the column reads as part of the side, not of the top bar
+      const colTop = Math.max(minTop, rowTop + 0.9 * s);
       // the tower is as wide as it looks in portrait next to the badge (2.1 units), whatever its height: its
-      // caps keep their shape and only the glass tube between them gets shorter (see .tower in style.css)
+      // caps keep their proportions and only the glass tube between them gets shorter (see .tower in style.css)
       const towerW = (h: number) => Math.min(2.1 * s, h / 3);
       const setTower = (h: number) => {
         set(E['h-meter'], { width: px(towerW(h)), height: px(h) });
-        E['h-meter'].style.setProperty('--k', `${0.75 * towerW(h) / 160}px`);
+        E['h-meter'].style.setProperty('--k', `${towerW(h) / 160}px`);
       };
       const th = Math.max(3 * s, bottom - colTop - fixed);
-      set(E['h-right'], { left: px(colX), top: px(colTop), width: px(colW), gap: px(0.1 * s) });
+      set(E['h-right'], { left: px(colX), top: px(colTop), width: px(colW), gap: px(gap) });
       setTower(th);
       // the parts may be a little taller than reckoned: give the difference back from the tower
       const over = E['h-right'].getBoundingClientRect().bottom - bottom;
@@ -462,14 +464,19 @@ export class GameView {
       const a = this.r.fieldToScreen(FIELD_W / 2, 0);
       set(rb, { left: px(a.x), top: px(Math.min(window.innerHeight - 52, a.y + (port ? 4.2 * s : 0.15 * s))), fontSize: px(Math.max(12, Math.min(18, 0.4 * s))) });
     }
-    // the ball tube keeps its length as balls are used. Portrait: room for TUBE_PORT balls. Landscape: it runs
-    // down to the frame's bottom rail and holds as many balls as fit (at least TUBE_LAND_MIN).
+    // the ball tube keeps its length as balls are used. Portrait: it runs along to FIRE; landscape: down to the
+    // frame's bottom rail. It holds as many balls as fit.
     const bs = Math.max(8, 0.36 * s);
     if (port) {
-      this.tubeCap = GameView.TUBE_PORT;
-      set(E['h-tube'], { width: px(this.tubeCap * bs + (this.tubeCap - 1) * 3), height: px(bs), minHeight: '' });
+      // the tube runs along the row up to FIRE and holds as many balls as fit (at least TUBE_PORT)
+      set(E['h-tube'], { width: '0px', minWidth: '0px', height: px(bs), minHeight: '' });
+      const t = E['h-tube'].getBoundingClientRect().left, chrome = E['h-tube'].offsetWidth;
+      const end = E['h-left'].getBoundingClientRect().right - 0.2 * s;
+      const run = Math.max(GameView.TUBE_PORT * (bs + 3) - 3, end - t - chrome);
+      this.tubeCap = Math.floor((run + 3) / (bs + 3));
+      set(E['h-tube'], { width: px(run) });
     } else {
-      set(E['h-tube'], { width: px(bs), height: '0px', minHeight: '0px' });
+      set(E['h-tube'], { width: px(bs), minWidth: '', height: '0px', minHeight: '0px' });
       const t = E['h-tube'].getBoundingClientRect().top;
       const chrome = E['h-tube'].offsetHeight; // caps and padding around the balls
       const end = Math.min(window.innerHeight - 4, f.y + f.h + 0.38 * s);
@@ -1113,7 +1120,7 @@ export class GameView {
     setTimeout(() => el.remove(), rainbow ? 3000 : 2200);
   }
   /** how long a boss news plate stays (ms), and when the last queued one is gone */
-  static readonly PLATE_MS = 4800;
+  static readonly PLATE_MS = 3000;
   private plateUntil = 0;
 
   /** One remaining ball flies from the tube into the ball-bonus tally: +10,000 each. */

@@ -1123,22 +1123,23 @@ select {
 .red-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; vertical-align: -0.05em; background: radial-gradient(circle at 35% 30%, #fff, #ff2a50 50%, #7a0820); box-shadow: 0 0 5px #ff2a50; }
 @media (min-width: 700px) { .duel-card.res-card .stage-name { margin-top: 26px; } }
 
-/* boss news (rage, a boss falls, a red peg's mod): a solid plate, readable over any field, shown for ~5 s */
+/* boss news (rage, a boss falls, a red peg's mod): between the turn banner and a full panel: a compact,
+   see-through plate for 3 s, so the field below stays in view */
 .banner.plate {
-  top: 72%; width: auto; max-width: min(90vw, 820px); white-space: normal; box-sizing: border-box;
-  font-size: clamp(20px, 3.4vw, 40px); line-height: 1.12; padding: 0.42em 0.95em 0.5em; border-radius: 0.5em;
-  background: linear-gradient(180deg, rgba(52, 20, 76, 0.95), rgba(22, 8, 40, 0.95)); -webkit-background-clip: border-box; background-clip: border-box;
+  top: 74%; width: auto; max-width: min(80vw, 620px); white-space: normal; box-sizing: border-box;
+  font-size: clamp(16px, 2.4vw, 28px); line-height: 1.12; padding: 0.32em 0.8em 0.38em; border-radius: 0.5em;
+  background: linear-gradient(180deg, rgba(52, 20, 76, 0.66), rgba(22, 8, 40, 0.66)); backdrop-filter: blur(2px); -webkit-background-clip: border-box; background-clip: border-box;
   color: #ffe9b0; -webkit-text-fill-color: #ffe9b0; -webkit-text-stroke: 0; text-shadow: 0 2px 0 #2a0c04, 0 0 14px rgba(255, 170, 70, 0.45);
-  border: 3px solid #ffb347; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 26px rgba(255, 150, 50, 0.5), 0 8px 18px rgba(0, 0, 0, 0.5);
-  filter: none; animation: plateShow 4.8s ease forwards;
+  border: 2px solid #ffb347; box-shadow: 0 0 16px rgba(255, 150, 50, 0.4), 0 6px 12px rgba(0, 0, 0, 0.35);
+  filter: none; animation: plateShow 3s ease forwards;
 }
 .banner.plate small { font-family: var(--body); font-weight: 800; font-size: max(11px, 0.48em); letter-spacing: 0.05em; text-transform: uppercase; margin-top: 0.4em;
   color: #ffb878; -webkit-text-fill-color: #ffb878; -webkit-text-stroke: 0; text-shadow: none; }
 .banner.plate.mod { border-color: #5ad07a; color: #e6ffe2; -webkit-text-fill-color: #e6ffe2; text-shadow: 0 2px 0 #062a0e, 0 0 14px rgba(110, 255, 140, 0.4);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 26px rgba(90, 220, 120, 0.5), 0 8px 18px rgba(0, 0, 0, 0.5); }
+  box-shadow: 0 0 16px rgba(90, 220, 120, 0.4), 0 6px 12px rgba(0, 0, 0, 0.35); }
 .banner.plate.mod small { color: #a6f5a6; -webkit-text-fill-color: #a6f5a6; }
 .banner.plate.mod.bad { border-color: #ff5a70; color: #ffe8ec; -webkit-text-fill-color: #ffe8ec; text-shadow: 0 2px 0 #3a0410, 0 0 14px rgba(255, 90, 110, 0.4);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 26px rgba(255, 80, 100, 0.5), 0 8px 18px rgba(0, 0, 0, 0.5); }
+  box-shadow: 0 0 16px rgba(255, 80, 100, 0.4), 0 6px 12px rgba(0, 0, 0, 0.35); }
 .banner.plate.mod.bad small { color: #ffa4b2; -webkit-text-fill-color: #ffa4b2; }
-@media (max-aspect-ratio: 21/20) { .banner.plate { top: 63%; font-size: clamp(19px, 5.6vw, 30px); } }
-@keyframes plateShow { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 6% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 10% { transform: translate(-50%, -50%) scale(1); } 90% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -56%) scale(1); } }
+@media (max-aspect-ratio: 21/20) { .banner.plate { top: 66%; font-size: clamp(15px, 4.4vw, 22px); } }
+@keyframes plateShow { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 9% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 15% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -56%) scale(1); } }
