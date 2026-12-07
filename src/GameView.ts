@@ -393,7 +393,7 @@ export class GameView {
       // portrait: the score plate sits straight over the cannon, the players' badges above it, and the
       // multiplier tower above those (the view keeps room for all of it, see relayout)
       const plateH = Math.max(44, 2.5 * s);
-      const top = f.y - 0.15 * s - plateH;
+      const top = this.r.fieldToScreen(0, FIELD_H + 0.6).y - 0.1 * s - plateH; // just above the frame's top rail
       set(E['h-score'], { left: px(W / 2), top: px(top), height: px(plateH), fontSize: px(plateH * 0.56), minWidth: px(Math.min(W - 120, 12 * s)) });
       E['h-score'].style.setProperty('--h', px(plateH));
       this.placeDuelBar();
@@ -423,10 +423,11 @@ export class GameView {
       const fb = Math.max(84, 4.8 * s);
       set(E['h-fire'], { left: px(Math.min(W - fb - 4, f.x + f.w - fb)), top: px(f.y + f.h + 0.3 * s), width: px(fb), height: px(fb), fontSize: px(fb * 0.24) });
     }
-    // the red peg's mod: in the field's top left corner, where no map has a peg
+    // the red peg's mod: flush in the top left corner of the frame (walls at x = 0, ceiling at FIELD_H + 0.6),
+    // where no map has a peg
     if (E['h-mod']) {
-      const a = this.r.fieldToScreen(0, FIELD_H);
-      set(E['h-mod'], { left: px(a.x + 0.12 * s), top: px(a.y + 0.12 * s), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
+      const a = this.r.fieldToScreen(0, FIELD_H + 0.6);
+      set(E['h-mod'], { left: px(a.x + 3), top: px(a.y + 3), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
     }
     // a Wildwood score target: across the top of the field (on the right when a boss bar is there too)
     if (E['h-target']) {
