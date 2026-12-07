@@ -2,7 +2,7 @@ import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type StageExtras } from './GameView';
 import { createChapter, type StageMode } from './chapter';
-import { coopLevel, levelById, COOP_LEVELS, MASTERY_MAX, MASTERY_NAMES } from './bosses';
+import { coopLevel, levelById, masteryEvery, COOP_LEVELS, MASTERY_HP, MASTERY_MAX, MASTERY_NAMES } from './bosses';
 import { takeReplayHash, type ReplayRecorder } from './replay';
 import type { LevelDef } from './levels';
 import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/room';
@@ -779,11 +779,10 @@ function coopSelect() {
         <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss to open the next map (online, a map won with a friend further along opens for you too, but skips nothing). Both players choose from your unlocked heroes.</div>
       </div></div>`);
   on('#b-back', multiplayerScreen);
-  bindMastery();
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => {
-    const m = takeMastery();
     if (el.dataset.locked) { toast(lockedCoopText(Number(el.dataset.i))); return; }
-    duelHeroes(Number(el.dataset.i), true, m);
+    const id = Number(el.dataset.i);
+    pickMastery(id, (m) => duelHeroes(id, true, m));
   }));
 }
 /** Index of the last co-op map this profile has open (they open one by one). */
@@ -853,15 +852,36 @@ const masteryOpen = (i: number) => {
 };
 /** the highest mastery level won with three stars on a map (-1: none) */
 const masteryDone = (i: number) => profile()?.coopMastery?.[i] ?? ((profile()?.coop?.stars[i] ?? 0) >= 3 ? 0 : -1);
-/** the mastery level picked on a co-op card (its chip), for the card's click that follows */
-let masteryPick = 0;
-const takeMastery = () => { const m = masteryPick; masteryPick = 0; return m; };
-/** the mastery chips on co-op cards: a chip picks its level, then the card's own click goes on as usual */
-function bindMastery() {
-  ui.querySelectorAll<HTMLElement>('.level-card .mchip').forEach((el) => el.addEventListener('click', (e) => {
-    if (el.dataset.locked) { e.stopPropagation(); toast(`Win ${MASTERY_NAMES[Number(el.dataset.m) - 1]} with three stars first`); return; }
-    masteryPick = Number(el.dataset.m);
-  }));
+/** A co-op map with mastery open: choose the level first (a small sheet over the map list); without: straight on. */
+function pickMastery(id: number, go: (m: number) => void) {
+  const i = id - 200, open = masteryOpen(i), done = masteryDone(i);
+  if (open <= 0) { go(0); return; }
+  const L = levelById(id), hp = coopBossInfo(id).hp, nb = L.pegs.filter((p) => p.boss).length;
+  const line = (m: number) => m === 0 ? `The map as it is · ${hp} HP`
+    : `${hp + MASTERY_HP * m * nb} HP · ${m} new abilit${m > 1 ? 'ies' : 'y'} · strikes every ${masteryEvery(m) === 2 ? '2nd' : masteryEvery(m) === 3 ? '3rd' : '4th'} shot · +${m} red peg${m > 1 ? 's' : ''}${m >= 2 ? ' · +1 green peg' : ''}`;
+  const sheet = document.createElement('div');
+  sheet.className = 'mpick';
+  sheet.innerHTML = `<div class="panel" role="dialog" aria-label="Choose the mastery level">
+      <h3>${esc(L.name)}</h3>
+      <p class="foot">Three stars on a level open the next one.</p>
+      ${[0, 1, 2, 3].map((m) => {
+        const locked = m > open;
+        return `<button class="mopt ${locked ? 'locked' : ''}" data-m="${m}" ${locked ? 'aria-disabled="true"' : ''}>
+          <span class="mchip ${m && m <= done ? 'done' : m ? 'open' : 'normal'}">${m ? roman(m) : '✦'}</span>
+          <span><b>${MASTERY_NAMES[m]}${m && m <= done ? ' ★★★' : ''}</b><small>${locked ? `Win ${MASTERY_NAMES[m - 1]} with three stars to open it` : line(m)}</small></span></button>`;
+      }).join('')}
+      <button class="btn secondary small" data-close>Cancel</button></div>`;
+  ui.appendChild(sheet);
+  const close = () => sheet.remove();
+  sheet.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === sheet || t.closest('[data-close]')) { close(); return; }
+    const b = t.closest<HTMLElement>('.mopt');
+    if (!b) return;
+    if (b.classList.contains('locked')) { toast(`Win ${MASTERY_NAMES[Number(b.dataset.m) - 1]} with three stars first`); return; }
+    close();
+    go(Number(b.dataset.m));
+  });
 }
 const roman = (m: number) => ['', 'I', 'II', 'III'][m] ?? '';
 type CoopRec = ReturnType<typeof recordCoop>;
@@ -876,10 +896,7 @@ function coopCards(sel: number) {
       <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP${Lv.red ? ' · <span class="red-dot" title="Red pegs"></span>' : ''}</div>
       <div class="best">${locked ? 'Locked' : best ? `Best: ${best.toLocaleString()}` : won.has(i) ? 'Defeated ✦' : 'New!'}</div>
       ${locked ? '' : `<div class="stars" title="Team stars at ${Lv.stars.map((t) => t.toLocaleString()).join(' / ')} points">${[0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('')}</div>`}
-      ${!locked && masteryOpen(i) > 0 ? `<div class="mast" title="Mastery: three stars open the next level">${[1, 2, 3].map((m) => {
-        const open = m <= masteryOpen(i), done = m <= masteryDone(i);
-        return `<button class="mchip ${done ? 'done' : open ? 'open' : ''}" data-m="${m}" ${open ? '' : 'data-locked="1"'} aria-label="${MASTERY_NAMES[m]}${done ? ', won with three stars' : open ? '' : ' (locked)'}">${roman(m)}</button>`;
-      }).join('')}</div>` : ''}
+      ${!locked && masteryOpen(i) > 0 ? `<div class="mast" title="Mastery: ${masteryDone(i) > 0 ? `${MASTERY_NAMES[masteryDone(i)]} won with three stars` : 'Mastery I is open'}">${[1, 2, 3].map((m) => `<i class="mchip mini ${m <= masteryDone(i) ? 'done' : m <= masteryOpen(i) ? 'open' : ''}">${roman(m)}</i>`).join('')}</div>` : ''}
       ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
   }).join('');
 }
@@ -1450,20 +1467,23 @@ function lobby() {
     navigator.clipboard?.writeText(url).then(() => toast('Invite link copied'), () => { inp.select(); toast('Select the link and copy it'); });
   });
   on('#b-share', () => { navigator.share?.({ title: 'Glowpeg Grove', text: 'Join me in Glowpeg Grove!', url }).catch(() => {}); });
-  bindMastery();
   ui.querySelectorAll<HTMLElement>('.lobby .level-card').forEach((el) =>
     el.addEventListener('click', () => {
-      const i = Number(el.dataset.i), m = takeMastery();
+      const i = Number(el.dataset.i);
       if (i < 100 && i > (p?.unlocked ?? 0)) { toast('Unlock it in the Adventure first'); return; }
       if (el.dataset.locked) { toast(lockedCoopText(i)); return; }
       if (!net?.host || !net.peer) return;
-      net.L.stage = i >= 100 ? i : resolveLevel(i);
-      net.L.mastery = i >= 200 ? Math.min(m, masteryOpen(i - 200)) : 0;
-      net.L.phase = 'heroes';
-      net.L.picks = [null, null];
-      net.choice = RANDOM;
-      sendLobby();
-      lobby();
+      const start = (m: number) => {
+        if (!net?.host || !net.peer) return;
+        net.L.stage = i >= 100 ? i : resolveLevel(i);
+        net.L.mastery = i >= 200 ? Math.min(m, masteryOpen(i - 200)) : 0;
+        net.L.phase = 'heroes';
+        net.L.picks = [null, null];
+        net.choice = RANDOM;
+        sendLobby();
+        lobby();
+      };
+      if (i >= 200) pickMastery(i, start); else start(0);
     }),
   );
   ui.querySelectorAll<HTMLElement>('.lobby .hero-card').forEach((el) =>
