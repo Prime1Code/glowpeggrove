@@ -1879,9 +1879,11 @@ export class Game {
     }
     this.ballBonusLeft--;
     this.ballsLeft = Math.max(0, this.ballsLeft - 1);
-    this.score += Game.BALL_BONUS;
-    this.stats.ballBonus += Game.BALL_BONUS;
-    return Game.BALL_BONUS;
+    // co-op: both players' balls count, so each is worth half
+    const pts = this.coop ? Game.BALL_BONUS / 2 : Game.BALL_BONUS;
+    this.score += pts;
+    this.stats.ballBonus += pts;
+    return pts;
   }
 
   private endTurn() {
