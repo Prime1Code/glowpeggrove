@@ -36,13 +36,18 @@ const MAPS: BossMap[] = [
     theme: { bg: 'warden', sky1: [0.2, 0.35, 0.2], sky2: [0.7, 0.85, 0.5], hill: [0.2, 0.35, 0.15], accent: [0.8, 1.0, 0.6], moon: 0, variant: 3 },
     boss: { name: 'The Thornking', hp: 30, r: 1.05, color: [0.42, 0.9, 0.32], rage: ['shields'] },
     at: { x: 10, y: 10.2, motion: { type: 'slide', dx: 4, dy: 0, period: 9 } },
-    orangeCount: 12, coopOrange: 17, coopHp: 54, masteryHp: [55, 55, 61],
+    orangeCount: 12, coopOrange: 23, coopHp: 54, masteryHp: [55, 55, 61],
     coopPegs: () => [
       // bramble crowns high in the corners, thorn posts beside the king's path, a hedge under the arch
       ...line(2.8, 12.8, 7.0, 13.4, 5), ...mirror(line(2.8, 12.8, 7.0, 13.4, 5)),
       ...line(3.0, 9.6, 3.0, 12.0, 3), ...mirror(line(3.0, 9.6, 3.0, 12.0, 3)),
       { x: 4.2, y: 5.6, shape: 'round' }, { x: 15.8, y: 5.6, shape: 'round' },
       ...arc(10, 1.2, 3.0, Math.PI * 0.25, Math.PI * 0.75, 5),
+      // a flower under the arch, a hedge row above the king's path, posts low on the walls, stones by the bucket
+      { x: 10, y: 5.2, shape: 'round' }, ...ring(10, 5.2, 0.9, 6, 'round', undefined, Math.PI / 2),
+      ...line(4.2, 11.9, 8.2, 11.9, 4), ...mirror(line(4.2, 11.9, 8.2, 11.9, 4)),
+      ...line(1.3, 3.8, 1.3, 7.2, 3), ...mirror(line(1.3, 3.8, 1.3, 7.2, 3)),
+      ...line(5.2, 3.2, 6.6, 3.6, 2), ...mirror(line(5.2, 3.2, 6.6, 3.6, 2)),
     ],
     pegs: () => [
       ...ring(4.2, 5.6, 1.6, 10), ...ring(15.8, 5.6, 1.6, 10),
@@ -97,7 +102,7 @@ const MAPS: BossMap[] = [
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.35], sky2: [0.45, 0.8, 0.65], hill: [0.08, 0.3, 0.22], accent: [0.6, 1.0, 0.7], moon: 1, variant: 4 },
     boss: { name: 'The Mire Hydra', hp: 34, r: 1.0, color: [0.35, 0.95, 0.75], rage: ['oranges', 'shields'] },
     at: { x: 10, y: 8.4, motion: { type: 'slide', dx: 3.2, dy: 1.6, period: 7 } },
-    orangeCount: 12, coopOrange: 19, coopHp: 62, masteryHp: [65, 66, 68],
+    orangeCount: 12, coopOrange: 21, coopHp: 62, masteryHp: [65, 66, 68],
     coopPegs: () => [
       // reeds along the top, lily pads in the rings, stepping stones beside the bog
       ...line(2.8, 12.6, 7.0, 13.2, 4), ...mirror(line(2.8, 12.6, 7.0, 13.2, 4)),
@@ -139,11 +144,13 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
     boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['oranges', 'regrow'] },
     at: { x: 10, y: 7.6 },
-    orangeCount: 15, coopOrange: 20, coopHp: 77, masteryHp: [88, 88, 90],
+    orangeCount: 15, coopOrange: 22, coopHp: 77, masteryHp: [88, 88, 90],
     coopPegs: () => [
       // fire bowls in the upper corners, embers rising by the walls
       ...[[4.4, 11.6]].flatMap(([x, y]) => { const b = [{ x, y, shape: 'round' as const }, ...ring(x, y, 0.9, 6, 'round', undefined, Math.PI / 2)]; return [...b, ...mirror(b)]; }),
       ...line(3.0, 4.8, 3.0, 9.6, 4), ...mirror(line(3.0, 4.8, 3.0, 9.6, 4)),
+      // a crown of embers above the spiral
+      ...arc(10, 7.6, 5.1, Math.PI * 0.14, Math.PI * 0.86, 9),
     ],
     pegs: () => {
       const p: PegDef[] = [];
@@ -212,7 +219,13 @@ const COOP_MAPS: BossMap[] = [
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
     boss: { name: 'The Crystal Golem', hp: 42, r: 1.15, color: [0.72, 0.52, 1.0], rage: ['shields', 'oranges'] },
     at: { x: 10, y: 9.8, motion: { type: 'slide', dx: 5.2, dy: 0, period: 10 } },
-    orangeCount: 16, coopOrange: 20, coopHp: 68, masteryHp: [72, 74, 77],
+    orangeCount: 16, coopOrange: 23, coopHp: 68, masteryHp: [72, 74, 77],
+    coopPegs: () => [
+      // crystal clusters above the golem's walk and beside it
+      ...line(3.0, 12.2, 7.6, 12.6, 4), ...mirror(line(3.0, 12.2, 7.6, 12.6, 4)),
+      { x: 2.9, y: 9.9, shape: 'round' }, ...ring(2.9, 9.9, 0.75, 5, 'round', undefined, Math.PI / 2),
+      ...mirror([{ x: 2.9, y: 9.9, shape: 'round' as const }, ...ring(2.9, 9.9, 0.75, 5, 'round', undefined, Math.PI / 2)]),
+    ],
     pegs: () => {
       const p: PegDef[] = [];
       // maze walls: rows of bricks with a gap that moves from row to row, round pegs in the corridors
