@@ -213,6 +213,8 @@ export const VINE_PER_HIT: [number, number] = [2, 4];
 export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 /** physics step (game seconds) */
 export const DT = 1 / 120;
+/** co-op: the field grows back by WAVE_SIZE of its pegs once fewer than WAVE_BELOW of them are left */
+export const WAVE_BELOW = 0.4, WAVE_SIZE = 0.35;
 
 function mulberry32(a: number) {
   return () => {
@@ -252,6 +254,8 @@ export type Digest = {
   bt?: number[]; orange?: number[];
   /** co-op mastery: the boss's curses cast (for the next shot) and in force */
   cu?: [string, string];
+  /** co-op: where the green pegs are and how often the field has grown back */
+  gr?: number[]; wv?: number;
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -419,7 +423,9 @@ export class Game {
   /** the last red peg wheel of this fight landed on a bad mod: the next one lands on a good one */
   redLastBad = false;
   /** this fight's red wheel (see pickRedPool) */
-  readonly redPool: RedMod[];
+  redPool: RedMod[];
+  /** co-op: how many times the field has grown back */
+  waves = 0;
   /** a red peg's mod: won this turn (for the next one), and in force this turn */
   nextMod: RedMod | null = null;
   mod: RedMod | null = null;
@@ -1192,6 +1198,33 @@ export class Game {
 
   /** No orange peg left but a boss still standing: it sheds three new ones (blue pegs turn orange; with too few
    *  blue pegs left, cleared pegs grow back orange), so a fight never runs out of targets. */
+  /**
+   * Co-op boss fights: when fewer than 40 % of the field's pegs are left, 35 % of them grow back at their old
+   * places (oranges orange, the rest blue), and with them one red peg or one green peg (even odds).
+   */
+  private pegWave() {
+    if (!this.coop || this.feverActive || !this.bosses.some((b) => b.hp > 0)) return;
+    const field = this.pegs.filter((p) => !p.def.boss);
+    if (field.filter((p) => !p.removed).length >= WAVE_BELOW * field.length) return;
+    const list = this.shuffle(field.filter((p) => p.removed && !p.def.motion && !p.body)).slice(0, Math.ceil(WAVE_SIZE * field.length));
+    if (!list.length) return;
+    for (const p of list) {
+      p.removed = false; p.removing = 0; p.lit = false; p.touchCount = 0;
+      if (p.kind !== 'orange') p.kind = 'blue';
+    }
+    if (this.rng() < 0.5) {
+      this.redLeft++;
+      if (!this.redPool.length) this.redPool = Game.pickRedPool(this.seed);
+    } else {
+      const blues = list.filter((p) => p.kind === 'blue');
+      if (blues.length) blues[Math.floor(this.rng() * blues.length)].kind = 'green';
+    }
+    this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+    this.waves++;
+    const B = this.bosses.find((b) => b.hp > 0)!;
+    this.ev.bossRage?.('The grove grows back!', B.peg.x, B.peg.y);
+  }
+
   private bossRefill() {
     const B = this.bosses.find((b) => b.hp > 0);
     if (!B || this.orangeLeft > 0) return;
@@ -1869,6 +1902,7 @@ export class Game {
       const list = B.abilities.filter((a) => a !== 'heal');
       if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0 && list.length) this.bossAct(B, [list[B.turn++ % list.length]], 'The boss strikes');
     }
+    this.pegWave();
     this.bossRefill();
     if (this.duel) {
       // players alternate; whoever is out of balls sits out; the round ends when both are out
@@ -2148,8 +2182,9 @@ export class Game {
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
-      ...(this.level.mastery ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
-      ...(this.level.red ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
+      ...(this.waves ? { gr: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id), wv: this.waves } : {}),
+      ...(this.level.mastery || this.waves ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
+      ...(this.level.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
     };
   }
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
@@ -2172,6 +2207,12 @@ export class Game {
       this.bossLag = d.red[3] / 1000;
       this.bucketOff = (d.red[4] ?? 0) / 1000;
       this.redLastBad = !!d.red[5];
+    }
+    if (d.red && !this.redPool.length) this.redPool = Game.pickRedPool(this.seed);
+    if (d.wv !== undefined) this.waves = d.wv;
+    if (d.gr) {
+      const g = new Set(d.gr);
+      for (const p of this.pegs) if (!p.def.boss && (p.kind === 'green' || p.kind === 'blue')) p.kind = g.has(p.id) ? 'green' : 'blue';
     }
     if (d.bt) d.bt.forEach((t, i) => { if (this.bosses[i]) this.bosses[i].turn = t; });
     if (d.cu) { const c = (s: string) => (s ? s.split(',') : []) as BossAbility[]; this.nextCurses = c(d.cu[0]); this.curses = c(d.cu[1]); }
