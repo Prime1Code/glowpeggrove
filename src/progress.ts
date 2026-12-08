@@ -28,7 +28,7 @@ export const MODE_NAMES: [PlayMode, string][] = [['adventure', 'Adventure'], ['q
 
 /** One player's shots, pegs and tricks from any mode, added to the profile's totals. */
 export function addStats(p: SaveSlot, s: RunStats, hero: string, won: boolean) {
-  const t = p.totals;
+  const t = p.stats;
   t.pegs += s.pegsHit; t.longShots += s.longShots; t.bucket += s.bucket; t.coinWins += s.coinWins;
   t.purple += s.purple; t.powers += s.powers; t.bankShots += s.bankShots; t.freeBalls += s.freeBalls;
   t.shots += s.shots; t.shields += s.shields ?? 0; t.perfect += s.perfect ?? 0;
@@ -39,7 +39,7 @@ export function addStats(p: SaveSlot, s: RunStats, hero: string, won: boolean) {
 }
 /** A game (stage, wave, fight or duel) played in a mode, won or not. */
 export function countGame(p: SaveSlot, mode: PlayMode, won: boolean) {
-  const t = p.totals, m = (t.modes[mode] ??= { played: 0, won: 0 });
+  const t = p.stats, m = (t.modes[mode] ??= { played: 0, won: 0 });
   m.played++; t.runs++;
   if (won) { m.won++; t.wins++; }
 }
@@ -56,7 +56,7 @@ export function starsFor(L: LevelDef, score: number, won: boolean, shots = 0) {
   if (won && shots === 1) return 3; // a one-ball clear is always worth every star
   return won ? L.stars.filter((t) => score >= t).length : 0;
 }
-export const totalStars = (p: SaveSlot) => Object.values(p.stars).reduce((a, b) => a + b, 0);
+export const totalStars = (p: SaveSlot) => Object.values(p.adventure.stars).reduce((a, b) => a + b, 0);
 
 // ---------------- challenges ----------------
 export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'sweep' | 'freeBalls' | 'shields';
@@ -172,26 +172,26 @@ const count = (n: number, get: (p: SaveSlot) => number) => ({
 });
 
 const groveAch: Achievement[] = [
-  { id: 'first-light', name: 'First Light', desc: 'Clear your first stage.', ...count(1, (p) => Object.values(p.cleared).filter(Boolean).length) },
-  { id: 'grove-saved', name: 'Grove Saved', desc: `Clear all ${LEVELS.length} stages.`, ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.cleared[i]).length) },
+  { id: 'first-light', name: 'First Light', desc: 'Clear your first stage.', ...count(1, (p) => Object.values(p.adventure.cleared).filter(Boolean).length) },
+  { id: 'grove-saved', name: 'Grove Saved', desc: `Clear all ${LEVELS.length} stages.`, ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.adventure.cleared[i]).length) },
   { id: 'rising-star', name: 'Rising Star', desc: 'Collect 10 stars.', ...count(10, totalStars) },
   { id: 'constellation', name: 'Constellation', desc: 'Earn all 3 stars on every stage.', ...count(LEVELS.length * 3, totalStars) },
-  { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Earn Clean Sweep on every stage.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.ach[`sweep-${i}`] || p.aced[i]).length) },
+  { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Earn Clean Sweep on every stage.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.achievements[`sweep-${i}`] || p.adventure.aced[i]).length) },
   { id: 'chain-20', name: 'Chain Lightning', desc: 'Hit 20 pegs with a single ball.', check: (_, r) => r.stats.maxCombo >= 20 },
   { id: 'big-75k', name: 'Big Shot', desc: 'Score 75,000 with a single ball.', check: (_, r) => r.stats.biggestShot >= 75000 },
-  { id: 'eagle-eye', name: 'Eagle Eye', desc: 'Make 10 long shots.', ...count(10, (p) => p.totals.longShots) },
-  { id: 'banker', name: 'Banker', desc: 'Make 25 bank shots off the walls.', ...count(25, (p) => p.totals.bankShots) },
-  { id: 'bucket-brigade', name: 'Bucket Brigade', desc: 'Catch 25 balls in the bucket.', ...count(25, (p) => p.totals.bucket) },
-  { id: 'lucky-charm', name: 'Lucky Charm', desc: 'Win 5 lucky coin tosses.', ...count(5, (p) => p.totals.coinWins) },
-  { id: 'violet-hour', name: 'Violet Hour', desc: 'Hit 25 purple pegs.', ...count(25, (p) => p.totals.purple) },
-  { id: 'power-player', name: 'Power Player', desc: 'Trigger 50 hero powers.', ...count(50, (p) => p.totals.powers) },
-  { id: 'peg-popper', name: 'Peg Popper', desc: 'Hit 2,000 pegs.', ...count(2000, (p) => p.totals.pegs) },
-  { id: 'jackpot-hunter', name: 'Jackpot Hunter', desc: 'Hit the 100K bowl in 3 different stages.', ...count(3, (p) => p.totals.jackpotStages.length) },
-  { id: 'fellowship', name: 'Fellowship', desc: `Clear a stage with each of the ${HEROES.length} heroes.`, ...count(HEROES.length, (p) => p.totals.heroWins.length) },
+  { id: 'eagle-eye', name: 'Eagle Eye', desc: 'Make 10 long shots.', ...count(10, (p) => p.stats.longShots) },
+  { id: 'banker', name: 'Banker', desc: 'Make 25 bank shots off the walls.', ...count(25, (p) => p.stats.bankShots) },
+  { id: 'bucket-brigade', name: 'Bucket Brigade', desc: 'Catch 25 balls in the bucket.', ...count(25, (p) => p.stats.bucket) },
+  { id: 'lucky-charm', name: 'Lucky Charm', desc: 'Win 5 lucky coin tosses.', ...count(5, (p) => p.stats.coinWins) },
+  { id: 'violet-hour', name: 'Violet Hour', desc: 'Hit 25 purple pegs.', ...count(25, (p) => p.stats.purple) },
+  { id: 'power-player', name: 'Power Player', desc: 'Trigger 50 hero powers.', ...count(50, (p) => p.stats.powers) },
+  { id: 'peg-popper', name: 'Peg Popper', desc: 'Hit 2,000 pegs.', ...count(2000, (p) => p.stats.pegs) },
+  { id: 'jackpot-hunter', name: 'Jackpot Hunter', desc: 'Hit the 100K bowl in 3 different stages.', ...count(3, (p) => p.stats.jackpotStages.length) },
+  { id: 'fellowship', name: 'Fellowship', desc: `Clear a stage with each of the ${HEROES.length} heroes.`, ...count(HEROES.length, (p) => p.stats.heroWins.length) },
   { id: 'challenger', name: 'Challenger', desc: 'Complete a challenge.', ...count(1, (p) => Object.keys(p.challenges).length) },
   { id: 'champion', name: 'Challenge Champion', desc: 'Complete every challenge.', ...count(CHALLENGES.length, (p) => Object.keys(p.challenges).length) },
-  { id: 'endless-3', name: 'Wanderer', desc: 'Clear 3 waves in one Endless run.', ...count(3, (p) => p.endless?.waves ?? 0) },
-  { id: 'endless-400k', name: 'Evergreen', desc: 'Score 400,000 in one Endless run.', ...count(400000, (p) => p.endless?.best ?? 0) },
+  { id: 'endless-3', name: 'Wanderer', desc: 'Clear 3 waves in one Endless run.', ...count(3, (p) => p.endless.waves) },
+  { id: 'endless-400k', name: 'Evergreen', desc: 'Score 400,000 in one Endless run.', ...count(400000, (p) => p.endless.best) },
   { id: 'one-ball', name: 'One-Ball Wonder', desc: 'Clear a stage with a single ball.', check: (_, r) => r.won && r.stats.shots === 1 },
   { id: 'thrifty', name: 'Sharpshooter', desc: 'Clear a stage with 3 balls or fewer.', check: (_, r) => r.won && r.stats.shots > 0 && r.stats.shots <= 3 },
 ];
@@ -200,16 +200,16 @@ export const ACHIEVEMENTS: Achievement[] = [...groveAch, ...stageAch];
 
 /** Fold a finished run into the profile; returns the achievements it unlocked. */
 export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
-  const t = p.totals, s = r.stats;
+  const t = p.stats, s = r.stats;
   addStats(p, s, r.hero, r.won);
   countGame(p, r.mode ?? 'adventure', r.won);
   if (r.won) {
     if (s.bin >= 100000 && !t.jackpotStages.includes(r.level)) t.jackpotStages.push(r.level);
-    if (r.aced) p.aced[r.level] = true;
+    if (r.aced) p.adventure.aced[r.level] = true;
   }
   if (r.challenge?.done && !p.challenges[r.challenge.id]) p.challenges[r.challenge.id] = Date.now();
   if (r.endless) {
-    const e = (p.endless ??= { best: 0, waves: 0 });
+    const e = p.endless;
     e.best = Math.max(e.best, r.endless.score);
     e.waves = Math.max(e.waves, r.endless.waves);
   }
@@ -217,8 +217,8 @@ export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
   // two passes: grove-wide achievements can depend on stage ones unlocked by this very run
   for (let pass = 0; pass < 2; pass++) {
     for (const a of ACHIEVEMENTS) {
-      if (p.ach[a.id]) continue;
-      if (a.check(p, r)) { p.ach[a.id] = Date.now(); fresh.push(a); }
+      if (p.achievements[a.id]) continue;
+      if (a.check(p, r)) { p.achievements[a.id] = Date.now(); fresh.push(a); }
     }
   }
   return fresh;
@@ -229,9 +229,9 @@ export function syncAchievements(p: SaveSlot): Achievement[] {
   const fresh: Achievement[] = [];
   for (let pass = 0; pass < 2; pass++) {
     for (const a of ACHIEVEMENTS) {
-      if (p.ach[a.id] || !a.progress) continue;
+      if (p.achievements[a.id] || !a.progress) continue;
       const [c, n] = a.progress(p);
-      if (c >= n) { p.ach[a.id] = Date.now(); fresh.push(a); }
+      if (c >= n) { p.achievements[a.id] = Date.now(); fresh.push(a); }
     }
   }
   return fresh;

@@ -3,7 +3,7 @@
 import { LEVELS } from './levels';
 import { HEROES } from './heroes';
 import type { Mods } from './game/mods';
-import type { SaveSlot } from './storage';
+import { saveProfile, type SaveSlot, type DayRec } from './storage';
 
 export interface DailyRule { id: string; name: string; desc: string; mods: Partial<Mods>; balls?: number }
 
@@ -45,19 +45,20 @@ export function dailyFor(date = todayUTC()): DailySetup {
 }
 
 // ---------------- records ----------------
-interface DayRec { best: number; tries: number; won: boolean }
+// a profile keeps its days in its save; playing without one keeps them in the browser
 type DailyBook = Record<string, { days: Record<string, DayRec> }>;
 const KEY = 'glowpeg.nc.daily.v1';
 const read = (): DailyBook => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; } };
 const write = (b: DailyBook) => { try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { /* storage full or blocked */ } };
 export const profileKey = (p: SaveSlot | null) => (p ? `${p.name}|${p.created}` : 'guest');
+const daysOf = (p: SaveSlot | null): Record<string, DayRec> => (p ? p.daily : read().guest?.days ?? {});
 
 export function dailyRecord(p: SaveSlot | null, date = todayUTC()): DayRec | null {
-  return read()[profileKey(p)]?.days[date] ?? null;
+  return daysOf(p)[date] ?? null;
 }
 /** Days in a row with at least one finished try, up to today (or yesterday, if today is still open). */
 export function dailyStreak(p: SaveSlot | null) {
-  const days = read()[profileKey(p)]?.days ?? {};
+  const days = daysOf(p);
   let d = new Date(`${todayUTC()}T12:00:00Z`), n = 0;
   if (!days[todayUTC()]) d = new Date(d.getTime() - 86400000);
   while (days[d.toISOString().slice(0, 10)]) { n++; d = new Date(d.getTime() - 86400000); }
@@ -65,13 +66,13 @@ export function dailyStreak(p: SaveSlot | null) {
 }
 /** Record a finished try; returns whether it is the day's new best. */
 export function recordDaily(p: SaveSlot | null, date: string, score: number, won: boolean) {
-  const b = read(), k = profileKey(p);
-  const book = (b[k] ??= { days: {} });
-  const r = (book.days[date] ??= { best: 0, tries: 0, won: false });
+  const b = read();
+  const days = p ? p.daily : (b.guest ??= { days: {} }).days;
+  const r = (days[date] ??= { best: 0, tries: 0, won: false });
   r.tries++;
   r.won ||= won;
   const best = score > r.best;
   if (best) r.best = score;
-  write(b);
+  if (p) saveProfile(); else write(b);
   return best;
 }

@@ -8,7 +8,7 @@ import { BOSS_LEVELS } from './bosses';
 import { HEROES, heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS } from './game/Game';
 import { mods as fullMods, type Mods } from './game/mods';
-import type { SaveSlot } from './storage';
+import { saveProfile, type SaveSlot } from './storage';
 import { profileKey } from './daily';
 
 // ---------------- relics and curses ----------------
@@ -226,11 +226,13 @@ export interface WildBook { seeds: number; tree: string[]; runs: number; wins: n
   heat?: number; heatWon?: number }
 const KEY = 'glowpeg.nc.wild.v1';
 const readAll = (): Record<string, WildBook> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; } };
+// a profile keeps its book in its save; playing without one keeps it in the browser
 export function loadWild(p: SaveSlot | null): WildBook {
-  const b: Partial<WildBook> = readAll()[profileKey(p)] ?? {};
+  const b: Partial<WildBook> = p ? (p.wild as Partial<WildBook>) : readAll()[profileKey(p)] ?? {};
   return { seeds: 0, tree: [], runs: 0, wins: 0, bestFloor: 0, bestScore: 0, run: null, ...b };
 }
 export function saveWild(p: SaveSlot | null, b: WildBook) {
+  if (p) { p.wild = b as unknown as Record<string, unknown>; saveProfile(); return; }
   const all = readAll();
   all[profileKey(p)] = b;
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* storage full or blocked */ }

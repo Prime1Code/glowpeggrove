@@ -1,9 +1,6 @@
 // Settings + save slots, persisted in localStorage (with safe fallbacks).
 import { STAR_GOALS } from './levels';
 
-/** bump when STAR_GOALS change so saved stars are recounted */
-const STARS_VERSION = 2;
-
 export interface Settings {
   musicVolume: number;
   /** the music volume before the menu's music button muted it (restored when it is turned back on) */
@@ -59,90 +56,164 @@ export interface LevelSnapshot {
   mode?: 'adventure' | 'quick';
 }
 
-/** Best score and stars per stage index, kept separately for each mode. */
-export interface StageRecords {
-  highscores: Record<number, number>;
+/** Best score and stars per stage (or co-op map) index. */
+export interface Records {
+  best: Record<number, number>;
   stars: Record<number, number>;
 }
+/** One day of the Daily Challenge: best score, tries, whether a try won. */
+export interface DayRec { best: number; tries: number; won: boolean }
 
+/** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
+export const SAVE_VERSION = 2;
+
+/**
+ * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
+ * one-time hints already shown. The Daily Challenge and Wildwood Run live in it too, so an export carries them.
+ */
 export interface SaveSlot {
+  v: typeof SAVE_VERSION;
   name: string;
   created: number;
   updated: number;
-  unlocked: number; // highest unlocked level index (0-based)
-  /** Adventure records: best score per stage (stars below); `cleared` and `unlocked` are Adventure progress too */
-  highscores: Record<number, number>;
-  cleared: Record<number, boolean>;
-  aced: Record<number, boolean>; // cleared all pegs
-  /** best star rating per stage (0-3) */
-  stars: Record<number, number>;
-  /** version of the star goals the stars were earned under */
-  starsV?: number;
-  /** achievement id -> time unlocked */
-  ach: Record<string, number>;
+  /** Adventure: best score and stars per stage, the highest stage open (index), stages cleared, Clean Sweeps, a stage saved mid-play */
+  adventure: Records & { unlocked: number; cleared: Record<number, boolean>; aced: Record<number, boolean>; inProgress: LevelSnapshot | null };
+  /** Quick Play: its own best scores and stars (they never count for the Adventure) */
+  quick: Records;
   /** challenge id -> time completed */
   challenges: Record<string, number>;
-  /** lifetime counters for the achievements */
-  totals: Totals;
-  totalScore: number;
-  inProgress: LevelSnapshot | null;
-  /** Endless mode records: best score and most waves cleared in one run */
-  endless?: { best: number; waves: number };
-  /** Quick Play records (its own best scores and stars, they never count for the Adventure) */
-  quick?: StageRecords;
-  /** hero id -> time their power was first explained (the one-time card on the first green peg) */
-  powerTips?: Record<string, number>;
-  /** Duel records: best single-round score per stage (either player) */
-  duel?: { highscores: Record<number, number> };
-  /** co-op boss maps open one by one: the index of the last one open (0 = only the first) */
-  coopUnlocked?: number;
-  /** co-op maps won (indexes), also ones won with a friend further along; every map before coopUnlocked counts as won */
-  coopWon?: number[];
-  /** co-op records: best team score and stars per map (index 0 = the first map) */
-  coop?: StageRecords;
-  /** co-op mastery: per map (index), the highest mastery level won with three stars (0 = the map as it is) */
-  coopMastery?: Record<number, number>;
+  /** Endless: best score and most waves cleared in one run */
+  endless: { best: number; waves: number };
+  /** Duel: best single-round score per stage (either player) */
+  duel: { best: Record<number, number> };
+  /** Co-op: best team score and stars per map; the last map open (index); maps won (also with a friend further along);
+   *  per map the highest mastery level won with three stars (0 = the map as it is) */
+  coop: Records & { open: number; won: number[]; mastery: Record<number, number> };
+  /** Daily Challenge: date (YYYY-MM-DD) -> that day's record */
+  daily: Record<string, DayRec>;
+  /** Wildwood Run: seeds, skill tree, records and the run in progress (see wildwood.ts) */
+  wild: Record<string, unknown>;
+  /** achievement id -> time unlocked */
+  achievements: Record<string, number>;
+  /** lifetime statistics over every mode */
+  stats: Totals;
+  /** one-time hints already shown: hero id -> time their power was first explained */
+  seen: { powers: Record<string, number> };
 }
 
 export interface Totals {
   pegs: number; longShots: number; bucket: number; coinWins: number; purple: number; powers: number;
   bankShots: number; freeBalls: number; wins: number; jackpotStages: number[]; heroWins: string[];
-  /** stages played (won or lost), balls shot, best single shot and combo, shields broken, perfect clears */
+  /** games played (won or lost), balls shot, best single shot and combo, shields broken, perfect clears */
   runs: number; shots: number; bestShot: number; bestCombo: number; shields: number; perfect: number;
   /** Orange Rush and Whirlwind steps reached */
   rushes: number; whirls: number;
-  /** stages played per hero id */
+  /** games played per hero id */
   heroRuns: Record<string, number>;
-  /** games played and won per mode (counted since this was added) */
+  /** games played and won per mode (counted since version 98) */
   modes: Record<string, { played: number; won: number }>;
 }
 export const emptyTotals = (): Totals => ({ pegs: 0, longShots: 0, bucket: 0, coinWins: 0, purple: 0, powers: 0, bankShots: 0, freeBalls: 0, wins: 0, jackpotStages: [], heroWins: [],
   runs: 0, shots: 0, bestShot: 0, bestCombo: 0, shields: 0, perfect: 0, rushes: 0, whirls: 0, heroRuns: {}, modes: {} });
 
-/** Fill in fields added in later versions so older saves keep working. */
+export function newSlot(name: string): SaveSlot {
+  const now = Date.now();
+  return {
+    v: SAVE_VERSION, name, created: now, updated: now,
+    adventure: { best: {}, stars: {}, unlocked: 0, cleared: {}, aced: {}, inProgress: null },
+    quick: { best: {}, stars: {} },
+    challenges: {},
+    endless: { best: 0, waves: 0 },
+    duel: { best: {} },
+    coop: { best: {}, stars: {}, open: 0, won: [], mastery: {} },
+    daily: {},
+    wild: {},
+    achievements: {},
+    stats: emptyTotals(),
+    seen: { powers: {} },
+  };
+}
+
+/** Adventure total: the best scores of all stages added up. */
+export const totalScore = (s: SaveSlot) => Object.values(s.adventure.best).reduce((a, b) => a + b, 0);
+
+/** Fill in parts a save of the current structure may lack (e.g. a hand-edited file), so the game can rely on them. */
 export function normalizeSlot(s: SaveSlot): SaveSlot {
-  s.aced ??= {};
-  s.ach ??= {};
+  const d = newSlot(s.name);
+  s.created ??= d.created;
+  s.updated ??= d.updated;
+  s.adventure = { ...d.adventure, ...(s.adventure ?? {}) };
+  s.quick = { ...d.quick, ...(s.quick ?? {}) };
   s.challenges ??= {};
-  s.totals = { ...emptyTotals(), ...(s.totals ?? {}) };
-  // games played were counted later than wins: at least every win was a game
-  s.totals.runs = Math.max(s.totals.runs, s.totals.wins);
-  if (!s.stars) s.aced = {}; // saves from before stars: the old 'every peg' flag was set on every win, so it is reset
-  if ((s.starsV ?? 0) < STARS_VERSION) {
-    // star goals changed: derive stars from the best score of each cleared stage
-    s.stars = {};
-    for (const k of Object.keys(s.cleared ?? {})) {
-      const i = Number(k), best = s.highscores?.[i] ?? 0;
-      if (s.cleared[i]) s.stars[i] = STAR_GOALS.filter((t) => best >= t).length;
-    }
-    s.starsV = STARS_VERSION;
+  s.endless = { ...d.endless, ...(s.endless ?? {}) };
+  s.duel = { ...d.duel, ...(s.duel ?? {}) };
+  s.coop = { ...d.coop, ...(s.coop ?? {}) };
+  s.daily ??= {};
+  s.wild ??= {};
+  s.achievements ??= {};
+  s.stats = { ...emptyTotals(), ...(s.stats ?? {}) };
+  s.seen = { ...d.seen, ...(s.seen ?? {}) };
+  return s;
+}
+
+/** Any save, of the current structure or an older one, made ready for the game; null if it is not a save at all. */
+export function loadSlot(raw: unknown): SaveSlot | null {
+  const o = raw as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
+  if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
+  if (isLegacySlot(o)) return normalizeSlot(migrateLegacy(o as unknown as LegacySlot));
+  return null;
+}
+
+// ---------------- migration of saves from before version 98 ----------------
+// Saves then had no version and kept every mode's records side by side at the top level; the Daily Challenge
+// and Wildwood Run were kept apart in their own storage. This runs only when such a save is found.
+
+/** bump when STAR_GOALS changed so saved stars were recounted (the old structure's own versioning) */
+const LEGACY_STARS_VERSION = 2;
+interface LegacySlot {
+  name: string; created: number; updated: number; unlocked: number;
+  highscores?: Record<number, number>; cleared?: Record<number, boolean>; aced?: Record<number, boolean>; stars?: Record<number, number>; starsV?: number;
+  ach?: Record<string, number>; challenges?: Record<string, number>; totals?: Partial<Totals>; totalScore?: number; inProgress?: LevelSnapshot | null;
+  endless?: { best: number; waves: number }; quick?: { highscores: Record<number, number>; stars: Record<number, number> };
+  powerTips?: Record<string, number>; duel?: { highscores: Record<number, number> };
+  coopUnlocked?: number; coopWon?: number[]; coop?: { highscores: Record<number, number>; stars: Record<number, number> }; coopMastery?: Record<number, number>;
+}
+const isLegacySlot = (o: Record<string, unknown>) => o.v === undefined && typeof o.unlocked === 'number';
+const readKey = (key: string): Record<string, unknown> => { try { return JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}; } catch { return {}; } };
+
+function migrateLegacy(o: LegacySlot): SaveSlot {
+  const s = newSlot(o.name);
+  s.created = o.created ?? s.created;
+  s.updated = o.updated ?? s.updated;
+  const cleared = o.cleared ?? {}, best = o.highscores ?? {};
+  // saves from before stars: the old 'every peg' flag was set on every win, so it is reset
+  let stars = o.stars, aced = o.stars ? (o.aced ?? {}) : {};
+  if (!stars || (o.starsV ?? 0) < LEGACY_STARS_VERSION) {
+    // star goals changed: stars from the best score of each cleared stage
+    stars = {};
+    for (const k of Object.keys(cleared)) if (cleared[Number(k)]) stars[Number(k)] = STAR_GOALS.filter((t) => (best[Number(k)] ?? 0) >= t).length;
   }
-  // every mode keeps its own records. Saves from before the split had Quick Play scores mixed into the
-  // Adventure ones; they cannot be told apart, so Quick Play starts with a copy of them.
-  s.quick ??= { highscores: { ...(s.highscores ?? {}) }, stars: { ...(s.stars ?? {}) } };
-  s.duel ??= { highscores: {} };
+  let unlocked = o.unlocked ?? 0;
   // stages added later: clearing a stage always unlocks the one after it
-  for (const k of Object.keys(s.cleared ?? {})) if (s.cleared[Number(k)]) s.unlocked = Math.max(s.unlocked ?? 0, Number(k) + 1);
+  for (const k of Object.keys(cleared)) if (cleared[Number(k)]) unlocked = Math.max(unlocked, Number(k) + 1);
+  s.adventure = { best: { ...best }, stars, unlocked, cleared: { ...cleared }, aced: { ...aced }, inProgress: o.inProgress ?? null };
+  // Quick Play scores were once mixed into the Adventure's: such saves start Quick Play with a copy of them
+  s.quick = o.quick ? { best: { ...o.quick.highscores }, stars: { ...o.quick.stars } } : { best: { ...best }, stars: { ...stars } };
+  s.challenges = { ...(o.challenges ?? {}) };
+  s.endless = { best: o.endless?.best ?? 0, waves: o.endless?.waves ?? 0 };
+  s.duel = { best: { ...(o.duel?.highscores ?? {}) } };
+  s.coop = { best: { ...(o.coop?.highscores ?? {}) }, stars: { ...(o.coop?.stars ?? {}) }, open: o.coopUnlocked ?? 0, won: [...(o.coopWon ?? [])], mastery: { ...(o.coopMastery ?? {}) } };
+  s.achievements = { ...(o.ach ?? {}) };
+  s.stats = { ...emptyTotals(), ...(o.totals ?? {}) };
+  // games played were counted later than wins: at least every win was a game
+  s.stats.runs = Math.max(s.stats.runs, s.stats.wins);
+  s.seen = { powers: { ...(o.powerTips ?? {}) } };
+  // the Daily Challenge and Wildwood Run records of this profile move into the save
+  const key = `${o.name}|${o.created}`;
+  const day = readKey('glowpeg.nc.daily.v1')[key] as { days?: Record<string, DayRec> } | undefined;
+  s.daily = { ...(day?.days ?? {}) };
+  s.wild = { ...((readKey('glowpeg.nc.wild.v1')[key] as Record<string, unknown> | undefined) ?? {}) };
   return s;
 }
 
@@ -176,15 +247,11 @@ export function saveSettings(s: Settings) {
 }
 
 export function loadSlots(): (SaveSlot | null)[] {
-  const s = read<(SaveSlot | null)[]>(SLOTS_KEY, []);
-  return Array.from({ length: SLOT_COUNT }, (_, i) => (s[i] ? normalizeSlot(s[i]!) : null));
+  const s = read<unknown[]>(SLOTS_KEY, []);
+  return Array.from({ length: SLOT_COUNT }, (_, i) => (s[i] ? loadSlot(s[i]) : null));
 }
 export function writeSlots(slots: (SaveSlot | null)[]) {
   write(SLOTS_KEY, slots);
-}
-export function newSlot(name: string): SaveSlot {
-  const now = Date.now();
-  return { name, created: now, updated: now, unlocked: 0, highscores: {}, cleared: {}, aced: {}, stars: {}, starsV: STARS_VERSION, ach: {}, challenges: {}, totals: emptyTotals(), totalScore: 0, inProgress: null, quick: { highscores: {}, stars: {} }, duel: { highscores: {} } };
 }
 export function getActiveIndex(): number {
   return read<number>(ACTIVE_KEY, -1);
@@ -212,9 +279,7 @@ export function importSlotFile(): Promise<SaveSlot | null> {
       const f = input.files?.[0];
       if (!f) return resolve(null);
       try {
-        const data = JSON.parse(await f.text());
-        if (typeof data?.name !== 'string' || typeof data?.unlocked !== 'number') return resolve(null);
-        resolve(normalizeSlot({ ...newSlot(data.name), ...data }));
+        resolve(loadSlot(JSON.parse(await f.text())));
       } catch {
         resolve(null);
       }
@@ -222,3 +287,8 @@ export function importSlotFile(): Promise<SaveSlot | null> {
     input.click();
   });
 }
+
+/** Modules that change the active save (Daily Challenge, Wildwood Run) write it through the game's own save routine. */
+let saver: (() => void) | null = null;
+export const setSaver = (f: () => void) => { saver = f; };
+export const saveProfile = () => saver?.();
