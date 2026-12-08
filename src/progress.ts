@@ -17,6 +17,37 @@ export interface RunResult {
   challenge?: { id: string; done: boolean };
   /** an Endless run that just ended (level is -1 then) */
   endless?: { waves: number; score: number };
+  /** the mode it was played in (default: Adventure) */
+  mode?: PlayMode;
+}
+
+/** Every mode the statistics count: solo stages, Endless waves, the Daily Challenge, Wildwood Run stages, duels and co-op fights. */
+export type PlayMode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'daily' | 'wild' | 'duel' | 'coop';
+export const MODE_NAMES: [PlayMode, string][] = [['adventure', 'Adventure'], ['quick', 'Quick Play'], ['challenge', 'Challenges'], ['endless', 'Endless waves'],
+  ['daily', 'Daily Challenge'], ['wild', 'Wildwood Run stages'], ['duel', 'Duels'], ['coop', 'Co-op fights']];
+
+/** One player's shots, pegs and tricks from any mode, added to the profile's totals. */
+export function addStats(p: SaveSlot, s: RunStats, hero: string, won: boolean) {
+  const t = p.totals;
+  t.pegs += s.pegsHit; t.longShots += s.longShots; t.bucket += s.bucket; t.coinWins += s.coinWins;
+  t.purple += s.purple; t.powers += s.powers; t.bankShots += s.bankShots; t.freeBalls += s.freeBalls;
+  t.shots += s.shots; t.shields += s.shields ?? 0; t.perfect += s.perfect ?? 0;
+  t.rushes += s.rushes ?? 0; t.whirls += s.whirls ?? 0;
+  t.bestShot = Math.max(t.bestShot, s.biggestShot); t.bestCombo = Math.max(t.bestCombo, s.maxCombo);
+  t.heroRuns[hero] = (t.heroRuns[hero] ?? 0) + 1;
+  if (won && !t.heroWins.includes(hero)) t.heroWins.push(hero);
+}
+/** A game (stage, wave, fight or duel) played in a mode, won or not. */
+export function countGame(p: SaveSlot, mode: PlayMode, won: boolean) {
+  const t = p.totals, m = (t.modes[mode] ??= { played: 0, won: 0 });
+  m.played++; t.runs++;
+  if (won) { m.won++; t.wins++; }
+}
+/** Any mode outside the solo stages: fold one player's result in; returns the achievements it unlocked. */
+export function recordPlay(p: SaveSlot, mode: PlayMode, hero: string, won: boolean, s: RunStats): Achievement[] {
+  addStats(p, s, hero, won);
+  countGame(p, mode, won);
+  return syncAchievements(p);
 }
 
 // ---------------- stars ----------------
@@ -170,15 +201,9 @@ export const ACHIEVEMENTS: Achievement[] = [...groveAch, ...stageAch];
 /** Fold a finished run into the profile; returns the achievements it unlocked. */
 export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
   const t = p.totals, s = r.stats;
-  t.pegs += s.pegsHit; t.longShots += s.longShots; t.bucket += s.bucket; t.coinWins += s.coinWins;
-  t.purple += s.purple; t.powers += s.powers; t.bankShots += s.bankShots; t.freeBalls += s.freeBalls;
-  t.runs++; t.shots += s.shots; t.shields += s.shields ?? 0; t.perfect += s.perfect ?? 0;
-  t.rushes += s.rushes ?? 0; t.whirls += s.whirls ?? 0;
-  t.bestShot = Math.max(t.bestShot, s.biggestShot); t.bestCombo = Math.max(t.bestCombo, s.maxCombo);
-  t.heroRuns[r.hero] = (t.heroRuns[r.hero] ?? 0) + 1;
+  addStats(p, s, r.hero, r.won);
+  countGame(p, r.mode ?? 'adventure', r.won);
   if (r.won) {
-    t.wins++;
-    if (!t.heroWins.includes(r.hero)) t.heroWins.push(r.hero);
     if (s.bin >= 100000 && !t.jackpotStages.includes(r.level)) t.jackpotStages.push(r.level);
     if (r.aced) p.aced[r.level] = true;
   }

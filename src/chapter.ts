@@ -42,6 +42,8 @@ export interface Ctx {
   /** the main menu */
   home(): void;
   heroUnlocked(id: string): boolean;
+  /** count a finished Daily or Wildwood stage in the statistics */
+  record(mode: 'daily' | 'wild', hero: string, r: GameResult): void;
   bg: string;
 }
 
@@ -225,7 +227,7 @@ export function createChapter(c: Ctx) {
     const extra: StageExtras = { seed: d.seed, mods: d.rule.mods, balls: d.balls, label: `Daily · ${d.rule.name}`, intro: [`Daily · ${d.rule.name}`, d.rule.desc] };
     extra.link = recorder('daily', L, d.hero, extra, L.name, `Daily ${dayLabel(d.date)}`);
     const rec = extra.link as ReplayRecorder;
-    c.startStage(L, d.hero, 'daily', extra, (r) => dailyResults(r, finishRecording(rec, r), d.date), { restart: playDaily, exit: () => { c.leaveStage(); dailyScreen(); } });
+    c.startStage(L, d.hero, 'daily', extra, (r) => { c.record('daily', d.hero, r); dailyResults(r, finishRecording(rec, r), d.date); }, { restart: playDaily, exit: () => { c.leaveStage(); dailyScreen(); } });
   }
   function dailyResults(r: GameResult, idP: Promise<string | null>, date: string) {
     const p = c.profile();
@@ -464,7 +466,7 @@ export function createChapter(c: Ctx) {
     };
     extra.link = recorder('wild', L, R.hero, extra, L.name, `Wildwood · Floor ${R.floor + 1}`);
     const rec = extra.link as ReplayRecorder;
-    c.startStage(L, R.hero, 'wild', extra, (r) => stageEnd(n, r, finishRecording(rec, r)), { exit: () => { c.leaveStage(); wildMenu(); } });
+    c.startStage(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); stageEnd(n, r, finishRecording(rec, r)); }, { exit: () => { c.leaveStage(); wildMenu(); } });
   }
 
   function stageEnd(n: MapNode, r: GameResult, idP: Promise<string | null>) {

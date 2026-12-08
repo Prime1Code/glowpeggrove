@@ -113,9 +113,11 @@ export interface Totals {
   rushes: number; whirls: number;
   /** stages played per hero id */
   heroRuns: Record<string, number>;
+  /** games played and won per mode (counted since this was added) */
+  modes: Record<string, { played: number; won: number }>;
 }
 export const emptyTotals = (): Totals => ({ pegs: 0, longShots: 0, bucket: 0, coinWins: 0, purple: 0, powers: 0, bankShots: 0, freeBalls: 0, wins: 0, jackpotStages: [], heroWins: [],
-  runs: 0, shots: 0, bestShot: 0, bestCombo: 0, shields: 0, perfect: 0, rushes: 0, whirls: 0, heroRuns: {} });
+  runs: 0, shots: 0, bestShot: 0, bestCombo: 0, shields: 0, perfect: 0, rushes: 0, whirls: 0, heroRuns: {}, modes: {} });
 
 /** Fill in fields added in later versions so older saves keep working. */
 export function normalizeSlot(s: SaveSlot): SaveSlot {
@@ -123,6 +125,8 @@ export function normalizeSlot(s: SaveSlot): SaveSlot {
   s.ach ??= {};
   s.challenges ??= {};
   s.totals = { ...emptyTotals(), ...(s.totals ?? {}) };
+  // games played were counted later than wins: at least every win was a game
+  s.totals.runs = Math.max(s.totals.runs, s.totals.wins);
   if (!s.stars) s.aced = {}; // saves from before stars: the old 'every peg' flag was set on every win, so it is reset
   if ((s.starsV ?? 0) < STARS_VERSION) {
     // star goals changed: derive stars from the best score of each cleared stage

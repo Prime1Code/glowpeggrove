@@ -16,7 +16,7 @@ import { audio } from './audio';
 import { ICONS } from './icons';
 import { VERSION } from './version';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
-import { starsFor, totalStars, recordRun, syncAchievements, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
+import { starsFor, totalStars, recordRun, syncAchievements, addStats, countGame, MODE_NAMES, type PlayMode, type RunStats, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
   exportSlot, importSlotFile, SLOT_COUNT, defaultSettings, type SaveSlot, type Settings, type LevelSnapshot,
@@ -552,6 +552,22 @@ function resume() {
   ui.innerHTML = '';
   if (view) view.paused = false;
 }
+/** Statistics for the modes outside the solo stages; `key` keeps an online result from counting twice. */
+const tracked = new Set<string>();
+function track(mode: PlayMode, hero: string, won: boolean, s: RunStats | undefined, game: boolean, key?: string) {
+  const p = profile();
+  if (!p) return;
+  if (key) { if (tracked.has(key)) return; tracked.add(key); }
+  if (s) addStats(p, s, hero, false);
+  if (game) {
+    countGame(p, mode, won);
+    if (won && !p.totals.heroWins.includes(hero)) p.totals.heroWins.push(hero);
+  }
+  const fresh = syncAchievements(p);
+  persist();
+  for (const a of fresh) toast(`Achievement unlocked: ${a.name}`);
+}
+
 function quitToMenu() {
   view?.destroy();
   view = null;
@@ -569,7 +585,7 @@ function endlessWave(r: GameResult) {
   let fresh: Achievement[] = [];
   if (p) {
     fresh = recordRun(p, { level: currentLevel, hero: currentHero, won: r.won, score: waveScore, aced: r.aced, stats: r.stats,
-      endless: { waves: cleared, score: r.score } });
+      endless: { waves: cleared, score: r.score }, mode: 'endless' });
     persist();
   }
   const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
@@ -725,6 +741,8 @@ function duelRoundEnd(r: GameResult) {
   const final = d.round >= 2;
   const t0 = total(0), t1 = total(1);
   const winner = !final ? -1 : t0 === t1 ? 2 : t0 > t1 ? 0 : 1;
+  // this device's profile is player 1's: each round's shots count, the duel once it is decided
+  track('duel', d.heroes[0], winner === 0, r.duel[0].stats, final);
   const heading = !final ? `Round ${d.round} Complete` : winner === 2 ? "It's a Draw!" : `${d.names[winner as 0 | 1]} Wins!`;
   const rows = [0, 1].map((k) => {
     const hr = heroById(d.heroes[k]);
@@ -961,6 +979,7 @@ function localCoopEnd(r: GameResult) {
   localOpened = null;
   const hasNext = won && d.level - 200 + 1 < COOP_LEVELS.length;
   const rec = recordCoop(d.level, r.duel, won, d.mastery ?? 0);
+  track('coop', d.heroes[0], won, r.duel?.[0]?.stats, true);
   h(coopCardHTML({
     mastery: d.mastery, stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec,
     buttons: `${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
@@ -1297,6 +1316,7 @@ function onlineResults() {
   const total = (k: number) => L.rounds.reduce((a, rd) => a + (rd?.[k]?.score ?? 0), 0);
   const t0 = total(0), t1 = total(1);
   const winner = !final ? -1 : t0 === t1 ? 2 : t0 > t1 ? 0 : 1;
+  track('duel', L.heroes[me], winner === me, L.rounds[L.round - 1]?.[me]?.stats, final, L.rid);
   const heading = !final ? `Round ${L.round} Complete` : winner === 2 ? "It's a Draw!" : winner === me ? 'You Win!' : `${L.names[winner as 0 | 1]} Wins!`;
   const rows = [0, 1].map((k) => {
     const hr = heroById(L.heroes[k]);
@@ -1370,6 +1390,7 @@ function coopResults() {
   if (fresh) n.opened = { rid: L.rid, lv: fresh };
   const opened = n.opened?.rid === L.rid ? n.opened.lv : null;
   if (n.rec?.rid !== L.rid) n.rec = { rid: L.rid, r: recordCoop(L.stage, L.rounds[0], won, L.mastery ?? 0) };
+  track('coop', L.heroes[me], won, L.rounds[0]?.[me]?.stats, true, L.rid);
   h(coopCardHTML({
     mastery: L.mastery, stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r,
     foot: n.alone === L.rid ? `<p class="foot wait-note">${esc(L.names[1 - me])}'s connection dropped during the celebration. The win counts for both of you.</p>`
@@ -1570,7 +1591,8 @@ function results(r: GameResult) {
     }
     p.totalScore = Object.values(p.highscores).reduce((a, b) => a + b, 0);
     p.inProgress = null;
-    fresh = recordRun(p, { level: i, hero: currentHero, won: r.won, score: r.score, aced: r.aced, stats: r.stats, challenge: r.challenge });
+    fresh = recordRun(p, { level: i, hero: currentHero, won: r.won, score: r.score, aced: r.aced, stats: r.stats, challenge: r.challenge,
+      mode: mode === 'quick' ? 'quick' : mode === 'challenge' ? 'challenge' : 'adventure' });
     persist();
   }
   const happy = chal ? chalDone : r.won;
@@ -1847,11 +1869,16 @@ function statsScreen() {
   const body = !p || !t ? '<p class="foot">Create a profile to keep statistics.</p>' : `<div class="stats-grid">
       ${group('Grove', row('Total score', n(p.totalScore)) + row('Stars', `${totalStars(p)} / ${LEVELS.length * 3}`) + row('Stages cleared', `${cleared} / ${LEVELS.length}`)
         + row('Every peg hit', `${Object.keys(p.aced).length} stages`) + row('Achievements', `${Object.keys(p.ach).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${Object.keys(p.challenges).length} / ${CHALLENGES.length}`))}
-      ${group('Play', row('Stages played', n(t.runs)) + row('Stages won', n(t.wins)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
+      ${group('Play', row('Games played', n(t.runs)) + row('Games won', n(t.wins)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
         + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
       ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Orange rushes', n(t.rushes)) + row('Whirlwinds', n(t.whirls)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))
         + row('Lucky coins won', n(t.coinWins)) + row('Purple pegs', n(t.purple)) + row('Powers used', n(t.powers)) + row('Shields shattered', n(t.shields))
         + row('Perfect clears', n(t.perfect)) + row('100K bowl stages', n(t.jackpotStages.length)))}
+      ${group('Modes', MODE_NAMES.map(([k, name]) => { const m = t.modes[k]; return row(name, m ? `${n(m.played)} · ${n(m.won)} won` : '–'); }).join('')
+        + '<p class="foot st-note">Counted per mode since version 98.</p>')}
+      ${group('Co-op', row('Maps won', `${coopWonSet().size} / ${COOP_LEVELS.length}`) + row('Stars', `${Object.values(p.coop?.stars ?? {}).reduce((a, b) => a + b, 0)} / ${COOP_LEVELS.length * 3}`)
+        + row('Mastery with 3 stars', `${Object.values(p.coopMastery ?? {}).reduce((a, b) => a + b, 0)} / ${COOP_LEVELS.length * MASTERY_MAX}`)
+        + row('Best team score', n(Math.max(0, ...Object.values(p.coop?.highscores ?? {})))))}
       ${group('Endless &amp; Heroes', row('Best Endless run', n(p.endless?.best)) + row('Most waves', n(p.endless?.waves))
         + row('Favourite hero', fav ? `${esc(heroById(fav[0]).name)} (${fav[1]})` : '–') + row('Heroes with a win', `${t.heroWins.length} / ${HEROES.length}`))}
     </div>`;
@@ -1981,6 +2008,7 @@ const chapter = createChapter({
   ui, h, on, toast, esc, backBtn, profile, renderer, startStage, leaveStage,
   modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),
+  record: (m, hero, r) => track(m, hero, r.won, r.stats, true),
   bg: BG,
 });
 
