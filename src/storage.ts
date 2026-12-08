@@ -218,7 +218,9 @@ function migrateLegacy(o: LegacySlot): SaveSlot {
 }
 
 const SETTINGS_KEY = 'glowpeg.settings.v1';
-const SLOTS_KEY = 'glowpeg.slots.v1';
+/** saves of the current structure; the old key keeps the saves of the old structure untouched for older builds */
+const SLOTS_KEY = 'glowpeg.slots.v2';
+const LEGACY_SLOTS_KEY = 'glowpeg.slots.v1';
 const ACTIVE_KEY = 'glowpeg.active.v1';
 export const SLOT_COUNT = 3;
 
@@ -247,7 +249,8 @@ export function saveSettings(s: Settings) {
 }
 
 export function loadSlots(): (SaveSlot | null)[] {
-  const s = read<unknown[]>(SLOTS_KEY, []);
+  // no saves of the current structure yet: take the old ones (loadSlot migrates them; the old key is left as it is)
+  const s = read<unknown[] | null>(SLOTS_KEY, null) ?? read<unknown[]>(LEGACY_SLOTS_KEY, []);
   return Array.from({ length: SLOT_COUNT }, (_, i) => (s[i] ? loadSlot(s[i]) : null));
 }
 export function writeSlots(slots: (SaveSlot | null)[]) {
