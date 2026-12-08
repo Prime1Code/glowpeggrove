@@ -1245,7 +1245,49 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 
 /* co-op mastery: three mini red pegs along the foot of a map card's hero portrait (open / won with three stars),
    and the sheet that picks the level when such a card is tapped */
-.level-card .mast { position: absolute; top: 44px; right: 4px; width: 52px; display: flex; justify-content: center; gap: 1px; z-index: 1; pointer-events: none; }
+/* co-op cards: number, mastery pegs and portrait share the top row; name below; best score and stars share the foot row */
+.level-card.coop { aspect-ratio: auto; min-height: 150px; padding-top: 60px; }
+.level-card.coop .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.level-card .cfoot { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 3px; }
+.level-card .cfoot .best { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.level-card .cfoot .best b { font-family: var(--display); font-weight: 400; font-size: 1.2em; color: #fff3b0; }
+.level-card .cfoot .stars { position: static; flex: none; }
+.level-card .mast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; gap: 2px; z-index: 1; pointer-events: none; }
+.level-card .mast .mchip.mini { width: 22px; height: 22px; min-width: 22px; font-size: 10px; }
+/* small cards (phones, five per row): the card's own width decides, not the screen's */
+.level-card.coop { container-type: inline-size; }
+@media (max-width: 640px) { .level-card.coop { min-height: 0; padding-top: 44px; } }
+@container (max-width: 190px) {
+  .level-card.coop .num { width: 30px; height: 30px; font-size: 14px; top: 4px; left: 4px; }
+  .level-card.coop .hero { top: 4px; right: 4px; width: 34px; height: 34px; border-width: 2px; }
+  .level-card .mast { top: 10px; gap: 1px; }
+  .level-card .mast .mchip.mini { width: 17px; height: 17px; min-width: 17px; font-size: 8px; }
+  .level-card.coop .name { font-size: 14px; }
+  .level-card.coop .cfoot .best { font-size: 11px; }
+  .level-card.coop .star { width: 16px; height: 16px; }
+}
+@container (max-width: 130px) {
+  .level-card.coop .num { width: 26px; height: 26px; font-size: 12px; }
+  .level-card.coop .hero { width: 30px; height: 30px; }
+  .level-card .mast { top: 9px; gap: 0; }
+  .level-card .mast .mchip.mini { width: 15px; height: 15px; min-width: 15px; font-size: 7px; }
+  .level-card.coop .star { width: 13px; height: 13px; }
+  .level-card.coop .stars { gap: 0; }
+  .level-card.coop .cfoot { gap: 2px; }
+  .level-card.coop .cfoot .best { font-size: 10px; }
+  .level-card.coop .name { font-size: 13px; }
+}
+/* tiniest phones: score and stars on two lines */
+@container (max-width: 112px) {
+  .level-card.coop .num { width: 22px; height: 22px; font-size: 11px; top: 3px; left: 3px; }
+  .level-card.coop .hero { top: 3px; right: 3px; width: 26px; height: 26px; border-width: 2px; }
+  .level-card .mast { transform: translateX(calc(-50% - 3px)); }
+  .level-card .mast { top: 7px; }
+  .level-card .mast .mchip.mini { width: 13px; height: 13px; min-width: 13px; font-size: 6px; }
+  .level-card.coop .cfoot { flex-wrap: wrap; }
+  .level-card.coop .cfoot .best { flex: 1 0 100%; }
+}
+
 .mchip {
   width: 34px; height: 34px; min-width: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal;
   font-family: var(--display); font-size: 14px; color: #fff; text-shadow: 0 1px 0 #3a0610, 1px 0 0 #3a0610, -1px 0 0 #3a0610;
