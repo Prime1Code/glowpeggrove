@@ -2,7 +2,7 @@
 // chapter on chapter, sandy trails, mist over what lies ahead, the hero travelling along) and the skill tree
 // (a glowing tree in the night grove whose pegs you light with Seeds of Light). Only static art: no tinting.
 
-import { FLOORS, BRANCHES, SKILLS, THORNS, type RunState, type MapNode, type NodeKind } from './wildwood';
+import { FLOORS, BRANCHES, SKILLS, type RunState, type MapNode, type NodeKind } from './wildwood';
 
 const BASE = import.meta.env.BASE_URL;
 const NS = 'http://www.w3.org/2000/svg';
@@ -277,7 +277,7 @@ export class WildMap {
 /* ================================ THE SKILL TREE ================================ */
 
 export type TreeState = 'own' | 'avail' | 'locked';
-export interface TreeNode { id: string; x: number; y: number; r: number; art: PegArt; hex: string; icon: string; label: string; thorn?: number; root?: boolean }
+export interface TreeNode { id: string; x: number; y: number; r: number; art: PegArt; hex: string; icon: string; label: string; root?: boolean }
 const LY = [770, 668, 566, 464, 362, 255], TRUNK = 600;
 const XS = [[350, 262, 205, 170, 152, 152], [472, 442, 420, 404, 394, 394], [728, 758, 780, 796, 806, 806], [850, 938, 995, 1030, 1048, 1048]];
 export const TREE: Record<string, TreeNode> = { heart: { id: 'heart', x: TRUNK, y: 880, r: 42, art: 'orange', hex: '#ff9a2a', icon: 'seed', label: 'Heartwood', root: true } };
@@ -286,9 +286,8 @@ for (const s of SKILLS) {
   const [x, y, r] = ([[xs[0], LY[0]], [xs[1], LY[1]], [xs[2] - 56, LY[2] + 10], [xs[2] + 56, LY[2] - 12], [xs[3], LY[3]], [xs[4] - 56, LY[4] + 10], [xs[4] + 56, LY[4] - 12], [xs[5], LY[5], 34]] as number[][])[s.slot];
   TREE[s.id] = { id: s.id, x, y, r: r ?? 27, art: b.peg, hex: b.hex, icon: b.icon, label: s.name };
 }
-[760, 650, 540, 430, 320].forEach((y, i) => { TREE['thorn' + i] = { id: 'thorn' + i, x: TRUNK, y, r: 24, art: 'red', hex: '#ff4a3a', icon: '', label: THORNS[i].title, thorn: i }; });
 
-export interface TreeOpts { state(id: string): TreeState; sel: string; heat: number; onSelect(id: string): void }
+export interface TreeOpts { state(id: string): TreeState; sel: string; onSelect(id: string): void }
 
 export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
   svg.innerHTML = '';
@@ -353,14 +352,19 @@ export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
   };
   const ctl = (a: P, b: P) => ({ x: a.x + (b.x - a.x) * 0.12, y: a.y + (b.y - a.y) * 0.62 });
 
-  // trunk, roots, thorn spikes
-  limb({ x: 600, y: 975 }, { x: 590, y: 640 }, { x: 600, y: 292 }, 92, 18);
-  for (const [x, y, cx, cy] of [[455, 985, 540, 945], [745, 985, 660, 945], [520, 1000, 575, 960], [690, 1000, 630, 962]]) limb({ x: 600 + (x < 600 ? -12 : 12), y: 925 }, { x: cx, y: cy }, { x, y }, 34, 6);
-  const hw = (y: number) => (92 + ((18 - 92) * (975 - y)) / (975 - 292)) / 2;
-  for (const [y, s] of [[805, -1], [700, 1], [600, -1], [490, 1], [380, -1], [705, -1], [550, 1]]) {
-    const x = 600 + s * (hw(y) + 1);
-    el('path', { d: `M${x} ${y - 7}L${x + s * 14} ${y - 14}L${x} ${y + 5}Z`, fill: '#4a1a10', stroke: OUT, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, L.hi);
+  // trunk and roots
+  // a short trunk crowned by a round tuft of glowing leaves
+  limb({ x: 600, y: 975 }, { x: 594, y: 800 }, { x: 600, y: 690 }, 92, 40);
+  el('ellipse', { cx: 600, cy: 640, rx: 95, ry: 72, fill: '#c8ff7a', opacity: 0.16, filter: 'url(#wv-blur)' }, L.hi);
+  const G = rng(31);
+  for (let i = 0; i < 34; i++) {
+    const t = i / 34, ang = G() * Math.PI * 2, rad = Math.sqrt(0.15 + 0.85 * G());
+    const x = 600 + Math.cos(ang) * rad * 66, y = 638 + Math.sin(ang) * rad * 46 + t * 10, deg = (ang * 180) / Math.PI + (G() - 0.5) * 50;
+    el('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: 15, ry: 7.5, transform: `rotate(${deg.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})`,
+      fill: ['#3f9a2a', '#5fbf3a', '#7ae04a'][Math.floor(t * 3)], stroke: '#0a2008', 'stroke-width': 2.2 }, L.hi);
   }
+  for (let i = 0; i < 6; i++) el('circle', { class: 'wv-fly', cx: 548 + G() * 104, cy: 606 + G() * 64, r: 2.6, fill: '#fff59a', filter: 'url(#wv-glow)', style: `animation-delay:${(G() * 2.4).toFixed(2)}s` }, L.hi);
+  for (const [x, y, cx, cy] of [[455, 985, 540, 945], [745, 985, 660, 945], [520, 1000, 575, 960], [690, 1000, 630, 962]]) limb({ x: 600 + (x < 600 ? -12 : 12), y: 925 }, { x: cx, y: cy }, { x, y }, 34, 6);
   // branches leave the trunk low and grow upward
   BRANCHES.forEach((_, bi) => {
     const first = TREE[SKILLS.find((s) => s.branch === bi && s.slot === 0)!.id], side = first.x < TRUNK ? -1 : 1, outer = bi === 0 || bi === 3;
@@ -384,31 +388,26 @@ export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
   }
 
   for (const id in TREE) {
-    const n = TREE[id], st = o.state(id), owned = st === 'own', thorn = n.thorn !== undefined;
+    const n = TREE[id], st = o.state(id), owned = st === 'own';
     const g = el('g', { class: `wt-node ${st}` + (o.sel === id ? ' sel' : ''), transform: `translate(${n.x} ${n.y})`, tabindex: 0, role: 'button', 'aria-label': n.label }, L.nodes);
-    if (owned) el('circle', { r: n.r + 13, fill: thorn ? '#ff8a6a' : '#fff2a0', opacity: 0.8, filter: 'url(#wv-blur)' }, g);
+    if (owned) el('circle', { r: n.r + 13, fill: '#fff2a0', opacity: 0.8, filter: 'url(#wv-blur)' }, g);
     if (st === 'avail') el('circle', { class: 'wv-halo', r: n.r + 7, fill: 'none', stroke: '#ffd23a', 'stroke-width': 4 }, g);
     el('circle', { class: 'wv-ringsel', r: n.r + 12, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, g);
-    const numeral = thorn ? ['I', 'II', 'III', 'IV', 'V'][n.thorn!] : '';
     if (st === 'locked') { // an empty peg socket in the bark, waiting to be lit
       el('circle', { r: n.r + 2, fill: OUT }, g);
       el('circle', { r: n.r - 1, fill: '#1a0e2e', stroke: n.hex, 'stroke-width': 2.5, 'stroke-opacity': 0.55 }, g);
       el('circle', { r: n.r - 6, cy: -3, fill: n.hex, opacity: 0.1 }, g);
-      if (thorn) txt(g, numeral, { y: 7, 'font-size': 19, fill: n.hex, 'fill-opacity': 0.7, 'stroke-width': 0 });
-      else icon(g, n.icon, n.r * 0.95, { fill: n.hex, 'fill-opacity': 0.55, stroke: 'none' });
+      icon(g, n.icon, n.r * 0.95, { fill: n.hex, 'fill-opacity': 0.55, stroke: 'none' });
       el('image', { href: ART.lock, x: n.r * 0.35, y: n.r * 0.2, width: 15, height: 19 }, g);
     } else {
       el('circle', { r: n.r + 1, cy: 4, fill: '#000', opacity: 0.35 }, g);
       peg(g, n.art, n.r);
-      if (thorn) txt(g, numeral, { y: 7, 'font-size': 20, 'stroke-width': 4 });
-      else if (n.root) icon(g, 'seed', 40);
+      if (n.root) icon(g, 'seed', 40);
       else if (n.art !== 'coin') icon(g, n.icon, n.r * 1.05);
     }
-    if (owned && !n.root && !thorn) icon(g, 'seed', 14, { x: -n.r * 0.7 - 7, y: -n.r * 0.7 - 7, class: 'wv-spark', stroke: 'none', style: `animation-delay:${((n.x % 7) / 4).toFixed(2)}s` });
-    if (thorn && o.heat >= n.thorn!) el('circle', { r: n.r + 6, fill: 'none', stroke: '#ff4a3a', 'stroke-width': 4 }, g);
+    if (owned && !n.root) icon(g, 'seed', 14, { x: -n.r * 0.7 - 7, y: -n.r * 0.7 - 7, class: 'wv-spark', stroke: 'none', style: `animation-delay:${((n.x % 7) / 4).toFixed(2)}s` });
     const dim = st === 'locked';
-    if (thorn) txt(g, n.label, { y: n.r + 16, 'font-size': 14, 'stroke-width': 4, fill: dim ? '#e0a8a0' : '#fff' });
-    else txt(g, n.label, { y: n.r + 18, 'font-size': n.root ? 21 : 15.5, 'stroke-width': 4.5, fill: dim ? '#c4b8e4' : '#fff' });
+    txt(g, n.label, { y: n.r + 18, 'font-size': n.root ? 21 : 15.5, 'stroke-width': 4.5, fill: dim ? '#c4b8e4' : '#fff' });
     keyable(g, () => o.onSelect(id));
   }
   if (lit && TREE[lit]) {
