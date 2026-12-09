@@ -278,8 +278,10 @@ export class WildMap {
 
 export type TreeState = 'own' | 'avail' | 'locked';
 export interface TreeNode { id: string; x: number; y: number; r: number; art: PegArt; hex: string; icon: string; label: string; root?: boolean }
-const LY = [770, 668, 566, 464, 362, 255], TRUNK = 600;
-const XS = [[350, 262, 205, 170, 152, 152], [472, 442, 420, 404, 394, 394], [728, 758, 780, 796, 806, 806], [850, 938, 995, 1030, 1048, 1048]];
+const LY = [758, 660, 562, 462, 360, 255], TRUNK = 600;
+// four limbs fan out from one short trunk like a crown: close together low, evenly spread at the top
+const FAN = [[400, 168], [530, 452], [670, 748], [800, 1032]];
+const XS = FAN.map(([lo, hi]) => [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => Math.round(lo + (hi - lo) * (1 - (1 - t) ** 2))));
 export const TREE: Record<string, TreeNode> = { heart: { id: 'heart', x: TRUNK, y: 880, r: 42, art: 'orange', hex: '#ff9a2a', icon: 'seed', label: 'Heartwood', root: true } };
 for (const s of SKILLS) {
   const b = BRANCHES[s.branch], xs = XS[s.branch];
@@ -299,14 +301,14 @@ export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
   // the game's glowing fairy forest, dimmed to night
   el('image', { href: `${BASE}bg/fairy.webp`, x: 0, y: 180, width: 1200, height: 810, preserveAspectRatio: 'xMidYMid slice' }, svg);
   el('rect', { x: 0, y: 180, width: 1200, height: 810, fill: '#160a34', opacity: 0.72 }, svg);
-  BRANCHES.forEach((_, i) => el('ellipse', { cx: (XS[i][2] + XS[i][4]) / 2, cy: 430, rx: 210, ry: 300, fill: `url(#wt-aura${i})` }, svg));
+  BRANCHES.forEach((_, i) => el('ellipse', { cx: (XS[i][2] + XS[i][4]) / 2, cy: 450, rx: 190, ry: 300, fill: `url(#wt-aura${i})` }, svg));
   el('ellipse', { cx: 600, cy: 890, rx: 190, ry: 120, fill: 'url(#wt-heart)', opacity: 0.6 }, svg);
   const F = rng(9);
   for (let i = 0; i < 40; i++) el('circle', { class: 'wv-fly', cx: 30 + F() * 1140, cy: 200 + F() * 640, r: 1.5 + F() * 1.8, fill: '#fff59a', filter: 'url(#wv-glow)', style: `animation-delay:${(F() * 2.4).toFixed(2)}s` }, svg);
   el('path', { d: 'M0 990V950Q300 905 600 915T1200 945V990Z', fill: 'url(#wt-ground)', stroke: '#0a1408', 'stroke-width': 4 }, svg);
   el('path', { d: 'M0 952Q300 907 600 917T1200 947', fill: 'none', stroke: '#5fbf3a', 'stroke-width': 3, opacity: 0.55 }, svg);
   const L: Record<string, Element> = {};
-  for (const k of ['out', 'fill', 'hi', 'sap', 'nodes', 'fx']) L[k] = el('g', {}, svg);
+  for (const k of ['out', 'fill', 'hi', 'leaf', 'sap', 'nodes', 'fx']) L[k] = el('g', {}, svg);
   type P = { x: number; y: number };
   const own = (id: string) => o.state(id) === 'own';
 
@@ -353,24 +355,29 @@ export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
   const ctl = (a: P, b: P) => ({ x: a.x + (b.x - a.x) * 0.12, y: a.y + (b.y - a.y) * 0.62 });
 
   // trunk and roots
-  // a short trunk crowned by a round tuft of glowing leaves
-  limb({ x: 600, y: 975 }, { x: 594, y: 800 }, { x: 600, y: 690 }, 92, 40);
-  el('ellipse', { cx: 600, cy: 640, rx: 95, ry: 72, fill: '#c8ff7a', opacity: 0.16, filter: 'url(#wv-blur)' }, L.hi);
+  // a sprig of two leaves on a limb, brighter once sap flows through it
   const G = rng(31);
-  for (let i = 0; i < 34; i++) {
-    const t = i / 34, ang = G() * Math.PI * 2, rad = Math.sqrt(0.15 + 0.85 * G());
-    const x = 600 + Math.cos(ang) * rad * 66, y = 638 + Math.sin(ang) * rad * 46 + t * 10, deg = (ang * 180) / Math.PI + (G() - 0.5) * 50;
-    el('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: 15, ry: 7.5, transform: `rotate(${deg.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})`,
-      fill: ['#3f9a2a', '#5fbf3a', '#7ae04a'][Math.floor(t * 3)], stroke: '#0a2008', 'stroke-width': 2.2 }, L.hi);
-  }
-  for (let i = 0; i < 6; i++) el('circle', { class: 'wv-fly', cx: 548 + G() * 104, cy: 606 + G() * 64, r: 2.6, fill: '#fff59a', filter: 'url(#wv-glow)', style: `animation-delay:${(G() * 2.4).toFixed(2)}s` }, L.hi);
-  for (const [x, y, cx, cy] of [[455, 985, 540, 945], [745, 985, 660, 945], [520, 1000, 575, 960], [690, 1000, 630, 962]]) limb({ x: 600 + (x < 600 ? -12 : 12), y: 925 }, { x: cx, y: cy }, { x, y }, 34, 6);
-  // branches leave the trunk low and grow upward
+  const sprig = (a: P, c: P, b: P, on: boolean) => {
+    const t = 0.35 + G() * 0.3, u = 1 - t;
+    const x = u * u * a.x + 2 * u * t * c.x + t * t * b.x, y = u * u * a.y + 2 * u * t * c.y + t * t * b.y;
+    const dir = (Math.atan2(2 * u * (c.y - a.y) + 2 * t * (b.y - c.y), 2 * u * (c.x - a.x) + 2 * t * (b.x - c.x)) * 180) / Math.PI;
+    for (const side of [-1, 1]) {
+      const g = el('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(dir + side * (55 + G() * 25)).toFixed(0)})` }, L.leaf);
+      el('path', { d: 'M4 0Q14 -9 27 0Q14 9 4 0Z', fill: on ? '#8ae85a' : '#3f8a2e', stroke: '#0a2008', 'stroke-width': 2.2, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M6 0H22', stroke: on ? '#d8ffb0' : '#2a5a1e', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, g);
+    }
+  };
+
+  // one short, broad trunk carries the Heartwood; roots spread into the ground
+  limb({ x: 600, y: 985 }, { x: 600, y: 900 }, { x: 600, y: 815 }, 118, 74);
+  for (const [x, y, cx, cy] of [[430, 985, 520, 950], [770, 985, 680, 950], [505, 1000, 560, 965], [695, 1000, 640, 965]]) limb({ x: 600 + (x < 600 ? -24 : 24), y: 930 }, { x: cx, y: cy }, { x, y }, 38, 6);
+  // it parts into four limbs, the outer ones sweeping wide, the inner ones rising steeply
   BRANCHES.forEach((_, bi) => {
-    const first = TREE[SKILLS.find((s) => s.branch === bi && s.slot === 0)!.id], side = first.x < TRUNK ? -1 : 1, outer = bi === 0 || bi === 3;
-    const fork = { x: TRUNK + side * 10, y: outer ? 880 : 850 }, c = { x: TRUNK + side * (outer ? 120 : 50), y: outer ? 880 : 830 };
-    limb(fork, c, first, outer ? 34 : 28, 20);
+    const first = TREE[SKILLS.find((s) => s.branch === bi && s.slot === 0)!.id], outer = bi === 0 || bi === 3;
+    const fork = { x: TRUNK + [-26, -9, 9, 26][bi], y: 828 }, c = { x: fork.x + (first.x - fork.x) * (outer ? 0.55 : 0.4), y: outer ? 822 : 800 };
+    limb(fork, c, first, outer ? 40 : 36, 21);
     sap(fork, c, first, own(first.id));
+    sprig(fork, c, first, own(first.id));
   });
   for (const s of SKILLS) {
     const n = TREE[s.id];
@@ -384,6 +391,7 @@ export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
       const w0 = [18, 13, 10, 8, 6.5][depth] ?? 6, w1 = [14, 11, 9, 7, 6][depth] ?? 5;
       const c = ctl(a, n);
       limb(a, c, n, w0, w1); sap(a, c, n, on);
+      if (G() < 0.75) sprig(a, c, n, on);
     });
   }
 
