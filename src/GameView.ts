@@ -8,8 +8,7 @@ import type { LevelSnapshot, Settings } from './storage';
 import { goalProgress, goalLabel, type Challenge } from './progress';
 import type { OnlineDuel } from './net/online';
 import type { Mods } from './game/mods';
-import type { NetLink } from './game/Game';
-import type { ReplayPlayer } from './replay';
+import type { ReplayPlayer, ReplayRecorder } from './replay';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -45,7 +44,7 @@ export interface StageExtras {
   score?: number;
   carry?: boolean;
   /** records this stage (a replay) */
-  link?: NetLink & { game: Game; frame(dt: number): void };
+  record?: ReplayRecorder;
   /** plays a replay back */
   replay?: ReplayPlayer;
 }
@@ -228,8 +227,9 @@ export class GameView {
     if (extra.balls !== undefined) this.game.ballsLeft = extra.balls;
     if (extra.score !== undefined) this.game.score = extra.score;
     if (extra.carry) this.game.carryBalls = true;
-    const link = extra.replay ?? extra.link;
-    if (link) { this.game.net = link; link.game = this.game; }
+    if (extra.replay) { this.game.net = extra.replay; extra.replay.game = this.game; }
+    const rec = extra.record;
+    if (rec) { rec.game = this.game; this.game.tap = (e) => rec.tap(e); }
     r.setLevel(level, this.game);
     this.buildHud();
     this.bindInput();
@@ -1349,7 +1349,7 @@ export class GameView {
       this.modChip();
       if (this.hpTags.length) this.placeHpTags();
       online?.link.frame(dt);
-      (rp ?? this.extra.link)?.frame(gdt);
+      (rp ?? this.extra.record)?.frame(gdt);
       if (rp) {
         const fill = this.els['h-rpfill'];
         if (fill) fill.style.width = `${Math.min(100, (rp.time / Math.max(1, rp.duration)) * 100)}%`;

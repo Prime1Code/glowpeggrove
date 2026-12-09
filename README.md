@@ -114,9 +114,10 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - **Achievements**: overall milestones plus a set of achievements for every stage (e.g. One-Ball Wonder).
 - **Statistics**: totals per profile (stages played and won, balls shot, pegs hit, best shot and combo, trick shots, shields, perfect clears, Endless records, favourite hero).
 - **Save slots**
-  - 3 profile slots with high scores, stars and unlocks.
+  - 3 profile slots with high scores, stars and unlocks. The game always plays with a profile (the first start asks for one).
   - "Save & Quit" keeps a stage in progress.
-  - Slots can be exported and imported as JSON.
+  - Slots can be exported and imported as JSON. A slot holds everything of its profile, grouped by mode (Adventure, Quick Play, Challenges, Endless, Duel, Co-op, Daily Challenge, Wildwood Run), plus achievements, statistics and the hints already shown.
+- **Storage**: the browser keeps three keys: `glowpeg.settings` (settings), `glowpeg.saves` (the active profile and the three slots) and `glowpeg.replays` (the replays). Keys of older versions are only read once, to carry their data over, and are left as they were.
 
 ### Next chapter (preview branch `next-chapter`, https://prime1code.github.io/glowpeggrove/nc/)
 
@@ -137,7 +138,8 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - **New peg types** (used by relics, daily rules and elites): gold (250 points and motes), bomb (blasts the pegs around it), ice (two hits, 300 points), portal pairs (the ball comes out of the partner).
 - **Daily Challenge**: the same stage, hero, peg layout and rule of the day for everyone (picked from the UTC date; 14 rules such as Featherfall, Gold Rush, Powder Keg, Thrift). Best score and tries per day, a day streak, and a share text. The day's best try is kept as a saved replay.
 - **Menus**: *Play* lists Adventure, Quick Play, Challenges, Endless, Wildwood Run, Daily Challenge and *Multiplayer*; *Multiplayer* holds Local Duel, Local Co-op, Online Duel and Online Co-op. *Ghost Replays* sits on the main menu.
-- **Ghost replays**: every solo stage (Adventure, Quick Play, Challenges, Daily, Wildwood) is recorded. After a stage: *Watch Replay*, *Save* or *Share*. The *Ghost Replays* menu (on the main menu) keeps up to 40 saved and the last 8 recent ones.
+- **Ghost replays**: every game is recorded: Adventure, Quick Play, Challenges, each Endless wave, Daily, Wildwood, each Duel round and every Co-op fight, on one device or online (both players' shots; online, each device keeps its own copy). After a game: *Watch Replay* (solo, and local Duel and Co-op once over), *Save Replay* or *Share*. The *Ghost Replays* menu (on the main menu) keeps up to 40 saved and the last 8 recent ones.
+  - Each replay carries its details: mode, stage or map, mastery level, Duel round, Daily date, the build it was recorded with, every player's name, hero, score and statistics, the result and its length. The list shows them; Duel and Co-op replays play back with both players' turns.
   - A replay stores only the inputs (seed, aim, shots, flips) plus short checks, and plays back through the same fixed-step physics, at 1×, 2× or 4×. A shared link (`#replay=…`, about 10 KB, deflate-compressed) opens the replay directly; no server involved.
 - **Online Co-op**: like the Online Duel, one player opens a room and sends the invite link (the link joins whichever kind of room the host opened). Both players take turns on one of the ten co-op boss maps (tougher bosses, 9 balls each; the first four maps are fuller than their Wildwood Run versions; the first seven maps bring more orange pegs (17–24), the Crystal Golem 20; the Chainlord has 22 orange pegs; every boss's hit points, on Normal and on each mastery level, are set by simulation so that the maps grow harder one by one: on Normal a fight on the first map is lost about one time in four (24%), each further map 2% more often (42% on the tenth, 33% on average), and each mastery level adds 5%), share the multiplier and fight the boss together. When the boss falls the fever bowls open, as in a solo stage (the bowl's points go to the player who shot). The results show the boss's health, the team score and each player's boss damage; after a win the host can go straight to the next boss.
 - **Local Co-op**: the same boss fights on one device, like the Duel: pick a boss, both players pick a hero, take turns with 9 balls each. After a win, *Next Boss* moves on to the next map.

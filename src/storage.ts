@@ -1,4 +1,4 @@
-// Settings + save slots, persisted in localStorage (with safe fallbacks).
+// Settings and save slots, persisted in localStorage (with safe fallbacks).
 import { STAR_GOALS } from './levels';
 
 export interface Settings {
@@ -17,6 +17,8 @@ export interface Settings {
   showFps: boolean;
   /** frame rate cap: 30, 60 or 120 frames per second */
   fpsLimit: 30 | 60 | 120;
+  /** when the start screen's install hint was last closed (ms) */
+  installHint?: number;
 }
 
 export const defaultSettings: Settings = {
@@ -180,7 +182,6 @@ interface LegacySlot {
   coopUnlocked?: number; coopWon?: number[]; coop?: { highscores: Record<number, number>; stars: Record<number, number> }; coopMastery?: Record<number, number>;
 }
 const isLegacySlot = (o: Record<string, unknown>) => o.v === undefined && typeof o.unlocked === 'number';
-const readKey = (key: string): Record<string, unknown> => { try { return JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}; } catch { return {}; } };
 
 function migrateLegacy(o: LegacySlot): SaveSlot {
   const s = newSlot(o.name);
@@ -211,20 +212,22 @@ function migrateLegacy(o: LegacySlot): SaveSlot {
   s.seen = { powers: { ...(o.powerTips ?? {}) } };
   // the Daily Challenge and Wildwood Run records of this profile move into the save
   const key = `${o.name}|${o.created}`;
-  const day = readKey('glowpeg.nc.daily.v1')[key] as { days?: Record<string, DayRec> } | undefined;
+  const day = readKey<Record<string, unknown>>('glowpeg.nc.daily.v1', {})[key] as { days?: Record<string, DayRec> } | undefined;
   s.daily = { ...(day?.days ?? {}) };
-  s.wild = { ...((readKey('glowpeg.nc.wild.v1')[key] as Record<string, unknown> | undefined) ?? {}) };
+  s.wild = { ...((readKey<Record<string, unknown>>('glowpeg.nc.wild.v1', {})[key] as Record<string, unknown> | undefined) ?? {}) };
   return s;
 }
 
-const SETTINGS_KEY = 'glowpeg.settings.v1';
-/** saves of the current structure; the old key keeps the saves of the old structure untouched for older builds */
-const SLOTS_KEY = 'glowpeg.slots.v2';
-const LEGACY_SLOTS_KEY = 'glowpeg.slots.v1';
-const ACTIVE_KEY = 'glowpeg.active.v1';
+// ---------------- storage keys ----------------
+// The game keeps three keys: the settings, the saves (which profile is active and every save slot) and the replays.
+const SETTINGS_KEY = 'glowpeg.settings';
+const SAVES_KEY = 'glowpeg.saves';
 export const SLOT_COUNT = 3;
 
-function read<T>(key: string, fallback: T): T {
+/** Which profile is active and every save slot (empty slots are null). */
+export interface Saves { active: number; slots: (SaveSlot | null)[] }
+
+export function readKey<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
@@ -233,34 +236,44 @@ function read<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-function write(key: string, v: unknown) {
+export function writeKey(key: string, v: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(v));
+    return true;
   } catch {
-    /* storage unavailable (private mode) – game still works for this session */
+    /* storage unavailable (private mode) or full – game still works for this session */
+    return false;
   }
 }
 
 export function loadSettings(): Settings {
-  return { ...defaultSettings, ...read<Partial<Settings>>(SETTINGS_KEY, {}) };
+  return { ...defaultSettings, ...(readKey<Partial<Settings> | null>(SETTINGS_KEY, null) ?? legacySettings()) };
 }
 export function saveSettings(s: Settings) {
-  write(SETTINGS_KEY, s);
+  writeKey(SETTINGS_KEY, s);
 }
 
-export function loadSlots(): (SaveSlot | null)[] {
-  // no saves of the current structure yet: take the old ones (loadSlot migrates them; the old key is left as it is)
-  const s = read<unknown[] | null>(SLOTS_KEY, null) ?? read<unknown[]>(LEGACY_SLOTS_KEY, []);
-  return Array.from({ length: SLOT_COUNT }, (_, i) => (s[i] ? loadSlot(s[i]) : null));
+export function loadSaves(): Saves {
+  const o = readKey<{ active?: number; slots?: unknown[] } | null>(SAVES_KEY, null);
+  if (!o) return legacySaves();
+  const slots = o.slots ?? [];
+  return { active: o.active ?? -1, slots: Array.from({ length: SLOT_COUNT }, (_, i) => (slots[i] ? loadSlot(slots[i]) : null)) };
 }
-export function writeSlots(slots: (SaveSlot | null)[]) {
-  write(SLOTS_KEY, slots);
+export function writeSaves(s: Saves) {
+  writeKey(SAVES_KEY, { active: s.active, slots: s.slots });
 }
-export function getActiveIndex(): number {
-  return read<number>(ACTIVE_KEY, -1);
+
+// ---------------- migration of the storage keys from before version 99 ----------------
+// Settings, the install hint, the saves and the active profile each had a key of their own (the saves once under two,
+// for two structures). These are only read while the new keys do not exist yet; they are left as they are.
+function legacySettings(): Partial<Settings> {
+  const s = readKey<Partial<Settings>>('glowpeg.settings.v1', {});
+  const hint = Number(readKey<number | string>('gg-install-hint-closed', 0)) || 0;
+  return hint ? { ...s, installHint: hint } : s;
 }
-export function setActiveIndex(i: number) {
-  write(ACTIVE_KEY, i);
+function legacySaves(): Saves {
+  const s = readKey<unknown[] | null>('glowpeg.slots.v2', null) ?? readKey<unknown[]>('glowpeg.slots.v1', []);
+  return { active: readKey<number>('glowpeg.active.v1', -1), slots: Array.from({ length: SLOT_COUNT }, (_, i) => (s[i] ? loadSlot(s[i]) : null)) };
 }
 
 /** Export a slot as a downloadable JSON file. */

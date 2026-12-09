@@ -6,37 +6,59 @@
 // in Game.ts), paced by the recorded clock. Sparse ball checkpoints keep a replay on track on another browser, whose
 // maths may differ in the last digits.
 
-import { DT, Game, type Digest, type GameState, type NetEvent, type NetLink, type WireKin } from './game/Game';
+import { DT, Game, type Digest, type GameState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/Game';
 import { HEROES, type PowerId } from './heroes';
 import type { Mods } from './game/mods';
 import { BUILD } from './version';
+import { readKey, writeKey } from './storage';
+import type { PlayMode } from './progress';
 
-export type ReplayMode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'daily' | 'wild';
+export type ReplayMode = PlayMode;
+
+/** One player of a replay: the name shown in the game, the hero, the final score and statistics. */
+export interface ReplaySide { name: string; hero: string; score: number; stats?: Partial<GameStats> }
 
 export interface ReplayHeader {
-  v: 1;
+  v: 2;
   /** build it was recorded with (another build may play out differently) */
   b: number;
   mode: ReplayMode;
-  /** stage id (adventure stages, boss stages 100+) */
+  /** stage id (adventure stages 0+, boss stages 100+, co-op maps 200+) */
   lv: number;
-  hero: string;
+  /** co-op: the mastery level of the map */
+  mastery?: number;
+  /** Daily Challenge: its date (YYYY-MM-DD) */
+  day?: string;
+  /** Duel: the round, and the player who shot first */
+  round?: number;
+  first?: number;
   seed: number;
   mods: Partial<Mods>;
-  /** the stage's starting balls and score when they differ from the stage's own (runs, waves, challenges) */
+  /** the stage's starting balls (Duel and Co-op: each player's) and score when they differ from the stage's own */
   balls?: number;
   score?: number;
   carry?: boolean;
   chal?: string;
-  /** who played, the title and a line under it (e.g. "Daily · 5 Dec 2026") */
-  name: string;
+  /** who played (one player, or two in Duel and Co-op) */
+  players: ReplaySide[];
+  /** the title and a line under it (e.g. "Daily · 5 Dec 2026") */
   title: string;
   sub?: string;
+  /** the result: the score (Co-op and Duel: both players' together), whether the stage was won, balls shot */
   res: { score: number; won: boolean; shots: number };
   at: number;
   /** length in ms */
   dur: number;
 }
+/** Replays recorded before version 99 had one player (`name`, `hero`) and are read as such. */
+type ReplayHeaderV1 = Omit<ReplayHeader, 'v' | 'players'> & { v: 1; name: string; hero: string };
+function upgradeHeader(h: ReplayHeader | ReplayHeaderV1): ReplayHeader {
+  if (h.v === 2) return h;
+  const { name, hero, ...rest } = h;
+  return { ...rest, v: 2, players: [{ name, hero, score: h.res.score }] };
+}
+/** Whether a replay has two players taking turns (Duel, Co-op). */
+export const isTwoPlayer = (h: ReplayHeader) => h.mode === 'duel' || h.mode === 'coop';
 
 /** One recorded entry: ms since the previous one, a kind letter and its data. */
 type Entry = [number, string, ...unknown[]];
@@ -60,13 +82,21 @@ function unbits(s: string) {
   return out;
 }
 
-function encDigest(g: Game, d: Digest): unknown[] {
-  const s = d.solo!;
-  const n = g.pegs.length;
-  return [s.score, s.balls, s.charges, s.spun ? POWERS.indexOf(s.spun) : -1, s.motes, d.boss ?? -1, STATES.indexOf(d.state), d.fever ? 1 : 0,
-    bits(n, d.lit), bits(n, d.removed), bits(n, d.broken), bits(n, d.armor ?? []), Object.values(s.stats)];
+/** A digest with its peg lists as bit sets (the lists are in peg order, so nothing is lost). */
+const BIT_LISTS = ['lit', 'removed', 'broken', 'armor', 'gr', 'orange'] as const;
+function encDigest(g: Game, d: Digest): unknown {
+  const n = g.pegs.length, o: Record<string, unknown> = { ...d };
+  for (const k of BIT_LISTS) if (d[k]) o[k] = bits(n, d[k]!);
+  return o;
 }
-function decDigest(g: Game, a: unknown[]): Digest {
+function decDigest(g: Game, a: unknown): Digest {
+  if (Array.isArray(a)) return decDigestV1(g, a);
+  const o: Record<string, unknown> = { ...(a as Record<string, unknown>) };
+  for (const k of BIT_LISTS) if (typeof o[k] === 'string') o[k] = unbits(o[k] as string);
+  return o as unknown as Digest;
+}
+/** Replays from before version 99 (solo only) kept a digest as a list of values. */
+function decDigestV1(g: Game, a: unknown[]): Digest {
   const [score, balls, charges, spun, motes, boss, state, fever, lit, removed, broken, armor, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
   const keys = Object.keys(g.stats);
   const st = Object.fromEntries(keys.map((k, i) => [k, stats[i] ?? 0])) as Game['stats'];
@@ -114,9 +144,11 @@ const TICK_MS = 250;
 /** a ball checkpoint every this many reported ones (they come every 12 steps) */
 const CK_EVERY = 5;
 
-/** Records a solo stage while it is played (the game reports through it as if to an online watcher). */
-export class ReplayRecorder implements NetLink {
-  readonly watching = false;
+/** What a recording knows before the stage starts (the rest comes from the game and the result). */
+export type ReplayStart = Omit<ReplayHeader, 'v' | 'b' | 'res' | 'at' | 'dur' | 'seed' | 'players'>;
+
+/** Records a stage while it is played: every shot of every player, as the game reports it (see Game.tap). */
+export class ReplayRecorder {
   game!: Game;
   private m: Entry[] = [];
   private t = 0;
@@ -124,16 +156,15 @@ export class ReplayRecorder implements NetLink {
   private lastTick = -1e9;
   private lastAim = NaN;
   private ckN = 0;
-  constructor(private head: Omit<ReplayHeader, 'v' | 'b' | 'res' | 'at' | 'dur'>) {}
+  constructor(private head: ReplayStart) {}
 
-  target() { return this.game.step; }
-  due() {}
   private push(kind: string, ...data: unknown[]) {
     const ms = Math.round(this.t);
     this.m.push([ms - this.lastT, kind, ...data]);
     this.lastT = ms;
   }
-  local(e: NetEvent) {
+  /** Something happened in the game (this device's own shots, and online the other player's as they are replayed). */
+  tap(e: NetEvent) {
     const g = this.game;
     switch (e.t) {
       case 'shoot': this.push('s', e.s, e.a, encKin(g, e.st)); this.lastAim = e.a; break;
@@ -155,10 +186,10 @@ export class ReplayRecorder implements NetLink {
       else this.push('t', g.step);
     }
   }
-  /** The finished replay (at the end of the stage). */
-  finish(res: ReplayHeader['res']): Replay {
+  /** The finished replay (at the end of the stage), with its players and result. */
+  finish(players: ReplaySide[], res: ReplayHeader['res']): Replay {
     this.push('t', this.game.step);
-    return { h: { v: 1, b: BUILD, ...this.head, res, at: Date.now(), dur: Math.round(this.t) }, m: this.m };
+    return { h: { v: 2, b: BUILD, ...this.head, seed: this.game.seed, players, res, at: Date.now(), dur: Math.round(this.t) }, m: this.m };
   }
 }
 
@@ -257,29 +288,42 @@ export async function packReplay(r: Replay) {
 export async function unpackReplay(s: string): Promise<Replay | null> {
   try {
     const raw = s[0] === 'z' ? await pipe(unb64u(s.slice(1)), new DecompressionStream('deflate-raw')) : unb64u(s.slice(1));
-    const r = JSON.parse(new TextDecoder().decode(raw)) as Replay;
-    return r?.h?.v === 1 && Array.isArray(r.m) ? r : null;
+    const r = JSON.parse(new TextDecoder().decode(raw)) as { h: ReplayHeader | ReplayHeaderV1; m: Entry[] };
+    return (r?.h?.v === 1 || r?.h?.v === 2) && Array.isArray(r.m) ? { h: upgradeHeader(r.h), m: r.m } : null;
   } catch {
     return null;
   }
 }
 
-export interface StoredReplay { id: string; h: ReplayHeader; d: string; saved: boolean }
-const KEY = 'glowpeg.nc.replays.v1';
+/** A replay kept in the browser: its header, the packed replay, whether it was saved (recent ones give way to newer
+ *  ones), and the profile it was recorded in ("name|created"; replays opened from a link have none). */
+export interface StoredReplay { id: string; h: ReplayHeader; d: string; saved: boolean; by?: string }
+const KEY = 'glowpeg.replays';
 /** recent replays kept automatically; saved ones stay until deleted */
 const RECENT_MAX = 8, SAVED_MAX = 40;
+/** the profile replays are recorded in (set by the game when a profile is loaded) */
+let owner: string | undefined;
+export const setReplayOwner = (by: string | undefined) => { owner = by; };
 
+let cache: StoredReplay[] | null = null;
+/** At the start: replays found under the old keys are kept under the new one. */
+export function initReplays() {
+  if (readKey<unknown>(KEY, null) === null) writeReplays(legacyReplays());
+}
 export function listReplays(): StoredReplay[] {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  if (!cache) {
+    const o = readKey<{ list?: StoredReplay[] } | null>(KEY, null);
+    cache = o ? o.list ?? [] : legacyReplays();
+  }
+  return cache.map((r) => ({ ...r }));
 }
 function writeReplays(list: StoredReplay[]) {
   // the oldest recent ones give way first if storage is full
   for (let k = 0; k < 20; k++) {
-    try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch {
-      const i = list.map((r) => !r.saved).lastIndexOf(true);
-      if (i < 0) return false;
-      list.splice(i, 1);
-    }
+    if (writeKey(KEY, { list })) { cache = list; return true; }
+    const i = list.map((r) => !r.saved).lastIndexOf(true);
+    if (i < 0) return false;
+    list.splice(i, 1);
   }
   return false;
 }
@@ -287,7 +331,7 @@ function writeReplays(list: StoredReplay[]) {
 export async function keepReplay(r: Replay) {
   const list = listReplays();
   const id = `${r.h.at.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-  list.unshift({ id, h: r.h, d: await packReplay(r), saved: false });
+  list.unshift({ id, h: r.h, d: await packReplay(r), saved: false, ...(owner ? { by: owner } : {}) });
   let recent = 0;
   const out = list.filter((x) => x.saved || ++recent <= RECENT_MAX);
   writeReplays(out);
@@ -315,6 +359,31 @@ export function importReplay(r: Replay, d: string) {
   list.unshift({ id, h: r.h, d, saved: true });
   writeReplays(list);
   return id;
+}
+/** The Daily Challenge's best replay of a day in this profile (kept as a saved replay). */
+export function dailyBestReplay(day: string) {
+  return listReplays().filter((r) => r.h.mode === 'daily' && r.h.day === day && r.by === owner && r.saved)
+    .sort((a, b) => b.h.res.score - a.h.res.score)[0] ?? null;
+}
+
+// ---------------- migration of the replays from before version 99 ----------------
+// Replays had their own key with one-player headers, and each day's best Daily replay was pointed to by a key per
+// profile and day. These are only read while the new key does not exist yet; they are left as they are.
+function legacyReplays(): StoredReplay[] {
+  const list = readKey<(Omit<StoredReplay, 'h'> & { h: ReplayHeader | ReplayHeaderV1 })[]>('glowpeg.nc.replays.v1', []);
+  const daily = new Map<string, [string, string]>();
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i), m = k?.match(/^glowpeg\.nc\.dailyrep\.(.+)\.(\d{4}-\d{2}-\d{2})$/);
+      const id = m && localStorage.getItem(k!);
+      if (m && id) daily.set(id, [m[1], m[2]]);
+    }
+  } catch { /* storage blocked */ }
+  return Array.isArray(list) ? list.map((r) => {
+    const h = upgradeHeader(r.h), day = daily.get(r.id);
+    if (day && day[0] !== 'guest') return { ...r, h: { ...h, day: day[1] }, by: day[0] };
+    return { ...r, h };
+  }) : [];
 }
 
 export const replayLink = (d: string) => `${location.origin}${location.pathname}#replay=${d}`;

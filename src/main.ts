@@ -3,7 +3,7 @@ import { Renderer } from './render/Renderer';
 import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type StageExtras } from './GameView';
 import { createChapter, type StageMode } from './chapter';
 import { coopLevel, levelById, masteryEvery, COOP_LEVELS, MASTERY_MAX, MASTERY_NAMES } from './bosses';
-import { takeReplayHash, type ReplayRecorder } from './replay';
+import { takeReplayHash, setReplayOwner, initReplays, type ReplayRecorder } from './replay';
 import type { LevelDef } from './levels';
 import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/room';
 import { OnlineDuel } from './net/online';
@@ -18,7 +18,7 @@ import { VERSION } from './version';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, addStats, countGame, MODE_NAMES, type PlayMode, type RunStats, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
-  loadSettings, saveSettings, loadSlots, writeSlots, newSlot, getActiveIndex, setActiveIndex,
+  loadSettings, saveSettings, loadSaves, writeSaves, newSlot,
   exportSlot, importSlotFile, SLOT_COUNT, defaultSettings, totalScore, setSaver, type SaveSlot, type Settings, type LevelSnapshot,
 } from './storage';
 
@@ -26,11 +26,14 @@ const ui = document.getElementById('ui')!;
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
 
 let settings: Settings = loadSettings();
-let slots = loadSlots();
-let active = getActiveIndex();
-// saves of an older structure were migrated while loading: keep them in the new one
-writeSlots(slots);
+const saves = loadSaves();
+let slots = saves.slots;
+let active = saves.active;
 if (active >= 0 && !slots[active]) active = -1;
+// saves found under the old keys or in an older structure were migrated while loading: keep them under the new key
+writeSaves({ active, slots });
+saveSettings(settings);
+initReplays();
 
 const renderer = new Renderer(canvas, settings);
 renderer.showMenu();
@@ -51,18 +54,28 @@ let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes
 let currentChallenge: Challenge | null = null;
 /** the stage started through startStage (daily, Wildwood, replays): what its end and pause menu do */
 let stageHooks: { end: (r: GameResult) => void; exit?: () => void; restart?: () => void } | null = null;
-/** the recording of the solo stage being played */
+/** the recording of the game being played, and the replay of the one that ended last (for its results screen) */
 let recording: ReplayRecorder | null = null;
+let lastReplay: Promise<string | null> = Promise.resolve(null);
+/** The game ended: keep its replay. `names`: the players as the game showed them (solo: this profile's player). */
+function endRecording(r: GameResult, names?: readonly string[]) {
+  lastReplay = chapter.finishRecording(recording, r, names);
+  recording = null;
+  return lastReplay;
+}
 /** a replay link the page was opened with */
 let pendingReplay: string | null = takeReplayHash();
 
 const profile = (): SaveSlot | null => (active >= 0 ? slots[active] : null);
 setSaver(() => persist());
+/** the profile replays are recorded in ("name|created") */
+const ownerKey = (p: SaveSlot | null) => (p ? `${p.name}|${p.created}` : undefined);
+setReplayOwner(ownerKey(profile()));
 function persist() {
   const p = profile();
   if (p) p.updated = Date.now();
-  writeSlots(slots);
-  setActiveIndex(active);
+  setReplayOwner(ownerKey(p));
+  writeSaves({ active, slots });
 }
 
 // ---------------- helpers ----------------
@@ -91,11 +104,10 @@ const logo = () => `<div class="logo-wrap"><div class="logo-kicker">A Tale of Li
 const backBtn = () => `<button class="ibtn back" id="b-back" title="Back" aria-label="Back">${ICONS.back}</button>`;
 
 // ---------------- screens ----------------
-const INSTALL_HINT_KEY = 'gg-install-hint-closed';
 /** The start screen invites players to install the game, unless they closed the hint in the last 7 days. */
 function installHintWanted() {
   if (!installMode()) return false;
-  try { return Date.now() - Number(localStorage.getItem(INSTALL_HINT_KEY) || 0) > 7 * 864e5; } catch { return true; }
+  return Date.now() - (settings.installHint ?? 0) > 7 * 864e5;
 }
 function installHintHTML() {
   const btn = installMode() === 'inapp' ? 'How?' : 'Show me';
@@ -128,7 +140,8 @@ function splash() {
 function wireInstallHint() {
   on('#b-hint-install', () => installHelp(splash));
   on('#b-hint-close', () => {
-    try { localStorage.setItem(INSTALL_HINT_KEY, String(Date.now())); } catch { /* private mode */ }
+    settings.installHint = Date.now();
+    saveSettings(settings);
     $('#install-hint')?.remove();
   });
 }
@@ -409,13 +422,24 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   const L0 = m === 'online' && net?.L.kind === 'coop' ? coopLevel(i, net.L.mastery ?? 0) : m === 'duel' && duelRun?.coop ? coopLevel(i, duelRun.mastery ?? 0) : levelById(i);
   renderer.setTheme(L0);
   const L = currentChallenge?.balls ? { ...L0, balls: currentChallenge.balls } : L0;
-  // solo stages started fresh are recorded (a resumed save is not: its start is gone)
+  const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
+  // every game started fresh is recorded (a resumed save is not: its start is gone)
   const extra: StageExtras = {};
   recording = null;
-  if (!snap && !online && (m === 'adventure' || m === 'quick' || m === 'challenge')) {
-    extra.seed = Math.floor(Math.random() * 1e9);
-    recording = chapter.recorder(m, L, heroId, extra, L.name, m === 'challenge' ? currentChallenge?.name : m === 'quick' ? 'Quick Play' : undefined, currentChallenge?.id);
-    extra.link = recording;
+  if (!snap) {
+    const mastery = L.mastery ?? 0, M = mastery ? ` · Mastery ${'I'.repeat(mastery)}` : '';
+    if (duel) {
+      const coop = !!duel.coop;
+      recording = chapter.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
+        sub: coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
+        ...(coop ? { balls: duel.coop!.balls, ...(mastery ? { mastery } : {}) } : { balls: DUEL_BALLS }),
+      });
+    } else if (m === 'endless' && run) {
+      recording = chapter.recorder('endless', L, extra, L.name, { sub: `Endless · Wave ${run.wave}`, balls: run.balls, score: run.score, carry: true });
+    } else if (m === 'adventure' || m === 'quick' || m === 'challenge') {
+      recording = chapter.recorder(m, L, extra, L.name, { ...(m === 'challenge' ? { sub: currentChallenge?.name, chal: currentChallenge?.id } : m === 'quick' ? { sub: 'Quick Play' } : {}) });
+    }
+    extra.record = recording ?? undefined;
   }
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
@@ -434,7 +458,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
       return true;
     },
   }, snap, currentChallenge ?? undefined, m === 'endless' && run ? { wave: run.wave, score: run.score, balls: run.balls } : undefined,
-  online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined), extra);
+  duel, extra);
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
@@ -443,7 +467,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
 }
 
 /** A stage of the new modes (daily, Wildwood, replays): its end and pause menu go to the hooks. */
-function startStage(L: LevelDef, heroId: string, m: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts: { exit?: () => void; restart?: () => void; challenge?: Challenge } = {}) {
+function startStage(L: LevelDef, heroId: string, m: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup } = {}) {
   mode = m;
   currentLevel = L.id;
   currentHero = heroId;
@@ -460,7 +484,7 @@ function startStage(L: LevelDef, heroId: string, m: StageMode, extra: StageExtra
     onCheckpoint: () => {},
     powerIntro: () => false,
     onReplayExit: () => (opts.exit ?? quitToMenu)(),
-  }, undefined, opts.challenge, undefined, undefined, extra);
+  }, undefined, opts.challenge, undefined, opts.duel, extra);
   if (import.meta.env.DEV) (window as any).__view = view;
 }
 function leaveStage() {
@@ -582,6 +606,7 @@ function quitToMenu() {
 /** One wave of an Endless run ended: carry on after a win, otherwise close the run. */
 function endlessWave(r: GameResult) {
   if (!run) return;
+  const idP = endRecording(r);
   const p = profile();
   const waveScore = r.score - run.score;
   const cleared = r.won ? run.wave : run.wave - 1;
@@ -611,6 +636,7 @@ function endlessWave(r: GameResult) {
             ${r.stats.perfect ? tile('t-violet', 'Perfect clear', '+50,000') : tile('t-violet', 'Best combo', String(r.stats.maxCombo))}
           </div>
           ${achHtml}
+          ${chapter.replayRowHTML(false)}
           <div class="row">
             <button class="btn primary" id="b-next">Wave ${run.wave + 1} · ${balls} balls</button>
             <button class="btn secondary" id="b-menu">End Run</button>
@@ -618,6 +644,7 @@ function endlessWave(r: GameResult) {
         </div></div>`);
     if (fresh.length) setTimeout(() => audio.play('gem', { volume: 0.6, rate: 1.2 }), 900);
     const end = () => { view?.destroy(); view = null; audio.playMenu(); };
+    chapter.wireReplayRow(idP, () => {});
     on('#b-next', () => { end(); run = { ...run!, wave: run!.wave + 1, score: r.score, balls }; nextWave(); });
     on('#b-menu', () => { end(); endlessOver(r.score, run!.wave, []); });
     return;
@@ -645,6 +672,7 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
           ${tile('t-blue', 'Most waves', String(p?.endless?.waves ?? waves))}
         </div>
         ${achHtml}
+        ${chapter.replayRowHTML(false)}
         <div class="row">
           <button class="btn primary" id="b-retry">New Run</button>
           <button class="btn secondary" id="b-menu">Menu</button>
@@ -653,6 +681,7 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
   const hid = run?.heroId ?? currentHero;
   run = null;
   const end = () => { view?.destroy(); view = null; audio.playMenu(); };
+  chapter.wireReplayRow(lastReplay, () => {});
   on('#b-retry', () => { end(); run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: hid, last: -1 }; nextWave(); });
   on('#b-menu', () => { end(); renderer.showMenu(); title(); });
 }
@@ -731,7 +760,8 @@ function startDuelRound() {
 function duelRoundEnd(r: GameResult) {
   const d = duelRun;
   if (!d || !r.duel) return;
-  if (d.coop) { localCoopEnd(r); return; }
+  const idP = endRecording(r, d.names);
+  if (d.coop) { localCoopEnd(r, idP); return; }
   d.rounds.push(r.duel);
   // Duel keeps its own best scores: the best single round on this stage, by either player
   const p = profile();
@@ -768,6 +798,7 @@ function duelRoundEnd(r: GameResult) {
           <thead><tr><th></th><th>Round 1</th><th>Round 2</th><th>Total</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
+        ${chapter.replayRowHTML(final)}
         <div class="row">
           ${final ? '<button class="btn primary" id="b-again">Rematch</button><button class="btn secondary" id="b-setup">New Duel</button>'
             : `<button class="btn primary" id="b-next">Round 2 · ${esc(d.names[1])} starts</button>`}
@@ -782,6 +813,7 @@ function duelRoundEnd(r: GameResult) {
     }, 650);
   }
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
+  chapter.wireReplayRow(idP, () => { duelRun = null; chapter.replaysScreen('recent'); });
   on('#b-next', () => { leave(); d.round = 2; startDuelRound(); });
   on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; d.level = resolveLevel(d.levelPick); startDuelRound(); });
   on('#b-setup', () => { leave(); renderer.showMenu(); duelHeroes(d.level); });
@@ -925,7 +957,7 @@ function coopCards(sel: number) {
   }).join('');
 }
 /** The co-op results card (local and online). */
-function coopCardHTML(o: { mastery?: number; stage: number; names: [string, string]; heroes: [string, string]; sides?: DuelSide[]; won: boolean; hp?: number; max?: number; boss?: string; me?: number; foot?: string; buttons: string; opened?: LevelDef | null; rec?: CoopRec }) {
+function coopCardHTML(o: { mastery?: number; stage: number; names: [string, string]; heroes: [string, string]; sides?: DuelSide[]; won: boolean; hp?: number; max?: number; boss?: string; me?: number; foot?: string; buttons: string; opened?: LevelDef | null; rec?: CoopRec; replay?: string }) {
   const rows = [0, 1].map((k) => {
     const hr = heroById(o.heroes[k]), s = o.sides?.[k];
     return `<tr style="--pc:${DUEL_COLORS[k]}">
@@ -953,6 +985,7 @@ function coopCardHTML(o: { mastery?: number; stage: number; names: [string, stri
         ${o.rec?.openedMastery ? `<div class="unlock"><span class="mchip done big">${roman(o.rec.openedMastery)}</span><span><b>${MASTERY_NAMES[o.rec.openedMastery]}</b> is open on this map: a tougher boss, more red pegs!</span></div>` : ''}
         ${o.opened ? `<div class="unlock"><img src="${heroImg(heroById(o.opened.heroId))}" alt=""/><span>New boss map unlocked: <b>${esc(o.opened.name)}</b>!</span></div>` : ''}
         ${o.foot ?? ''}
+        ${o.replay ?? ''}
         <div class="row">${o.buttons}</div>
       </div></div>`;
 }
@@ -975,7 +1008,7 @@ function coopBossDown(stage: number) {
   if (net && net.L.kind === 'coop') net.opened = { rid: net.L.rid, lv: fresh };
   else localOpened = { stage, lv: fresh };
 }
-function localCoopEnd(r: GameResult) {
+function localCoopEnd(r: GameResult, idP: Promise<string | null>) {
   const d = duelRun!;
   const won = r.won;
   const opened = won ? (unlockCoop(d.level) ?? (localOpened?.stage === d.level ? localOpened.lv : null)) : null;
@@ -984,12 +1017,13 @@ function localCoopEnd(r: GameResult) {
   const rec = recordCoop(d.level, r.duel, won, d.mastery ?? 0);
   track('coop', d.heroes[0], won, r.duel?.[0]?.stats, true);
   h(coopCardHTML({
-    mastery: d.mastery, stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec,
+    mastery: d.mastery, stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec, replay: chapter.replayRowHTML(),
     buttons: `${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
       <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
   }));
   coopFireworks(won);
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
+  chapter.wireReplayRow(idP, () => { duelRun = null; chapter.replaysScreen('recent'); });
   on('#b-cagain', () => { leave(); d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
   on('#b-cnext', () => {
     leave();
@@ -1297,6 +1331,8 @@ function onlineRoundEnd(r: GameResult) {
   const n = net;
   if (!n || !r.duel) return;
   n.ended = n.L.rid;
+  // the replay shows both players by name (the game itself calls this device's player "You")
+  endRecording(r, n.L.names);
   if (n.host) {
     n.L.rounds[n.L.round - 1] = r.duel;
     n.L.phase = n.L.round >= 2 || n.L.kind === 'coop' ? 'final' : 'between';
@@ -1345,11 +1381,13 @@ function onlineResults() {
           <tbody>${rows}</tbody>
         </table>
         ${n.host ? '' : `<p class="foot wait-note">${wait}</p>`}
+        ${chapter.replayRowHTML(false)}
         <div class="row">
           ${n.host ? hostBtn : ''}
           <button class="btn secondary" id="b-leave">Leave Room</button>
         </div>
       </div></div>`);
+  chapter.wireReplayRow(lastReplay, () => {});
   if (happy) {
     audio.play('win', { volume: 0.4 });
     const fw = setInterval(() => {
@@ -1395,12 +1433,13 @@ function coopResults() {
   if (n.rec?.rid !== L.rid) n.rec = { rid: L.rid, r: recordCoop(L.stage, L.rounds[0], won, L.mastery ?? 0) };
   track('coop', L.heroes[me], won, L.rounds[0]?.[me]?.stats, true, L.rid);
   h(coopCardHTML({
-    mastery: L.mastery, stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r,
+    mastery: L.mastery, stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r, replay: chapter.replayRowHTML(false),
     foot: n.alone === L.rid ? `<p class="foot wait-note">${esc(L.names[1 - me])}'s connection dropped during the celebration. The win counts for both of you.</p>`
       : n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
     buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won && L.stage - 200 + 1 < COOP_LEVELS.length ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
   }));
   coopFireworks(won);
+  chapter.wireReplayRow(lastReplay, () => {});
   on('#b-nextstage', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
     const next = won && L.stage - 200 + 1 < COOP_LEVELS.length && coopIsOpen(L.stage - 200 + 1) ? L.stage + 1 : L.stage;
@@ -1569,8 +1608,7 @@ function results(r: GameResult) {
   if (mode === 'duel') { duelRoundEnd(r); return; }
   if (mode === 'online') { onlineRoundEnd(r); return; }
   if (stageHooks) { stageHooks.end(r); return; }
-  const replayId = chapter.finishRecording(recording, r);
-  recording = null;
+  const replayId = endRecording(r);
   const p = profile();
   const i = currentLevel;
   const L = LEVELS[i];

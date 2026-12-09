@@ -389,6 +389,13 @@ export class Game {
   step = 0;
   /** online duel link (null offline) */
   net: NetLink | null = null;
+  /** sees everything that happens, this device's own shots and the other player's as they are replayed (a replay recording) */
+  tap: ((e: NetEvent) => void) | null = null;
+  /** This device did something: tell the other device (online) and the recording. */
+  private report(e: NetEvent) {
+    this.net?.local(e);
+    this.tap?.(e);
+  }
   private wasWatching = false;
   private shotEnded = false;
   /** rule changes (relics, curses, the rule of the day); all neutral by default */
@@ -799,7 +806,7 @@ export class Game {
     else if (pv && recent) { st = pv.state; this.aimAngle = pv.angle; }
     else st = this.captureState();
     this.trajCache = null;
-    if (!remote) this.net?.local({ t: 'shoot', s: this.step, a: this.aimAngle, st: this.toWire(st) });
+    if (!remote) this.report({ t: 'shoot', s: this.step, a: this.aimAngle, st: this.toWire(st) });
     this.ballsLeft--;
     this.shotIndex++;
     this.stats.shots++;
@@ -888,7 +895,7 @@ export class Game {
   /** Press / release the flippers (any key, click or tap while they are up). */
   setFlip(held: boolean, remote = false) {
     if (!remote && this.net?.watching) return;
-    if (held !== this.flipHeld && !remote) this.net?.local({ t: 'flip', s: this.step, h: held });
+    if (held !== this.flipHeld && !remote) this.report({ t: 'flip', s: this.step, h: held });
     if (held && !this.flipHeld) {
       if (!this.flipperBodies.length || this.flipsLeft <= 0) return; // all flips of this shot used
       this.flipsLeft--;
@@ -1613,7 +1620,7 @@ export class Game {
       if (this.spinHold <= 0) {
         // online, the shooter's wheel decides when it stops; the watcher keeps turning until told
         if (watching) this.spinHold = 1e-4;
-        else { this.spinHold = 0; this.net?.local({ t: 'spin', s: this.step }); this.finishSpin(); }
+        else { this.spinHold = 0; this.report({ t: 'spin', s: this.step }); this.finishSpin(); }
       }
     }
     const target = this.spinHold > 0 ? 0.02 : this.slowMoActive ? 0.09 : this.feverHold > 0 ? 0.22 : 1;
@@ -1661,7 +1668,7 @@ export class Game {
         const left = this.pegs.filter((p) => p.lit && !p.removed);
         if (left.length) { this.removeQueue = left; this.removeTimer = 0; }
         else if (!watching) {
-          this.net?.local({ t: 'end', s: this.step, d: this.digest() });
+          this.report({ t: 'end', s: this.step, d: this.digest() });
           this.endTurn();
         }
       }
@@ -1794,10 +1801,10 @@ export class Game {
       }
     }
     this.step++;
-    const net = this.net;
-    if (net && !net.watching) {
-      if (this.shotEnded) net.local({ t: 'shotEnd', s: this.step, d: this.digest() });
-      else if ((this.state === 'shot' || this.state === 'fever') && this.step % 12 === 0) net.local({ t: 'ck', s: this.step, ...this.checkpoint() });
+    // (only worked out when someone listens: an online watcher or a replay being recorded)
+    if (!this.net?.watching && (this.net || this.tap)) {
+      if (this.shotEnded) this.report({ t: 'shotEnd', s: this.step, d: this.digest() });
+      else if ((this.state === 'shot' || this.state === 'fever') && this.step % 12 === 0) this.report({ t: 'ck', s: this.step, ...this.checkpoint() });
     }
     this.shotEnded = false;
   }
@@ -2272,6 +2279,7 @@ export class Game {
   }
   /** Watcher: replay one thing the shooter did. */
   applyRemote(e: NetEvent) {
+    this.tap?.(e);
     switch (e.t) {
       case 'shoot': this.shoot({ a: e.a, st: e.st }); break;
       case 'flip': this.setFlip(e.h, true); break;

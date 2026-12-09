@@ -2,21 +2,21 @@
 // main.ts hands in its helpers (Ctx); these screens start stages through it.
 
 import type { Renderer } from './render/Renderer';
-import type { GameResult, StageExtras } from './GameView';
+import type { DuelSetup, GameResult, StageExtras } from './GameView';
 import type { LevelDef } from './levels';
 import type { SaveSlot } from './storage';
 import type { Challenge } from './progress';
 import { challengeById } from './progress';
-import { levelById } from './bosses';
+import { coopLevel, levelById } from './bosses';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { modDiff, mods } from './game/mods';
 import { BUILD } from './version';
 import {
   ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplay, replayLink,
-  type Replay, type ReplayHeader, type ReplayMode, type StoredReplay,
+  dailyBestReplay, isTwoPlayer, type Replay, type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
 } from './replay';
-import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC, profileKey } from './daily';
+import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
   relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, runHas, springBalls, choiceCount, thornOpen,
@@ -35,7 +35,7 @@ export interface Ctx {
   profile(): SaveSlot | null;
   renderer: Renderer;
   /** play a stage; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
-  startStage(L: LevelDef, hero: string, mode: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge }): void;
+  startStage(L: LevelDef, hero: string, mode: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
   /** leave the stage view for the menus */
   leaveStage(): void;
   modes(): void;
@@ -54,26 +54,34 @@ const confetti = () => Array.from({ length: 40 }, (_, k) => `<i class="cf ${['ro
 export function createChapter(c: Ctx) {
   const { h, on, toast, esc } = c;
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => c.ui.querySelector(sel) as T;
-  const myName = () => c.profile()?.name ?? 'Player';
+  /** the active profile (the menus are only reached with one) */
+  const me = () => c.profile()!;
+  const myName = () => me().name;
 
   // ======================= replays =======================
-  /** A recorder for a solo stage about to start. */
-  function recorder(mode: ReplayMode, L: LevelDef, hero: string, extra: StageExtras, title: string, sub?: string, chal?: string) {
+  /** A recorder for a stage about to start (its seed is set: a replay starts from the same one). */
+  function recorder(mode: ReplayMode, L: LevelDef, extra: StageExtras, title: string, more: Partial<ReplayStart> = {}) {
     return new ReplayRecorder({
-      mode, lv: L.id, hero, seed: extra.seed!, mods: modDiff(mods(extra.mods ?? {})),
+      mode, lv: L.id, mods: modDiff(mods(extra.mods ?? {})),
       ...(extra.balls !== undefined ? { balls: extra.balls } : {}), ...(extra.score !== undefined ? { score: extra.score } : {}),
-      ...(extra.carry ? { carry: true } : {}), ...(chal ? { chal } : {}), name: myName(), title, ...(sub ? { sub } : {}),
+      ...(extra.carry ? { carry: true } : {}), title, ...more,
     });
   }
-  /** Finish a recording and keep it among the recent replays. */
-  function finishRecording(rec: ReplayRecorder | null | undefined, r: GameResult): Promise<string | null> {
+  /** Finish a recording and keep it among the recent replays. `names`: the players as the game showed them
+   *  (a solo stage: this profile's player). */
+  function finishRecording(rec: ReplayRecorder | null | undefined, r: GameResult, names: readonly string[] = [myName()]): Promise<string | null> {
     if (!rec || !rec.game) return Promise.resolve(null);
-    const rep = rec.finish({ score: r.score, won: r.won, shots: r.stats.shots });
+    const played = (st: GameResult['stats']) => Object.fromEntries(Object.entries(st).filter(([, v]) => v)) as Partial<GameResult['stats']>;
+    const players: ReplaySide[] = r.duel
+      ? r.duel.map((sd, i) => ({ name: names[i] ?? `Player ${i + 1}`, hero: sd.heroId, score: sd.score, stats: played(sd.stats) }))
+      : [{ name: names[0], hero: r.hero, score: r.score, stats: played(r.stats) }];
+    const sum = (f: (p: ReplaySide) => number) => players.reduce((a, p) => a + f(p), 0);
+    const rep = rec.finish(players, { score: r.duel ? sum((p) => p.score) : r.score, won: r.won, shots: sum((p) => p.stats?.shots ?? 0) });
     return keepReplay(rep).catch(() => null);
   }
 
   /** "Watch / Save / Share" for the replay of the stage just played (on a results screen). */
-  const replayRowHTML = () => '<div class="row replay-row"><button class="btn secondary small" id="b-rwatch">▶ Watch Replay</button><button class="btn secondary small" id="b-rsave">Save</button><button class="btn secondary small" id="b-rshare">Share</button></div>';
+  const replayRowHTML = (watch = true) => `<div class="row replay-row">${watch ? '<button class="btn secondary small" id="b-rwatch">▶ Watch Replay</button>' : ''}<button class="btn secondary small" id="b-rsave">Save Replay</button><button class="btn secondary small" id="b-rshare">Share</button></div>`;
   function wireReplayRow(idP: Promise<string | null>, back: () => void) {
     on('#b-rwatch', () => void idP.then((id) => { const r = id && getReplay(id); if (r) watch(r, back); else toast('No replay for this stage'); }));
     on('#b-rsave', () => void idP.then((id) => {
@@ -85,7 +93,7 @@ export function createChapter(c: Ctx) {
 
   async function share(r: StoredReplay, text?: string) {
     const url = replayLink(r.d);
-    const msg = text ?? `Watch my ${r.h.title} run in Glowpeg Grove: ${fmt(r.h.res.score)} points!`;
+    const msg = text ?? (r.h.players.length > 1 ? `Watch ${whoPlayed(r.h)} on ${r.h.title} in Glowpeg Grove: ${fmt(r.h.res.score)} points!` : `Watch my ${r.h.title} run in Glowpeg Grove: ${fmt(r.h.res.score)} points!`);
     if (typeof navigator.share === 'function') {
       try { await navigator.share({ title: 'Glowpeg Grove replay', text: msg, url }); return; } catch { /* cancelled: copy instead */ }
     }
@@ -102,31 +110,43 @@ export function createChapter(c: Ctx) {
     el.querySelector<HTMLElement>('#b-sbclose')!.onclick = () => el.remove();
   }
 
+  /** Who played a replay, for its labels ("Ana", "Ana & Ben"). */
+  const whoPlayed = (hd: ReplayHeader) => hd.players.map((p) => p.name).join(' & ');
+
   /** Play a stored replay; `back` returns to where it was opened from. */
   async function watch(s: StoredReplay, back: () => void) {
     const rep = await unpackReplay(s.d);
     if (!rep) { toast('This replay cannot be read'); return; }
-    const hd = rep.h;
+    const hd = rep.h, two = isTwoPlayer(hd);
     if (hd.b !== BUILD) toast(`Recorded with v${hd.b}: it may play out a little differently`);
-    const L0 = levelById(hd.lv);
+    const L0 = hd.mode === 'coop' ? coopLevel(hd.lv, hd.mastery ?? 0) : levelById(hd.lv);
     const chal = hd.chal ? challengeById(hd.chal) : undefined;
     const L = chal?.balls ? { ...L0, balls: chal.balls } : L0;
     const player = new ReplayPlayer(rep);
     const again = () => void watch(s, back);
-    c.startStage(L, hd.hero, 'replay', {
-      seed: hd.seed, mods: hd.mods, balls: hd.balls, score: hd.score, carry: hd.carry, replay: player,
-      label: `Replay · ${hd.name}`, intro: [`${hd.name}'s replay`, `${hd.title}${hd.sub ? ` · ${hd.sub}` : ''}`],
-    }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveStage(); back(); }, restart: again, challenge: chal });
+    const P = hd.players, first = hd.first ?? 0;
+    // Duel and Co-op play back as on one device: both players' turns, in the order they were taken
+    const duel: DuelSetup | undefined = two && P.length === 2 ? {
+      heroes: [P[0].hero, P[1].hero], names: [P[0].name, P[1].name], first, round: hd.round ?? 1,
+      ...(hd.mode === 'coop' ? { coop: { balls: hd.balls ?? L.balls } } : {}),
+    } : undefined;
+    c.startStage(L, P[two ? first : 0].hero, 'replay', {
+      seed: hd.seed, mods: hd.mods, ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,
+      label: `Replay · ${whoPlayed(hd)}`, intro: [two ? `${whoPlayed(hd)}` : `${P[0].name}'s replay`, `${hd.title}${hd.sub ? ` · ${hd.sub}` : ''}`],
+    }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveStage(); back(); }, restart: again, challenge: chal, duel });
   }
   function replayEnd(s: StoredReplay, r: GameResult, again: () => void, back: () => void) {
-    const hd = s.h;
+    const hd = s.h, P = hd.players;
+    const scores = r.duel && P.length === 2
+      ? `<div class="daily-stats">${r.duel.map((sd, i) => `<div><b>${fmt(sd.score)}</b><small>${esc(P[i].name)}</small></div>`).join('')}</div>` : '';
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(hd.hero))}" alt=""/></div>
+          <div class="medal"><img src="${heroImg(heroById(P[0].hero))}" alt=""/></div>
           <div class="ribbon"><span>Replay Over</span></div>
           <div class="stage-name">${esc(hd.title)}${hd.sub ? ` · ${esc(hd.sub)}` : ''}</div>
-          <div class="score-label">${esc(hd.name)}'s score</div>
-          <div class="big-score done">${fmt(r.score)}</div>
+          <div class="score-label">${P.length > 1 ? (hd.mode === 'coop' ? 'Team score' : 'Both scores') : `${esc(P[0].name)}'s score`}</div>
+          <div class="big-score done">${fmt(r.duel ? r.duel.reduce((a, sd) => a + sd.score, 0) : r.score)}</div>
+          ${scores}
           <div class="row">
             <button class="btn primary" id="b-again">Watch Again</button>
             ${s.saved ? '' : '<button class="btn secondary" id="b-rsave">Save</button>'}
@@ -144,11 +164,11 @@ export function createChapter(c: Ctx) {
     const all = listReplays();
     const list = all.filter((r) => (tab === 'saved' ? r.saved : !r.saved));
     const row = (r: StoredReplay) => {
-      const hd = r.h, hr = heroById(hd.hero);
+      const hd = r.h, hr = heroById(hd.players[0].hero);
       const when = new Date(hd.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       return `<div class="replay-item" data-id="${r.id}">
           <img src="${heroImg(hr)}" alt=""/>
-          <div class="ri-txt"><b>${esc(hd.title)}</b><small>${esc(hd.sub ?? MODE_NAMES[hd.mode])} · ${esc(hd.name)} · ${when}</small><span>${fmt(hd.res.score)} ${hd.res.won ? '✦ cleared' : ''}</span></div>
+          <div class="ri-txt"><b>${esc(hd.title)}</b><small>${esc(hd.sub ?? MODE_NAMES[hd.mode])}${hd.mastery ? ` · Mastery ${'I'.repeat(hd.mastery)}` : ''} · ${esc(whoPlayed(hd))} · ${when}</small><span>${fmt(hd.res.score)} ${hd.res.won ? '✦ cleared' : ''}</span></div>
           <div class="ri-btns"><button class="btn small" data-act="watch">▶</button>${r.saved ? '' : '<button class="btn small secondary" data-act="save">Save</button>'}<button class="btn small secondary" data-act="share">Share</button><button class="btn small danger" data-act="del">✕</button></div>
         </div>`;
     };
@@ -157,8 +177,8 @@ export function createChapter(c: Ctx) {
         <div class="panel" style="max-width:720px">
           <h2>Ghost Replays</h2>
           <div class="tabs"><button class="tab ${tab === 'saved' ? 'on' : ''}" id="t-saved">Saved (${all.filter((r) => r.saved).length})</button><button class="tab ${tab === 'recent' ? 'on' : ''}" id="t-recent">Recent (${all.filter((r) => !r.saved).length})</button></div>
-          <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a stage, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few solo stages show up here.'}</p>`}</div>
-          <div class="foot">Replays record every shot of a solo stage (Adventure, Quick Play, Challenges, Daily, Wildwood). Share one as a link: whoever opens it watches your game, shot for shot.</div>
+          <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a stage, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few games show up here.'}</p>`}</div>
+          <div class="foot">Replays record every shot of every game (Adventure, Quick Play, Challenges, Endless, Daily, Wildwood, Duel and Co-op, on one device or online). Share one as a link: whoever opens it watches your game, shot for shot.</div>
         </div></div>`);
     on('#b-back', c.home);
     on('#t-saved', () => replaysScreen('saved'));
@@ -188,7 +208,7 @@ export function createChapter(c: Ctx) {
 
   // ======================= daily challenge =======================
   function dailyScreen() {
-    const p = c.profile(), d = dailyFor(), L = levelById(d.level), hr = heroById(d.hero);
+    const p = me(), d = dailyFor(), L = levelById(d.level), hr = heroById(d.hero);
     const rec = dailyRecord(p), streak = dailyStreak(p);
     h(`<div class="screen">
         ${c.backBtn()}
@@ -212,36 +232,29 @@ export function createChapter(c: Ctx) {
     on('#b-dplay', () => playDaily());
     on('#b-dshare', () => shareDaily());
   }
-  const dailyReplayKey = (date: string) => `glowpeg.nc.dailyrep.${profileKey(c.profile())}.${date}`;
   function shareDaily(score?: number) {
-    const d = dailyFor(), rec = dailyRecord(c.profile());
-    let id: string | null = null;
-    try { id = localStorage.getItem(dailyReplayKey(d.date)); } catch { /* blocked */ }
-    const r = id ? getReplay(id) : null;
-    const text = `Glowpeg Grove · Daily ${dayLabel(d.date)} · ${d.rule.name}\n${fmt(score ?? rec?.best ?? 0)} points · ${dailyStreak(c.profile())}🔥 day streak`;
+    const d = dailyFor(), rec = dailyRecord(me());
+    const r = dailyBestReplay(d.date);
+    const text = `Glowpeg Grove · Daily ${dayLabel(d.date)} · ${d.rule.name}\n${fmt(score ?? rec?.best ?? 0)} points · ${dailyStreak(me())}🔥 day streak`;
     if (r) void share(r, text);
     else navigator.clipboard?.writeText(text).then(() => toast('Copied'), () => shareBox(text));
   }
   function playDaily() {
     const d = dailyFor(), L = levelById(d.level);
     const extra: StageExtras = { seed: d.seed, mods: d.rule.mods, balls: d.balls, label: `Daily · ${d.rule.name}`, intro: [`Daily · ${d.rule.name}`, d.rule.desc] };
-    extra.link = recorder('daily', L, d.hero, extra, L.name, `Daily ${dayLabel(d.date)}`);
-    const rec = extra.link as ReplayRecorder;
+    const rec = extra.record = recorder('daily', L, extra, L.name, { sub: `Daily ${dayLabel(d.date)}`, day: d.date });
     c.startStage(L, d.hero, 'daily', extra, (r) => { c.record('daily', d.hero, r); dailyResults(r, finishRecording(rec, r), d.date); }, { restart: playDaily, exit: () => { c.leaveStage(); dailyScreen(); } });
   }
   function dailyResults(r: GameResult, idP: Promise<string | null>, date: string) {
-    const p = c.profile();
+    const p = me();
     const isToday = date === todayUTC();
     const best = isToday ? recordDaily(p, date, r.score, r.won) : false;
     // the day's best try stays as a saved replay
     if (best) void idP.then((id) => {
       if (!id) return;
+      const old = dailyBestReplay(date);
       saveReplay(id);
-      try {
-        const k = dailyReplayKey(date), old = localStorage.getItem(k);
-        if (old && old !== id) deleteReplay(old);
-        localStorage.setItem(k, id);
-      } catch { /* blocked */ }
+      if (old && old.id !== id) deleteReplay(old.id);
     });
     const rec = dailyRecord(p, date), streak = dailyStreak(p);
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
@@ -271,12 +284,13 @@ export function createChapter(c: Ctx) {
   }
 
   // ======================= Wildwood Run =======================
-  let book: WildBook = loadWild(c.profile());
-  const save = () => saveWild(c.profile(), book);
+  // (loaded whenever its menu or tree opens)
+  let book!: WildBook;
+  const save = () => saveWild(me(), book);
   const run = () => book.run!;
 
   function wildMenu() {
-    book = loadWild(c.profile());
+    book = loadWild(me());
     const R = book.run;
     h(`<div class="screen">
         ${c.backBtn()}
@@ -464,8 +478,7 @@ export function createChapter(c: Ctx) {
       label: boss ? 'Wildwood · Boss' : `Wildwood · Floor ${R.floor + 1}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Floor ${R.floor + 1}`, `Reach ${fmt(stageTarget(R, n))} points`],
     };
-    extra.link = recorder('wild', L, R.hero, extra, L.name, `Wildwood · Floor ${R.floor + 1}`);
-    const rec = extra.link as ReplayRecorder;
+    const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Floor ${R.floor + 1}` });
     c.startStage(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); stageEnd(n, r, finishRecording(rec, r)); }, { exit: () => { c.leaveStage(); wildMenu(); } });
   }
 
@@ -690,7 +703,7 @@ export function createChapter(c: Ctx) {
   }
 
   function wildTree(sel = 'heart', lit: string | null = null) {
-    book = loadWild(c.profile());
+    book = loadWild(me());
     const state = (id: string): TreeState => {
       const n = TREE[id];
       if (n.root) return 'own';
@@ -763,6 +776,6 @@ export function createChapter(c: Ctx) {
   return { replaysScreen, openReplayLink, recorder, finishRecording, replayRowHTML, wireReplayRow, dailyScreen, wildMenu };
 }
 
-const MODE_NAMES: Record<ReplayMode, string> = { adventure: 'Adventure', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood' };
+const MODE_NAMES: Record<ReplayMode, string> = { adventure: 'Adventure', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
 export type Chapter = ReturnType<typeof createChapter>;
 export type { Replay, ReplayHeader };
