@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
-  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, runHas, springBalls, choiceCount, thornOpen,
+  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, thornOpen,
   type WildBook, type MapNode,
 } from './wildwood';
 import { WildMap, drawTree, TREE, CHAPTERS, chapterOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -503,6 +503,7 @@ export function createChapter(c: Ctx) {
       if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.motes * 0.1); if (k) { R.motes += k; lines.push(`Golden Hoard: +${k} coins`); } }
       if (R.relics.includes('acorns')) { R.balls++; lines.push('Acorn Cache: +1 ball'); }
       if (runHas(R, 'encore') && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += 2; lines.push('Encore: every green peg lit, +2 balls'); }
+      if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
       let picks = elite && runHas(R, 'twintreasure') ? 2 : 1;
       if (runHas(R, 'purpleprize') && r.stats.purple && !boss) {
@@ -597,6 +598,7 @@ export function createChapter(c: Ctx) {
           <h3 class="shop-h"><span>Supplies</span></h3>
           <div class="shop-svcs">
             <button class="svc" id="b-balls" ${R.motes < BALLS_PRICE ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(BALLS_PRICE, R.motes >= BALLS_PRICE)}</button>
+            <button class="svc" id="b-seed" ${S.seed || R.motes < SEED_PRICE ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(SEED_PRICE, R.motes >= SEED_PRICE)}</button>
             ${curse ? `<button class="svc" id="b-cleanse" ${R.motes < CLEANSE_PRICE ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(CLEANSE_PRICE, R.motes >= CLEANSE_PRICE)}</button>` : ''}
           </div>
           ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${R.relics.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id).glyph}</span><span class="svc-t"><b>${esc(relicById(id).name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
@@ -617,6 +619,7 @@ export function createChapter(c: Ctx) {
       save(); shopScreen();
     }));
     on('#b-balls', () => { if (R.motes >= BALLS_PRICE) { R.motes -= BALLS_PRICE; R.balls += 3; S.balls++; save(); shopScreen(); } });
+    on('#b-seed', () => { if (!S.seed && R.motes >= SEED_PRICE) { R.motes -= SEED_PRICE; S.seed = true; book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
     on('#b-cleanse', () => { if (R.motes >= CLEANSE_PRICE && R.curses.length) { R.motes -= CLEANSE_PRICE; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
@@ -700,7 +703,7 @@ export function createChapter(c: Ctx) {
           <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Floor ${R.floor + 1}`}${heat >= 0 ? ` · ${THORNS[heat].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
-          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(THORNS[heat].bonus * 100)}%)` : ''}</small></div></div>
+          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(THORNS[heat].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
           ${opened ? `<div class="run-log">${THORNS[nextThorn].name} · ${THORNS[nextThorn].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           <div class="row"><button class="btn primary" id="b-wtree2">Skill Tree</button><button class="btn secondary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>

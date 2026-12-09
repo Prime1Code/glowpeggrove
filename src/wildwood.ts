@@ -204,7 +204,7 @@ export interface RunState {
   /** a reward still to be chosen */
   pending?: { kind: 'relic'; choices: string[]; rare: boolean; picks?: number } | { kind: 'keepsake'; choices: string[]; picks?: number };
   /** the shop the player stands in */
-  shop?: { relics: string[]; sold: string[]; balls: number };
+  shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
   /** the results of the last stage, shown once */
   log: string[];
   /** the skills and the heat (highest thorn, -1 none) the run started with */
@@ -218,6 +218,8 @@ export interface RunState {
   shards?: number;
   ash?: boolean;
   warm?: boolean;
+  /** Seeds of Light already gained on the way (elite and boss wins, bought in shops); they are in the book at once */
+  found?: number;
 }
 
 export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestFloor: number; bestScore: number; run: RunState | null;
@@ -330,6 +332,8 @@ export const relicPrice = (run: RunState, b: WildBook, r: Relic) => {
   return Math.round(p);
 };
 export const BALLS_PRICE = 20, CLEANSE_PRICE = 40;
+/** a Seed of Light in a shop: one per shop */
+export const SEED_PRICE = 50;
 
 /** Seeds of Light for a finished run. */
 export function seedsFor(run: RunState, won: boolean) {

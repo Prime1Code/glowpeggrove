@@ -1416,3 +1416,6 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
   .rb-relics { margin-left: 0; width: 100%; justify-content: center; }
   .rb-relics:empty { display: none; }
 }
+.svc-ico.seed { position: relative; }
+.svc-ico.seed img { width: 40px; height: 40px; }
+.svc-ico.seed svg { position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; fill: #fff; stroke: #1e1250; stroke-width: 2.4; paint-order: stroke; }
