@@ -879,7 +879,7 @@ function unlockCoop(stage: number) {
 }
 /** Co-op: the team's score and stars for a map, kept in this player's profile (both players online, each in their own). */
 function recordCoop(stage: number, sides: DuelSide[] | undefined, won: boolean, mastery = 0) {
-  const L = levelById(stage), i = stage - 200;
+  const L = coopLevel(stage, mastery), i = stage - 200;
   const total = (sides ?? []).reduce((a, s) => a + s.score, 0);
   const stars = starsFor(L, total, won);
   let newBest = false, newStars = false, openedMastery = 0;
@@ -974,7 +974,7 @@ function coopCardHTML(o: { mastery?: number; stage: number; names: [string, stri
         <div class="ribbon"><span>${o.won ? 'Victory Together!' : 'The Boss Prevails'}</span></div>
         <div class="stage-name">${esc(levelById(o.stage).name)} · ${o.mastery ? MASTERY_NAMES[o.mastery] : 'Co-op'}</div>
         <div class="coop-hp"><div class="coop-hp-bar"><i style="width:${hpPct}%"></i></div><small>${o.won ? `${esc(boss)} ${boss.includes(' & ') ? 'are' : 'is'} defeated` : `${esc(boss)} ${boss.includes(' & ') ? 'have' : 'has'} ${o.hp ?? '?'} of ${o.max ?? '?'} health left`}</small></div>
-        ${o.rec ? `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < o.rec!.stars ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(levelById(o.stage).stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>` : ''}
+        ${o.rec ? `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < o.rec!.stars ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(coopLevel(o.stage, o.mastery ?? 0).stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>` : ''}
         <div class="score-label">Team score</div>
         <div class="big-score done">${total.toLocaleString()}</div>
         ${o.rec?.newBest ? '<div class="newbest">New Best!</div>' : o.rec?.newStars ? '<div class="newbest">New Stars!</div>' : ''}
