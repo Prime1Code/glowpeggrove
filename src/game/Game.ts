@@ -36,10 +36,10 @@ const CURSE_TEXT: Partial<Record<BossAbility, string>> = {
   fog: 'casts a fog over the next shot', shrink: 'shrinks the bucket for the next shot', racing: 'sets the bucket racing for the next shot', leaky: 'cracks the bucket: no free ball next shot',
 };
 /** what a mastery boss can learn (a few drawn for each fight) */
-export const LEARN_POOL: BossAbility[] = ['shields', 'regrow', 'oranges', 'armor', 'shuffle', 'heal', 'fog', 'shrink', 'racing', 'leaky', 'crystals'];
+export const LEARN_POOL: BossAbility[] = ['shields', 'regrow', 'armor', 'shuffle', 'heal', 'fog', 'shrink', 'racing', 'leaky', 'crystals'];
 /** names of the boss abilities (mastery sheet, README) */
 export const ABILITY_NAMES: Record<BossAbility, string> = {
-  shields: 'crystal shields', regrow: 'regrowing pegs', oranges: 'new orange pegs', armor: 'crystal armour', shuffle: 'orange shuffle',
+  shields: 'crystal shields', regrow: 'regrowing pegs', armor: 'crystal armour', shuffle: 'orange shuffle',
   heal: 'healing (when it rages)', fog: 'fog on the next shot', shrink: 'a shrunken bucket', racing: 'a racing bucket', leaky: 'a leaky bucket', crystals: 'crystals all over the field',
 };
 /** chance that the red wheel lands on a good mod (mastery: two in three, see Game.redGood) */
@@ -214,7 +214,7 @@ export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 /** physics step (game seconds) */
 export const DT = 1 / 120;
 /** co-op: the field grows back by WAVE_SIZE of its pegs once fewer than WAVE_BELOW of them are left */
-export const WAVE_BELOW = 0.4, WAVE_SIZE = 0.35;
+export const WAVE_BELOW = 0.2, WAVE_SIZE = 0.3;
 
 function mulberry32(a: number) {
   return () => {
@@ -1161,7 +1161,7 @@ export class Game {
   }
   /** A boss uses its abilities: all of them when it rages, one (in turn) when it acts on its own (mastery). */
   private bossAct(B: Boss, abilities: readonly BossAbility[], kicker?: string) {
-    // shields and new orange pegs also land on moving pegs (a map can be nearly all of them)
+    // shields also land on moving pegs (a map can be nearly all of them)
     const open = (p: Peg) => !p.removed && !p.lit && p.def.shape === 'round' && !p.def.boss;
     const near = (list: Peg[]) => list.sort((a, b) => Math.hypot(a.x - B.peg.x, a.y - B.peg.y) - Math.hypot(b.x - B.peg.x, b.y - B.peg.y));
     const done: string[] = [];
@@ -1177,11 +1177,6 @@ export class Game {
         for (const p of this.shuffle(list.slice()).slice(0, Math.min(3, Math.ceil(list.length / 3)))) p.kind = 'orange';
         this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
         if (list.length) done.push('regrows its pegs');
-      } else if (r === 'oranges') {
-        const list = this.shuffle(this.pegs.filter((p) => open(p) && p.kind === 'blue')).slice(0, 3);
-        for (const p of list) p.kind = 'orange';
-        this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
-        if (list.length) done.push('sheds new orange pegs');
       } else if (r === 'armor') {
         if (!(B.peg.armored && B.peg.shield > 0)) { B.peg.armored = true; B.peg.shield = 1; done.push('grows crystal armour'); }
       } else if (r === 'shuffle') {
@@ -1206,7 +1201,7 @@ export class Game {
   /** No orange peg left but a boss still standing: it sheds three new ones (blue pegs turn orange; with too few
    *  blue pegs left, cleared pegs grow back orange), so a fight never runs out of targets. */
   /**
-   * Co-op boss fights: when fewer than 40 % of the field's pegs are left, 35 % of them grow back at their old
+   * Co-op boss fights: when fewer than 20 % of the field's pegs are left, 30 % of them grow back at their old
    * places (oranges orange, the rest blue), and with them one red peg or one green peg (even odds).
    */
   private pegWave() {
@@ -1904,11 +1899,11 @@ export class Game {
       return;
     }
     for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
-    // mastery: every few shots each boss also uses one of its abilities, in turn
+    // mastery: every few shots each boss also strikes on its own, with its shields or its regrowing pegs in turn
+    // (the abilities it learned come with its rage)
     for (const B of this.bosses) {
       const k = B.def.every;
-      // healing only comes with its rage
-      const list = B.abilities.filter((a) => a !== 'heal');
+      const list = B.abilities.filter((a) => a === 'shields' || a === 'regrow');
       if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0 && list.length) this.bossAct(B, [list[B.turn++ % list.length]], 'The boss strikes');
     }
     this.pegWave();

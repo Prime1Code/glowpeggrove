@@ -37,7 +37,7 @@ export interface BossDef {
 }
 
 /** What a boss does when it rages (all of them) or acts on its own (one at a time, in turn). */
-export type BossAbility = 'shields' | 'regrow' | 'oranges' | 'armor' | 'shuffle' | 'heal'
+export type BossAbility = 'shields' | 'regrow' | 'armor' | 'shuffle' | 'heal'
   // curses on the next shot (mastery)
   | 'fog' | 'shrink' | 'racing' | 'leaky'
   // crystal shields on pegs all over the field (mastery)

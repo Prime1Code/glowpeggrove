@@ -36,7 +36,7 @@ const MAPS: BossMap[] = [
   {
     key: 'thornking', name: "Thornking's Hollow", subtitle: 'The old king of brambles wakes', heroId: 'thistle',
     theme: { bg: 'warden', sky1: [0.2, 0.35, 0.2], sky2: [0.7, 0.85, 0.5], hill: [0.2, 0.35, 0.15], accent: [0.8, 1.0, 0.6], moon: 0, variant: 3 },
-    boss: { name: 'The Thornking', hp: 30, r: 1.05, color: [0.42, 0.9, 0.32], rage: ['shields'] },
+    boss: { name: 'The Thornking', hp: 30, r: 1.05, color: [0.42, 0.9, 0.32], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 10.2, motion: { type: 'slide', dx: 4, dy: 0, period: 9 } },
     orangeCount: 12, coopOrange: 23, coopHp: 60, masteryHp: [61, 61, 68],
     coopPegs: () => [
@@ -63,7 +63,7 @@ const MAPS: BossMap[] = [
   {
     key: 'wyrm', name: "Lantern Wyrm's Den", subtitle: 'It circles its hoard of light', heroId: 'lumi',
     theme: { bg: 'cavern', sky1: [0.05, 0.04, 0.14], sky2: [0.35, 0.2, 0.55], hill: [0.08, 0.1, 0.12], accent: [1.0, 0.8, 0.5], moon: 1, variant: 5 },
-    boss: { name: 'The Lantern Wyrm', hp: 32, r: 0.95, color: [1.0, 0.62, 0.22], rage: ['regrow', 'oranges'] },
+    boss: { name: 'The Lantern Wyrm', hp: 32, r: 0.95, color: [1.0, 0.62, 0.22], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 10.5, motion: { type: 'orbit', cx: 10, cy: 7.5, speed: 0.32 } },
     orangeCount: 12, coopOrange: 17, coopHp: 62, masteryHp: [77, 79, 83],
     coopPegs: () => [
@@ -102,7 +102,7 @@ const MAPS: BossMap[] = [
   {
     key: 'hydra', name: 'Mire Hydra', subtitle: 'Three heads, one bog, no mercy', heroId: 'bog',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.35], sky2: [0.45, 0.8, 0.65], hill: [0.08, 0.3, 0.22], accent: [0.6, 1.0, 0.7], moon: 1, variant: 4 },
-    boss: { name: 'The Mire Hydra', hp: 34, r: 1.0, color: [0.35, 0.95, 0.75], rage: ['oranges', 'shields'] },
+    boss: { name: 'The Mire Hydra', hp: 34, r: 1.0, color: [0.35, 0.95, 0.75], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 8.4, motion: { type: 'slide', dx: 3.2, dy: 1.6, period: 7 } },
     orangeCount: 12, coopOrange: 21, coopHp: 65, masteryHp: [70, 70, 74],
     coopPegs: () => [
@@ -144,7 +144,7 @@ const COOP_MAPS: BossMap[] = [
   {
     key: 'drake', name: "Ember Drake's Spire", subtitle: 'Its fire wheels round and round', heroId: 'ember',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
-    boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['oranges', 'regrow'] },
+    boss: { name: 'The Ember Drake', hp: 36, r: 1.05, color: [1.0, 0.42, 0.22], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 7.6 },
     orangeCount: 15, coopOrange: 22, coopHp: 80, masteryHp: [95, 98, 98],
     coopPegs: () => [
@@ -196,7 +196,7 @@ const COOP_MAPS: BossMap[] = [
   {
     key: 'queen', name: "Toadstool Queen's Ring", subtitle: 'Step into the fairy ring, if you dare', heroId: 'fennick',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
-    boss: { name: 'The Toadstool Queen', hp: 40, r: 1.0, color: [0.98, 0.45, 0.78], rage: ['regrow', 'oranges'] },
+    boss: { name: 'The Toadstool Queen', hp: 40, r: 1.0, color: [0.98, 0.45, 0.78], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 7.4 },
     orangeCount: 16, coopOrange: 23, coopHp: 79, masteryHp: [95, 95, 98],
     coopPegs: () => [
@@ -219,7 +219,7 @@ const COOP_MAPS: BossMap[] = [
   {
     key: 'golem', name: "Crystal Golem's Maze", subtitle: 'Walls of glass, and something in them', heroId: 'grumble',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
-    boss: { name: 'The Crystal Golem', hp: 42, r: 1.15, color: [0.72, 0.52, 1.0], rage: ['shields', 'oranges'] },
+    boss: { name: 'The Crystal Golem', hp: 42, r: 1.15, color: [0.72, 0.52, 1.0], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 9.8, motion: { type: 'slide', dx: 5.2, dy: 0, period: 10 } },
     orangeCount: 16, coopOrange: 23, coopHp: 77, masteryHp: [80, 80, 85],
     coopPegs: () => [
@@ -244,7 +244,7 @@ const COOP_MAPS: BossMap[] = [
   {
     key: 'chain', name: "Chainlord's Gorge", subtitle: 'Rows of chains, and a lord above them', heroId: 'roxy',
     theme: { bg: 'canyon', sky1: [0.5, 0.28, 0.2], sky2: [0.98, 0.7, 0.45], hill: [0.4, 0.22, 0.15], accent: [1.0, 0.75, 0.45], moon: 0, variant: 2 },
-    boss: { name: 'The Chainlord', hp: 44, r: 1.0, color: [0.88, 0.52, 0.3], rage: ['oranges', 'shields'] },
+    boss: { name: 'The Chainlord', hp: 44, r: 1.0, color: [0.88, 0.52, 0.3], rage: ['shields', 'regrow'] },
     at: { x: 10, y: 10.3, motion: { type: 'slide', dx: 6.2, dy: 0, period: 9 } },
     orangeCount: 20, coopOrange: 22, coopHp: 77, masteryHp: [81, 81, 82],
     pegs: () => [
@@ -257,9 +257,9 @@ const COOP_MAPS: BossMap[] = [
   {
     key: 'twins', name: "The Twin Wardens' Court", subtitle: 'Sun and Moon, and twice the balls', heroId: 'mossbeard',
     theme: { bg: 'colosseum', sky1: [0.35, 0.3, 0.5], sky2: [0.95, 0.8, 0.6], hill: [0.3, 0.25, 0.3], accent: [1.0, 0.9, 0.6], moon: 1, variant: 4 },
-    boss: { name: 'The Sun Warden', hp: 30, r: 0.9, color: [1.0, 0.82, 0.3], rage: ['oranges'] },
+    boss: { name: 'The Sun Warden', hp: 30, r: 0.9, color: [1.0, 0.82, 0.3], rage: ['shields', 'regrow'] },
     at: { x: 6.6, y: 7.6, motion: { type: 'orbit', cx: 10, cy: 7.6, speed: 0.3 } },
-    twin: { boss: { name: 'The Moon Warden', hp: 30, r: 0.9, color: [0.6, 0.72, 1.0], rage: ['shields'] }, at: { x: 13.4, y: 7.6, motion: { type: 'orbit', cx: 10, cy: 7.6, speed: 0.3 } } },
+    twin: { boss: { name: 'The Moon Warden', hp: 30, r: 0.9, color: [0.6, 0.72, 1.0], rage: ['shields', 'regrow'] }, at: { x: 13.4, y: 7.6, motion: { type: 'orbit', cx: 10, cy: 7.6, speed: 0.3 } } },
     balls: 18,
     orangeCount: 26, coopHp: 53, masteryHp: [57, 61, 64],
     pegs: () => {
@@ -316,8 +316,8 @@ export function levelById(id: number): LevelDef {
 // ---------------- co-op mastery ----------------
 // Three stars on a co-op map open its mastery levels, one after the other (three stars on a level open the next).
 // Each level: +5 hit points and one more ability for every boss (drawn for each fight from Game's LEARN_POOL), which
-// also uses one of its abilities on its own, in turn, every few shots (every 4th at level I, then one shot sooner per
-// level, at most every 2nd shot; healing only when it rages), one red peg more per fight (on every map, its wheel
+// also strikes on its own every few shots with its shields or regrowing pegs, in turn (every 4th at level I, then one
+// shot sooner per level, at most every 2nd shot; the learned abilities come with its rage), one red peg more per fight (on every map, its wheel
 // fairer: two good mods in three), and from level II one green peg more.
 export const MASTERY_MAX = 3;
 export const MASTERY_NAMES = ['Normal', 'Mastery I', 'Mastery II', 'Mastery III'];

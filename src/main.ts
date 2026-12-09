@@ -917,7 +917,7 @@ function pickMastery(id: number, go: (m: number) => void) {
   sheet.className = 'mpick';
   sheet.innerHTML = `<div class="panel" role="dialog" aria-label="Choose the mastery level">
       <h3>${esc(L.name)}</h3>
-      <p class="foot">Three stars on a level open the next one. A mastery boss learns its new abilities anew each fight: fog, a shrunken, racing or leaky bucket, crystals, shields, armour, healing and more.</p>
+      <p class="foot">Three stars on a level open the next one. A mastery boss learns its new abilities anew each fight (fog, a shrunken, racing or leaky bucket, crystals, armour, orange shuffle, healing) and uses them when it rages; every few shots it strikes with its shields or regrowing pegs.</p>
       ${[0, 1, 2, 3].map((m) => {
         const locked = m > open;
         return `<button class="mopt ${locked ? 'locked' : ''}" data-m="${m}" ${locked ? 'aria-disabled="true"' : ''}>
