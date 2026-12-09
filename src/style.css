@@ -1007,7 +1007,7 @@ select {
 .replay-item img { width: 50px; height: 50px; flex: none; border-radius: 50%; border: 3px solid #f0c45a; object-fit: cover; background: #2a1606; }
 .ri-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ri-txt b { font-family: var(--display); font-weight: 400; color: #fff; text-shadow: var(--stroke-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ri-txt small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ri-txt small { color: var(--muted); font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .ri-txt span { color: var(--yellow); font-size: 15px; }
 .ri-btns { display: flex; gap: 4px; flex: none; }
 .ri-btns .btn.small { height: 40px; font-size: 15px; border-width: 0 16px; border-image-width: 0 16px; padding: 0 2px 2px; }
@@ -1309,3 +1309,4 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .mopt small { display: block; font-size: 13px; line-height: 1.3; opacity: 0.9; }
 .mopt.locked { cursor: not-allowed; opacity: 0.55; }
 .mpick .btn { align-self: center; margin-top: 4px; }
+.ri-txt small .nowrap { white-space: nowrap; color: inherit; font-size: inherit; }

@@ -168,7 +168,7 @@ export function createChapter(c: Ctx) {
       const when = new Date(hd.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       return `<div class="replay-item" data-id="${r.id}">
           <img src="${heroImg(hr)}" alt=""/>
-          <div class="ri-txt"><b>${esc(hd.title)}</b><small>${esc(hd.sub ?? MODE_NAMES[hd.mode])}${hd.mastery ? ` · Mastery ${'I'.repeat(hd.mastery)}` : ''} · ${esc(whoPlayed(hd))} · ${when}</small><span>${fmt(hd.res.score)} ${hd.res.won ? '✦ cleared' : ''}</span></div>
+          <div class="ri-txt"><b>${esc(hd.title)}</b><small>${esc(hd.sub ?? MODE_NAMES[hd.mode])} · ${esc(whoPlayed(hd))} · <span class="nowrap">${when}</span></small><span>${fmt(hd.res.score)} ${hd.res.won ? '✦ cleared' : ''}</span></div>
           <div class="ri-btns"><button class="btn small" data-act="watch">▶</button>${r.saved ? '' : '<button class="btn small secondary" data-act="save">Save</button>'}<button class="btn small secondary" data-act="share">Share</button><button class="btn small danger" data-act="del">✕</button></div>
         </div>`;
     };
