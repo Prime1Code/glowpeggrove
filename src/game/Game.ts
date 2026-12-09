@@ -215,8 +215,6 @@ export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 export const DT = 1 / 120;
 /** co-op: the field grows back by WAVE_SIZE of its pegs once fewer than WAVE_BELOW of them are left */
 export const WAVE_BELOW = 0.4, WAVE_SIZE = 0.35;
-/** co-op: each peg wave raises the score a single ball needs for a free ball by this share of the base */
-export const FREE_BALL_WAVE_STEP = 0.25;
 
 function mulberry32(a: number) {
   return () => {
@@ -1561,9 +1559,7 @@ export class Game {
     if (this.mod === 'clover') pts *= 2;
     this.score += pts;
     this.shotScore += pts;
-    // co-op boss fights: every peg wave raises the bar by half, so a fight on an endless field still runs out of balls
-    const k = this.coop ? 1 + this.waves * FREE_BALL_WAVE_STEP : 1;
-    const th = [25000 * k, 75000 * k, 125000 * k];
+    const th = [25000, 75000, 125000];
     while (this.freeBallThresholdsHit < th.length && this.shotScore >= th[this.freeBallThresholdsHit]) {
       this.freeBallThresholdsHit++;
       this.pendingFreeBalls.push({ reason: 'Free Ball!', x: CANNON.x, y: CANNON.y - 2 });
