@@ -1,7 +1,9 @@
-// Wildwood Run's two big pictures, drawn as SVG: the painted trek map (the game's own backgrounds stacked
-// chapter on chapter, sandy trails, mist over what lies ahead, the hero travelling along) and the skill tree
+// Wildwood Run's two big pictures, drawn as SVG: the trek map (a forest seen from above, painted once per run
+// by wildterrain.ts, with wide sandy trails, stone plinths for the stops, mist over what lies ahead and the hero
+// travelling along) and the skill tree
 // (a glowing tree in the night grove whose pegs you light with Seeds of Light). Only static art: no tinting.
 
+import { paintTerrain } from './wildterrain';
 import { FLOORS, BRANCHES, SKILLS, type RunState, type MapNode, type NodeKind } from './wildwood';
 
 const BASE = import.meta.env.BASE_URL;
@@ -47,6 +49,13 @@ const SYMBOLS = `
 const peg = (p: Element, art: PegArt, r: number) => el('image', { href: PEG_ART[art], x: -r, y: -r, width: 2 * r, height: 2 * r }, p);
 const icon = (p: Element, id: string, size: number, a: Attrs = {}) => el('use', { href: '#wv-' + id, x: -size / 2, y: -size / 2, width: size, height: size, fill: '#fff', stroke: '#1e1250', 'stroke-width': 2.6, 'paint-order': 'stroke', 'stroke-linecap': 'round', ...a }, p);
 const txt = (p: Element, s: string, a: Attrs) => { const t = el('text', { 'text-anchor': 'middle', 'font-family': 'Lilita One, sans-serif', fill: '#fff', stroke: '#1e1250', 'paint-order': 'stroke', ...a }, p); t.textContent = s; return t; };
+/** a name plate on the map: a dark pill with a golden rim */
+const plaque = (g: Element, label: string) => {
+  const w = 30 + label.length * 8.4;
+  el('rect', { x: -w / 2 + 2, y: -11, width: w, height: 28, rx: 14, fill: '#000', opacity: 0.3 }, g);
+  el('rect', { x: -w / 2, y: -14, width: w, height: 28, rx: 14, fill: '#2a1650', stroke: '#f0c45a', 'stroke-width': 2.5 }, g);
+  txt(g, label, { y: 5.5, 'font-size': 15, fill: '#fff', stroke: '#1e1250', 'stroke-width': 3, 'letter-spacing': 0.4 });
+};
 const keyable = (g: Element, fn: () => void) => {
   g.addEventListener('click', fn);
   g.addEventListener('keydown', (e) => { const k = (e as KeyboardEvent).key; if (k === 'Enter' || k === ' ') { e.preventDefault(); fn(); } });
@@ -66,10 +75,12 @@ export const CHAPTERS = [
 ];
 export const chapterOf = (floor: number) => CHAPTERS.findIndex((c) => Math.max(0, floor) <= c.floors[1]);
 /** the chapter borders (top of chapter 1, 2 and the boss grove) */
-const BORDER = [948, 560, 300];
-const W = 640, H = 1480;
-const START = { x: 330, y: 1432 };
-const floorY = (f: number) => (f === FLOORS - 1 ? 200 : 1290 - f * 128);
+const BORDER: [number, number, number] = [1075, 625, 308];
+const W = 640, H = 1660;
+const START = { x: 320, y: 1598 };
+const floorY = (f: number) => (f === FLOORS - 1 ? 205 : 1450 - f * 150);
+/** where the stops of a row stand across the map */
+const ROW_X: Record<number, number[]> = { 1: [320], 2: [200, 440], 3: [130, 320, 510], 4: [104, 248, 392, 536] };
 
 export interface MapPick { f: number; i: number }
 export interface MapOpts {
@@ -86,21 +97,22 @@ export class WildMap {
   private busy = false;
   private hero: SVGGElement | null = null;
   private lastZ = 0;
+  private groundUrl: string | null = null;
   private onResize = () => { if (this.z() !== this.lastZ && !this.busy) this.render(); };
 
   constructor(private R: RunState, private o: MapOpts, heroSrc: string) {
     this.svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'wm-svg', role: 'img', 'aria-label': 'Wildwood map' }) as SVGSVGElement;
-    // node positions: spread across the row with a seeded wobble, so every run's map looks its own
+    // node positions: even lanes across the row, each floor nudged a little by the run's seed
     const J = rng(R.seed % 100000 + 7);
     this.pos = R.map.map((row, f) => row.map((_, i) => {
-      const n = row.length, m = n === 1 ? 0 : n === 2 ? 170 : n === 3 ? 120 : 92;
-      const x = n === 1 ? 320 : m + ((W - 2 * m) * i) / (n - 1);
-      return f === FLOORS - 1 ? { x: 325, y: floorY(f) } : { x: x + (J() - 0.5) * 36, y: floorY(f) + (J() - 0.5) * 26 };
+      if (f === FLOORS - 1) return { x: 320, y: floorY(f) };
+      const x = ROW_X[row.length][i];
+      return { x: x + (J() - 0.5) * 22, y: floorY(f) + (J() - 0.5) * 18 };
     }));
     this.build(heroSrc);
     window.addEventListener('resize', this.onResize);
   }
-  dispose() { window.removeEventListener('resize', this.onResize); }
+  dispose() { window.removeEventListener('resize', this.onResize); if (this.groundUrl) URL.revokeObjectURL(this.groundUrl); }
 
   /** bigger pegs when the map is phone-narrow */
   private z() { const w = this.svg.clientWidth || W; return w < 460 ? 1.4 : 1; }
@@ -116,10 +128,15 @@ export class WildMap {
     const R = this.R;
     return f === FLOORS - 1 || chapterOf(f) <= chapterOf(R.floor) || this.reach().has(`${f}:${i}`) || this.walked().some((w) => w.f === f && w.i === i);
   }
+  /** a trail: leaves a stop straight up and swings gently into the next one */
   private curve(a: { x: number; y: number }, b: { x: number; y: number }) {
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-    const bend = ((((a.x * 13 + b.x * 7) | 0) % 19) - 9) * 2.4;
-    return `M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${(mx - (dy / len) * bend).toFixed(1)} ${(my + (dx / len) * bend).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+    const k = Math.abs(b.y - a.y) * 0.55;
+    return `M${a.x.toFixed(1)} ${a.y.toFixed(1)}C${a.x.toFixed(1)} ${(a.y - k).toFixed(1)} ${b.x.toFixed(1)} ${(b.y + k).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+  }
+  private edges(): [number, number, number, number][] {
+    const R = this.R, out: [number, number, number, number][] = R.map[0].map((_, i) => [-1, 0, 0, i]);
+    R.map.forEach((row, f) => row.forEach((n, i) => n.next.forEach((j) => out.push([f, i, f + 1, j]))));
+    return out;
   }
 
   private build(heroSrc: string) {
@@ -131,45 +148,54 @@ export class WildMap {
       <radialGradient id="wm-fire"><stop offset="0" stop-color="#ffc85a" stop-opacity=".8"/><stop offset="1" stop-color="#ffc85a" stop-opacity="0"/></radialGradient>
       <linearGradient id="wm-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ddd2fa" stop-opacity=".66"/><stop offset=".8" stop-color="#ddd2fa" stop-opacity=".56"/><stop offset="1" stop-color="#ddd2fa" stop-opacity="0"/></linearGradient>
       <clipPath id="wm-face"><circle r="23"/></clipPath>`;
-    // the chapters' painted scenes, stacked bottom → top, each fading into the next
-    const bands = [{ bg: 'fairy', y: 0, h: 380, fade: 0 }, { bg: 'ember', y: 240, h: 380, fade: 120 }, { bg: 'cavern', y: 490, h: 520, fade: 130 }, { bg: 'meadow', y: 880, h: 600, fade: 130 }];
-    bands.forEach((b, i) => {
-      let mask: string | null = null;
-      if (b.fade) {
-        defs.insertAdjacentHTML('beforeend', `<linearGradient id="wm-bf${i}" x1="0" y1="${b.y}" x2="0" y2="${b.y + b.fade}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="wm-bm${i}" maskUnits="userSpaceOnUse" x="0" y="${b.y}" width="${W}" height="${b.h}"><rect x="0" y="${b.y}" width="${W}" height="${b.h}" fill="url(#wm-bf${i})"/></mask>`);
-        mask = `url(#wm-bm${i})`;
-      }
-      el('image', { href: `${BASE}bg/${b.bg}.webp`, x: 0, y: b.y, width: W, height: b.h, preserveAspectRatio: 'xMidYMid slice', mask }, svg);
+    // the ground: a forest from above, painted once for this run (a plain ground colour until it is ready)
+    el('rect', { width: W, height: H, fill: '#4f7a3a' }, svg);
+    const ground = el('image', { x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'none', opacity: 0 }, svg);
+    const spots = this.pos.flatMap((row, f) => row.map((p) => ({ ...p, r: f === FLOORS - 1 ? 105 : 52 })));
+    spots.push({ ...START, r: 58 });
+    void paintTerrain({ w: W, h: H, seed: this.R.seed, spots, trails: this.edges().map(([f, i, g, j]) => this.curve(this.at(f, i), this.at(g, j))), borders: BORDER }).then((url) => {
+      if (!url) return;
+      this.groundUrl = url;
+      ground.setAttribute('href', url);
+      (ground as SVGElement).style.transition = 'opacity .4s';
+      requestAnimationFrame(() => ground.setAttribute('opacity', '1'));
     });
-    el('rect', { width: W, height: H, fill: '#0c0422', opacity: 0.38 }, svg);
-    el('rect', { width: W, height: H, fill: 'url(#wm-vign)' }, svg);
+    // the boss's ring of standing stones
+    const ring = el('g', { transform: `translate(320 ${floorY(FLOORS - 1)})` }, svg);
+    el('circle', { r: 112, fill: 'url(#wm-boss)' }, ring);
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * 6.283 + 0.31, x = Math.cos(a) * 96, y = Math.sin(a) * 84;
+      el('ellipse', { cx: x + 4, cy: y + 6, rx: 9, ry: 7, fill: '#000', opacity: 0.3 }, ring);
+      el('rect', { x: x - 8, y: y - 9, width: 16, height: 18, rx: 6, fill: '#8f8aa8', stroke: '#1a1430', 'stroke-width': 2.5 }, ring);
+      el('rect', { x: x - 4.5, y: y - 6, width: 7, height: 6, rx: 3, fill: '#c8c4e0' }, ring);
+      el('circle', { class: 'wv-fly', cx: x, cy: y + 1, r: 2.2, fill: '#9ff0ff', filter: 'url(#wv-glow)', style: `animation-delay:${(k * 0.23).toFixed(2)}s` }, ring);
+    }
     const F = rng(5);
-    for (let i = 0; i < 30; i++) el('circle', { class: 'wv-fly', cx: F() * W, cy: 260 + F() * 700, r: 1.8 + F() * 1.6, fill: '#fff59a', filter: 'url(#wv-glow)', style: `animation-delay:${(F() * 2.4).toFixed(2)}s` }, svg);
-    el('circle', { cx: 325, cy: 200, r: 170, fill: 'url(#wm-boss)' }, svg);
-    // the camp you set out from
-    const camp = el('g', { transform: `translate(${START.x} ${START.y + 6})` }, svg);
-    el('circle', { cx: 0, cy: -12, r: 70, fill: 'url(#wm-fire)' }, camp);
-    el('ellipse', { cx: 0, cy: 10, rx: 30, ry: 9, fill: '#000', opacity: 0.35 }, camp);
-    for (let a = 0; a < 8; a++) el('circle', { cx: Math.cos((a / 8) * 6.283) * 22, cy: 6 + Math.sin((a / 8) * 6.283) * 7, r: 5.5, fill: '#8a8494', stroke: OUT, 'stroke-width': 2 }, camp);
-    el('path', { d: 'M-15 6l30-10M-15-4l30 10', stroke: '#6a3a14', 'stroke-width': 7, 'stroke-linecap': 'round' }, camp);
-    const fl = el('g', { class: 'wv-flame', transform: 'translate(0 -2) scale(1.3)' }, camp);
-    el('path', { d: 'M0 0C-12 0-12-14-4-22-4-14 2-14 0-26 10-16 12-4 0 0Z', fill: '#ff8a1a', stroke: '#8a2a00', 'stroke-width': 2 }, fl);
-    el('path', { d: 'M0 0C-5 0-5-7-1-11 0-7 3-7 3-12 7-6 6-1 0 0Z', fill: '#ffe27a' }, fl);
-    const sign = el('g', { transform: 'translate(-130 -4)' }, camp), label = `I · ${CHAPTERS[0].name}`, sw = 26 + label.length * 8.2;
-    el('rect', { x: -sw / 2, y: -13, width: sw, height: 26, rx: 13, fill: '#120828', 'fill-opacity': 0.9, stroke: '#e8c66a', 'stroke-width': 1.5 }, sign);
-    txt(sign, label, { y: 5, 'font-size': 14, fill: '#ffe39a', 'stroke-width': 0, 'letter-spacing': 0.6 });
+    for (let i = 0; i < 22; i++) el('circle', { class: 'wv-fly', cx: F() * W, cy: 30 + F() * (BORDER[2] - 40), r: 1.8 + F() * 1.6, fill: '#fff59a', filter: 'url(#wv-glow)', style: `animation-delay:${(F() * 2.4).toFixed(2)}s` }, svg);
+    // the camp you set out from, seen from above
+    const camp = el('g', { transform: `translate(${START.x} ${START.y})` }, svg);
+    el('circle', { r: 64, fill: 'url(#wm-fire)' }, camp);
+    for (let a = 0; a < 9; a++) el('circle', { cx: Math.cos((a / 9) * 6.283) * 21, cy: Math.sin((a / 9) * 6.283) * 21, r: 6, fill: '#9a96a4', stroke: '#2a2430', 'stroke-width': 2.2 }, camp);
+    el('path', { d: 'M-16-10 16 10M-16 10 16-10', stroke: '#5a3212', 'stroke-width': 7, 'stroke-linecap': 'round' }, camp);
+    el('path', { d: 'M-16-10 16 10M-16 10 16-10', stroke: '#8a5a2a', 'stroke-width': 3, 'stroke-linecap': 'round' }, camp);
+    const fl = el('g', { class: 'wv-flame' }, camp);
+    el('circle', { r: 11, fill: '#ff8a1a', stroke: '#8a2a00', 'stroke-width': 2 }, fl);
+    el('circle', { r: 6, fill: '#ffe27a' }, fl);
+    // two tents by the fire
+    for (const [tx, ty, rot] of [[-56, 16, -15], [56, 14, 20]] as const) {
+      const t = el('g', { transform: `translate(${tx} ${ty}) rotate(${rot})` }, camp);
+      el('path', { d: 'M-13-15 13-15 15 15-15 15Z', fill: '#000', opacity: 0.25, transform: 'translate(4 5)' }, t);
+      el('path', { d: 'M-13-15 13-15 15 15-15 15Z', fill: '#c8643a', stroke: '#4a1a0a', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, t);
+      el('path', { d: 'M0-15V15', stroke: '#7a2a14', 'stroke-width': 2.5 }, t);
+      el('path', { d: 'M-13-15 0-15 1 15-15 15Z', fill: '#e88a52' }, t);
+    }
     for (const L of ['trails', 'mist', 'nodes', 'banners', 'top']) el('g', { class: 'wm-' + L }, svg);
-    // chapter banners on the borders
     const bn = svg.querySelector('.wm-banners')!;
-    // chapter borders: a fine golden line between two floors, with a small name plate in the middle
-    defs.insertAdjacentHTML('beforeend', '<linearGradient id="wm-line" x1="0" x2="1"><stop offset="0" stop-color="#ffd76a" stop-opacity="0"/><stop offset=".5" stop-color="#ffd76a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></linearGradient>');
+    plaque(el('g', { class: 'wm-bnr', 'data-x': START.x - 175, 'data-y': START.y + 2 }, bn), `I · ${CHAPTERS[0].name}`);
+    // chapter names on the borders, upright in the forest strip at the left edge where no trail runs
     [1, 2].forEach((ci) => {
-      const y = (floorY(CHAPTERS[ci].floors[0]) + floorY(CHAPTERS[ci].floors[0] - 1)) / 2;
-      el('rect', { x: 20, y: y - 1, width: W - 40, height: 2, fill: 'url(#wm-line)' }, bn);
-      const g = el('g', { class: 'wm-bnr', 'data-y': y }, bn);
-      const label = `${['II', 'III'][ci - 1]} · ${CHAPTERS[ci].name}`, w = 26 + label.length * 8.2;
-      el('rect', { x: -w / 2, y: -13, width: w, height: 26, rx: 13, fill: '#120828', 'fill-opacity': 0.9, stroke: '#e8c66a', 'stroke-width': 1.5 }, g);
-      txt(g, label, { y: 5, 'font-size': 14, fill: '#ffe39a', 'stroke-width': 0, 'letter-spacing': 0.6 });
+      const g = el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': BORDER[ci - 1] }, bn);
+      plaque(el('g', { transform: 'rotate(-90)' }, g), `${['II', 'III'][ci - 1]} · ${CHAPTERS[ci].name}`);
     });
     // soft mist over the chapters not reached yet
     const mg = svg.querySelector('.wm-mist')!;
@@ -197,23 +223,25 @@ export class WildMap {
   render() {
     const R = this.R, svg = this.svg, z = this.z(), next = this.reach(), walked = this.walked(), curCh = chapterOf(R.floor);
     this.lastZ = z;
-    svg.querySelectorAll<SVGGElement>('.wm-bnr').forEach((b) => b.setAttribute('transform', `translate(320 ${b.dataset.y}) scale(${Math.min(1.3, z)})`));
+    svg.querySelectorAll<SVGGElement>('.wm-bnr').forEach((b) => b.setAttribute('transform', `translate(${b.dataset.x} ${b.dataset.y}) scale(${z})`));
     const isWalked = (f: number, i: number) => walked.some((w) => w.f === f && w.i === i);
     const tg = svg.querySelector('.wm-trails')!; tg.innerHTML = '';
-    const edges: [number, number, number, number][] = R.map[0].map((_, i) => [-1, 0, 0, i]);
-    R.map.forEach((row, f) => row.forEach((n, i) => n.next.forEach((j) => edges.push([f, i, f + 1, j]))));
-    for (const [f, i, g, j] of edges) {
+    // wide sandy trails in layers (rim, sand, a lighter middle), so crossings at the stops merge cleanly;
+    // walked trails glow golden with footsteps, the next ones carry marching lights
+    const layers = ['rim', 'sand', 'mid', 'glow', 'top'].map((k) => el('g', { class: 'wm-t-' + k }, tg));
+    for (const [f, i, g, j] of this.edges()) {
       const d = this.curve(this.at(f, i), this.at(g, j));
       const w = isWalked(g, j) && (f < 0 || isWalked(f, i));
       const nx = f === R.floor && (f < 0 || i === R.node);
-      // a slim path of light: a soft shadow, a faint warm thread, and a dotted line of fireflies on top
-      el('path', { d, fill: 'none', stroke: '#06020f', 'stroke-width': 11, 'stroke-linecap': 'round', opacity: 0.35, filter: 'url(#wv-soft)' }, tg);
-      if (w) el('path', { d, fill: 'none', stroke: '#ffcf4a', 'stroke-width': 14, 'stroke-linecap': 'round', opacity: 0.45, filter: 'url(#wv-soft)' }, tg);
-      el('path', { d, fill: 'none', stroke: w ? '#ffe9a8' : '#f3e6c4', 'stroke-width': w ? 4.5 : 2.5, 'stroke-linecap': 'round', opacity: w ? 0.95 : nx ? 0.5 : 0.35 }, tg);
+      el('path', { d, fill: 'none', stroke: '#3a220c', 'stroke-width': 32, 'stroke-linecap': 'round', opacity: 0.8 }, layers[0]);
+      el('path', { d, fill: 'none', stroke: w ? '#e8c37a' : '#d2ad6c', 'stroke-width': 25, 'stroke-linecap': 'round' }, layers[1]);
+      el('path', { d, fill: 'none', stroke: w ? '#f6dc9e' : '#e2c48a', 'stroke-width': 11, 'stroke-linecap': 'round', opacity: 0.85 }, layers[2]);
+      if (w) el('path', { d, fill: 'none', stroke: '#ffd84a', 'stroke-width': 30, 'stroke-linecap': 'round', opacity: 0.35, filter: 'url(#wv-soft)' }, layers[3]);
       el('path', {
         d, 'data-e': `${f}:${i}>${g}:${j}`, fill: 'none', class: nx ? 'wv-march' : null, 'stroke-linecap': 'round',
-        stroke: w ? '#fffbe6' : nx ? '#ffd23a' : '#fff3c8', 'stroke-width': w ? 5 : nx ? 7 : 4.5, 'stroke-dasharray': w ? '0.1 12' : nx ? '0.1 14' : '0.1 16', opacity: w || nx ? 1 : 0.55, filter: nx || w ? 'url(#wv-glow)' : null,
-      }, tg);
+        stroke: w ? '#a8743a' : nx ? '#ffe45a' : '#b89058', 'stroke-width': w ? 5 : nx ? 9 : 4, 'stroke-dasharray': w ? '5 11' : nx ? '0.1 17' : '0.1 13',
+        opacity: w ? 0.9 : nx ? 1 : 0.55, filter: nx ? 'url(#wv-glow)' : null,
+      }, layers[4]);
     }
     const ng = svg.querySelector('.wm-nodes')!; ng.innerHTML = '';
     R.map.forEach((row, f) => row.forEach((n, i) => {
@@ -227,25 +255,26 @@ export class WildMap {
       el('circle', { class: 'wv-ringsel', r: r + 11, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, g);
       el('ellipse', { rx: r * 0.95, ry: r * 0.42, cy: r * 0.9, fill: '#000', opacity: 0.5, filter: 'url(#wv-soft)' }, g);
       if (show) {
-        el('circle', { r: r + 4.5, fill: '#170a33', stroke: can || here ? '#ffd76a' : '#c9a24e', 'stroke-width': 2.2, opacity: 0.95 }, g);
+        el('circle', { r: r + 7, fill: '#8a8070', stroke: '#2e2418', 'stroke-width': 3 }, g);
+        el('circle', { r: r + 3, fill: 'none', stroke: can || here ? '#ffd76a' : '#b8ac94', 'stroke-width': 3 }, g);
         peg(g, art.peg, r);
         if (art.icon) icon(g, art.icon, boss ? 48 : 28);
         if (n.target && !done && !here) {
-          el('rect', { x: -25, y: r + 7, width: 50, height: 19, rx: 9.5, fill: '#120828', 'fill-opacity': 0.88, stroke: '#e8c66a', 'stroke-width': 1.4 }, g);
-          txt(g, `${Math.round(this.o.target(n) / 1000)}k`, { y: r + 21.5, 'font-size': 14, fill: '#ffe39a', 'stroke-width': 0, 'letter-spacing': 0.5 });
+          el('rect', { x: -26, y: r + 8, width: 52, height: 22, rx: 11, fill: '#2a1650', stroke: '#f0c45a', 'stroke-width': 2.2 }, g);
+          txt(g, `${Math.round(this.o.target(n) / 1000)}k`, { y: r + 24.5, 'font-size': 15, fill: '#ffe39a', 'stroke-width': 3, 'letter-spacing': 0.4 });
         }
         if (done) {
           el('circle', { cx: r * 0.7, cy: r * 0.7, r: 10, fill: '#4fe04a', stroke: '#0a3a08', 'stroke-width': 2.5 }, g);
           el('path', { d: `M${r * 0.7 - 5} ${r * 0.7}l3.5 3.5 6-7`, stroke: '#fff', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
         }
       } else {
-        el('circle', { r: r - 2, fill: '#efe8ff', 'fill-opacity': 0.22, stroke: '#fff', 'stroke-width': 2, 'stroke-opacity': 0.7, 'stroke-dasharray': '4 5' }, g);
+        el('circle', { r: r + 7, fill: '#8a8070', stroke: '#2e2418', 'stroke-width': 3, opacity: 0.85 }, g);
+        el('circle', { r: r - 1, fill: '#5a5266', stroke: '#2e2418', 'stroke-width': 2 }, g);
         txt(g, '?', { y: 9, 'font-size': 24, fill: '#f4efff', 'stroke-width': 3 });
       }
       if (boss) {
-        const bw = 40 + this.o.bossName.length * 10.5;
-        el('rect', { x: -bw / 2, y: -r - 46, width: bw, height: 32, rx: 16, fill: '#1a0830', 'fill-opacity': 0.92, stroke: '#ffb25a', 'stroke-width': 2 }, g);
-        txt(g, this.o.bossName, { y: -r - 24, 'font-size': 18, fill: '#ffd9a0', 'stroke-width': 0, 'letter-spacing': 0.6 });
+        const bn = el('g', { transform: `translate(0 ${-r - 38})` }, g);
+        plaque(bn, this.o.bossName);
       }
       keyable(g, () => { if (!this.busy) this.o.onSelect(here ? null : { f, i }); });
     }));
