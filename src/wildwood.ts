@@ -104,7 +104,7 @@ export const THORNS: Thorn[] = [
   { name: 'Thorn II', title: 'Greedy Roots', desc: 'Score targets 15% higher.', bonus: 0.5 },
   { name: 'Thorn III', title: 'Iron Bark', desc: 'Elite stages wear twice the armour.', bonus: 0.8 },
   { name: 'Thorn IV', title: 'Dry Springs', desc: 'Springs give 2 balls less.', bonus: 1.2 },
-  { name: 'Thorn V', title: 'Wrath', desc: 'The boss has 50% more hit points.', bonus: 2 },
+  { name: 'Thorn V', title: 'Wrath', desc: 'The boss also uses a skill every 3rd shot.', bonus: 2 },
 ];
 /** Thorn i can be chosen once the boss has fallen (Thorn I) or a run was won on the thorn below it. */
 export const thornOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.heatWon ?? -1) >= i - 1);
@@ -288,7 +288,7 @@ export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   if (runHas(run, 'goldvein')) m.gold += 2;
   // heat
   if (runHeat(run, 0)) m.noCoin = true;
-  if (runHeat(run, 4) && node?.kind === 'boss') m.bossHp *= 1.5;
+  if (runHeat(run, 4) && node?.kind === 'boss') m.bossEvery = 3;
   if (node && node.target) m.target = stageTarget(run, node);
   return m;
 }
