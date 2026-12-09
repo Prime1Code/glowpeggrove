@@ -35,8 +35,9 @@ export const RED_MODS: { id: RedMod; name: string; short: string; good: boolean;
 const CURSE_TEXT: Partial<Record<BossAbility, string>> = {
   fog: 'casts a fog over the next shot', shrink: 'shrinks the bucket for the next shot', racing: 'sets the bucket racing for the next shot', leaky: 'cracks the bucket: no free ball next shot',
 };
-/** what a mastery boss can learn (a few drawn for each fight) */
-export const LEARN_POOL: BossAbility[] = ['shields', 'regrow', 'armor', 'shuffle', 'heal', 'fog', 'shrink', 'racing', 'leaky', 'crystals'];
+/** every boss's skills: one per skill call (at each third of its health; with mastery also every few shots), in an
+ *  order shuffled for each fight, none twice before all have come */
+export const BOSS_SKILLS: BossAbility[] = ['shields', 'regrow', 'armor', 'shuffle', 'heal', 'fog', 'shrink', 'racing', 'leaky', 'crystals'];
 /** names of the boss abilities (mastery sheet, README) */
 export const ABILITY_NAMES: Record<BossAbility, string> = {
   shields: 'crystal shields', regrow: 'regrowing pegs', armor: 'crystal armour', shuffle: 'orange shuffle',
@@ -108,7 +109,7 @@ export interface Ball {
 }
 
 /** A boss on the field: its peg, its kind, hit points, rage thirds reached, last hit and rages still due. */
-export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number; /** next ability it uses on its own (mastery) */ turn: number; /** what it can do this fight: its own abilities and those drawn for it (mastery) */ abilities: BossAbility[] }
+export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number; /** skill calls made so far */ turn: number; /** its skills in this fight's order */ abilities: BossAbility[] }
 
 export type GameState = 'aim' | 'shot' | 'clearing' | 'fever' | 'won' | 'lost';
 
@@ -481,7 +482,7 @@ export class Game {
       this.pegs.push(peg);
       if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0, turn: 0, abilities: [] }); }
     });
-    this.bosses.forEach((B, i) => { B.abilities = Game.bossAbilities(B.def, this.seed, i); });
+    this.bosses.forEach((B, i) => { B.abilities = Game.bossSkills(this.seed, i); });
 
     // Assign colours (or restore them from a snapshot)
     if (snapshot) {
@@ -1157,9 +1158,13 @@ export class Game {
   /** The boss rages (between turns, so new shields and pegs are part of the next shot's world). */
   private bossRage(B: Boss) {
     B.rage--;
-    this.bossAct(B, B.abilities);
+    this.bossAct(B, [this.nextSkill(B)]);
   }
-  /** A boss uses its abilities: all of them when it rages, one (in turn) when it acts on its own (mastery). */
+  /** A skill call: the boss's next skill in this fight's order. */
+  private nextSkill(B: Boss) {
+    return B.abilities[B.turn++ % B.abilities.length];
+  }
+  /** A boss uses a skill (when it rages, or on its own with mastery). */
   private bossAct(B: Boss, abilities: readonly BossAbility[], kicker?: string) {
     // shields also land on moving pegs (a map can be nearly all of them)
     const open = (p: Peg) => !p.removed && !p.lit && p.def.shape === 'round' && !p.def.boss;
@@ -1340,15 +1345,13 @@ export class Game {
     this.applyPower(p, peg, ball);
   }
 
-  /** A boss's abilities in a fight: its own, and with mastery `learn` more drawn from LEARN_POOL by the seed (with an
-   *  rng of their own, so both devices of an online game agree). */
-  static bossAbilities(def: BossDef, seed: number, index: number): BossAbility[] {
-    const n = def.learn ?? 0;
-    if (n <= 0) return [...def.rage];
+  /** A boss's skills in this fight's order, shuffled by the seed (with an rng of its own, so both devices of an online
+   *  game agree). */
+  static bossSkills(seed: number, index: number): BossAbility[] {
     const r = mulberry32(((seed ^ 0x6d2b79f5) + index * 1013) >>> 0);
-    const pool = LEARN_POOL.filter((a) => !def.rage.includes(a));
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    return [...def.rage, ...pool.slice(0, n)];
+    const deck = [...BOSS_SKILLS];
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    return deck;
   }
   /** The mods on this fight's red wheel: 5 good and 2 bad ones, drawn from the seed with an rng of their own
    *  (so both devices of an online game agree, and the game's own draws stay as they were); good and bad alternate. */
@@ -1899,12 +1902,10 @@ export class Game {
       return;
     }
     for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
-    // mastery: every few shots each boss also strikes on its own, with its shields or its regrowing pegs in turn
-    // (the abilities it learned come with its rage)
+    // mastery: every few shots each boss also makes a skill call of its own
     for (const B of this.bosses) {
       const k = B.def.every;
-      const list = B.abilities.filter((a) => a === 'shields' || a === 'regrow');
-      if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0 && list.length) this.bossAct(B, [list[B.turn++ % list.length]], 'The boss strikes');
+      if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0) this.bossAct(B, [this.nextSkill(B)], 'The boss strikes');
     }
     this.pegWave();
     this.bossRefill();

@@ -29,14 +29,11 @@ export interface BossDef {
   r: number;
   /** body colour (0..1) */
   color: [number, number, number];
-  rage: BossAbility[];
-  /** co-op mastery: besides raging at each third of its health, it uses one ability (in turn) every so many shots */
+  /** co-op mastery: besides raging at each third of its health, it uses a skill every so many shots */
   every?: number;
-  /** co-op mastery: this many more abilities, drawn for each fight from the mastery pool (see Game.bossAbilities) */
-  learn?: number;
 }
 
-/** What a boss does when it rages (all of them) or acts on its own (one at a time, in turn). */
+/** A boss skill: every boss has all of them and uses one per skill call (see Game.BOSS_SKILLS). */
 export type BossAbility = 'shields' | 'regrow' | 'armor' | 'shuffle' | 'heal'
   // curses on the next shot (mastery)
   | 'fog' | 'shrink' | 'racing' | 'leaky'

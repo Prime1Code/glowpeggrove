@@ -912,12 +912,12 @@ function pickMastery(id: number, go: (m: number) => void) {
   const L = levelById(id), hp = coopBossInfo(id).hp;
   const hpAt = (m: number) => coopLevel(id, m).pegs.reduce((s, p) => s + (p.boss?.hp ?? 0), 0);
   const line = (m: number) => m === 0 ? `The map as it is · ${hp} HP`
-    : `${hpAt(m)} HP · ${m} random new abilit${m > 1 ? 'ies' : 'y'} each fight · strikes every ${masteryEvery(m) === 2 ? '2nd' : masteryEvery(m) === 3 ? '3rd' : '4th'} shot · +${m} red peg${m > 1 ? 's' : ''}${m >= 2 ? ' · +1 green peg' : ''}`;
+    : `${hpAt(m)} HP · uses a skill every ${masteryEvery(m) === 2 ? '2nd' : masteryEvery(m) === 3 ? '3rd' : '4th'} shot · +${m} red peg${m > 1 ? 's' : ''}${m >= 2 ? ' · +1 green peg' : ''}`;
   const sheet = document.createElement('div');
   sheet.className = 'mpick';
   sheet.innerHTML = `<div class="panel" role="dialog" aria-label="Choose the mastery level">
       <h3>${esc(L.name)}</h3>
-      <p class="foot">Three stars on a level open the next one. A mastery boss learns its new abilities anew each fight (fog, a shrunken, racing or leaky bucket, crystals, armour, orange shuffle, healing) and uses them when it rages; every few shots it strikes with its shields or regrowing pegs.</p>
+      <p class="foot">Three stars on a level open the next one. Every boss uses one of its skills (shields, regrowing pegs, armour, orange shuffle, healing, crystals, fog, a shrunken, racing or leaky bucket) each time it loses a third of its health; on a mastery level it also uses one every few shots.</p>
       ${[0, 1, 2, 3].map((m) => {
         const locked = m > open;
         return `<button class="mopt ${locked ? 'locked' : ''}" data-m="${m}" ${locked ? 'aria-disabled="true"' : ''}>
@@ -941,7 +941,7 @@ function pickMastery(id: number, go: (m: number) => void) {
 const compact = (n: number) => n < 10000 ? n.toLocaleString('en') : n < 1e6 ? `${Math.round(n / 1000)}K` : `${(n / 1e6).toFixed(n < 1e7 ? 2 : 1)}M`;
 const roman = (m: number) => ['', 'I', 'II', 'III'][m] ?? '';
 type CoopRec = ReturnType<typeof recordCoop>;
-const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod, for better or worse. The team score earns up to three stars; three stars open the map\'s mastery levels (I–III: a tougher boss that learns new abilities each fight and acts on its own every few shots, one red peg more per level).';
+const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod, for better or worse. The team score earns up to three stars; three stars open the map\'s mastery levels (I–III: a tougher boss that also uses a skill every few shots, one red peg more per level).';
 function coopCards(sel: number) {
   const won = coopWonSet();
   return COOP_LEVELS.map((Lv, i) => {
