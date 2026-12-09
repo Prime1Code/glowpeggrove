@@ -290,7 +290,8 @@ export function coopHp(map: number, mastery: number, bosses = 1) {
 
 function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef {
   const boss = (b: BossDef, at: BossMap['at'], hp?: number): PegDef => ({ x: at.x, y: at.y, shape: 'round', motion: at.motion, boss: { ...b, hp: hp ?? Math.round(b.hp * hpScale) } });
-  const hp = id >= 200 ? coopHp(id - 200, 0, m.twin ? 2 : 1) : undefined;
+  // co-op by the rule; a Wildwood finale (one player) half of it: 30 on the first map, +2 on each further one
+  const hp = id >= 200 ? coopHp(id - 200, 0, m.twin ? 2 : 1) : id >= 100 ? coopHp(id - 100, 0) / 2 : undefined;
   const bosses = [boss(m.boss, m.at, hp), ...(m.twin ? [boss(m.twin.boss, m.twin.at, hp)] : [])];
   return {
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
