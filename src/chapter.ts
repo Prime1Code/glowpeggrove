@@ -301,7 +301,7 @@ export function createChapter(c: Ctx) {
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
             <div><b>${book.bestFloor ? `${book.bestFloor}` : '–'}</b><small>Best floor</small></div>
-            ${(book.heat ?? -1) >= 0 ? `<div><b>${THORNS[book.heat!].name}</b><small>Heat (new runs)</small></div>` : ''}
+            ${(book.heat ?? -1) >= 0 ? `<div><b>${THORNS[book.heat!].name}</b><small>${THORNS[book.heat!].title} · new runs</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
             ${R ? `<button class="btn primary" id="b-wcont">Continue · Floor ${Math.max(1, R.floor + 1)} · ${R.balls} balls</button>` : ''}
@@ -691,7 +691,7 @@ export function createChapter(c: Ctx) {
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
           <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(THORNS[heat].bonus * 100)}%)` : ''}</small></div></div>
-          ${opened ? `<div class="run-log">${THORNS[nextThorn].name} · ${THORNS[nextThorn].title} is open on the trunk of your Skill Tree: more heat, more Seeds</div>` : ''}
+          ${opened ? `<div class="run-log">${THORNS[nextThorn].name} · ${THORNS[nextThorn].title} is open on the trunk of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           <div class="row"><button class="btn primary" id="b-wtree2">Skill Tree</button><button class="btn secondary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>
         </div></div>`);
@@ -720,17 +720,17 @@ export function createChapter(c: Ctx) {
           <div class="wt-top">
             <div class="wt-seeds"><span>✦</span><b>${book.seeds}</b><small>Seeds of Light</small></div>
             <div class="wt-stat"><b>${lit0} / ${SKILLS.length}</b><small>pegs lit</small></div>
-            <div class="wt-stat"><b>${heat >= 0 ? THORNS[heat].name : 'off'}</b><small>Thorn heat</small></div>
+            <div class="wt-stat"><b>${heat >= 0 ? THORNS[heat].name : 'Mastery off'}</b><small>${heat >= 0 ? THORNS[heat].title : 'normal runs'}</small></div>
           </div>
           <div class="wt-layout">
             <div class="wt-scroll" id="wt-scroll"><svg class="wt-svg" role="img" aria-label="Skill tree"></svg></div>
             <div class="wm-side"><div class="wm-card" id="wt-info"></div>
               <div class="wm-card"><h3>Branches</h3><div class="wt-branches">${BRANCHES.map((b) => `<div><img src="${PEG_ART[b.peg]}" alt=""/><span><b style="color:${b.hex}">${b.name}</b> · ${b.theme}</span></div>`).join('')}
-                <div><img src="${PEG_ART.red}" alt=""/><span><b style="color:#ff6a5a">Thorns</b> · up the trunk: optional heat for more Seeds</span></div></div>
+                <div><img src="${PEG_ART.red}" alt=""/><span><b style="color:#ff6a5a">Mastery</b> · up the trunk: optional harder runs for more Seeds</span></div></div>
                 <p class="foot" style="text-align:left;margin-top:8px">Every skill is a peg: light it with Seeds of Light to grow the tree. A bright peg in a golden ring can be lit now; a dark peg with a padlock needs the skill below it first. Skills only work in the Wildwood.</p></div>
             </div>
           </div>
-          <div class="foot">Seeds of Light come from every Wildwood Run, more the further you get and the hotter the thorns.</div>
+          <div class="foot">Seeds of Light come from every Wildwood Run, more the further you get and the higher your mastery.</div>
         </div></div>`);
     on('#b-back', wildMenu);
     const svg = c.ui.querySelector<SVGSVGElement>('.wt-svg')!;
@@ -745,12 +745,12 @@ export function createChapter(c: Ctx) {
       card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.orange}" alt=""/><div><div class="kick">Root</div><h3>Heartwood</h3></div></div><p>The seed of the tree. Every Wildwood Run feeds it Seeds of Light: light the pegs above with them. Tap any peg to see what it does.</p>`;
     } else if (n.thorn !== undefined) {
       const T = THORNS[n.thorn], open = st === 'own';
-      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.red}" alt="" style="${open ? '' : 'opacity:.55'}"/><div><div class="kick">Thorns · ${T.name}</div><h3>${T.title}</h3></div></div><p>${esc(T.desc)}</p>
-        <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Heat</span><span>Includes every thorn below it</span></div><div><span>Opens</span><span>${n.thorn === 0 ? 'Defeat a boss once' : `Win a run on ${THORNS[n.thorn - 1].name}`}</span></div></div>`;
+      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.red}" alt="" style="${open ? '' : 'opacity:.55'}"/><div><div class="kick">${T.name}</div><h3>${T.title}</h3></div></div><p>${esc(T.desc)}</p>
+        <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Includes</span><span>Every mastery level below it</span></div><div><span>Opens</span><span>${n.thorn === 0 ? 'Defeat a boss once' : `Win a run on ${THORNS[n.thorn - 1].name}`}</span></div></div>`;
       if (open) {
-        const b = document.createElement('button'); b.className = 'btn'; b.textContent = heat === n.thorn ? 'Turn the heat off' : `Run on ${T.name}`;
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = heat === n.thorn ? 'Turn mastery off' : `Run on ${T.name}`;
         b.onclick = () => { book.heat = heat === n.thorn ? -1 : n.thorn!; save(); wildTree(sel); }; card.appendChild(b);
-        card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">The heat counts from your next new run on.</p>');
+        card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">The mastery level counts from your next new run on.</p>');
       }
     } else {
       const s = skillById(sel)!, br = BRANCHES[s.branch];
