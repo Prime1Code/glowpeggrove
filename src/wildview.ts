@@ -23,7 +23,7 @@ export const PEG_ART = {
 };
 export type PegArt = keyof typeof PEG_ART;
 const ART = {
-  ribbon: `${BASE}hud/level_ribbon.webp`, ring: `${BASE}hud/hero_ring.webp`, plank: `${BASE}ui/plank.webp`,
+  ring: `${BASE}hud/hero_ring.webp`,
   lock: `${BASE}ui/lock.webp`, star: `${BASE}ui/star.webp`,
 };
 
@@ -33,6 +33,7 @@ const SYMBOLS = `
   <symbol id="wv-drop" viewBox="-12 -12 24 24" overflow="visible"><path d="M0-11C-3-5-8-1.5-8 3.5a8 8 0 0 0 16 0C8-1.5 3-5 0-11Z"/></symbol>
   <symbol id="wv-gate" viewBox="-12 -12 24 24" overflow="visible"><path d="M-11-10Q0-13 11-10V-6.5Q0-9-11-6.5ZM-8-4h16v2.6H-8ZM-7-7h3v18h-3ZM4-7h3v18H4Z" stroke-linejoin="round"/></symbol>
   <symbol id="wv-crown" viewBox="-12 -12 24 24" overflow="visible"><path d="M-10 6-11.5-7-5-1 0-10 5-1 11.5-7 10 6ZM-10 7.5h20v3.2h-20Z" stroke-linejoin="round"/></symbol>
+  <symbol id="wv-bag" viewBox="-12 -12 24 24" overflow="visible"><path d="M-4.5-11h9L2.5-6.5h-5ZM-3-6.5h6C8-3.5 10.5 1.5 10.5 5c0 3.6-2.6 5.5-6 5.5h-9C-7.9 10.5-10.5 8.6-10.5 5-10.5 1.5-8-3.5-3-6.5Z" stroke-linejoin="round"/></symbol>
   <symbol id="wv-ball" viewBox="-12 -12 24 24" overflow="visible"><circle r="9"/></symbol>
   <symbol id="wv-gem" viewBox="-12 -12 24 24" overflow="visible"><path d="M-6-8H6L10-3 0 10-10-3Z" stroke-linejoin="round"/></symbol>
   <symbol id="wv-mote" viewBox="-12 -12 24 24" overflow="visible"><path d="M0-11 2.2-4 8-7.8 4.2-2 11 0 4.2 2 8 7.8 2.2 4 0 11-2.2 4-8 7.8-4.2 2-11 0-4.2-2-8-7.8-2.2-4Z" stroke-linejoin="round"/></symbol>
@@ -54,7 +55,7 @@ const keyable = (g: Element, fn: () => void) => {
 /* ================================ THE MAP ================================ */
 
 export const NODE_ART: Record<NodeKind, { peg: PegArt; icon: string | null }> = {
-  stage: { peg: 'blue', icon: 'flag' }, elite: { peg: 'red', icon: 'skull' }, shop: { peg: 'coin', icon: null },
+  stage: { peg: 'blue', icon: 'flag' }, elite: { peg: 'red', icon: 'skull' }, shop: { peg: 'gold', icon: 'bag' },
   spring: { peg: 'green', icon: 'drop' }, shrine: { peg: 'purple', icon: 'gate' }, boss: { peg: 'orange', icon: 'crown' },
 };
 export const CHAPTERS = [
@@ -140,7 +141,7 @@ export class WildMap {
       }
       el('image', { href: `${BASE}bg/${b.bg}.webp`, x: 0, y: b.y, width: W, height: b.h, preserveAspectRatio: 'xMidYMid slice', mask }, svg);
     });
-    el('rect', { width: W, height: H, fill: '#140830', opacity: 0.18 }, svg);
+    el('rect', { width: W, height: H, fill: '#0c0422', opacity: 0.38 }, svg);
     el('rect', { width: W, height: H, fill: 'url(#wm-vign)' }, svg);
     const F = rng(5);
     for (let i = 0; i < 30; i++) el('circle', { class: 'wv-fly', cx: F() * W, cy: 260 + F() * 700, r: 1.8 + F() * 1.6, fill: '#fff59a', filter: 'url(#wv-glow)', style: `animation-delay:${(F() * 2.4).toFixed(2)}s` }, svg);
@@ -154,17 +155,21 @@ export class WildMap {
     const fl = el('g', { class: 'wv-flame', transform: 'translate(0 -2) scale(1.3)' }, camp);
     el('path', { d: 'M0 0C-12 0-12-14-4-22-4-14 2-14 0-26 10-16 12-4 0 0Z', fill: '#ff8a1a', stroke: '#8a2a00', 'stroke-width': 2 }, fl);
     el('path', { d: 'M0 0C-5 0-5-7-1-11 0-7 3-7 3-12 7-6 6-1 0 0Z', fill: '#ffe27a' }, fl);
-    const sign = el('g', { transform: 'translate(-150 -6) rotate(-4)' }, camp);
-    el('path', { d: 'M40 -6v40', stroke: '#4a2208', 'stroke-width': 7, 'stroke-linecap': 'round' }, sign);
-    el('image', { href: ART.plank, x: -40, y: -26, width: 160, height: 36 }, sign);
-    txt(sign, CHAPTERS[0].name, { x: 40, y: -2, 'font-size': 16, 'stroke-width': 3.5 });
+    const sign = el('g', { transform: 'translate(-130 -4)' }, camp), label = `I · ${CHAPTERS[0].name}`, sw = 26 + label.length * 8.2;
+    el('rect', { x: -sw / 2, y: -13, width: sw, height: 26, rx: 13, fill: '#120828', 'fill-opacity': 0.9, stroke: '#e8c66a', 'stroke-width': 1.5 }, sign);
+    txt(sign, label, { y: 5, 'font-size': 14, fill: '#ffe39a', 'stroke-width': 0, 'letter-spacing': 0.6 });
     for (const L of ['trails', 'mist', 'nodes', 'banners', 'top']) el('g', { class: 'wm-' + L }, svg);
     // chapter banners on the borders
     const bn = svg.querySelector('.wm-banners')!;
+    // chapter borders: a fine golden line between two floors, with a small name plate in the middle
+    defs.insertAdjacentHTML('beforeend', '<linearGradient id="wm-line" x1="0" x2="1"><stop offset="0" stop-color="#ffd76a" stop-opacity="0"/><stop offset=".5" stop-color="#ffd76a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></linearGradient>');
     [1, 2].forEach((ci) => {
-      const g = el('g', { class: 'wm-bnr', 'data-y': BORDER[ci - 1] }, bn);
-      el('image', { href: ART.ribbon, x: -150, y: -24, width: 300, height: 48 }, g);
-      txt(g, `Chapter ${['II', 'III'][ci - 1]} · ${CHAPTERS[ci].name}`, { y: 4, 'font-size': 16, 'stroke-width': 3.5 });
+      const y = (floorY(CHAPTERS[ci].floors[0]) + floorY(CHAPTERS[ci].floors[0] - 1)) / 2;
+      el('rect', { x: 20, y: y - 1, width: W - 40, height: 2, fill: 'url(#wm-line)' }, bn);
+      const g = el('g', { class: 'wm-bnr', 'data-y': y }, bn);
+      const label = `${['II', 'III'][ci - 1]} · ${CHAPTERS[ci].name}`, w = 26 + label.length * 8.2;
+      el('rect', { x: -w / 2, y: -13, width: w, height: 26, rx: 13, fill: '#120828', 'fill-opacity': 0.9, stroke: '#e8c66a', 'stroke-width': 1.5 }, g);
+      txt(g, label, { y: 5, 'font-size': 14, fill: '#ffe39a', 'stroke-width': 0, 'letter-spacing': 0.6 });
     });
     // soft mist over the chapters not reached yet
     const mg = svg.querySelector('.wm-mist')!;
@@ -192,7 +197,7 @@ export class WildMap {
   render() {
     const R = this.R, svg = this.svg, z = this.z(), next = this.reach(), walked = this.walked(), curCh = chapterOf(R.floor);
     this.lastZ = z;
-    svg.querySelectorAll<SVGGElement>('.wm-bnr').forEach((b) => b.setAttribute('transform', `translate(320 ${b.dataset.y}) scale(${Math.min(1.25, z)})`));
+    svg.querySelectorAll<SVGGElement>('.wm-bnr').forEach((b) => b.setAttribute('transform', `translate(320 ${b.dataset.y}) scale(${Math.min(1.3, z)})`));
     const isWalked = (f: number, i: number) => walked.some((w) => w.f === f && w.i === i);
     const tg = svg.querySelector('.wm-trails')!; tg.innerHTML = '';
     const edges: [number, number, number, number][] = R.map[0].map((_, i) => [-1, 0, 0, i]);
@@ -201,13 +206,13 @@ export class WildMap {
       const d = this.curve(this.at(f, i), this.at(g, j));
       const w = isWalked(g, j) && (f < 0 || isWalked(f, i));
       const nx = f === R.floor && (f < 0 || i === R.node);
-      el('path', { d, fill: 'none', stroke: '#000', 'stroke-width': 18, 'stroke-linecap': 'round', opacity: 0.35, filter: 'url(#wv-soft)' }, tg);
-      el('path', { d, fill: 'none', stroke: '#3a2208', 'stroke-width': 13, 'stroke-linecap': 'round', opacity: 0.75 }, tg);
-      el('path', { d, fill: 'none', stroke: w ? '#ffe7a0' : '#e8d3a0', 'stroke-width': 8, 'stroke-linecap': 'round', opacity: w ? 1 : 0.8 }, tg);
-      if (w) el('path', { d, fill: 'none', stroke: '#ffd23a', 'stroke-width': 12, 'stroke-linecap': 'round', opacity: 0.55, filter: 'url(#wv-soft)' }, tg);
+      // a slim path of light: a soft shadow, a faint warm thread, and a dotted line of fireflies on top
+      el('path', { d, fill: 'none', stroke: '#06020f', 'stroke-width': 11, 'stroke-linecap': 'round', opacity: 0.35, filter: 'url(#wv-soft)' }, tg);
+      if (w) el('path', { d, fill: 'none', stroke: '#ffcf4a', 'stroke-width': 14, 'stroke-linecap': 'round', opacity: 0.45, filter: 'url(#wv-soft)' }, tg);
+      el('path', { d, fill: 'none', stroke: w ? '#ffe9a8' : '#f3e6c4', 'stroke-width': w ? 4.5 : 2.5, 'stroke-linecap': 'round', opacity: w ? 0.95 : nx ? 0.5 : 0.35 }, tg);
       el('path', {
         d, 'data-e': `${f}:${i}>${g}:${j}`, fill: 'none', class: nx ? 'wv-march' : null, 'stroke-linecap': 'round',
-        stroke: w ? '#fff8d0' : nx ? '#ffd23a' : '#7a5228', 'stroke-width': w ? 4 : nx ? 6 : 3.5, 'stroke-dasharray': w ? '0.1 10' : nx ? '0.1 14' : '0.1 12', opacity: w || nx ? 1 : 0.8, filter: nx ? 'url(#wv-glow)' : null,
+        stroke: w ? '#fffbe6' : nx ? '#ffd23a' : '#fff3c8', 'stroke-width': w ? 5 : nx ? 7 : 4.5, 'stroke-dasharray': w ? '0.1 12' : nx ? '0.1 14' : '0.1 16', opacity: w || nx ? 1 : 0.55, filter: nx || w ? 'url(#wv-glow)' : null,
       }, tg);
     }
     const ng = svg.querySelector('.wm-nodes')!; ng.innerHTML = '';
@@ -220,25 +225,27 @@ export class WildMap {
       if (done || here) el('circle', { r: r + 12, fill: '#fff2a0', opacity: 0.7, filter: 'url(#wv-blur)' }, g);
       if (can) el('circle', { class: 'wv-halo', r: r + 7, fill: 'none', stroke: '#ffd23a', 'stroke-width': 4 }, g);
       el('circle', { class: 'wv-ringsel', r: r + 11, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, g);
-      el('ellipse', { rx: r * 0.95, ry: r * 0.45, cy: r * 0.85, fill: '#000', opacity: 0.45, filter: 'url(#wv-soft)' }, g);
+      el('ellipse', { rx: r * 0.95, ry: r * 0.42, cy: r * 0.9, fill: '#000', opacity: 0.5, filter: 'url(#wv-soft)' }, g);
       if (show) {
+        el('circle', { r: r + 4.5, fill: '#170a33', stroke: can || here ? '#ffd76a' : '#c9a24e', 'stroke-width': 2.2, opacity: 0.95 }, g);
         peg(g, art.peg, r);
         if (art.icon) icon(g, art.icon, boss ? 48 : 28);
         if (n.target && !done && !here) {
-          el('rect', { x: -26, y: r + 3, width: 52, height: 21, rx: 10.5, fill: '#1e1250', stroke: '#e8b64a', 'stroke-width': 2, opacity: 0.92 }, g);
-          txt(g, `${Math.round(this.o.target(n) / 1000)}k`, { y: r + 19, 'font-size': 15, fill: '#ffd23a', 'stroke-width': 0 });
+          el('rect', { x: -25, y: r + 7, width: 50, height: 19, rx: 9.5, fill: '#120828', 'fill-opacity': 0.88, stroke: '#e8c66a', 'stroke-width': 1.4 }, g);
+          txt(g, `${Math.round(this.o.target(n) / 1000)}k`, { y: r + 21.5, 'font-size': 14, fill: '#ffe39a', 'stroke-width': 0, 'letter-spacing': 0.5 });
         }
         if (done) {
           el('circle', { cx: r * 0.7, cy: r * 0.7, r: 10, fill: '#4fe04a', stroke: '#0a3a08', 'stroke-width': 2.5 }, g);
           el('path', { d: `M${r * 0.7 - 5} ${r * 0.7}l3.5 3.5 6-7`, stroke: '#fff', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
         }
       } else {
-        el('circle', { r: r - 3, fill: '#efe8ff', 'fill-opacity': 0.4, stroke: '#fff', 'stroke-width': 3, 'stroke-opacity': 0.85 }, g);
-        txt(g, '?', { y: 10, 'font-size': 28, 'stroke-width': 4 });
+        el('circle', { r: r - 2, fill: '#efe8ff', 'fill-opacity': 0.22, stroke: '#fff', 'stroke-width': 2, 'stroke-opacity': 0.7, 'stroke-dasharray': '4 5' }, g);
+        txt(g, '?', { y: 9, 'font-size': 24, fill: '#f4efff', 'stroke-width': 3 });
       }
       if (boss) {
-        el('image', { href: ART.ribbon, x: -130, y: -125, width: 260, height: 44 }, g);
-        txt(g, this.o.bossName, { y: -98, 'font-size': 18, 'stroke-width': 3.5 });
+        const bw = 40 + this.o.bossName.length * 10.5;
+        el('rect', { x: -bw / 2, y: -r - 46, width: bw, height: 32, rx: 16, fill: '#1a0830', 'fill-opacity': 0.92, stroke: '#ffb25a', 'stroke-width': 2 }, g);
+        txt(g, this.o.bossName, { y: -r - 24, 'font-size': 18, fill: '#ffd9a0', 'stroke-width': 0, 'letter-spacing': 0.6 });
       }
       keyable(g, () => { if (!this.busy) this.o.onSelect(here ? null : { f, i }); });
     }));

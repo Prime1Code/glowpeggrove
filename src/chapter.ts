@@ -355,19 +355,20 @@ export function createChapter(c: Ctx) {
   const MOTES_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 + 2 per floor (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
-    const heat = R.heat ?? -1;
+    const heat = R.heat ?? -1, fl = Math.max(1, Math.min(FLOORS, R.floor + 1));
+    const pips = Array.from({ length: FLOORS }, (_, k) => `<i class="${k < fl ? 'on' : ''}${k === FLOORS - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
-      <span class="rb-stat"><b>${R.balls}</b> balls</span>
-      <span class="rb-stat"><b>${R.motes}</b> coins<button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
-      <span class="rb-stat">Floor <b>${Math.max(1, Math.min(FLOORS, R.floor + 1))}</b>/${FLOORS}</span>
+      <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
+      <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.motes}</b><small>coins</small><button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
+      <span class="rb-floor" title="Floor ${fl} of ${FLOORS}"><span><small class="rb-fw">Floor</small> <b>${fl}</b><small>/${FLOORS}</small></span><span class="pips">${pips}</span></span>
       ${heat >= 0 ? `<span class="rb-heat" title="${esc(THORNS.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${THORNS[heat].name}</span>` : ''}
-      ${R.shards ? `<span class="rb-stat" title="Purple Prize: three shards make a relic"><b>${R.shards}</b>/3 shards</span>` : ''}
+      ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
   function wireChips() {
     c.ui.querySelectorAll<HTMLElement>('.relic').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); toast(el.title); }));
-    on('#b-motes', () => toast(MOTES_HELP));
+    on('#rb-coins', () => toast(MOTES_HELP));
   }
 
   let wmap: WildMap | null = null;
@@ -574,26 +575,35 @@ export function createChapter(c: Ctx) {
 
   function shopScreen() {
     const R = run(), S = R.shop!;
+    const RARITY = ['', 'Common', 'Uncommon', 'Rare'];
+    const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
     const items = S.relics.map((id) => {
-      const r = relicById(id), price = relicPrice(R, book, r), sold = S.sold.includes(id);
-      return `<button class="relic-card r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.motes < price ? 'disabled' : ''}><i>${r.glyph}</i><b>${esc(r.name)}</b><span>${esc(r.desc)}</span><small>${sold ? 'Sold' : `${price} coins`}</small></button>`;
+      const r = relicById(id), p = relicPrice(R, book, r), sold = S.sold.includes(id);
+      return `<button class="ware r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.motes < p ? 'disabled' : ''}>
+        <span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span>
+        <b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>
+        ${sold ? '<span class="ware-sold">Sold</span>' : price(p, R.motes >= p)}</button>`;
     }).join('');
     const pawn = runHas(R, 'pawn') && R.relics.length;
     const sellPrice = (id: string) => Math.round(relicPrice(R, book, relicById(id)) / 2);
-    h(`<div class="screen">
-        <div class="panel wild-panel" style="max-width:820px">
+    const curse = R.curses.length ? curseById(R.curses[0]) : null;
+    h(`<div class="screen wild-screen">
+        <div class="panel wild-panel shop-panel">
           <h2>The Wandering Shop</h2>
           ${runBar()}
-          <div class="relic-cards">${items}</div>
-          ${pawn ? `<h3 style="text-align:center">Pawnbroker</h3><div class="pawn-row">${R.relics.map((id) => `<button class="btn small secondary" data-sell="${id}">${relicById(id).glyph} ${esc(relicById(id).name)} · +${sellPrice(id)}</button>`).join('')}</div>` : ''}
-          <div class="row" style="margin-top:12px">
-            <button class="btn secondary" id="b-balls" ${R.motes < BALLS_PRICE ? 'disabled' : ''}>+3 balls · ${BALLS_PRICE} coins</button>
-            ${R.curses.length ? `<button class="btn secondary" id="b-cleanse" ${R.motes < CLEANSE_PRICE ? 'disabled' : ''}>Cleanse a curse · ${CLEANSE_PRICE} coins</button>` : ''}
-            <button class="btn primary" id="b-leave">Leave</button>
+          <p class="shop-intro">A lantern-lit cart between the roots. Coins only count in this run, so spend them.</p>
+          <h3 class="shop-h"><span>Relics</span></h3>
+          <div class="shop-wares">${items}</div>
+          <h3 class="shop-h"><span>Supplies</span></h3>
+          <div class="shop-svcs">
+            <button class="svc" id="b-balls" ${R.motes < BALLS_PRICE ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(BALLS_PRICE, R.motes >= BALLS_PRICE)}</button>
+            ${curse ? `<button class="svc" id="b-cleanse" ${R.motes < CLEANSE_PRICE ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(CLEANSE_PRICE, R.motes >= CLEANSE_PRICE)}</button>` : ''}
           </div>
+          ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${R.relics.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id).glyph}</span><span class="svc-t"><b>${esc(relicById(id).name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
+          <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();
-    c.ui.querySelectorAll<HTMLElement>('.relic-card:not([disabled])').forEach((el) => el.addEventListener('click', () => {
+    c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => {
       const r = relicById(el.dataset.id!), price = relicPrice(R, book, r);
       if (R.motes < price) return;
       R.motes -= price; R.relics.push(r.id); S.sold.push(r.id);
