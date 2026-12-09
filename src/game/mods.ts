@@ -26,7 +26,7 @@ export interface Mods {
   shieldExtra: number;
   /** this many more orange pegs */
   extraOrange: number;
-  /** special pegs: gold (points + motes), bomb (blasts its neighbours), ice (two hits, big points), portal pairs */
+  /** special pegs: gold (points + coins), bomb (blasts its neighbours), ice (two hits, big points), portal pairs */
   gold: number;
   bomb: number;
   ice: number;
@@ -74,5 +74,5 @@ export function modDiff(m: Mods): Partial<Mods> {
 
 /** Points for a peg kind before the multiplier. */
 export const SPECIAL_POINTS = { gold: 250, bomb: 50, ice: 300, portal: 50 } as const;
-/** motes (Wildwood Run's currency) for each gold peg */
+/** coins (the Wildwood Run currency, stored as motes) for each gold peg */
 export const GOLD_MOTES = 3;

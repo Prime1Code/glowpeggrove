@@ -1084,7 +1084,7 @@ export class Game {
     if (peg.kind === 'gold') {
       this.motes += GOLD_MOTES;
       this.stats.gold++;
-      this.ev.popup(`+${GOLD_MOTES} motes`, peg.x, peg.y + 0.8, '#ffd76a', true);
+      this.ev.popup(`+${GOLD_MOTES} coins`, peg.x, peg.y + 0.8, '#ffd76a', true);
       this.ev.special?.('gold', peg.x, peg.y);
     } else if (peg.kind === 'bomb') {
       // the blast lights every peg close by, one after the other from the middle out

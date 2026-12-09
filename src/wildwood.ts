@@ -1,6 +1,6 @@
 // Wildwood Run: a roguelike trek through the grove. A map of nodes (stages, elite stages, shops, springs,
 // shrines), a boss at the end. Balls are your life and carry from stage to stage; each stage has a score target.
-// Relics bend the rules in your favour, curses against you; motes buy things in shops. Seeds of Light, earned on
+// Relics bend the rules in your favour, curses against you; coins (stored as motes) buy things in shops. Seeds of Light, earned on
 // every run, grow a small skill tree that only this mode uses.
 
 import { LEVELS } from './levels';
@@ -33,7 +33,7 @@ export const RELICS: Relic[] = [
   { id: 'sunstone', name: 'Sunstone', desc: 'Orange pegs score 50% more.', rarity: 2, glyph: '☀', mod: (m) => { m.orangeMult *= 1.5; } },
   { id: 'sparkpouch', name: 'Spark Pouch', desc: 'Start every stage with a power charge.', rarity: 2, glyph: '✨', mod: (m) => { m.startCharges += 1; }, fits: charged },
   { id: 'acorns', name: 'Acorn Cache', desc: '+1 ball after every cleared stage.', rarity: 1, glyph: '🌰' },
-  { id: 'midas', name: 'Midas Moth', desc: 'Three gold pegs on every stage (points and motes).', rarity: 1, glyph: '🦋', mod: (m) => { m.gold += 3; } },
+  { id: 'midas', name: 'Midas Moth', desc: 'Three gold pegs on every stage (points and coins).', rarity: 1, glyph: '🦋', mod: (m) => { m.gold += 3; } },
   { id: 'powder', name: 'Powder Burr', desc: 'Two bomb pegs on every stage.', rarity: 2, glyph: '💣', mod: (m) => { m.bomb += 2; } },
   { id: 'foxgate', name: 'Fox Gate', desc: 'A pair of portal pegs on every stage.', rarity: 1, glyph: '🌀', mod: (m) => { m.portal += 1; } },
   { id: 'lazyriver', name: 'Lazy River', desc: 'The bucket moves 35% slower.', rarity: 1, glyph: '🛶', mod: (m) => { m.bucketSpeed *= 0.65; } },
@@ -66,7 +66,7 @@ export interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 
 export const BRANCHES: Branch[] = [
   { name: 'Deep Pockets', theme: 'balls & survival', peg: 'blue', hex: '#49b4ff', icon: 'ball' },
   { name: 'Fortune', theme: 'relics & curses', peg: 'purple', hex: '#b05cff', icon: 'gem' },
-  { name: 'Merchant', theme: 'motes & shops', peg: 'coin', hex: '#ffd23a', icon: 'mote' },
+  { name: 'Merchant', theme: 'coins & shops', peg: 'coin', hex: '#ffd23a', icon: 'mote' },
   { name: 'Kindred', theme: 'heroes & powers', peg: 'green', hex: '#4fe04a', icon: 'flame' },
 ];
 const BRANCH_SKILLS: [string, string, string, number][][] = [
@@ -80,11 +80,11 @@ const BRANCH_SKILLS: [string, string, string, number][][] = [
     ['purpleprize', 'Purple Prize', 'Each stage you light the purple bonus peg gives a relic shard. Three shards: one more relic.', 11],
     ['widechoice', 'Wide Choice', 'Relic rewards show 4 relics instead of 3.', 12], ['rite', 'Shrine Rite', 'Shrines can also lift a curse, for free.', 9],
     ['twintreasure', 'Twin Treasure', 'Elite stages let you take 2 relics.', 22]],
-  [['satchel', 'Mote Satchel', 'Start each run with 25 motes.', 4], ['haggler', 'Haggler', 'Shop prices 15% lower.', 8],
-    ['shelf', 'Extra Shelf', 'Shops stock one more relic.', 10], ['longshot', 'Long Shot Tips', 'Every long shot pays 5 motes.', 9],
+  [['satchel', 'Coin Purse', 'Start each run with 25 coins.', 4], ['haggler', 'Haggler', 'Shop prices 15% lower.', 8],
+    ['shelf', 'Extra Shelf', 'Shops stock one more relic.', 10], ['longshot', 'Long Shot Tips', 'Every long shot pays 5 coins.', 9],
     ['pawn', 'Pawnbroker', 'Sell relics in shops, for half their price.', 9],
-    ['ballbag', 'Ball Bag', 'Any relic reward can be swapped for 3 balls.', 12], ['goldvein', 'Gold Vein', 'Two more gold pegs on every stage (points and motes).', 10],
-    ['hoard', 'Golden Hoard', 'After every cleared stage, gain 10% of the motes you hold.', 20]],
+    ['ballbag', 'Ball Bag', 'Any relic reward can be swapped for 3 balls.', 12], ['goldvein', 'Gold Vein', 'Two more gold pegs on every stage (points and coins).', 10],
+    ['hoard', 'Golden Hoard', 'After every cleared stage, gain 10% of the coins you hold.', 20]],
   [['kindred', 'Kindred', 'Swap your hero at springs.', 6], ['warmhands', 'Warm Hands', 'Resting at a spring powers up your next stage: a power charge (instant powers: one more green peg).', 10],
     ['echo', 'Echo', 'Once per stage a green peg gives one charge more (instant powers: 2,500 points).', 14], ['encore', 'Encore', 'Light every green peg of a stage: +2 balls.', 12],
     ['bloom', 'Green Bloom', 'One more green peg on every stage.', 18],
@@ -115,8 +115,8 @@ export interface MapNode { kind: NodeKind; level: number; next: number[]; target
 export const FLOORS = 9; // 8 floors and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
   stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
-  elite: { name: 'Elite Stage', glyph: '☠', desc: 'A higher target and armoured pegs. A rare relic and extra motes.' },
-  shop: { name: 'Shop', glyph: '⚖', desc: 'Spend motes on relics, balls or cleansing.' },
+  elite: { name: 'Elite Stage', glyph: '☠', desc: 'A higher target and armoured pegs. A rare relic and extra coins.' },
+  shop: { name: 'Shop', glyph: '⚖', desc: 'Spend coins on relics, balls or cleansing.' },
   spring: { name: 'Spring', glyph: '⛲', desc: 'Rest: balls, or wash away a curse.' },
   shrine: { name: 'Shrine', glyph: '⛩', desc: 'A gamble: power for a price.' },
   boss: { name: 'Boss', glyph: '♛', desc: 'Defeat the boss to win the run.' },

@@ -352,14 +352,14 @@ export function createChapter(c: Ctx) {
 
   const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" title="${esc(`${r.name}: ${r.desc}`)}">${r.glyph}</button>` : ''; };
   const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" title="${esc(`${k.name}: ${k.desc}`)}">${k.glyph}</button>` : ''; };
-  const MOTES_HELP = 'Motes are the run\'s money. Every cleared stage pays 15 + 2 per floor (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
+  const MOTES_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 + 2 per floor (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
     const heat = R.heat ?? -1;
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-stat"><b>${R.balls}</b> balls</span>
-      <span class="rb-stat"><b>${R.motes}</b> motes<button class="qm" id="b-motes" aria-label="What are motes?">?</button></span>
+      <span class="rb-stat"><b>${R.motes}</b> coins<button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
       <span class="rb-stat">Floor <b>${Math.max(1, Math.min(FLOORS, R.floor + 1))}</b>/${FLOORS}</span>
       ${heat >= 0 ? `<span class="rb-heat" title="${esc(THORNS.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${THORNS[heat].name}</span>` : ''}
       ${R.shards ? `<span class="rb-stat" title="Purple Prize: three shards make a relic"><b>${R.shards}</b>/3 shards</span>` : ''}
@@ -374,7 +374,7 @@ export function createChapter(c: Ctx) {
   const nodeName = (n: MapNode) => (n.kind === 'boss' ? bossName(n) : NODE_INFO[n.kind].name);
   const bossName = (n: MapNode) => levelById(n.level).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
   const NODE_TEXT: Record<string, { reward: string; risk: number }> = {
-    stage: { reward: 'Motes + a relic', risk: 1 }, elite: { reward: 'A rarer relic + 30 more motes', risk: 3 }, shop: { reward: 'Shopping', risk: 0 },
+    stage: { reward: 'Coins + a relic', risk: 1 }, elite: { reward: 'A rarer relic + 30 more coins', risk: 3 }, shop: { reward: 'Shopping', risk: 0 },
     spring: { reward: '', risk: 0 }, shrine: { reward: 'A rare relic, for a price', risk: 2 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
   };
 
@@ -497,9 +497,9 @@ export function createChapter(c: Ctx) {
       if (elite) R.elites++;
       const gain = boss ? 0 : 15 + R.floor * 2 + (elite ? 30 : 0);
       R.motes += gain;
-      if (gain) lines.push(`+${gain} motes`);
-      if (runHas(R, 'longshot') && r.stats.longShots) { R.motes += 5 * r.stats.longShots; lines.push(`Long Shot Tips: +${5 * r.stats.longShots} motes`); }
-      if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.motes * 0.1); if (k) { R.motes += k; lines.push(`Golden Hoard: +${k} motes`); } }
+      if (gain) lines.push(`+${gain} coins`);
+      if (runHas(R, 'longshot') && r.stats.longShots) { R.motes += 5 * r.stats.longShots; lines.push(`Long Shot Tips: +${5 * r.stats.longShots} coins`); }
+      if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.motes * 0.1); if (k) { R.motes += k; lines.push(`Golden Hoard: +${k} coins`); } }
       if (R.relics.includes('acorns')) { R.balls++; lines.push('Acorn Cache: +1 ball'); }
       if (runHas(R, 'encore') && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += 2; lines.push('Encore: every green peg lit, +2 balls'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
@@ -527,7 +527,7 @@ export function createChapter(c: Ctx) {
           <div class="score-label">Stage score</div>
           <div class="big-score done">${fmt(r.score)}</div>
           ${target}
-          <div class="daily-stats"><div><b>${R.balls}</b><small>Balls left</small></div><div><b>${R.motes}</b><small>Motes</small></div><div><b>${(r.motes ?? 0)}</b><small>From gold</small></div></div>
+          <div class="daily-stats"><div><b>${R.balls}</b><small>Balls left</small></div><div><b>${R.motes}</b><small>Coins</small></div><div><b>${(r.motes ?? 0)}</b><small>From gold</small></div></div>
           ${lines.length ? `<div class="run-log">${lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           ${replayRowHTML()}
           <div class="row"><button class="btn primary" id="b-wnext">${boss && r.won ? 'Finish the Run' : over ? 'End of the Run' : 'Continue'}</button></div>
@@ -556,7 +556,7 @@ export function createChapter(c: Ctx) {
           <div class="row" style="margin-top:12px">
             ${R.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${R.rerolls} left)</button>` : ''}
             ${!keepsake && runHas(R, 'ballbag') ? '<button class="btn secondary" id="b-bag">Ball Bag · +3 balls</button>' : ''}
-            ${keepsake ? '' : '<button class="btn secondary" id="b-skip">Skip · +15 motes</button>'}
+            ${keepsake ? '' : '<button class="btn secondary" id="b-skip">Skip · +15 coins</button>'}
           </div>
         </div></div>`);
     wireChips();
@@ -576,7 +576,7 @@ export function createChapter(c: Ctx) {
     const R = run(), S = R.shop!;
     const items = S.relics.map((id) => {
       const r = relicById(id), price = relicPrice(R, book, r), sold = S.sold.includes(id);
-      return `<button class="relic-card r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.motes < price ? 'disabled' : ''}><i>${r.glyph}</i><b>${esc(r.name)}</b><span>${esc(r.desc)}</span><small>${sold ? 'Sold' : `${price} motes`}</small></button>`;
+      return `<button class="relic-card r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.motes < price ? 'disabled' : ''}><i>${r.glyph}</i><b>${esc(r.name)}</b><span>${esc(r.desc)}</span><small>${sold ? 'Sold' : `${price} coins`}</small></button>`;
     }).join('');
     const pawn = runHas(R, 'pawn') && R.relics.length;
     const sellPrice = (id: string) => Math.round(relicPrice(R, book, relicById(id)) / 2);
@@ -587,8 +587,8 @@ export function createChapter(c: Ctx) {
           <div class="relic-cards">${items}</div>
           ${pawn ? `<h3 style="text-align:center">Pawnbroker</h3><div class="pawn-row">${R.relics.map((id) => `<button class="btn small secondary" data-sell="${id}">${relicById(id).glyph} ${esc(relicById(id).name)} · +${sellPrice(id)}</button>`).join('')}</div>` : ''}
           <div class="row" style="margin-top:12px">
-            <button class="btn secondary" id="b-balls" ${R.motes < BALLS_PRICE ? 'disabled' : ''}>+3 balls · ${BALLS_PRICE} motes</button>
-            ${R.curses.length ? `<button class="btn secondary" id="b-cleanse" ${R.motes < CLEANSE_PRICE ? 'disabled' : ''}>Cleanse a curse · ${CLEANSE_PRICE} motes</button>` : ''}
+            <button class="btn secondary" id="b-balls" ${R.motes < BALLS_PRICE ? 'disabled' : ''}>+3 balls · ${BALLS_PRICE} coins</button>
+            ${R.curses.length ? `<button class="btn secondary" id="b-cleanse" ${R.motes < CLEANSE_PRICE ? 'disabled' : ''}>Cleanse a curse · ${CLEANSE_PRICE} coins</button>` : ''}
             <button class="btn primary" id="b-leave">Leave</button>
           </div>
         </div></div>`);
@@ -654,7 +654,7 @@ export function createChapter(c: Ctx) {
           <p class="foot" style="text-align:center">An old shrine hums with power. It always asks for something in return.</p>
           <div class="menu" style="margin:auto">
             <button class="btn secondary" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>Offer 4 balls · gain a rare relic</button>
-            ${curse ? `<button class="btn secondary" id="b-pact">Accept ${esc(curseById(curse).name)} (${esc(curseById(curse).desc)}) · gain a rare relic and 30 motes</button>` : ''}
+            ${curse ? `<button class="btn secondary" id="b-pact">Accept ${esc(curseById(curse).name)} (${esc(curseById(curse).desc)}) · gain a rare relic and 30 coins</button>` : ''}
             ${rite ? `<button class="btn secondary" id="b-rite">Shrine Rite · lift ${esc(curseById(R.curses[0]).name)}</button>` : ''}
             <button class="btn primary" id="b-pass">Walk on</button>
           </div>
