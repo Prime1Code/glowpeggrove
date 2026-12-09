@@ -19,7 +19,7 @@ const OUT = '#2a1204';
 /** the game's pegs and coin, as images */
 export const PEG_ART = {
   blue: `${BASE}ui/peg_blue.webp`, orange: `${BASE}ui/peg_orange.webp`, green: `${BASE}ui/peg_green.webp`, purple: `${BASE}ui/peg_purple.webp`,
-  red: `${BASE}hud/peg_red.webp`, coin: `${BASE}hud/coin_win.webp`,
+  gold: `${BASE}ui/peg_gold.webp`, red: `${BASE}hud/peg_red.webp`, coin: `${BASE}hud/coin_win.webp`,
 };
 export type PegArt = keyof typeof PEG_ART;
 const ART = {

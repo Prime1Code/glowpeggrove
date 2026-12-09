@@ -62,11 +62,11 @@ export const curseById = (id: string) => CURSES.find((c) => c.id === id)!;
 // Four branches of eight skills grow from the Heartwood: two steps, a fork, a joint (either side of the fork
 // leads to it), a second fork and a crown (again either side). Mastery levels I–V sit in their own row above the tree: optional heat for more Seeds.
 export interface Skill { id: string; name: string; desc: string; cost: number; branch: number; slot: number; needs: string[]; any?: boolean }
-export interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 'coin' | 'green'; hex: string; icon: string }
+export interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 'gold' | 'green'; hex: string; icon: string }
 export const BRANCHES: Branch[] = [
   { name: 'Deep Pockets', theme: 'balls & survival', peg: 'blue', hex: '#49b4ff', icon: 'ball' },
   { name: 'Fortune', theme: 'relics & curses', peg: 'purple', hex: '#b05cff', icon: 'gem' },
-  { name: 'Merchant', theme: 'coins & shops', peg: 'coin', hex: '#ffd23a', icon: 'mote' },
+  { name: 'Merchant', theme: 'coins & shops', peg: 'gold', hex: '#ffd23a', icon: 'mote' },
   { name: 'Kindred', theme: 'heroes & powers', peg: 'green', hex: '#4fe04a', icon: 'flame' },
 ];
 const BRANCH_SKILLS: [string, string, string, number][][] = [
