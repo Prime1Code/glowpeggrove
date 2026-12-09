@@ -224,8 +224,10 @@ export interface WildBook { seeds: number; tree: string[]; runs: number; wins: n
   /** chosen heat for new runs (-1 none) and the highest heat a run was won on */
   heat?: number; heatWon?: number }
 // each profile keeps its book in its own save
+/** Seeds of Light a new grower starts with: enough for two first skills (3 + 4), never more. */
+export const START_SEEDS = 7;
 export function loadWild(p: SaveSlot): WildBook {
-  return { seeds: 0, tree: [], runs: 0, wins: 0, bestFloor: 0, bestScore: 0, run: null, ...(p.wild as Partial<WildBook>) };
+  return { seeds: START_SEEDS, tree: [], runs: 0, wins: 0, bestFloor: 0, bestScore: 0, run: null, ...(p.wild as Partial<WildBook>) };
 }
 export function saveWild(p: SaveSlot, b: WildBook) {
   p.wild = b as unknown as Record<string, unknown>;

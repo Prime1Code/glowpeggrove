@@ -763,7 +763,7 @@ export function createChapter(c: Ctx) {
     }
     const n = TREE[sel], st = state(sel);
     if (n.root) {
-      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.orange}" alt=""/><div><div class="kick">Root</div><h3>Heartwood</h3></div></div><p>The seed of the tree. Every Wildwood Run feeds it Seeds of Light: light the pegs above with them. Tap any peg to see what it does.</p>`;
+      card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.orange}" alt=""/><div><div class="kick">Root</div><h3>Heartwood</h3></div></div><p>The seed of the tree. You start with 7 Seeds of Light, enough for two first skills; every Wildwood Run brings more. Light the pegs above with them. Tap any peg to see what it does.</p>`;
     } else {
       const s = skillById(sel)!, br = BRANCHES[s.branch];
       const needs = s.needs.map((x) => skillById(x)!.name);
