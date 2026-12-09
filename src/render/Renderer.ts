@@ -101,7 +101,7 @@ const KIND_INDEX: Record<string, number> = { blue: 0, orange: 1, green: 2, purpl
 const SHOW_HERO = false;
 
 /**
- * Sprite shader for instanced pegs. The atlas holds the four peg colours
+ * Sprite shader for instanced pegs. The atlas holds the six peg colours
  * (round: side by side, bricks: stacked). `shadow` renders the same sprite as a
  * soft dark silhouette for the drop shadow. Lit pegs brighten and bloom.
  */
@@ -121,21 +121,21 @@ function spriteMaterial(round: boolean, shadow: boolean) {
       uniform sampler2D uMap;
       varying vec2 vUv; varying float vGlow; varying float vMark; varying float vKind;
       void main(){
-        // special pegs (gold, bomb, ice, portal) are the blue gem, recoloured
-        float kk = vKind > 3.5 ? 0. : vKind;
-        vec2 uv = ${round ? 'vec2((vUv.x + kk) / 4., vUv.y)' : 'vec2(vUv.x, (vUv.y + 3. - kk) / 4.)'};
+        // the atlas holds six painted pegs: blue, orange, green, purple, gold, red;
+        // bomb, ice and portal are still the blue gem, recoloured
+        float kk = vKind < 3.5 ? vKind : vKind < 4.5 ? 4. : vKind > 7.5 ? 5. : 0.;
+        vec2 uv = ${round ? 'vec2((vUv.x + kk) / 6., vUv.y)' : 'vec2(vUv.x, (vUv.y + 5. - kk) / 6.)'};
         vec4 t = texture2D(uMap, uv);
         ${shadow
           ? 'gl_FragColor = vec4(0., 0., 0., t.a * .42); return;'
           : `vec3 c = t.rgb;
-        if (vKind > 3.5) {
+        if (vKind > 4.5 && vKind < 7.5) {
           float l = dot(c, vec3(.3, .5, .2)) * 1.9;
-          vec3 tint = vKind < 4.5 ? vec3(1., .74, .18) : vKind < 5.5 ? vec3(.36, .3, .34) : vKind < 6.5 ? vec3(.72, .96, 1.05) : vKind < 7.5 ? vec3(1., .32, .9) : vec3(1.39, .0, .11);
+          vec3 tint = vKind < 5.5 ? vec3(.36, .3, .34) : vKind < 6.5 ? vec3(.72, .96, 1.05) : vec3(1., .32, .9);
           c = tint * l;
           ${round ? `float q = length(vUv - .5) * 2.;
           if (vKind > 4.5 && vKind < 5.5) c = mix(c, vec3(1.3, .42, .08), smoothstep(.34, .2, q) * t.a);      // bomb: glowing fuse core
           if (vKind > 6.5 && vKind < 7.5) c = mix(c, vec3(.16, .0, .26), smoothstep(.3, .18, q) * t.a);     // portal: a dark hole
-          if (vKind > 3.5 && vKind < 4.5) c += vec3(1., .95, .7) * smoothstep(.2, .0, length(vUv - vec2(.4, .6))) * .9; // gold glint
           if (vKind > 5.5 && vKind < 6.5) c = mix(c, vec3(1.), smoothstep(.05, .0, abs(q - .5)) * .6 * t.a);  // ice: frosty ring
 ` : ''}
         }

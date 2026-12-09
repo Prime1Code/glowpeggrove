@@ -1316,7 +1316,7 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .mchip {
   width: 34px; height: 34px; min-width: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal;
   font-family: var(--display); font-size: 14px; color: #fff; text-shadow: 0 1px 0 #3a0610, 1px 0 0 #3a0610, -1px 0 0 #3a0610;
-  background: url('/hud/peg_red.webp') center / contain no-repeat; filter: grayscale(1) brightness(0.55);
+  background: url('/ui/peg_red.webp') center / contain no-repeat; filter: grayscale(1) brightness(0.55);
 }
 .mchip.open { filter: none; }
 .mchip.done { filter: drop-shadow(0 0 4px rgba(255, 210, 60, 0.95)); box-shadow: inset 0 0 0 2px #f0c45a; }

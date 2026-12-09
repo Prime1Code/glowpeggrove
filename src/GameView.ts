@@ -300,7 +300,7 @@ export class GameView {
     const h = this.game.hero;
     this.hud.innerHTML = `
       <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? (this.level.mastery ? `Co-op · Mastery ${['', 'I', 'II', 'III'][this.level.mastery]}` : 'Co-op') : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
-      ${this.game.level.red || this.game.coop ? `<div class="mod-chip" id="h-mod" hidden><img src="${import.meta.env.BASE_URL}hud/peg_red.webp" alt=""/><span id="h-modt"></span></div>` : ''}
+      ${this.game.level.red || this.game.coop ? `<div class="mod-chip" id="h-mod" hidden><img src="${import.meta.env.BASE_URL}ui/peg_red.webp" alt=""/><span id="h-modt"></span></div>` : ''}
       ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
       ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
