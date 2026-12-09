@@ -279,9 +279,13 @@ const COOP_MAPS: BossMap[] = [
 export const MASTERY_HP = 6;
 /** hit points of the first co-op map's boss, and how many more each further map brings */
 export const COOP_HP = 60, COOP_HP_STEP = 4;
-/** A co-op boss's hit points: 60 on the first map, +4 on each further map, +6 per mastery level (two bosses share them). */
+/** each of two bosses on one map gets this many more per mastery level */
+export const MASTERY_HP_TWIN = 5;
+/** A co-op boss's hit points: 60 on the first map, +4 on each further map, +6 per mastery level; two bosses share the
+ *  map's Normal hit points and each gets +5 per mastery level. */
 export function coopHp(map: number, mastery: number, bosses = 1) {
-  return Math.round((COOP_HP + COOP_HP_STEP * map + MASTERY_HP * mastery) / bosses);
+  const base = COOP_HP + COOP_HP_STEP * map;
+  return bosses > 1 ? Math.round(base / bosses) + MASTERY_HP_TWIN * mastery : base + MASTERY_HP * mastery;
 }
 
 function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef {
