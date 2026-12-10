@@ -4,7 +4,7 @@
 // (a glowing tree in the night grove whose pegs you light with Seeds of Light). Only static art: no tinting.
 
 import { paintTerrain } from './wildterrain';
-import { FLOORS, BRANCHES, SKILLS, type RunState, type MapNode, type NodeKind } from './wildwood';
+import { BRANCHES, SKILLS, type RunState, type MapNode, type NodeKind } from './wildwood';
 
 const BASE = import.meta.env.BASE_URL;
 const NS = 'http://www.w3.org/2000/svg';
@@ -71,14 +71,15 @@ export const CHAPTERS = [
   { name: 'Mossy Glade', floors: [0, 2], bg: 'meadow' },
   { name: 'Glimmer Fen', floors: [3, 5], bg: 'cavern' },
   { name: 'Thornwood', floors: [6, 7], bg: 'ember' },
-  { name: 'The Hollow Grove', floors: [8, 8], bg: 'fairy' },
+  { name: 'The Hollow Grove', floors: [8, 9], bg: 'fairy' },
 ];
 export const chapterOf = (floor: number) => CHAPTERS.findIndex((c) => Math.max(0, floor) <= c.floors[1]);
 /** the chapter borders (top of chapter 1, 2 and the boss grove) */
-const BORDER: [number, number, number] = [1075, 625, 308];
-const W = 640, H = 1660;
-const START = { x: 320, y: 1598 };
-const floorY = (f: number) => (f === FLOORS - 1 ? 205 : 1450 - f * 150);
+const BORDER: [number, number, number] = [1205, 755, 455];
+const W = 640, H = 1810;
+const START = { x: 320, y: 1748 };
+const BOSS_Y = 205;
+const floorY = (f: number) => 1600 - f * 150;
 /** where the stops of a row stand across the map */
 const ROW_X: Record<number, number[]> = { 1: [320], 2: [200, 440], 3: [130, 320, 510], 4: [104, 248, 392, 536] };
 
@@ -105,7 +106,7 @@ export class WildMap {
     // node positions: even lanes across the row, each floor nudged a little by the run's seed
     const J = rng(R.seed % 100000 + 7);
     this.pos = R.map.map((row, f) => row.map((_, i) => {
-      if (f === FLOORS - 1) return { x: 320, y: floorY(f) };
+      if (f === R.map.length - 1) return { x: 320, y: BOSS_Y };
       const x = ROW_X[row.length][i];
       return { x: x + (J() - 0.5) * 22, y: floorY(f) + (J() - 0.5) * 18 };
     }));
@@ -126,7 +127,7 @@ export class WildMap {
   private reach() { const R = this.R; return new Set((R.floor < 0 ? R.map[0].map((_, i) => i) : R.map[R.floor][R.node].next).map((i) => `${R.floor + 1}:${i}`)); }
   private known(f: number, i: number) {
     const R = this.R;
-    return f === FLOORS - 1 || chapterOf(f) <= chapterOf(R.floor) || this.reach().has(`${f}:${i}`) || this.walked().some((w) => w.f === f && w.i === i);
+    return f === R.map.length - 1 || chapterOf(f) <= chapterOf(R.floor) || this.reach().has(`${f}:${i}`) || this.walked().some((w) => w.f === f && w.i === i);
   }
   /** a trail: leaves a stop straight up and swings gently into the next one */
   private curve(a: { x: number; y: number }, b: { x: number; y: number }) {
@@ -151,7 +152,7 @@ export class WildMap {
     // the ground: a forest from above, painted once for this run (a plain ground colour until it is ready)
     el('rect', { width: W, height: H, fill: '#4f7a3a' }, svg);
     const ground = el('image', { x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'none', opacity: 0 }, svg);
-    const spots = this.pos.flatMap((row, f) => row.map((p) => ({ ...p, r: f === FLOORS - 1 ? 105 : 52 })));
+    const spots = this.pos.flatMap((row, f) => row.map((p) => ({ ...p, r: f === this.R.map.length - 1 ? 105 : 52 })));
     spots.push({ ...START, r: 58 });
     void paintTerrain({ w: W, h: H, seed: this.R.seed, spots, trails: this.edges().map(([f, i, g, j]) => this.curve(this.at(f, i), this.at(g, j))), borders: BORDER }).then((url) => {
       if (!url) return;
@@ -161,7 +162,7 @@ export class WildMap {
       requestAnimationFrame(() => ground.setAttribute('opacity', '1'));
     });
     // the boss's ring of standing stones
-    const ring = el('g', { transform: `translate(320 ${floorY(FLOORS - 1)})` }, svg);
+    const ring = el('g', { transform: `translate(320 ${BOSS_Y})` }, svg);
     el('circle', { r: 112, fill: 'url(#wm-boss)' }, ring);
     for (let k = 0; k < 10; k++) {
       const a = (k / 10) * 6.283 + 0.31, x = Math.cos(a) * 96, y = Math.sin(a) * 84;
@@ -191,11 +192,11 @@ export class WildMap {
     }
     for (const L of ['trails', 'mist', 'nodes', 'banners', 'top']) el('g', { class: 'wm-' + L }, svg);
     const bn = svg.querySelector('.wm-banners')!;
-    plaque(el('g', { transform: 'rotate(-90)' }, el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': H - 150 }, bn)), `Season I · ${CHAPTERS[0].name}`);
-    // season names on the borders, upright in the forest strip at the left edge where no trail runs
-    [1, 2].forEach((ci) => {
-      const g = el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': BORDER[ci - 1] }, bn);
-      plaque(el('g', { transform: 'rotate(-90)' }, g), `Season ${['II', 'III'][ci - 1]} · ${CHAPTERS[ci].name}`);
+    // season names stand upright in the forest strip at the left edge, in the middle of their forest colour
+    const mids = [(BORDER[0] + H) / 2, (BORDER[1] + BORDER[0]) / 2, (BORDER[2] + BORDER[1]) / 2, BORDER[2] / 2];
+    CHAPTERS.forEach((ch, ci) => {
+      const g = el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': mids[ci] }, bn);
+      plaque(el('g', { transform: 'rotate(-90)' }, g), `Season ${['I', 'II', 'III', 'IV'][ci]} · ${ch.name}`);
     });
     // soft mist over the chapters not reached yet
     const mg = svg.querySelector('.wm-mist')!;
@@ -223,7 +224,7 @@ export class WildMap {
   render() {
     const R = this.R, svg = this.svg, z = this.z(), next = this.reach(), walked = this.walked(), curCh = chapterOf(R.floor);
     this.lastZ = z;
-    svg.querySelectorAll<SVGGElement>('.wm-bnr').forEach((b) => b.setAttribute('transform', `translate(${b.dataset.x} ${b.dataset.y}) scale(${z})`));
+    svg.querySelectorAll<SVGGElement>('.wm-bnr').forEach((b) => b.setAttribute('transform', `translate(${b.dataset.x} ${b.dataset.y}) scale(${Math.min(1.2, z)})`));
     const isWalked = (f: number, i: number) => walked.some((w) => w.f === f && w.i === i);
     const tg = svg.querySelector('.wm-trails')!; tg.innerHTML = '';
     // wide sandy trails in layers (rim, sand, a lighter middle), so crossings at the stops merge cleanly;

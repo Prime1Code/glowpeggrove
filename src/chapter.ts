@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
-  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, thornOpen,
+  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, thornOpen,
   type WildBook, type MapNode,
 } from './wildwood';
 import { WildMap, drawTree, TREE, CHAPTERS, chapterOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -355,13 +355,13 @@ export function createChapter(c: Ctx) {
   const MOTES_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 + 2 per floor (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
-    const heat = R.heat ?? -1, fl = Math.max(1, Math.min(FLOORS, R.floor + 1));
-    const pips = Array.from({ length: FLOORS }, (_, k) => `<i class="${k < fl ? 'on' : ''}${k === FLOORS - 1 ? ' boss' : ''}"></i>`).join('');
+    const N = R.map.length, heat = R.heat ?? -1, fl = Math.max(1, Math.min(N, R.floor + 1));
+    const pips = Array.from({ length: N }, (_, k) => `<i class="${k < fl ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.motes}</b><small>coins</small><button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
-      <span class="rb-floor" title="Floor ${fl} of ${FLOORS}"><span><small class="rb-fw">Floor</small> <b>${fl}</b><small>/${FLOORS}</small></span><span class="pips">${pips}</span></span>
+      <span class="rb-floor" title="Progress: floor ${fl} of ${N}"><span><small class="rb-fw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       ${heat >= 0 ? `<span class="rb-heat" title="${esc(THORNS.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${THORNS[heat].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
@@ -403,7 +403,7 @@ export function createChapter(c: Ctx) {
     on('#b-back', () => { wmap?.dispose(); wildMenu(); });
     on('#b-swap', () => { if (!R.hero2) return; [R.hero, R.hero2] = [R.hero2, R.hero]; save(); toast(`${heroById(R.hero).name} leads the way`); mapScreen(sel); });
     const box = $('#wm-scroll');
-    const boss = R.map[FLOORS - 1][0];
+    const boss = R.map[R.map.length - 1][0];
     const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), onSelect: (p) => info(p) }, heroImg(heroById(R.hero)));
     wmap = M;
     box.appendChild(M.svg);
