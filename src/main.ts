@@ -200,6 +200,9 @@ function title() {
   });
 }
 
+/** Modes hidden from the Play menu for now (their code and saved records stay). */
+const HIDDEN_MODES = { endless: true, daily: true };
+
 /** Play: every game mode on one screen. */
 function modesScreen() {
   const item = (id: string, name: string, desc: string, primary = false) =>
@@ -212,9 +215,9 @@ function modesScreen() {
           ${item('b-adv', 'Adventure', 'The stages in order, each with its own hero.', true)}
           ${item('b-quick', 'Quick Play', 'Any unlocked stage with any unlocked hero.')}
           ${item('b-chal', 'Challenges', 'Special tasks with fixed heroes.')}
-          ${item('b-endless', 'Endless', 'Random stages, wave after wave.')}
+          ${HIDDEN_MODES.endless ? '' : item('b-endless', 'Endless', 'Random stages, wave after wave.')}
           ${item('b-wild', 'Wildwood Run', 'A roguelike trek: relics, curses, a shop and a boss at the end.')}
-          ${item('b-daily', 'Daily Challenge', `Today's stage, hero and rule, the same for everyone.`)}
+          ${HIDDEN_MODES.daily ? '' : item('b-daily', 'Daily Challenge', `Today's stage, hero and rule, the same for everyone.`)}
           ${item('b-multi', 'Multiplayer', 'Duel or co-op with a friend, on one device or online.')}
         </div>
       </div></div>`);
