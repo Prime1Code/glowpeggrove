@@ -1049,10 +1049,15 @@ select {
 .ico-ball { display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff, #e3e9f2 35%, #8a93a3 75%, #444b58); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .ico-peg { width: 26px; height: 26px; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
-.rb-progress { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 4px; color: var(--muted); font-size: 12px; line-height: 1; }
-.rb-progress b { font: 400 19px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
-.rb-progress .pips { display: flex; gap: 3px; }
-.rb-progress .pips i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+/* Progress: the step as a big number, the ten steps as pegs beside it */
+.rb-progress { display: inline-flex; align-items: center; gap: 10px; padding: 4px 12px 4px 10px; border-radius: 99px; background: rgba(20, 8, 50, 0.45);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 215, 106, 0.35); color: var(--muted); font-size: 15px; line-height: 1; }
+.rb-progress > span:first-child { white-space: nowrap; }
+.rb-progress b { font: 400 28px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
+.rb-progress .rb-pw { color: #fff; font-size: 15px; margin-right: 2px; }
+.rb-progress .pips { display: flex; align-items: center; gap: 5px; }
+.rb-progress .pips i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25); }
+.rb-progress .pips i.boss { width: 16px; height: 16px; }
 .rb-progress .pips i.on { background: #ffd76a; box-shadow: 0 0 5px rgba(255, 215, 106, 0.8); }
 .rb-progress .pips i.boss { background: rgba(255, 140, 60, 0.35); }
 .rb-progress .pips i.boss.on { background: #ff8a3a; }
@@ -1248,6 +1253,23 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wt-seeds b { font: 400 28px var(--display); color: var(--yellow); text-shadow: var(--stroke-sm); }
 .wt-seeds small { color: #fff; font-size: 14px; }
 .wt-stat { text-align: center; }
+.wt-hint { margin: 0 0 10px; }
+
+/* the Skill Tree button on the Wildwood map: top right, across from Back */
+.tree-btn { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 0; border: 0; background: none; cursor: pointer; transition: transform 0.12s; }
+.tree-btn:hover { transform: scale(1.06); }
+.tree-btn:active { transform: scale(0.94); }
+.tb-ico { position: relative; width: 62px; height: 62px; background: url('/ui/round_green.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.4)); }
+.tb-ico svg { position: absolute; inset: 12px; fill: #fff; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.tb-ico svg circle { stroke: none; }
+.tb-ico i { position: absolute; right: -10px; top: -6px; min-width: 26px; padding: 3px 6px; border-radius: 99px; font: 400 14px var(--display); font-style: normal; color: #3a1d05;
+  background: linear-gradient(#ffe58a, #f0b23a); box-shadow: 0 0 0 2px #7a3c10, 0 2px 3px rgba(0, 0, 0, 0.4); }
+.tb-ico i span { font: 700 12px system-ui, sans-serif; margin-left: 1px; vertical-align: 1px; }
+.tb-label { font: 400 15px var(--display); color: #fff; text-shadow: var(--stroke-sm); white-space: nowrap; }
+.tree-btn.ready .tb-ico { animation: treeReady 1.6s ease-in-out infinite; }
+@keyframes treeReady { 50% { filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.4)) drop-shadow(0 0 10px rgba(255, 215, 106, 0.9)); } }
+@media (prefers-reduced-motion: reduce) { .tree-btn.ready .tb-ico { animation: none; filter: drop-shadow(0 0 8px rgba(255, 215, 106, 0.9)); } }
 .wt-stat b { display: block; font: 400 22px var(--display); text-shadow: var(--stroke-sm); }
 .wt-stat small { color: var(--muted); font-size: 13px; }
 .wt-mastery { display: flex; align-items: center; gap: 6px 18px; margin: 0 auto 12px; padding: 8px 18px 6px; max-width: 760px; border-radius: 16px;
@@ -1413,8 +1435,12 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
   .rb-pill small { display: none; }
   .rb-pill b { font-size: 18px; }
   .ico-ball { width: 20px; height: 20px; } .ico-peg { width: 22px; height: 22px; }
-  .rb-progress .pips i { width: 5px; height: 5px; }
-  .run-bar .qm, .rb-pw { display: none; }
+  .rb-progress { gap: 7px; padding: 3px 9px 3px 8px; }
+  .rb-progress b { font-size: 24px; }
+  .rb-progress .pips { gap: 3px; }
+  .rb-progress .pips i { width: 9px; height: 9px; }
+  .rb-progress .pips i.boss { width: 12px; height: 12px; }
+  .run-bar .qm { display: none; }
   #rb-coins { cursor: help; }
   .rb-relics { margin-left: 0; width: 100%; justify-content: center; }
   .rb-relics:empty { display: none; }

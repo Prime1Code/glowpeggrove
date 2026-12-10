@@ -274,6 +274,20 @@ export function newRun(b: WildBook, hero: string, hero2?: string, seed = Math.fl
   return run;
 }
 
+/** A skill lit on the way (Skill Tree opened from the map) joins the run at once: what it gives at the start of a run is
+ *  given now. Twin Souls also needs the second hero picked (the map asks for one). */
+export function joinRun(run: RunState, id: string) {
+  if (runHas(run, id)) return;
+  (run.skills ??= []).push(id);
+  const balls: Record<string, number> = { pockets1: 2, pockets2: 2, pockets3: 3 };
+  if (balls[id]) run.balls += balls[id];
+  if (id === 'reroll1' || id === 'reroll2') run.rerolls += 1;
+  if (id === 'satchel') run.coins += 25;
+  if (id === 'secondwind') run.secondWind = true;
+  if (id === 'ashcharm') run.ash = true;
+  if (id === 'keepsake' && !run.pending) run.pending = { kind: 'keepsake', choices: relicChoices(run, 3, false, 1) };
+}
+
 /** The nodes the player can go to next. */
 export function reachable(run: RunState): number[] {
   if (run.progress < 0) return run.map[0].map((_, i) => i);
