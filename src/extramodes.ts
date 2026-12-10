@@ -369,19 +369,18 @@ export function createExtraModes(c: Ctx) {
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
       ${mastery >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY.slice(0, mastery + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[mastery].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
-      <span class="rb-end"><span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
-        ${map ? treeBtn() : ''}</span>
+      <span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
-  /** The Skill Tree button in the map's bar (right corner): the tree's own look, a trunk with pegs for fruit, and the
-   *  Seeds of Light there are to spend. It glows while a skill can be lit. */
+  /** The Skill Tree button, top right in the map's panel: a round frame holding a tree drawn like the Skill Tree (a trunk
+   *  with pegs for fruit), with the Seeds of Light there are to spend under it. It glows while a skill can be lit. */
   const treeBtn = () => {
     const ready = SKILLS.some((s) => canBuySkill(book, s));
     return `<button class="tree-btn${ready ? ' ready' : ''}" id="b-wtree" aria-label="Skill Tree">
-      <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="tb-bark" x1="0" x2="1"><stop offset="0" stop-color="#6b3a12"/><stop offset=".5" stop-color="#c8844a"/><stop offset="1" stop-color="#5a2e0c"/></linearGradient></defs>
+      <span class="tb-ico"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="tb-bark" x1="0" x2="1"><stop offset="0" stop-color="#6b3a12"/><stop offset=".5" stop-color="#c8844a"/><stop offset="1" stop-color="#5a2e0c"/></linearGradient></defs>
         <path d="M21.4 46c.8-5 .9-9-.4-13-1.2-3.6-4.4-6.2-8-8.6l1.2-1.4c3.3 1.8 6 3.9 7.7 6.6.2-3.4-.6-6.6-2.4-9.8l1.6-.8c2 3 3 6.2 3.1 9.5 1-3.6 2.9-6.6 5.8-9.2l1.2 1.3c-2.7 2.6-4.3 5.5-5.1 9 2.4-2.6 5.5-4.4 9.2-5.4l.5 1.7c-4 1.3-7 3.6-8.6 7.2-1 3.6-.9 7.6-.1 12.9z" fill="url(#tb-bark)" stroke="#2a1405" stroke-width=".8" stroke-linejoin="round"/>
         <image href="${PEG_ART.blue}" x="6" y="17" width="11" height="11"/><image href="${PEG_ART.purple}" x="13.5" y="7" width="11" height="11"/>
-        <image href="${PEG_ART.gold}" x="25.5" y="9" width="11" height="11"/><image href="${PEG_ART.green}" x="32.5" y="18.5" width="11" height="11"/></svg>
+        <image href="${PEG_ART.gold}" x="25.5" y="9" width="11" height="11"/><image href="${PEG_ART.green}" x="32.5" y="18.5" width="11" height="11"/></svg></span>
       <span class="tb-text"><b>Skill Tree</b><small>${book.seeds} ✦ Seeds</small></span></button>`;
   };
   function wireChips() {
@@ -405,6 +404,7 @@ export function createExtraModes(c: Ctx) {
         ${c.backBtn()}
         <div class="panel wild-map2">
           <h2>Wildwood Run</h2>
+          ${treeBtn()}
           ${runBar(true)}
           ${R.log.length ? `<div class="run-log">${R.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           <div class="wm-layout">
