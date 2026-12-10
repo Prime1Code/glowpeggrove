@@ -1,5 +1,20 @@
 # Regeln für dieses Projekt
 
+## Keine Behauptungen, kritische Stellen vorher prüfen und fixen
+
+- **Keine Behauptungen.** Nur berichten, was nachweislich geprüft wurde, mit den konkreten Fällen. Was nicht geprüft
+  wurde, ausdrücklich so benennen. Keine Verallgemeinerungen wie „alles getestet“ oder „funktioniert überall“.
+- **Kritische Stellen vor jeder Änderung prüfen und fixen, nicht erst nach einem Schaden.** Vor dem Push den
+  betroffenen Code gezielt auf Stellen durchgehen, an denen Daten verloren gehen oder Spieler blockiert werden
+  können, zum Beispiel:
+  - alles, was beim Start schreibt, überschreibt oder löscht,
+  - Fallbacks, die bei unbekannten Daten „leer“ annehmen,
+  - Migrationen,
+  - `try/catch`, das Fehler verschluckt,
+  - Code, der nur in eine Richtung oder für einen Fall gedacht ist.
+
+  Gefundenes zuerst beheben, dann veröffentlichen.
+
 ## Spielstände sind heilig
 
 Ein Spielstand des Spielers darf nie verloren gehen. Diese Regeln gelten für jede Änderung an `src/storage.ts`,
