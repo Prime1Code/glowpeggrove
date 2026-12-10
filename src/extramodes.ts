@@ -18,7 +18,7 @@ import {
 } from './replay';
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
-  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
+  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
   relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode,
 } from './wildwood';
@@ -757,7 +757,7 @@ export function createExtraModes(c: Ctx) {
             <div class="wt-stat"><b>${lit0} / ${SKILLS.length}</b><small>pegs lit</small></div>
             ${fromRun ? '' : '<button class="btn primary" id="b-wgo">Choose your hero</button>'}
           </div>
-          <p class="foot wt-hint">${fromRun ? 'A skill you light now counts from your next run on.' : 'Light your skills before you set out: they work from the first stage on.'}</p>
+          <p class="foot wt-hint">${fromRun ? 'Skills marked “at once” work in this run straight away; the others count from your next run on.' : 'Light your skills before you set out: they work from the first stage on.'}</p>
           <div class="wt-mastery">
             <div class="wt-mhead"><b>Mastery</b><small>${mastery >= 0 ? `${MASTERY[mastery].name} · ${esc(MASTERY[mastery].title)}` : 'Off · normal runs'}</small></div>
             <div class="wt-mrow" style="--fill:${mastery < 0 ? 0 : mastery / 4}">
@@ -806,13 +806,14 @@ export function createExtraModes(c: Ctx) {
       const s = skillById(sel)!, br = BRANCHES[s.branch];
       const needs = s.needs.map((x) => skillById(x)!.name);
       card.innerHTML = `<div class="wm-head"><img src="${PEG_ART[br.peg]}" alt="" style="${st === 'locked' ? 'opacity:.55' : ''}"/><div><div class="kick">${br.name}</div><h3>${esc(s.name)}</h3></div></div><p>${esc(s.desc)}</p>
-        <div class="wm-rows"><div><span>Cost</span><b>${s.cost} ✦</b></div>${needs.length ? `<div><span>Needs</span><span style="text-align:right">${needs.map(esc).join(s.any ? ' or ' : ' + ')}</span></div>` : ''}<div><span>Status</span><span>${st === 'own' ? 'Lit' : st === 'avail' ? 'Ready' : 'Locked'}</span></div></div>`;
+        <div class="wm-rows"><div><span>Cost</span><b>${s.cost} ✦</b></div>${needs.length ? `<div><span>Needs</span><span style="text-align:right">${needs.map(esc).join(s.any ? ' or ' : ' + ')}</span></div>` : ''}<div><span>Status</span><span>${st === 'own' ? 'Lit' : st === 'avail' ? 'Ready' : 'Locked'}</span></div>${fromRun && st !== 'own' ? `<div><span>Lit now</span><span>${skillNow(s.id) ? 'Works at once' : 'From your next run'}</span></div>` : ''}</div>`;
       if (st !== 'own') {
         const b = document.createElement('button'); b.className = 'btn'; b.textContent = `Light it · ${s.cost} ✦`;
         b.disabled = !canBuySkill(book, s);
         b.onclick = () => {
           if (!canBuySkill(book, s)) return;
           book.seeds -= s.cost; book.tree.push(s.id);
+          if (fromRun) litOnTheWay(run(), s.id);
           audio.play('gem', { volume: 0.6, rate: 1.1 });
           save(); wildTree(sel, sel);
         };

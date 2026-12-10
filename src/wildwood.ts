@@ -252,6 +252,16 @@ export function canBuySkill(b: WildBook, s: Skill) {
 }
 /** A skill the run has (runs keep the skills they started with). */
 export const runHas = (run: RunState, id: string) => (run.skills ?? []).includes(id);
+/** Skills that work during a run (in stages, shops, springs, shrines and rewards): lit on the map, they join the run
+ *  at once. The others give something when a run starts (balls, coins, rerolls, a relic, Twin Souls' second hero, a
+ *  once-per-run effect), so lit on the way they count from the next run on. Before a run starts every skill counts. */
+const SKILLS_NOW = new Set(['bigbucket', 'bark', 'springsong', 'lastlight', 'purpleprize', 'widechoice', 'rite', 'twintreasure',
+  'haggler', 'shelf', 'longshot', 'pawn', 'ballbag', 'goldvein', 'hoard', 'kindred', 'warmhands', 'echo', 'encore', 'bloom', 'spark', 'deepwell']);
+export const skillNow = (id: string) => SKILLS_NOW.has(id);
+/** A skill lit on the map: it joins the run in progress if it works during a run. */
+export function litOnTheWay(run: RunState, id: string) {
+  if (skillNow(id) && !runHas(run, id)) (run.skills ??= []).push(id);
+}
 /** Mastery level i is part of this run (each level includes those below it). */
 export const runMastery = (run: RunState, i: number) => (run.mastery ?? -1) >= i;
 /** Balls a spring gives. */
