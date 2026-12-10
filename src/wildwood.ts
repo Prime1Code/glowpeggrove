@@ -112,7 +112,7 @@ export const thornOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'spring' | 'shrine' | 'boss';
 export interface MapNode { kind: NodeKind; level: number; next: number[]; target: number }
-export const FLOORS = 9; // 8 floors and the boss
+export const FLOORS = 10; // three seasons of floors, a rest and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
   stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
   elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and armoured pegs; a rare relic, extra coins and a Seed of Light.' },
@@ -128,12 +128,12 @@ function rngOf(seed: number) {
 }
 
 /** Score target of a stage on a floor (before relics and curses). */
-const baseTarget = (floor: number, elite: boolean) => Math.round(((24000 + floor * 9000) * (elite ? 1.45 : 1)) / 500) * 500;
+const baseTarget = (floor: number, elite: boolean) => Math.round(((24000 + floor * 8000) * (elite ? 1.45 : 1)) / 500) * 500;
 
-/** Floors whose only stop is the season's elite stage: every trail leads through it. */
-export const GATES = [2, 4, 6];
-/** The floors of each season (the boss's season has no shrine or gate). */
+/** The floors of the three seasons with stages; the last floor of each is its elite stage, the only stop there, so
+ * every trail leads through it. The fourth season (the Hollow Grove) is a rest (spring and shop) and the boss. */
 export const SEASON_FLOORS = [[0, 1, 2], [3, 4, 5], [6, 7]];
+export const GATES = SEASON_FLOORS.map((fl) => fl[fl.length - 1]);
 
 export function makeMap(seed: number): MapNode[][] {
   const rnd = rngOf(seed);
@@ -148,7 +148,7 @@ export function makeMap(seed: number): MapNode[][] {
     return lv;
   };
   const stage = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', level: pickLevel(f), next: [], target: baseTarget(f, elite) });
-  // each season: one shrine on a floor that is neither its gate nor the very first floor
+  // each season: one shrine between its start and its elite (never on the very first floor)
   const shrineAt = SEASON_FLOORS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f)); return ok[Math.floor(rnd() * ok.length)]; });
   for (let f = 0; f < FLOORS; f++) {
     let row: MapNode[];
@@ -160,7 +160,7 @@ export function makeMap(seed: number): MapNode[][] {
       row = [];
       for (let i = 0; i < n; i++) {
         const r = rnd();
-        // stages mostly, now and then a shop or a spring (never two of a kind beside a stage-less row)
+        // stages mostly, now and then a shop or a spring; every row keeps at least one stage
         row.push(f === 0 || r < 0.62 ? stage(f) : { kind: r < 0.82 ? 'shop' : 'spring', level: -1, next: [], target: 0 });
       }
       if (!row.some((x) => x.kind === 'stage')) row[0] = stage(f);
