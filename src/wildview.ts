@@ -194,17 +194,17 @@ export class WildMap {
     const bn = svg.querySelector('.wm-banners')!;
     // season names stand upright in the forest strip at the left edge, in the middle of their forest colour
     const mids = [(BORDER[0] + H) / 2, (BORDER[1] + BORDER[0]) / 2, (BORDER[2] + BORDER[1]) / 2, BORDER[2] / 2];
-    SEASONS.forEach((ch, ci) => {
-      const g = el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': mids[ci] }, bn);
-      plaque(el('g', { transform: 'rotate(-90)' }, g), `Season ${['I', 'II', 'III', 'IV'][ci]} · ${ch.name}`);
+    SEASONS.forEach((season, si) => {
+      const g = el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': mids[si] }, bn);
+      plaque(el('g', { transform: 'rotate(-90)' }, g), `Season ${['I', 'II', 'III', 'IV'][si]} · ${season.name}`);
     });
     // soft mist over the seasons not reached yet
     const mg = svg.querySelector('.wm-mist')!;
-    [1, 2, 3].forEach((ci) => {
-      const bottom = BORDER[ci - 1], top = ci === 3 ? 0 : BORDER[ci];
-      const g = el('g', { class: 'wm-fog', 'data-ch': ci }, mg);
-      el('rect', { x: 0, y: top, width: W, height: bottom - top + 50, fill: 'url(#wm-mist)', opacity: ci === 3 ? 0.5 : 1 }, g);
-      const M = rng(ci * 31), drift = el('g', { class: 'wv-drift', style: `animation-delay:-${ci * 3}s` }, g);
+    [1, 2, 3].forEach((si) => {
+      const bottom = BORDER[si - 1], top = si === 3 ? 0 : BORDER[si];
+      const g = el('g', { class: 'wm-fog', 'data-season': si }, mg);
+      el('rect', { x: 0, y: top, width: W, height: bottom - top + 50, fill: 'url(#wm-mist)', opacity: si === 3 ? 0.5 : 1 }, g);
+      const M = rng(si * 31), drift = el('g', { class: 'wv-drift', style: `animation-delay:-${si * 3}s` }, g);
       for (let x = -60; x < W + 80; x += 70 + M() * 40) el('ellipse', { cx: x, cy: bottom + 10 + M() * 20, rx: 70 + M() * 40, ry: 26 + M() * 12, fill: '#fbf8ff', opacity: 0.9, filter: 'url(#wv-cloud)' }, drift);
     });
     // the hero token
@@ -279,7 +279,7 @@ export class WildMap {
       }
       keyable(g, () => { if (!this.busy) this.o.onSelect(here ? null : { f, i }); });
     }));
-    svg.querySelectorAll<SVGGElement>('.wm-fog').forEach((m) => { m.style.opacity = Number(m.dataset.ch) > curSeason ? '1' : '0'; });
+    svg.querySelectorAll<SVGGElement>('.wm-fog').forEach((m) => { m.style.opacity = Number(m.dataset.season) > curSeason ? '1' : '0'; });
     if (!this.busy) this.placeHero(this.at(R.progress, R.node), z);
   }
   private placeHero(p: { x: number; y: number }, z = this.z()) { this.hero?.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${z})`); }

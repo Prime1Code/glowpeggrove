@@ -1,4 +1,4 @@
-// Level layouts. World units: field is 20 wide x 15 tall, y points up, origin bottom-left.
+// Stage layouts. World units: field is 20 wide x 15 tall, y points up, origin bottom-left.
 
 export const FIELD_W = 20;
 export const FIELD_H = 15;
@@ -40,7 +40,7 @@ export type BossAbility = 'shields' | 'regrow' | 'armor' | 'shuffle' | 'heal'
   // crystal shields on pegs all over the field (mastery)
   | 'crystals';
 
-export interface LevelDef {
+export interface StageDef {
   id: number;
   name: string;
   subtitle: string;
@@ -183,10 +183,10 @@ export function clean(pegs: PegDef[]): PegDef[] {
   return keep;
 }
 
-// ---------- Level 1: Mossy Meadow ----------
+// ---------- Stage 1: Mossy Meadow ----------
 // Airy beginner layout: a curved brick smile, two rolling hills, four flowers
 // and a few straight brick ledges. Plenty of space between groups.
-function level1(): PegDef[] {
+function stage1(): PegDef[] {
   const p: PegDef[] = [];
   p.push(...arc(10, 10.4, 3.0, Math.PI * 1.15, Math.PI * 1.85, 7, 'brick'));
   p.push(...arc(10, -2, 7.6, Math.PI * 0.2, Math.PI * 0.8, 15));
@@ -200,8 +200,8 @@ function level1(): PegDef[] {
   return p;
 }
 
-// ---------- Level 2: Fairy Ring ----------
-function level2(): PegDef[] {
+// ---------- Stage 2: Fairy Ring ----------
+function stage2(): PegDef[] {
   const p: PegDef[] = [];
   p.push(...ring(10, 7.2, 1.6, 8));
   p.push(...ring(10, 7.2, 3.1, 16, 'round', undefined, 0.2));
@@ -213,8 +213,8 @@ function level2(): PegDef[] {
   return p;
 }
 
-// ---------- Level 3: Ember Hollow ----------
-function level3(): PegDef[] {
+// ---------- Stage 3: Ember Hollow ----------
+function stage3(): PegDef[] {
   const p: PegDef[] = [];
   // two spinning wheels
   for (const [cx, dir] of [[5.4, 1], [14.6, -1]] as const) {
@@ -233,8 +233,8 @@ function level3(): PegDef[] {
   return p;
 }
 
-// ---------- Level 4: Golem's Quarry ----------
-function level4(): PegDef[] {
+// ---------- Stage 4: Golem's Quarry ----------
+function stage4(): PegDef[] {
   const p: PegDef[] = [];
   // stepped pyramid of bricks
   for (let row = 0; row < 5; row++) {
@@ -254,8 +254,8 @@ function level4(): PegDef[] {
   return p;
 }
 
-// ---------- Level 5: Lily Lagoon ----------
-function level5(): PegDef[] {
+// ---------- Stage 5: Lily Lagoon ----------
+function stage5(): PegDef[] {
   const p: PegDef[] = [];
   const rows = [3.2, 5.4, 7.6, 9.8];
   rows.forEach((y, i) => {
@@ -270,8 +270,8 @@ function level5(): PegDef[] {
   return p;
 }
 
-// ---------- Level 6: Starfall Spire ----------
-function level6(): PegDef[] {
+// ---------- Stage 6: Starfall Spire ----------
+function stage6(): PegDef[] {
   const p: PegDef[] = [];
   const cx = 10, cy = 7.4;
   const m: Motion = { type: 'orbit', cx, cy, speed: 0.32 };
@@ -301,10 +301,10 @@ function level6(): PegDef[] {
   return p;
 }
 
-// ---------- Level 7: Moonfall Falls ----------
+// ---------- Stage 7: Moonfall Falls ----------
 // Three flowing cascades of pegs bob up and down above a curved brick pool;
 // two moon rings turn on the cliffs.
-function level7(): PegDef[] {
+function stage7(): PegDef[] {
   const p: PegDef[] = [];
   [6.2, 10, 13.8].forEach((x, k) => p.push(...line(x, 4.9, x, 11.0, 6, 'round', { type: 'slide', dx: 0, dy: 0.5, period: 2.8, phase: k * 2.1 })));
   p.push(...line(7.3, 8.1, 8.9, 7.3, 2, 'brick'), ...mirror(line(7.3, 8.1, 8.9, 7.3, 2, 'brick')));
@@ -319,10 +319,10 @@ function level7(): PegDef[] {
   return p;
 }
 
-// ---------- Level 8: Skyreach Peaks ----------
+// ---------- Stage 8: Skyreach Peaks ----------
 // Two brick mountains with snowy peg fields inside, a drifting cloud between
 // them and a gusty shelf bobbing at the bottom.
-function level8(): PegDef[] {
+function stage8(): PegDef[] {
   const p: PegDef[] = [];
   const peak = (): PegDef[] => [
     ...line(1.4, 3.0, 5.4, 9.4, 6, 'brick'),
@@ -342,10 +342,10 @@ function level8(): PegDef[] {
   return p;
 }
 
-// ---------- Level 9: Crystal Grotto ----------
+// ---------- Stage 9: Crystal Grotto ----------
 // A giant brick crystal with a spinning gem core, stalactites hanging from the
 // roof and two gem wheels turning on the cave floor.
-function level9(): PegDef[] {
+function stage9(): PegDef[] {
   const p: PegDef[] = [];
   const cx = 10, cy = 7.4;
   const pts: [number, number][] = [[cx, cy + 3.6], [cx + 3.0, cy], [cx, cy - 3.4], [cx - 3.0, cy]];
@@ -366,10 +366,10 @@ function level9(): PegDef[] {
   return p;
 }
 
-// ---------- Level 10: Frostthorn Thicket ----------
+// ---------- Stage 10: Frostthorn Thicket ----------
 // A great snowflake turns in the middle, thorny brick vines curl up both
 // sides, icicles hang from above and two ice shelves glide along the floor.
-function level10(): PegDef[] {
+function stage10(): PegDef[] {
   const p: PegDef[] = [];
   const cx = 10, cy = 7.6;
   const m: Motion = { type: 'orbit', cx, cy, speed: 0.38 };
@@ -399,9 +399,9 @@ function level10(): PegDef[] {
   return p;
 }
 
-// ---------- Level 11: Starlit Pines ----------
+// ---------- Stage 11: Starlit Pines ----------
 // Three pine trees of pegs under a turning ring of stars; shooting-star bricks glide in the corners.
-function level11(): PegDef[] {
+function stage11(): PegDef[] {
   const p: PegDef[] = [];
   const tree = (cx: number, y0: number, rows: number[], dy: number) => {
     rows.forEach((n, r) => p.push(...line(cx - (n - 1) * 0.45, y0 + r * dy, cx + (n - 1) * 0.45, y0 + r * dy, n)));
@@ -420,9 +420,9 @@ function level11(): PegDef[] {
   return p;
 }
 
-// ---------- Level 12: Skyharbor Isles ----------
+// ---------- Stage 12: Skyharbor Isles ----------
 // Four floating islands bob up and down around a lighthouse whose lamp spins at the top.
-function level12(): PegDef[] {
+function stage12(): PegDef[] {
   const p: PegDef[] = [];
   const isle = (cx: number, cy: number, phase: number) => {
     const m: Motion = { type: 'slide', dx: 0, dy: 0.45, period: 4.2, phase };
@@ -442,9 +442,9 @@ function level12(): PegDef[] {
   return p;
 }
 
-// ---------- Level 13: Sunken Colosseum ----------
+// ---------- Stage 13: Sunken Colosseum ----------
 // Two arcs of an old arena, broken columns inside, a turning anchor ring and bubbles rising at the sides.
-function level13(): PegDef[] {
+function stage13(): PegDef[] {
   const p: PegDef[] = [];
   p.push(...arc(10, 3.6, 7.2, Math.PI * 0.07, Math.PI * 0.93, 17, 'brick'));
   p.push(...arc(10, 3.6, 5.1, Math.PI * 0.1, Math.PI * 0.9, 12));
@@ -456,9 +456,9 @@ function level13(): PegDef[] {
   return p;
 }
 
-// ---------- Level 14: Emberstone Canyon ----------
+// ---------- Stage 14: Emberstone Canyon ----------
 // Switchback brick ramps zigzag down the canyon, boulders roll around them and a lava geyser bubbles in the middle.
-function level14(): PegDef[] {
+function stage14(): PegDef[] {
   const p: PegDef[] = [];
   p.push(...line(1.4, 10.6, 7.4, 9.0, 5, 'brick'));
   p.push(...line(18.6, 8.2, 12.6, 6.6, 5, 'brick'));
@@ -474,9 +474,9 @@ function level14(): PegDef[] {
   return p;
 }
 
-// ---------- Level 15: Cloudcrest Summit ----------
+// ---------- Stage 15: Cloudcrest Summit ----------
 // The finale: a great double crown turns slowly in the clouds, four flower wheels spin in the corners.
-function level15(): PegDef[] {
+function stage15(): PegDef[] {
   const p: PegDef[] = [];
   const cx = 10, cy = 7.3;
   p.push(...ring(cx, cy, 4.3, 22, 'brick', { type: 'orbit', cx, cy, speed: 0.22 }));
@@ -490,9 +490,9 @@ function level15(): PegDef[] {
   return p;
 }
 
-// ---------- Level 16: Barnacle Reef ----------
+// ---------- Stage 16: Barnacle Reef ----------
 // A ship's wheel turns over the reef; the lower corners stay open for Captain Brine's flippers.
-function level16(): PegDef[] {
+function stage16(): PegDef[] {
   const p: PegDef[] = [];
   const cx = 10, cy = 8.3;
   p.push(...ring(cx, cy, 2.3, 12, 'round', { type: 'orbit', cx, cy, speed: 0.5 }));
@@ -507,9 +507,9 @@ function level16(): PegDef[] {
   return p;
 }
 
-// ---------- Level 17: Fortune Mill ----------
+// ---------- Stage 17: Fortune Mill ----------
 // The windmill's sails sweep round inside a ring of lucky pegs; coins are stacked in the corners.
-function level17(): PegDef[] {
+function stage17(): PegDef[] {
   const p: PegDef[] = [];
   const cx = 10, cy = 8.2, m: Motion = { type: 'orbit', cx, cy, speed: 0.45 };
   for (let k = 0; k < 4; k++) {
@@ -527,9 +527,9 @@ function level17(): PegDef[] {
   return p;
 }
 
-// ---------- Level 18: Warden's Watch ----------
+// ---------- Stage 18: Warden's Watch ----------
 // A fortress of crystal-shielded pegs: every shield has to be cracked before its peg can be lit.
-function level18(): PegDef[] {
+function stage18(): PegDef[] {
   const p: PegDef[] = [];
   const sh = (a: PegDef[]) => a.map((d) => ({ ...d, shield: true }));
   p.push(...sh(line(1.4, 10.2, 18.6, 10.2, 13)));
@@ -544,9 +544,9 @@ function level18(): PegDef[] {
   return p;
 }
 
-// ---------- Level 19: Mushroom Manor ----------
+// ---------- Stage 19: Mushroom Manor ----------
 // A great toadstool with two little ones under crystal-capped hats; spores drift across the top.
-function level19(): PegDef[] {
+function stage19(): PegDef[] {
   const p: PegDef[] = [];
   const sh = (a: PegDef[]) => a.map((d) => ({ ...d, shield: true }));
   // the big cap: a brick dome with a row of spots beneath it
@@ -569,9 +569,9 @@ function level19(): PegDef[] {
   return p;
 }
 
-// ---------- Level 20: Frostmill Ruins ----------
+// ---------- Stage 20: Frostmill Ruins ----------
 // The broken mill still turns its three remaining sails; frozen snowflakes hide under ice shields.
-function level20(): PegDef[] {
+function stage20(): PegDef[] {
   const p: PegDef[] = [];
   const sh = (a: PegDef[]) => a.map((d) => ({ ...d, shield: true }));
   const cx = 10, cy = 7.6, m: Motion = { type: 'orbit', cx, cy, speed: -0.4 };
@@ -593,108 +593,108 @@ function level20(): PegDef[] {
   return p;
 }
 
-/** A level's pegs: overlaps dropped, then the low band lifted clear of the bucket. */
+/** A stage's pegs: overlaps dropped, then the low band lifted clear of the bucket. */
 const fit = (pegs: PegDef[]) => clean(lift(clean(pegs)));
 
-export const LEVELS: LevelDef[] = [
+export const STAGES: StageDef[] = [
   {
     id: 0, name: 'Mossy Meadow', subtitle: 'Where every journey begins', heroId: 'thistle',
     theme: { bg: 'meadow', sky1: [0.45, 0.72, 0.95], sky2: [0.98, 0.86, 0.62], hill: [0.25, 0.55, 0.25], accent: [1.0, 0.95, 0.6], moon: 0, variant: 0 },
-    orangeCount: 14, stars: STAR_GOALS, balls: 12, pegs: fit(level1()),
+    orangeCount: 14, stars: STAR_GOALS, balls: 12, pegs: fit(stage1()),
   },
   {
     id: 1, name: 'Fairy Ring', subtitle: 'Where the violet trees whisper', heroId: 'lumi',
     theme: { bg: 'fairy', sky1: [0.25, 0.18, 0.45], sky2: [0.95, 0.55, 0.6], hill: [0.18, 0.32, 0.3], accent: [1.0, 0.7, 0.95], moon: 1, variant: 1 },
-    orangeCount: 18, stars: STAR_GOALS, balls: 11, pegs: fit(level2()),
+    orangeCount: 18, stars: STAR_GOALS, balls: 11, pegs: fit(stage2()),
   },
   {
     id: 2, name: 'Ember Hollow', subtitle: 'Lanterns in the scarlet wood', heroId: 'ember',
     theme: { bg: 'ember', sky1: [0.25, 0.06, 0.05], sky2: [0.95, 0.45, 0.15], hill: [0.18, 0.08, 0.06], accent: [1.0, 0.6, 0.2], moon: 0, variant: 2 },
-    orangeCount: 20, stars: STAR_GOALS, balls: 10, pegs: fit(level3()),
+    orangeCount: 20, stars: STAR_GOALS, balls: 10, pegs: fit(stage3()),
   },
   {
     id: 3, name: 'Toadstool Glade', subtitle: 'Mushrooms taller than towers', heroId: 'grumble',
     theme: { bg: 'quarry', sky1: [0.38, 0.5, 0.55], sky2: [0.85, 0.82, 0.68], hill: [0.35, 0.33, 0.28], accent: [0.8, 1.0, 0.5], moon: 0, variant: 3 },
-    orangeCount: 22, stars: STAR_GOALS, balls: 10, pegs: fit(level4()),
+    orangeCount: 22, stars: STAR_GOALS, balls: 10, pegs: fit(stage4()),
   },
   {
     id: 4, name: 'Lily Lagoon', subtitle: 'Bamboo, falls and ripples', heroId: 'bog',
     theme: { bg: 'lagoon', sky1: [0.08, 0.3, 0.42], sky2: [0.5, 0.88, 0.8], hill: [0.08, 0.36, 0.3], accent: [0.6, 1.0, 0.8], moon: 1, variant: 4 },
-    orangeCount: 23, stars: STAR_GOALS, balls: 10, pegs: fit(level5()),
+    orangeCount: 23, stars: STAR_GOALS, balls: 10, pegs: fit(stage5()),
   },
   {
     id: 5, name: 'Glimmerwood', subtitle: 'Where fireflies hum in the dark', heroId: 'mossbeard',
     theme: { bg: 'cavern', sky1: [0.03, 0.03, 0.12], sky2: [0.3, 0.18, 0.5], hill: [0.08, 0.12, 0.1], accent: [0.75, 0.85, 1.0], moon: 1, variant: 5 },
-    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(level6()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(stage6()),
   },
   {
     id: 6, name: 'Moonfall Falls', subtitle: 'Where the river pours into the night', heroId: 'lumi',
     theme: { bg: 'falls', sky1: [0.12, 0.12, 0.3], sky2: [0.45, 0.6, 0.9], hill: [0.1, 0.16, 0.3], accent: [0.6, 0.85, 1.0], moon: 1, variant: 4 },
-    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(level7()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(stage7()),
   },
   {
     id: 7, name: 'Skyreach Peaks', subtitle: 'Above the clouds the wind sings', heroId: 'grumble',
     theme: { bg: 'peaks', sky1: [0.3, 0.7, 0.9], sky2: [0.95, 0.9, 0.85], hill: [0.4, 0.28, 0.35], accent: [1.0, 0.9, 0.75], moon: 0, variant: 0 },
-    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: fit(level8()),
+    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: fit(stage8()),
   },
   {
     id: 8, name: 'Crystal Grotto', subtitle: 'Old bones, new light', heroId: 'ember',
     theme: { bg: 'grotto', sky1: [0.15, 0.15, 0.18], sky2: [0.5, 0.45, 0.6], hill: [0.2, 0.2, 0.22], accent: [0.75, 0.55, 1.0], moon: 0, variant: 7 },
-    orangeCount: 27, stars: STAR_GOALS, balls: 10, pegs: fit(level9()),
+    orangeCount: 27, stars: STAR_GOALS, balls: 10, pegs: fit(stage9()),
   },
   {
     id: 9, name: 'Frostthorn Thicket', subtitle: 'The last frost before the bloom', heroId: 'thistle',
     theme: { bg: 'frost', sky1: [0.35, 0.55, 0.8], sky2: [0.85, 0.92, 1.0], hill: [0.25, 0.35, 0.5], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
-    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: fit(level10()),
+    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: fit(stage10()),
   },
   {
     id: 10, name: 'Starlit Pines', subtitle: 'A unicorn grazes under the stars', heroId: 'starmane',
     theme: { bg: 'pines', sky1: [0.06, 0.1, 0.22], sky2: [0.3, 0.45, 0.6], hill: [0.08, 0.14, 0.22], accent: [0.75, 0.8, 1.0], moon: 1, variant: 5 },
-    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: fit(level11()),
+    orangeCount: 28, stars: STAR_GOALS, balls: 10, pegs: fit(stage11()),
   },
   {
     id: 11, name: 'Skyharbor Isles', subtitle: 'Islands drifting on the wind', heroId: 'fennick',
     theme: { bg: 'isles', sky1: [0.3, 0.55, 0.5], sky2: [0.9, 0.9, 0.7], hill: [0.3, 0.4, 0.25], accent: [0.95, 1.0, 0.7], moon: 0, variant: 0 },
-    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: fit(level12()),
+    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: fit(stage12()),
   },
   {
     id: 12, name: 'Sunken Colosseum', subtitle: 'An old arena beneath the waves', heroId: 'nyx',
     theme: { bg: 'colosseum', sky1: [0.1, 0.45, 0.45], sky2: [0.6, 0.95, 0.85], hill: [0.15, 0.35, 0.3], accent: [0.6, 1.0, 0.9], moon: 0, variant: 4 },
-    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: fit(level13()),
+    orangeCount: 29, stars: STAR_GOALS, balls: 10, pegs: fit(stage13()),
   },
   {
     id: 13, name: 'Emberstone Canyon', subtitle: 'Red rock and rolling boulders', heroId: 'ember',
     theme: { bg: 'canyon', sky1: [0.4, 0.2, 0.12], sky2: [0.95, 0.7, 0.45], hill: [0.35, 0.18, 0.1], accent: [1.0, 0.7, 0.4], moon: 0, variant: 2 },
-    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: fit(level14()),
+    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: fit(stage14()),
   },
   {
     id: 14, name: 'Cloudcrest Summit', subtitle: 'The crown of the grove', heroId: 'starmane',
     theme: { bg: 'summit', sky1: [0.35, 0.65, 0.8], sky2: [0.95, 0.85, 0.85], hill: [0.45, 0.3, 0.35], accent: [1.0, 0.9, 0.8], moon: 0, variant: 0 },
-    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: fit(level15()),
+    orangeCount: 30, stars: STAR_GOALS, balls: 10, pegs: fit(stage15()),
   },
   {
     id: 15, name: 'Barnacle Reef', subtitle: 'Where the old ship\'s wheel still turns', heroId: 'brine',
     theme: { bg: 'reef', sky1: [0.08, 0.35, 0.5], sky2: [0.5, 0.85, 0.9], hill: [0.1, 0.3, 0.35], accent: [0.55, 0.95, 1.0], moon: 0, variant: 4 },
-    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: fit(level16()),
+    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: fit(stage16()),
   },
   {
     id: 16, name: 'Fortune Mill', subtitle: 'Round and round the lucky sails', heroId: 'roxy',
     theme: { bg: 'windmill', sky1: [0.4, 0.7, 0.9], sky2: [0.98, 0.88, 0.55], hill: [0.55, 0.45, 0.15], accent: [1.0, 0.9, 0.5], moon: 0, variant: 0 },
-    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: fit(level17()),
+    orangeCount: 26, stars: STAR_GOALS, balls: 10, pegs: fit(stage17()),
   },
   {
     id: 17, name: 'Warden\'s Watch', subtitle: 'Crack the crystal shields of the old fort', heroId: 'roxy',
     theme: { bg: 'warden', sky1: [0.4, 0.7, 0.9], sky2: [0.9, 0.95, 0.8], hill: [0.3, 0.55, 0.25], accent: [0.75, 0.92, 1.0], moon: 0, variant: 3 },
-    orangeCount: 22, stars: STAR_GOALS, balls: 12, pegs: fit(level18()),
+    orangeCount: 22, stars: STAR_GOALS, balls: 12, pegs: fit(stage18()),
   },
   {
     id: 18, name: 'Mushroom Manor', subtitle: 'A house beneath a toadstool roof', heroId: 'starmane',
     theme: { bg: 'manor', sky1: [0.35, 0.72, 0.95], sky2: [0.9, 0.95, 0.8], hill: [0.3, 0.6, 0.25], accent: [1.0, 0.75, 0.45], moon: 0, variant: 0 },
-    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: fit(level19()),
+    orangeCount: 24, stars: STAR_GOALS, balls: 10, pegs: fit(stage19()),
   },
   {
     id: 19, name: 'Frostmill Ruins', subtitle: 'The old mill turns in the snow', heroId: 'nyx',
     theme: { bg: 'frostmill', sky1: [0.35, 0.4, 0.75], sky2: [0.85, 0.9, 1.0], hill: [0.3, 0.45, 0.7], accent: [0.8, 0.92, 1.0], moon: 1, variant: 6 },
-    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(level20()),
+    orangeCount: 25, stars: STAR_GOALS, balls: 10, pegs: fit(stage20()),
   },
 ];

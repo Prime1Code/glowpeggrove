@@ -3,11 +3,11 @@
 
 import type { Renderer } from './render/Renderer';
 import type { DuelSetup, GameResult, StageExtras } from './GameView';
-import type { LevelDef } from './levels';
+import type { StageDef } from './stages';
 import type { SaveSlot } from './storage';
 import type { Challenge } from './progress';
 import { challengeById } from './progress';
-import { coopLevel, levelById } from './bosses';
+import { coopStage, stageById } from './bosses';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { modDiff, mods } from './game/mods';
@@ -35,7 +35,7 @@ export interface Ctx {
   profile(): SaveSlot | null;
   renderer: Renderer;
   /** play a stage; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
-  startStage(L: LevelDef, hero: string, mode: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
+  startExtraStage(L: StageDef, hero: string, mode: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
   /** leave the stage view for the menus */
   leaveStage(): void;
   modes(): void;
@@ -60,9 +60,9 @@ export function createExtraModes(c: Ctx) {
 
   // ======================= replays =======================
   /** A recorder for a stage about to start (its seed is set: a replay starts from the same one). */
-  function recorder(mode: ReplayMode, L: LevelDef, extra: StageExtras, title: string, more: Partial<ReplayStart> = {}) {
+  function recorder(mode: ReplayMode, L: StageDef, extra: StageExtras, title: string, more: Partial<ReplayStart> = {}) {
     return new ReplayRecorder({
-      mode, lv: L.id, mods: modDiff(mods(extra.mods ?? {})),
+      mode, stage: L.id, mods: modDiff(mods(extra.mods ?? {})),
       ...(extra.balls !== undefined ? { balls: extra.balls } : {}), ...(extra.score !== undefined ? { score: extra.score } : {}),
       ...(extra.carry ? { carry: true } : {}), title, ...more,
     });
@@ -119,7 +119,7 @@ export function createExtraModes(c: Ctx) {
     if (!rep) { toast('This replay cannot be read'); return; }
     const hd = rep.h, two = isTwoPlayer(hd);
     if (hd.b !== BUILD) toast(`Recorded with v${hd.b}: it may play out a little differently`);
-    const L0 = hd.mode === 'coop' ? coopLevel(hd.lv, hd.mastery ?? 0) : levelById(hd.lv);
+    const L0 = hd.mode === 'coop' ? coopStage(hd.stage, hd.mastery ?? 0) : stageById(hd.stage);
     const chal = hd.chal ? challengeById(hd.chal) : undefined;
     const L = chal?.balls ? { ...L0, balls: chal.balls } : L0;
     const player = new ReplayPlayer(rep);
@@ -130,7 +130,7 @@ export function createExtraModes(c: Ctx) {
       heroes: [P[0].hero, P[1].hero], names: [P[0].name, P[1].name], first, round: hd.round ?? 1,
       ...(hd.mode === 'coop' ? { coop: { balls: hd.balls ?? L.balls } } : {}),
     } : undefined;
-    c.startStage(L, P[two ? first : 0].hero, 'replay', {
+    c.startExtraStage(L, P[two ? first : 0].hero, 'replay', {
       seed: hd.seed, mods: hd.mods, ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,
       label: `Replay · ${whoPlayed(hd)}`, intro: [two ? `${whoPlayed(hd)}` : `${P[0].name}'s replay`, `${hd.title}${hd.sub ? ` · ${hd.sub}` : ''}`],
     }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveStage(); back(); }, restart: again, challenge: chal, duel });
@@ -208,7 +208,7 @@ export function createExtraModes(c: Ctx) {
 
   // ======================= daily challenge =======================
   function dailyScreen() {
-    const p = me(), d = dailyFor(), L = levelById(d.level), hr = heroById(d.hero);
+    const p = me(), d = dailyFor(), L = stageById(d.stage), hr = heroById(d.hero);
     const rec = dailyRecord(p), streak = dailyStreak(p);
     h(`<div class="screen">
         ${c.backBtn()}
@@ -240,10 +240,10 @@ export function createExtraModes(c: Ctx) {
     else navigator.clipboard?.writeText(text).then(() => toast('Copied'), () => shareBox(text));
   }
   function playDaily() {
-    const d = dailyFor(), L = levelById(d.level);
+    const d = dailyFor(), L = stageById(d.stage);
     const extra: StageExtras = { seed: d.seed, mods: d.rule.mods, balls: d.balls, label: `Daily · ${d.rule.name}`, intro: [`Daily · ${d.rule.name}`, d.rule.desc] };
     const rec = extra.record = recorder('daily', L, extra, L.name, { sub: `Daily ${dayLabel(d.date)}`, day: d.date });
-    c.startStage(L, d.hero, 'daily', extra, (r) => { c.record('daily', d.hero, r); dailyResults(r, finishRecording(rec, r), d.date); }, { restart: playDaily, exit: () => { c.leaveStage(); dailyScreen(); } });
+    c.startExtraStage(L, d.hero, 'daily', extra, (r) => { c.record('daily', d.hero, r); dailyResults(r, finishRecording(rec, r), d.date); }, { restart: playDaily, exit: () => { c.leaveStage(); dailyScreen(); } });
   }
   function dailyResults(r: GameResult, idP: Promise<string | null>, date: string) {
     const p = me();
@@ -373,7 +373,7 @@ export function createExtraModes(c: Ctx) {
 
   let wmap: WildMap | null = null;
   const nodeName = (n: MapNode) => (n.kind === 'boss' ? bossName(n) : NODE_INFO[n.kind].name);
-  const bossName = (n: MapNode) => levelById(n.level).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
+  const bossName = (n: MapNode) => stageById(n.stage).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
   const NODE_TEXT: Record<string, { reward: string; risk: number }> = {
     stage: { reward: 'Coins + a relic', risk: 1 }, elite: { reward: 'A rarer relic + 30 more coins', risk: 3 }, shop: { reward: 'Shopping', risk: 0 },
     spring: { reward: '', risk: 0 }, shrine: { reward: 'A rare relic, for a price', risk: 2 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
@@ -412,9 +412,9 @@ export function createExtraModes(c: Ctx) {
       M.select(p);
       const f = p ? p.f : R.progress, i = p ? p.i : R.node;
       const card = $('#wm-info'), quick = $('#wm-quick');
-      const ch = SEASONS[seasonOf(f)];
+      const season = SEASONS[seasonOf(f)];
       if (f < 0) {
-        card.innerHTML = `<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${ch.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Stages ask for a score target; your balls carry on from stage to stage.</p>`;
+        card.innerHTML = `<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${season.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Stages ask for a score target; your balls carry on from stage to stage.</p>`;
         quick.hidden = true;
         return;
       }
@@ -422,12 +422,12 @@ export function createExtraModes(c: Ctx) {
       const walked = (R.path ?? [])[f] === i && f <= R.progress;
       const known = n.kind === 'boss' || seasonOf(f) <= seasonOf(R.progress) || can || walked;
       const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
-      const T = NODE_TEXT[n.kind], lv = n.level >= 0 ? levelById(n.level) : null;
+      const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? stageById(n.stage) : null;
       const reward = n.kind === 'spring' ? `+${springBalls(R)} balls or −1 curse` : T.reward;
-      let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${ch.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
+      let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
-        hh += `<p>${esc(NODE_INFO[n.kind].desc)}${lv && n.kind !== 'boss' ? ` <span class="wm-lv">${esc(lv.name)}</span>` : ''}</p><div class="wm-rows">`;
+        hh += `<p>${esc(NODE_INFO[n.kind].desc)}${S && n.kind !== 'boss' ? ` <span class="wm-stage">${esc(S.name)}</span>` : ''}</p><div class="wm-rows">`;
         if (n.target) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
         if (n.kind === 'elite' && runHas(R, 'bark')) hh += '<div><span>Thick Bark</span><span>+2 balls</span></div>';
         hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${'☠'.repeat(T.risk) || '–'}</span></div></div>`;
@@ -469,7 +469,7 @@ export function createExtraModes(c: Ctx) {
   }
 
   function playNode(n: MapNode) {
-    const R = run(), L = levelById(n.level);
+    const R = run(), L = stageById(n.stage);
     R.playing = true;
     save();
     const boss = n.kind === 'boss';
@@ -480,7 +480,7 @@ export function createExtraModes(c: Ctx) {
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(stageTarget(R, n))} points`],
     };
     const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Progress ${R.progress + 1}/${R.map.length}` });
-    c.startStage(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); stageEnd(n, r, finishRecording(rec, r)); }, { exit: () => { c.leaveStage(); wildMenu(); } });
+    c.startExtraStage(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); stageEnd(n, r, finishRecording(rec, r)); }, { exit: () => { c.leaveStage(); wildMenu(); } });
   }
 
   function stageEnd(n: MapNode, r: GameResult, idP: Promise<string | null>) {
@@ -525,7 +525,7 @@ export function createExtraModes(c: Ctx) {
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${boss ? (r.won ? 'Boss Defeated!' : 'The Boss Prevails') : r.won ? 'Stage Cleared!' : wind ? 'Saved by Second Wind' : 'Out of Balls'}</span></div>
-          <div class="stage-name">${esc(levelById(n.level).name)} · Progress ${R.progress + 1}/${R.map.length}</div>
+          <div class="stage-name">${esc(stageById(n.stage).name)} · Progress ${R.progress + 1}/${R.map.length}</div>
           <div class="score-label">Stage score</div>
           <div class="big-score done">${fmt(r.score)}</div>
           ${target}
@@ -684,7 +684,7 @@ export function createExtraModes(c: Ctx) {
     const R = book.run;
     if (!R) return;
     const seeds = seedsFor(R, won), mastery = R.mastery ?? -1;
-    const nextLevel = mastery + 1, wasOpen = nextLevel > 4 || masteryOpen(book, nextLevel);
+    const nextMastery = mastery + 1, wasOpen = nextMastery > 4 || masteryOpen(book, nextMastery);
     book.seeds += seeds;
     book.runs++;
     if (won) book.wins++;
@@ -694,7 +694,7 @@ export function createExtraModes(c: Ctx) {
     book.run = null;
     save();
     if (abandoned) return;
-    const opened = !wasOpen && masteryOpen(book, nextLevel);
+    const opened = !wasOpen && masteryOpen(book, nextMastery);
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
@@ -704,7 +704,7 @@ export function createExtraModes(c: Ctx) {
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
           <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${mastery >= 0 ? ` (+${Math.round(MASTERY[mastery].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
-          ${opened ? `<div class="run-log">${MASTERY[nextLevel].name} · ${MASTERY[nextLevel].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
+          ${opened ? `<div class="run-log">${MASTERY[nextMastery].name} · ${MASTERY[nextMastery].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           <div class="row"><button class="btn primary" id="b-wtree2">Skill Tree</button><button class="btn secondary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>
         </div></div>`);

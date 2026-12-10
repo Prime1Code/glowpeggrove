@@ -1,5 +1,5 @@
 // Settings and save slots, persisted in localStorage (with safe fallbacks).
-import { STAR_GOALS } from './levels';
+import { STAR_GOALS } from './stages';
 
 export interface Settings {
   musicVolume: number;
@@ -35,9 +35,9 @@ export const defaultSettings: Settings = {
   fpsLimit: 60,
 };
 
-/** Snapshot of a level in progress, so a player can save & quit mid-level. */
-export interface LevelSnapshot {
-  levelId: number;
+/** Snapshot of a stage in progress, so a player can save & quit mid-stage. */
+export interface StageSnapshot {
+  stageId: number;
   heroId: string;
   seed: number;
   score: number;
@@ -52,7 +52,7 @@ export interface LevelSnapshot {
   brokenShields?: number[];
   shotIndex: number;
   time: number;
-  /** Number of pegs in the layout when saved; a mismatch means the level changed and the save is dropped. */
+  /** Number of pegs in the layout when saved; a mismatch means the stage changed and the save is dropped. */
   pegCount?: number;
   /** the mode the stage was played in (older saves: Adventure) */
   mode?: 'herotrail' | 'quick';
@@ -67,7 +67,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -79,7 +79,7 @@ export interface SaveSlot {
   created: number;
   updated: number;
   /** Adventure: best score and stars per stage, the highest stage open (index), stages cleared, Clean Sweeps, a stage saved mid-play */
-  herotrail: Records & { unlocked: number; cleared: Record<number, boolean>; aced: Record<number, boolean>; inProgress: LevelSnapshot | null };
+  herotrail: Records & { unlocked: number; cleared: Record<number, boolean>; aced: Record<number, boolean>; inProgress: StageSnapshot | null };
   /** Quick Play: its own best scores and stars (they never count for the Adventure) */
   quick: Records;
   /** challenge id -> time completed */
@@ -163,14 +163,15 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
-  if (o.v === 2 || o.v === 3) return normalizeSlot(migrateNames(o));
+  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(migrateNames(o));
   if (isLegacySlot(o)) return normalizeSlot(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj));
   return null;
 }
 
-// ---------------- migration of saves from before version 125 ----------------
+// ---------------- migration of saves from before version 126 ----------------
 // The code uses the game's own names: the Adventure became the Hero Trail (version 124, save structure 3), the
-// Wildwood's heat became mastery (124), a floor became a Progress step and motes became coins (125, structure 4).
+// Wildwood's heat became mastery (124), a floor became a Progress step and motes became coins (125, structure 4),
+// a level became a stage (126, structure 5: the stage saved mid-play and the stages on a Wildwood map).
 // Every rename is safe to run on a save that already has the new name.
 type Obj = Record<string, unknown>;
 const rename = (o: Obj | undefined | null, from: string, to: string) => {
@@ -178,8 +179,9 @@ const rename = (o: Obj | undefined | null, from: string, to: string) => {
 };
 function migrateNames(o: Obj): SaveSlot {
   rename(o, 'adventure', 'herotrail');
-  const trail = o.herotrail as { inProgress?: { mode?: string } | null } | undefined;
+  const trail = o.herotrail as { inProgress?: Obj | null } | undefined;
   if (trail?.inProgress?.mode === 'adventure') trail.inProgress.mode = 'herotrail';
+  rename(trail?.inProgress, 'levelId', 'stageId');
   rename((o.stats as Obj | undefined)?.modes as Obj | undefined, 'adventure', 'herotrail');
   const wild = o.wild as Obj | undefined, run = wild?.run as Obj | undefined;
   rename(wild, 'heat', 'mastery');
@@ -188,6 +190,7 @@ function migrateNames(o: Obj): SaveSlot {
   rename(run, 'heat', 'mastery');
   rename(run, 'floor', 'progress');
   rename(run, 'motes', 'coins');
+  if (Array.isArray(run?.map)) for (const row of run.map as Obj[][]) for (const node of row) rename(node, 'level', 'stage');
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;
 }
@@ -201,7 +204,7 @@ const LEGACY_STARS_VERSION = 2;
 interface LegacySlot {
   name: string; created: number; updated: number; unlocked: number;
   highscores?: Record<number, number>; cleared?: Record<number, boolean>; aced?: Record<number, boolean>; stars?: Record<number, number>; starsV?: number;
-  ach?: Record<string, number>; challenges?: Record<string, number>; totals?: Partial<Totals>; totalScore?: number; inProgress?: LevelSnapshot | null;
+  ach?: Record<string, number>; challenges?: Record<string, number>; totals?: Partial<Totals>; totalScore?: number; inProgress?: StageSnapshot | null;
   endless?: { best: number; waves: number }; quick?: { highscores: Record<number, number>; stars: Record<number, number> };
   powerTips?: Record<string, number>; duel?: { highscores: Record<number, number> };
   coopUnlocked?: number; coopWon?: number[]; coop?: { highscores: Record<number, number>; stars: Record<number, number> }; coopMastery?: Record<number, number>;

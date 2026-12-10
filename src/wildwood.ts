@@ -3,8 +3,8 @@
 // Relics bend the rules in your favour, curses against you; coins buy things in shops. Seeds of Light, earned on
 // every run, grow a small skill tree that only this mode uses.
 
-import { LEVELS } from './levels';
-import { BOSS_LEVELS } from './bosses';
+import { STAGES } from './stages';
+import { BOSS_STAGES } from './bosses';
 import { HEROES, heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS } from './game/Game';
 import { mods as fullMods, type Mods } from './game/mods';
@@ -102,7 +102,7 @@ export interface MasteryLevel { name: string; title: string; desc: string; bonus
 export const MASTERY: MasteryLevel[] = [
   { name: 'Mastery I', title: 'Bad Luck', desc: 'A shot that touches nothing never wins its coin toss.', bonus: 0.25 },
   { name: 'Mastery II', title: 'Greedy Roots', desc: 'Score targets 15% higher.', bonus: 0.5 },
-  { name: 'Mastery III', title: 'Iron Bark', desc: 'Elite stages wear twice the armour.', bonus: 0.8 },
+  { name: 'Mastery III', title: 'Iron Bark', desc: 'Elite stages carry twice the crystal shields.', bonus: 0.8 },
   { name: 'Mastery IV', title: 'Dry Springs', desc: 'Springs give 2 balls less.', bonus: 1.2 },
   { name: 'Mastery V', title: 'Wrath', desc: 'The boss has 30% more hit points and also uses a skill every 3rd shot.', bonus: 2 },
 ];
@@ -111,11 +111,11 @@ export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (
 
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'spring' | 'shrine' | 'boss';
-export interface MapNode { kind: NodeKind; level: number; next: number[]; target: number }
+export interface MapNode { kind: NodeKind; stage: number; next: number[]; target: number }
 export const PROGRESS_STEPS = 10; // Progress steps: three seasons, a rest and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
   stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
-  elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and armoured pegs; a rare relic, extra coins and a Seed of Light.' },
+  elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and shielded pegs; a rare relic, extra coins and a Seed of Light.' },
   shop: { name: 'Shop', glyph: '⚖', desc: 'Spend coins on relics, balls or cleansing.' },
   spring: { name: 'Spring', glyph: '⛲', desc: 'Rest: balls, or wash away a curse.' },
   shrine: { name: 'Shrine', glyph: '⛩', desc: 'A gamble: power for a price.' },
@@ -139,33 +139,33 @@ export function makeMap(seed: number): MapNode[][] {
   const rnd = rngOf(seed);
   const steps: MapNode[][] = [];
   const used: number[] = [];
-  const pickLevel = (progress: number) => {
+  const pickStage = (progress: number) => {
     // early steps draw from the gentler stages, later ones from the whole grove
-    const hi = Math.min(LEVELS.length, 6 + progress * 2);
-    let lv = Math.floor(rnd() * hi);
-    for (let k = 0; k < 6 && used.includes(lv); k++) lv = Math.floor(rnd() * hi);
-    used.push(lv);
-    return lv;
+    const hi = Math.min(STAGES.length, 6 + progress * 2);
+    let pick = Math.floor(rnd() * hi);
+    for (let k = 0; k < 6 && used.includes(pick); k++) pick = Math.floor(rnd() * hi);
+    used.push(pick);
+    return pick;
   };
-  const stage = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', level: pickLevel(f), next: [], target: baseTarget(f, elite) });
+  const stageNode = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', stage: pickStage(f), next: [], target: baseTarget(f, elite) });
   // each season: one shrine between its start and its elite (never on the very first step)
   const shrineAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f)); return ok[Math.floor(rnd() * ok.length)]; });
   for (let f = 0; f < PROGRESS_STEPS; f++) {
     let row: MapNode[];
-    if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', level: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }];
-    else if (GATES.includes(f)) row = [stage(f, true)];
-    else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'spring', level: -1, next: [], target: 0 }, { kind: 'shop', level: -1, next: [], target: 0 }];
+    if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', stage: BOSS_STAGES[Math.floor(rnd() * BOSS_STAGES.length)].id, next: [], target: 0 }];
+    else if (GATES.includes(f)) row = [stageNode(f, true)];
+    else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'spring', stage: -1, next: [], target: 0 }, { kind: 'shop', stage: -1, next: [], target: 0 }];
     else {
       const n = f === 0 ? 3 : 2 + Math.floor(rnd() * 2);
       row = [];
       for (let i = 0; i < n; i++) {
         const r = rnd();
         // stages mostly, now and then a shop or a spring; every row keeps at least one stage
-        row.push(f === 0 || r < 0.62 ? stage(f) : { kind: r < 0.82 ? 'shop' : 'spring', level: -1, next: [], target: 0 });
+        row.push(f === 0 || r < 0.62 ? stageNode(f) : { kind: r < 0.82 ? 'shop' : 'spring', stage: -1, next: [], target: 0 });
       }
-      if (!row.some((x) => x.kind === 'stage')) row[0] = stage(f);
+      if (!row.some((x) => x.kind === 'stage')) row[0] = stageNode(f);
     }
-    if (shrineAt.includes(f)) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', level: -1, next: [], target: 0 });
+    if (shrineAt.includes(f)) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', stage: -1, next: [], target: 0 });
     steps.push(row);
   }
   // paths: a staircase between neighbouring steps, so trails never cross and every node is reachable;
@@ -285,8 +285,8 @@ export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const m = fullMods();
   for (const id of run.relics) relicById(id)?.mod?.(m);
   for (const id of run.curses) curseById(id)?.mod?.(m);
-  const armour = runMastery(run, 2) ? 2 : 1;
-  if (node?.kind === 'elite') { m.shieldExtra += 5 * armour; m.ice += 2 * armour; }
+  const shields = runMastery(run, 2) ? 2 : 1;
+  if (node?.kind === 'elite') { m.shieldExtra += 5 * shields; m.ice += 2 * shields; }
   // skills
   const chargedHero = charged(heroById(run.hero).power);
   const powerUp = () => { if (chargedHero) m.startCharges += 1; else m.extraGreen += 1; };

@@ -1,7 +1,7 @@
 import { World, Vec2, Circle, Box, Edge, Polygon, type Body, type Fixture, type Contact } from 'planck';
-import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type LevelDef, type PegDef } from '../levels';
+import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type StageDef, type PegDef } from '../stages';
 import { heroById, type Hero, type PowerId } from '../heroes';
-import type { LevelSnapshot } from '../storage';
+import type { StageSnapshot } from '../storage';
 import { GOLD_COINS, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods';
 
 export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
@@ -40,7 +40,7 @@ const CURSE_TEXT: Partial<Record<BossAbility, string>> = {
 export const BOSS_SKILLS: BossAbility[] = ['shields', 'regrow', 'armor', 'shuffle', 'heal', 'fog', 'shrink', 'racing', 'leaky', 'crystals'];
 /** names of the boss abilities (mastery sheet, README) */
 export const ABILITY_NAMES: Record<BossAbility, string> = {
-  shields: 'crystal shields', regrow: 'regrowing pegs', armor: 'crystal armour', shuffle: 'orange shuffle',
+  shields: 'crystal shields', regrow: 'regrowing pegs', armor: 'crystal armor', shuffle: 'orange shuffle',
   heal: 'healing (when it rages)', fog: 'fog on the next shot', shrink: 'a shrunken bucket', racing: 'a racing bucket', leaky: 'a leaky bucket', crystals: 'crystals all over the field',
 };
 /** chance that the red wheel lands on a good mod (mastery: two in three, see Game.redGood) */
@@ -74,7 +74,7 @@ export interface Peg {
   /** 1 while the crystal shield is intact (shield pegs only) */
   shield: number;
   /** wears a crystal shield (from the stage, a curse, an ice peg or a boss's rage) */
-  armored: boolean;
+  shielded: boolean;
   /** portal: the id of the other end */
   partner?: number;
 }
@@ -121,7 +121,7 @@ export interface GameEvents {
   power(id: PowerId, x: number, y: number): void;
   popup(text: string, x: number, y: number, color: string, big?: boolean): void;
   extremeFever(peg: Peg): void;
-  feverBin(points: number, binIndex: number): void;
+  feverBowl(points: number, bowlIndex: number): void;
   /** a style shot (Orange Rush, Whirlwind ...) */
   styleShot(name: string, points: number, x: number, y: number): void;
   slowMo(on: boolean, x: number, y: number): void;
@@ -177,7 +177,7 @@ export const BUCKET_HALF = 2.1;
 const BUCKET_MAX_V = 6;
 /** Size of the launcher sprites; the barrel's muzzle sits 1.5 * LAUNCHER_SCALE from the pivot. */
 export const LAUNCHER_SCALE = 1.15;
-export const FEVER_BINS = [10000, 25000, 100000, 25000, 10000];
+export const FEVER_BOWLS = [10000, 25000, 100000, 25000, 10000];
 /** Captain Brine's flippers: tapering paddles in the bottom corners, pivot right on the side wall (so no ball can
  *  rest in a pocket next to it); angles of the left one (the right is mirrored). Height and length are worked out per
  *  stage (see flipperGeom) so the paddles never cover a peg, not even at the top of their swing. */
@@ -246,7 +246,7 @@ export type Digest = {
   /** solo games (replays): the player's own values */
   solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; coins: number };
   /** boss hit points, pegs that wear a shield */
-  boss?: number; armor?: number[];
+  boss?: number; shielded?: number[];
   /** each boss's hit points (a stage with more than one boss) */
   bosses?: number[];
   /** red pegs: still to come, the mod won, the mod in force, the bosses' lag (ms) */
@@ -278,7 +278,7 @@ type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'w
 
 const newStats = () => ({
   pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
-  shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bin: 0,
+  shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bowl: 0,
   /** green pegs lit, and how many the stage had */
   greens: 0, greenTotal: 0,
   shields: 0, perfect: 0, sharpshooter: 0, rushes: 0, whirls: 0,
@@ -302,7 +302,7 @@ export interface DuelSide {
 
 export class Game {
   world!: World;
-  level: LevelDef;
+  stage: StageDef;
   hero: Hero;
   pegs: Peg[] = [];
   balls: Ball[] = [];
@@ -361,7 +361,7 @@ export class Game {
   slowMoTarget: Peg | null = null;
   freeBallThresholdsHit = 0;
   feverActive = false;
-  feverBinHit = -1;
+  feverBowlHit = -1;
   /** Wildwood skills that work once per stage */
   private lastSplitUsed = false;
   private echoUsed = false;
@@ -449,7 +449,7 @@ export class Game {
   nextCurses: BossAbility[] = [];
   curses: BossAbility[] = [];
   /** chance that a red wheel lands on a good mod (fairer odds against a mastery boss) */
-  get redGood() { return this.level.mastery ? 2 / 3 : RED_GOOD; }
+  get redGood() { return this.stage.mastery ? 2 / 3 : RED_GOOD; }
   /** how far in from the walls the bucket's centre swings (0 = the usual) */
   private bucketMin(flippers: boolean) {
     const extra = this.bucketHalf - BUCKET_HALF;
@@ -464,21 +464,21 @@ export class Game {
   /** a Wildwood Run stage ended because the score target was reached */
   targetMet = false;
 
-  constructor(level: LevelDef, heroId: string, private ev: GameEvents, snapshot?: LevelSnapshot, seed?: number, mods?: Partial<Mods>) {
-    this.level = level;
+  constructor(stage: StageDef, heroId: string, private ev: GameEvents, snapshot?: StageSnapshot, seed?: number, mods?: Partial<Mods>) {
+    this.stage = stage;
     this.mods = fullMods(mods);
     this.hero = heroById(heroId);
-    this.flip = Game.flipperGeom(level);
+    this.flip = Game.flipperGeom(stage);
     this.seed = snapshot?.seed ?? seed ?? Math.floor(Math.random() * 1e9);
     this.rng = mulberry32(this.seed);
-    this.ballsLeft = level.balls;
-    this.redLeft = level.red ?? 0;
-    this.redPool = level.red ? Game.pickRedPool(this.seed) : [];
+    this.ballsLeft = stage.balls;
+    this.redLeft = stage.red ?? 0;
+    this.redPool = stage.red ? Game.pickRedPool(this.seed) : [];
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
-    Game.playablePegs(level).forEach((def, id) => {
-      const armored = !!def.shield && def.shape === 'round' && !def.boss;
-      const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: armored ? 1 : 0, armored };
+    Game.playablePegs(stage).forEach((def, id) => {
+      const shielded = !!def.shield && def.shape === 'round' && !def.boss;
+      const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: shielded ? 1 : 0, shielded };
       this.pegs.push(peg);
       if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0, turn: 0, abilities: [] }); }
     });
@@ -499,7 +499,7 @@ export class Game {
       this.rng = mulberry32(this.seed + this.shotIndex * 7919);
     } else {
       const idx = this.shuffle(this.pegs.filter((p) => !p.def.boss).map((p) => p.id));
-      const nGreen = 2 + this.mods.extraGreen + (level.green ?? 0), nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange);
+      const nGreen = 2 + this.mods.extraGreen + (stage.green ?? 0), nOrange = Math.min(idx.length - nGreen, stage.orangeCount + this.mods.extraOrange);
       idx.slice(0, nOrange).forEach((i) => (this.pegs[i].kind = 'orange'));
       idx.slice(nOrange, nOrange + nGreen).forEach((i) => (this.pegs[i].kind = 'green'));
       this.assignSpecials();
@@ -521,9 +521,9 @@ export class Game {
   /** Radius around the cannon pivot that no peg may ever enter (barrel + ball + margin). */
   static readonly CANNON_CLEAR = 2.3;
 
-  /** Level pegs minus those whose (possibly moving) path enters the cannon zone. */
-  static playablePegs(level: LevelDef): PegDef[] {
-    return level.pegs.filter((def) => {
+  /** Stage pegs minus those whose (possibly moving) path enters the cannon zone. */
+  static playablePegs(stage: StageDef): PegDef[] {
+    return stage.pegs.filter((def) => {
       const ext = def.shape === 'brick' ? (def.len ?? 0.8) / 2 + BRICK_T / 2 : def.boss ? def.boss.r : PEG_R;
       const samples = def.motion ? 96 : 1;
       for (let i = 0; i < samples; i++) {
@@ -555,11 +555,11 @@ export class Game {
 
   /** Flipper height and length for a stage: as long and as high as possible in the bottom corners while
    *  staying clear of every peg (moving ones over their whole path) through the full swing. */
-  static flipperGeom(level: LevelDef): FlipperGeom {
-    const memo = Game.flipMemo.get(level);
+  static flipperGeom(stage: StageDef): FlipperGeom {
+    const memo = Game.flipMemo.get(stage);
     if (memo) return memo;
     const F = FLIPPER, pts: [number, number, number][] = [];
-    for (const def of Game.playablePegs(level)) {
+    for (const def of Game.playablePegs(stage)) {
       const m = def.motion, n = m ? 64 : 1;
       for (let i = 0; i < n; i++) {
         const t = !m ? 0 : m.type === 'orbit' ? ((i / n) * Math.PI * 2) / Math.max(1e-3, Math.abs(m.speed)) : (i / n) * m.period;
@@ -597,10 +597,10 @@ export class Game {
     const tipX = F.px + best.len * Math.max(Math.cos(F.rest), Math.cos(F.up)) + F.r1;
     // the bucket sweeps in until its rim is right under the paddle's tip
     const g: FlipperGeom = { ...F, ...best, bucketMin: tipX + BUCKET_HALF + 0.12 };
-    Game.flipMemo.set(level, g);
+    Game.flipMemo.set(stage, g);
     return g;
   }
-  private static flipMemo = new WeakMap<LevelDef, FlipperGeom>();
+  private static flipMemo = new WeakMap<StageDef, FlipperGeom>();
 
   /** Bucket x position at game time t (it sweeps side to side). */
   static bucketTargetX(t: number, min = BUCKET_HALF + 0.15) {
@@ -647,8 +647,8 @@ export class Game {
   private static addFeverPillars(world: World) {
     const body = world.createBody();
     const fd = { restitution: 0.5, friction: 0.05, userData: { type: 'wall' } as Tag };
-    for (let k = 1; k < FEVER_BINS.length; k++) {
-      const x = k * (FIELD_W / FEVER_BINS.length), top = 1.85, bottom = -3;
+    for (let k = 1; k < FEVER_BOWLS.length; k++) {
+      const x = k * (FIELD_W / FEVER_BOWLS.length), top = 1.85, bottom = -3;
       body.createFixture(new Box(0.15, (top - bottom) / 2, new Vec2(x, (top + bottom) / 2), 0), fd);
       body.createFixture(new Circle(new Vec2(x, top), 0.18), fd);
     }
@@ -713,9 +713,9 @@ export class Game {
     if (this.flipperBodies.length && !(this.chargePower === 'flippers' && this.powerCharges > 0)) this.removeFlippers();
   }
 
-  snapshot(): LevelSnapshot {
+  snapshot(): StageSnapshot {
     return {
-      levelId: this.level.id,
+      stageId: this.stage.id,
       heroId: this.hero.id,
       seed: this.seed,
       score: this.score,
@@ -725,7 +725,7 @@ export class Game {
       greenIds: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id),
       powerCharges: this.powerCharges,
       spunPower: this.spunPower ?? undefined,
-      brokenShields: this.pegs.filter((p) => p.armored && !p.shield).map((p) => p.id),
+      brokenShields: this.pegs.filter((p) => p.shielded && !p.shield).map((p) => p.id),
       shotIndex: this.shotIndex,
       time: this.time,
       pegCount: this.pegs.length,
@@ -1173,7 +1173,7 @@ export class Game {
     for (const r of abilities) {
       if (r === 'shields') {
         const list = near(this.pegs.filter((p) => open(p) && !p.shield)).slice(0, 6);
-        for (const p of list) { p.armored = true; p.shield = 1; }
+        for (const p of list) { p.shielded = true; p.shield = 1; }
         if (list.length) done.push('raises crystal shields');
       } else if (r === 'regrow') {
         const list = near(this.pegs.filter((p) => p.removed && p.def.shape === 'round' && !p.def.boss && !p.def.motion && p.kind === 'blue')).slice(0, 8);
@@ -1183,7 +1183,7 @@ export class Game {
         this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
         if (list.length) done.push('regrows its pegs');
       } else if (r === 'armor') {
-        if (!(B.peg.armored && B.peg.shield > 0)) { B.peg.armored = true; B.peg.shield = 1; done.push('grows crystal armour'); }
+        if (!(B.peg.shielded && B.peg.shield > 0)) { B.peg.shielded = true; B.peg.shield = 1; done.push('grows crystal armor'); }
       } else if (r === 'shuffle') {
         const pool = this.pegs.filter((p) => !p.removed && !p.lit && !p.def.boss && (p.kind === 'orange' || p.kind === 'blue'));
         const n = pool.filter((p) => p.kind === 'orange').length;
@@ -1193,7 +1193,7 @@ export class Game {
         if (n > 0) { B.hp += n; this.ev.popup(`+${n} HP`, B.peg.x, B.peg.y + B.def.r + 0.4, '#ff8aa0', true); done.push(`heals ${n} hit points`); }
       } else if (r === 'crystals') {
         const list = this.shuffle(this.pegs.filter((p) => open(p) && !p.shield)).slice(0, 6);
-        for (const p of list) { p.armored = true; p.shield = 1; }
+        for (const p of list) { p.shielded = true; p.shield = 1; }
         if (list.length) done.push('grows crystals all over the field');
       } else if (CURSE_TEXT[r] && !this.nextCurses.includes(r)) {
         this.nextCurses.push(r);
@@ -1256,7 +1256,7 @@ export class Game {
     const take = (n: number) => this.shuffle(free()).slice(0, n);
     for (const p of take(M.gold)) p.kind = 'gold';
     for (const p of take(M.bomb)) p.kind = 'bomb';
-    for (const p of take(M.ice)) { p.kind = 'ice'; p.armored = true; p.shield = 1; }
+    for (const p of take(M.ice)) { p.kind = 'ice'; p.shielded = true; p.shield = 1; }
     for (let k = 0; k < M.portal; k++) {
       // a portal pair: two pegs far apart
       const list = this.shuffle(free());
@@ -1264,7 +1264,7 @@ export class Game {
       if (!a || !b) break;
       a.kind = b.kind = 'portal'; a.partner = b.id; b.partner = a.id;
     }
-    for (const p of this.shuffle(this.pegs.filter((p) => p.def.shape === 'round' && !p.def.boss && !p.armored)).slice(0, M.shieldExtra)) { p.armored = true; p.shield = 1; }
+    for (const p of this.shuffle(this.pegs.filter((p) => p.def.shape === 'round' && !p.def.boss && !p.shielded)).slice(0, M.shieldExtra)) { p.shielded = true; p.shield = 1; }
   }
 
   private vineFrom(peg: Peg) {
@@ -1396,7 +1396,7 @@ export class Game {
     const open = (p: Peg) => !p.removed && !p.lit && !p.def.boss;
     if (m === 'stun' || m === 'breaker') {
       // shields drop (the boss's own crystal armor too)
-      for (const p of this.pegs) if (p.armored && p.shield > 0 && !p.removed) { p.shield = 0; this.ev.shieldBreak(p); }
+      for (const p of this.pegs) if (p.shielded && p.shield > 0 && !p.removed) { p.shield = 0; this.ev.shieldBreak(p); }
     } else if (m === 'heal') {
       const B = this.boss;
       if (B && B.hp > 0) {
@@ -1405,9 +1405,9 @@ export class Game {
         this.ev.popup(`+${n} HP`, B.peg.x, B.peg.y + B.def.r + 0.4, '#ff8aa0', true);
       }
     } else if (m === 'armor') {
-      for (const B of this.bosses) if (B.hp > 0) { B.peg.armored = true; B.peg.shield = 1; }
+      for (const B of this.bosses) if (B.hp > 0) { B.peg.shielded = true; B.peg.shield = 1; }
     } else if (m === 'iron') {
-      for (const p of this.shuffle(this.pegs.filter((p) => open(p) && p.def.shape === 'round' && !p.shield)).slice(0, 6)) { p.armored = true; p.shield = 1; }
+      for (const p of this.shuffle(this.pegs.filter((p) => open(p) && p.def.shape === 'round' && !p.shield)).slice(0, 6)) { p.shielded = true; p.shield = 1; }
     } else if (m === 'shuffle') {
       // the orange pegs left move to other places (blue ones take theirs)
       const pool = this.pegs.filter((p) => open(p) && (p.kind === 'orange' || p.kind === 'blue'));
@@ -1767,12 +1767,12 @@ export class Game {
       if (pos.y < -1.2) {
         ball.alive = false;
         this.ev.ballOut(pos.x);
-        if (this.feverActive && this.feverBinHit < 0 && (!this.duel || this.coop)) {
-          const bin = Math.max(0, Math.min(4, Math.floor((pos.x / FIELD_W) * 5)));
-          this.feverBinHit = bin;
-          this.score += FEVER_BINS[bin];
-          this.stats.bin = FEVER_BINS[bin];
-          this.ev.feverBin(FEVER_BINS[bin], bin);
+        if (this.feverActive && this.feverBowlHit < 0 && (!this.duel || this.coop)) {
+          const bowl = Math.max(0, Math.min(4, Math.floor((pos.x / FIELD_W) * 5)));
+          this.feverBowlHit = bowl;
+          this.score += FEVER_BOWLS[bowl];
+          this.stats.bowl = FEVER_BOWLS[bowl];
+          this.ev.feverBowl(FEVER_BOWLS[bowl], bowl);
         }
       }
       // Slow-mo: approaching the final orange peg
@@ -2180,16 +2180,16 @@ export class Game {
       sides: this.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })),
       lit: this.pegs.filter((p) => p.lit && !p.removed).map((p) => p.id),
       removed: this.pegs.filter((p) => p.removed).map((p) => p.id),
-      broken: this.pegs.filter((p) => p.armored && !p.shield).map((p) => p.id),
+      broken: this.pegs.filter((p) => p.shielded && !p.shield).map((p) => p.id),
       state: this.state,
       fever: this.feverActive,
       ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, stats: { ...this.stats }, coins: this.coins } }),
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
-      armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
+      shielded: this.pegs.filter((p) => p.shielded).map((p) => p.id),
       ...(this.waves ? { gr: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id), wv: this.waves } : {}),
-      ...(this.level.mastery || this.waves ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
-      ...(this.level.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
+      ...(this.stage.mastery || this.waves ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
+      ...(this.stage.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
     };
   }
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
@@ -2197,13 +2197,13 @@ export class Game {
     const mine = this.digest();
     const same = JSON.stringify({ ...mine, state: 0 }) === JSON.stringify({ ...d, state: 0 });
     if (same) return false;
-    const lit = new Set(d.lit), removed = new Set(d.removed), broken = new Set(d.broken), armor = d.armor ? new Set(d.armor) : null;
+    const lit = new Set(d.lit), removed = new Set(d.removed), broken = new Set(d.broken), shieldedIds = d.shielded ? new Set(d.shielded) : null;
     for (const p of this.pegs) {
       if (removed.has(p.id) && !p.removed) this.removePeg(p);
       else if (!removed.has(p.id) && p.removed && !p.body) { p.removed = false; p.removing = 0; } // regrown by a boss
       p.lit = lit.has(p.id) || removed.has(p.id);
-      if (armor) p.armored = armor.has(p.id);
-      if (p.armored) p.shield = broken.has(p.id) ? 0 : 1;
+      if (shieldedIds) p.shielded = shieldedIds.has(p.id);
+      if (p.shielded) p.shield = broken.has(p.id) ? 0 : 1;
     }
     if (d.red) {
       this.redLeft = d.red[0];

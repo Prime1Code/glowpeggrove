@@ -24,7 +24,7 @@ export interface ReplayHeader {
   b: number;
   mode: ReplayMode;
   /** stage id (Hero Trail stages 0+, boss stages 100+, co-op maps 200+) */
-  lv: number;
+  stage: number;
   /** co-op: the mastery level of the map */
   mastery?: number;
   /** Daily Challenge: its date (YYYY-MM-DD) */
@@ -53,9 +53,11 @@ export interface ReplayHeader {
 /** Replays recorded before version 99 had one player (`name`, `hero`) and are read as such. */
 type ReplayHeaderV1 = Omit<ReplayHeader, 'v' | 'players'> & { v: 1; name: string; hero: string };
 function upgradeHeader(h: ReplayHeader | ReplayHeaderV1): ReplayHeader {
-  // the Adventure is called the Hero Trail since version 124
+  // older names: the Adventure is the Hero Trail since version 124; the stage was 'lv' and a fever bowl 'bin' before 126
   if ((h.mode as string) === 'adventure') h = { ...h, mode: 'herotrail' };
-  if (h.v === 2) return h;
+  const old = h as unknown as Rec;
+  if ('lv' in old) { const { lv, ...rest } = old; h = { ...rest, stage: lv } as unknown as typeof h; }
+  if (h.v === 2) return h.players.some((p) => p.stats && 'bin' in p.stats) ? { ...h, players: h.players.map((p) => ({ ...p, stats: statsNow(p.stats) as ReplaySide['stats'] })) } : h;
   const { name, hero, ...rest } = h;
   return { ...rest, v: 2, players: [{ name, hero, score: h.res.score }] };
 }
@@ -85,7 +87,7 @@ function unbits(s: string) {
 }
 
 /** A digest with its peg lists as bit sets (the lists are in peg order, so nothing is lost). */
-const BIT_LISTS = ['lit', 'removed', 'broken', 'armor', 'gr', 'orange'] as const;
+const BIT_LISTS = ['lit', 'removed', 'broken', 'shielded', 'gr', 'orange'] as const;
 function encDigest(g: Game, d: Digest): unknown {
   const n = g.pegs.length, o: Record<string, unknown> = { ...d };
   for (const k of BIT_LISTS) if (d[k]) o[k] = bits(n, d[k]!);
@@ -94,22 +96,30 @@ function encDigest(g: Game, d: Digest): unknown {
 function decDigest(g: Game, a: unknown): Digest {
   if (Array.isArray(a)) return decDigestV1(g, a);
   const o: Record<string, unknown> = { ...(a as Record<string, unknown>) };
-  for (const k of BIT_LISTS) if (typeof o[k] === 'string') o[k] = unbits(o[k] as string);
-  // replays from before version 125 kept the coins as 'motes' (the last key, so the order stays the same)
-  const so = o.solo as Record<string, unknown> | undefined;
-  if (so && 'motes' in so) { const { motes, ...rest } = so; o.solo = { ...rest, coins: motes }; }
-  return o as unknown as Digest;
+  for (const k of [...BIT_LISTS, 'armor']) if (typeof o[k] === 'string') o[k] = unbits(o[k] as string);
+  return renameOld(o) as unknown as Digest;
+}
+// Digests of older replays use the code's earlier names: coins were 'motes', a shielded peg list was 'armor' and a
+// game's fever bowl was 'bin' (stats). They are renamed in place, so the key order (compared as JSON) stays the same.
+type Rec = Record<string, unknown>;
+const renameKeys = (o: Rec, names: Record<string, string>): Rec => Object.fromEntries(Object.entries(o).map(([k, v]) => [names[k] ?? k, v]));
+const statsNow = (s: unknown) => (s && typeof s === 'object' ? renameKeys(s as Rec, { bin: 'bowl' }) : s);
+function renameOld(o: Rec): Rec {
+  const d = renameKeys(o, { armor: 'shielded' });
+  if (d.solo && typeof d.solo === 'object') { const so = renameKeys(d.solo as Rec, { motes: 'coins' }); so.stats = statsNow(so.stats); d.solo = so; }
+  if (Array.isArray(d.sides)) d.sides = d.sides.map((s: Rec) => ({ ...s, stats: statsNow(s.stats) }));
+  return d;
 }
 /** Replays from before version 99 (solo only) kept a digest as a list of values. */
 function decDigestV1(g: Game, a: unknown[]): Digest {
-  const [score, balls, charges, spun, coins, boss, state, fever, lit, removed, broken, armor, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
+  const [score, balls, charges, spun, coins, boss, state, fever, lit, removed, broken, shielded, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
   const keys = Object.keys(g.stats);
   const st = Object.fromEntries(keys.map((k, i) => [k, stats[i] ?? 0])) as Game['stats'];
   // (the same key order as Game.digest(): the two are compared as JSON)
   return {
     sides: [], lit: unbits(lit), removed: unbits(removed), broken: unbits(broken), state: STATES[state], fever: !!fever,
     solo: { score, balls, charges, spun: spun >= 0 ? (POWERS[spun] as PowerId) : null, stats: st, coins },
-    ...(boss >= 0 ? { boss } : {}), armor: unbits(armor),
+    ...(boss >= 0 ? { boss } : {}), shielded: unbits(shielded),
   };
 }
 
@@ -314,8 +324,8 @@ let cache: StoredReplay[] | null = null;
 /** At the start: replays found under the old keys are kept under the new one. */
 export function initReplays() {
   if (readKey<unknown>(KEY, null) === null) writeReplays(legacyReplays());
-  // replays of the Adventure (before version 124) are kept under the Hero Trail
-  else if ((readKey<{ list?: { h?: { mode?: string } }[] }>(KEY, {}).list ?? []).some((r) => r.h?.mode === 'adventure')) writeReplays(listReplays());
+  // replay headers with older names (the Adventure before version 124, 'lv' before 126) are kept under the new ones
+  else if ((readKey<{ list?: { h?: Rec }[] }>(KEY, {}).list ?? []).some((r) => r.h?.mode === 'adventure' || (r.h && 'lv' in r.h))) writeReplays(listReplays());
 }
 export function listReplays(): StoredReplay[] {
   if (!cache) {

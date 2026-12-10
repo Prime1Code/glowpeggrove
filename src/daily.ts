@@ -1,6 +1,6 @@
 // Daily challenge: the same stage, hero, peg layout and rule of the day for everybody, picked from the date (UTC).
 
-import { LEVELS } from './levels';
+import { STAGES } from './stages';
 import { HEROES } from './heroes';
 import type { Mods } from './game/mods';
 import { saveProfile, type SaveSlot, type DayRec } from './storage';
@@ -34,14 +34,14 @@ function hash(s: string) {
 export const todayUTC = () => new Date().toISOString().slice(0, 10);
 export const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-export interface DailySetup { date: string; seed: number; level: number; hero: string; rule: DailyRule; balls: number }
+export interface DailySetup { date: string; seed: number; stage: number; hero: string; rule: DailyRule; balls: number }
 
 export function dailyFor(date = todayUTC()): DailySetup {
   const h = hash(`glowpeg-daily-${date}`);
-  const level = h % LEVELS.length;
+  const stage = h % STAGES.length;
   const hero = HEROES[(h >>> 8) % HEROES.length].id;
   const rule = DAILY_RULES[(h >>> 16) % DAILY_RULES.length];
-  return { date, seed: hash(`seed-${date}`) % 1e9, level, hero, rule, balls: rule.balls ?? LEVELS[level].balls };
+  return { date, seed: hash(`seed-${date}`) % 1e9, stage, hero, rule, balls: rule.balls ?? STAGES[stage].balls };
 }
 
 // ---------------- records ----------------

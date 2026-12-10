@@ -48,9 +48,9 @@ void main(){
   gl_FragColor = o;
 }`;
 
-// ---------------- Fever bins ----------------
+// ---------------- Fever bowls ----------------
 // Light beams rising out of the five fever bowls (the bowls themselves are sprites). Additive.
-export const binsFrag = /* glsl */ `
+export const bowlsFrag = /* glsl */ `
 precision highp float;
 varying vec2 vUv; uniform float uTime; uniform float uHit; uniform float uAlpha; uniform vec2 uSize;
 vec3 binCol(float id){

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, RED_MODS, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/Game';
 import { Renderer, PEG_COLORS } from './render/Renderer';
-import { FIELD_H, FIELD_W, type LevelDef } from './levels';
+import { FIELD_H, FIELD_W, type StageDef } from './stages';
 import { heroById, heroImg, powerName } from './heroes';
 import { audio, type SfxName } from './audio';
-import type { LevelSnapshot, Settings } from './storage';
+import type { StageSnapshot, Settings } from './storage';
 import { goalProgress, goalLabel, type Challenge } from './progress';
 import type { OnlineDuel } from './net/online';
 import type { Mods } from './game/mods';
@@ -17,7 +17,7 @@ export interface GameResult {
   score: number;
   aced: boolean;
   stats: Game['stats'];
-  level: number;
+  stage: number;
   hero: string;
   challenge?: { id: string; done: boolean };
   /** balls still in hand (Endless carries them into the next wave) */
@@ -35,7 +35,7 @@ export interface GameResult {
 export interface StageExtras {
   mods?: Partial<Mods>;
   seed?: number;
-  /** the level plate's text */
+  /** the stage plate's text */
   label?: string;
   /** banner when the stage starts */
   intro?: [string, string];
@@ -76,7 +76,7 @@ export interface GameViewCallbacks {
   onPause(): void;
   /** the hero badge was tapped: explain the active hero's power */
   onHeroInfo(): void;
-  onCheckpoint(snap: LevelSnapshot): void;
+  onCheckpoint(snap: StageSnapshot): void;
   /** a hero's power goes off: true when the game should explain it now (Adventure only, once per profile and hero) */
   powerIntro?(heroId: string): boolean;
   /** a replay: leave it */
@@ -104,7 +104,7 @@ export class GameView {
   private keys = new Set<string>();
   private pointerDown = false;
   private downPos = { x: 0, y: 0 };
-  private binLabels: HTMLElement[] = [];
+  private bowlLabels: HTMLElement[] = [];
   private winTimer = 0;
   private fireworksLeft = 0;
   private fireworkT = 0;
@@ -112,12 +112,12 @@ export class GameView {
   private bonusN = 0;
   private tally: HTMLElement | null = null;
   private rockets: { x: number; y: number; vx: number; vy: number; t: number; fuse: number; c: string }[] = [];
-  private lastCheckpoint: LevelSnapshot | null = null;
+  private lastCheckpoint: StageSnapshot | null = null;
   private challengeDone = false;
   private challengeEndT = 0;
   private chalTick = 0;
 
-  constructor(private r: Renderer, private level: LevelDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: LevelSnapshot, private challenge?: Challenge, private endless?: EndlessRun, private duel?: DuelSetup, private extra: StageExtras = {}) {
+  constructor(private r: Renderer, private stage: StageDef, private heroId: string, private settings: Settings, private cb: GameViewCallbacks, snapshot?: StageSnapshot, private challenge?: Challenge, private endless?: EndlessRun, private duel?: DuelSetup, private extra: StageExtras = {}) {
     const ev: GameEvents = {
       pegHit: (peg, pts, idx) => this.onPegHit(peg, pts, idx),
       pegRemoved: (peg) => this.onPegRemoved(peg),
@@ -137,7 +137,7 @@ export class GameView {
       power: (id, x, y) => this.onPower(id, x, y),
       popup: (text, x, y, color, big) => this.popup(text, x, y, color, big),
       extremeFever: (peg) => this.onFever(peg),
-      feverBin: (pts, bin) => this.onFeverBin(pts, bin),
+      feverBowl: (pts, bowl) => this.onFeverBowl(pts, bowl),
       styleShot: (name, pts, x, y) => this.onStyleShot(name, pts, x, y),
       coinFlip: (win) => this.coinFlip(win),
       slowMo: (on, x, y) => {
@@ -178,7 +178,7 @@ export class GameView {
           this.feverBanner('PERFECT CLEAR!', 'clear');
           const f = this.r.fieldRect;
           this.jackpot(`+${pts.toLocaleString()}`, FIELD_W / 2, true, f.y + f.h * 0.5);
-          audio.play('bin', { volume: 0.8 });
+          audio.play('bowl', { volume: 0.8 });
           this.flash(0.6);
           this.updateHud();
         }, 2900);
@@ -190,7 +190,7 @@ export class GameView {
           this.feverBanner(shots === 1 ? 'ONE-BALL WONDER!' : `SHARPSHOOTER · ${shots} BALLS`, 'clear');
           const f = this.r.fieldRect;
           this.jackpot(`+${pts.toLocaleString()}`, FIELD_W / 2, true, f.y + f.h * 0.5);
-          audio.play('bin', { volume: 0.8, rate: 1.15 });
+          audio.play('bowl', { volume: 0.8, rate: 1.15 });
           this.flash(0.5);
           this.updateHud();
         }, this.game.stats.perfect ? 5300 : 2900);
@@ -214,7 +214,7 @@ export class GameView {
         this.updateFlips(true);
       },
     };
-    this.game = new Game(level, heroId, ev, snapshot, duel?.online?.seed ?? extra.seed, extra.mods);
+    this.game = new Game(stage, heroId, ev, snapshot, duel?.online?.seed ?? extra.seed, extra.mods);
     this.game.settingsSlowMo = settings.slowMo;
     if (duel?.coop) this.game.coop = true;
     if (duel) { this.game.startDuel(duel.heroes, duel.coop?.balls ?? DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
@@ -230,7 +230,7 @@ export class GameView {
     if (extra.replay) { this.game.net = extra.replay; extra.replay.game = this.game; }
     const rec = extra.record;
     if (rec) { rec.game = this.game; this.game.tap = (e) => rec.tap(e); }
-    r.setLevel(level, this.game);
+    r.setStage(stage, this.game);
     this.buildHud();
     this.bindInput();
     audio.playStage();
@@ -239,7 +239,7 @@ export class GameView {
     this.lastCheckpoint = this.game.snapshot();
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
-    if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
+    if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, stage.name); }, 400);
     if (duel && !duel.coop) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first · ${esc(this.game.hero.name)}`); }, 400);
     const intro = extra.intro ?? (duel?.coop && this.game.boss ? [this.game.bossName, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first`] as [string, string] : null);
     if (intro) setTimeout(() => { if (!this.ended) this.banner(intro[0], intro[1]); }, 400);
@@ -299,8 +299,8 @@ export class GameView {
   private buildHud() {
     const h = this.game.hero;
     this.hud.innerHTML = `
-      <div class="hud-level ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-level"><span id="h-levelt">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? (this.level.mastery ? `Co-op · Mastery ${['', 'I', 'II', 'III'][this.level.mastery]}` : 'Co-op') : this.duel ? `Duel · Round ${this.duel.round}` : this.level.name}</span></div>
-      ${this.game.level.red || this.game.coop ? `<div class="mod-chip" id="h-mod" hidden><img src="${import.meta.env.BASE_URL}ui/peg_red.webp" alt=""/><span id="h-modt"></span></div>` : ''}
+      <div class="hud-stage ${this.challenge || this.endless || this.duel || this.extra.label ? 'chal' : ''}" id="h-stage"><span id="h-staget">${this.extra.label ? esc(this.extra.label) : this.endless ? `Endless · Wave ${this.endless.wave}` : this.duel?.coop ? (this.stage.mastery ? `Co-op · Mastery ${['', 'I', 'II', 'III'][this.stage.mastery]}` : 'Co-op') : this.duel ? `Duel · Round ${this.duel.round}` : this.stage.name}</span></div>
+      ${this.game.stage.red || this.game.coop ? `<div class="mod-chip" id="h-mod" hidden><img src="${import.meta.env.BASE_URL}ui/peg_red.webp" alt=""/><span id="h-modt"></span></div>` : ''}
       ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
       ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
@@ -341,7 +341,7 @@ export class GameView {
     this.r.resize();
     this.layoutHud();
     for (let k = 0; k < 4; k++) {
-      const tops = ['h-duel', 'h-level', 'h-right', 'h-score', 'h-pause'].map((id) => this.els[id]).filter((e) => e && getComputedStyle(e).display !== 'none').map((e) => e!.getBoundingClientRect().top);
+      const tops = ['h-duel', 'h-stage', 'h-right', 'h-score', 'h-pause'].map((id) => this.els[id]).filter((e) => e && getComputedStyle(e).display !== 'none').map((e) => e!.getBoundingClientRect().top);
       const top = Math.min(...tops, Infinity);
       if (top >= 4) break;
       const key = this.r.portrait ? 'port' : 'land';
@@ -363,8 +363,8 @@ export class GameView {
     this.hud.classList.toggle('port', port);
     if (!port) {
       const plateH = Math.min(1.5 * s, Math.max(40, f.y - 6));
-      set(E['h-level'], { display: this.duel?.coop ? 'none' : '', left: px(f.x + f.w * 0.17), top: px(f.y - 1.45 * s), height: px(1.05 * s), fontSize: px(0.4 * s) });
-      E['h-level'].style.setProperty('--h', px(1.05 * s));
+      set(E['h-stage'], { display: this.duel?.coop ? 'none' : '', left: px(f.x + f.w * 0.17), top: px(f.y - 1.45 * s), height: px(1.05 * s), fontSize: px(0.4 * s) });
+      E['h-stage'].style.setProperty('--h', px(1.05 * s));
       set(E['h-score'], { left: px(f.x + f.w / 2), top: px(Math.max(2, f.y - 1.75 * s)), height: px(plateH), fontSize: px(plateH * 0.58), minWidth: px(7 * s) });
       E['h-score'].style.setProperty('--h', px(plateH));
       set(E['h-pause'], { left: px(f.x + f.w - 1.55 * s), top: px(Math.max(2, f.y - 1.8 * s)), width: px(1.45 * s), height: px(1.45 * s) });
@@ -389,7 +389,7 @@ export class GameView {
       const bottom = E['h-fire'].classList.contains('hidden') ? fireTop + fw : fireTop - 0.45 * s;
       this.placeDuelBar();
       const shown = (id: string) => { const e = E[id]; return e && getComputedStyle(e).display !== 'none' ? e : null; };
-      const rects = ['h-score', 'h-level', 'h-pause'].map(shown).filter(Boolean).map((e) => e!.getBoundingClientRect());
+      const rects = ['h-score', 'h-stage', 'h-pause'].map(shown).filter(Boolean).map((e) => e!.getBoundingClientRect());
       const duel = shown('h-duel');
       const badges = duel ? [...duel.children].map((c) => c.getBoundingClientRect()) : [];
       let minTop = 4; // the HUD's top margin (see relayout)
@@ -433,9 +433,9 @@ export class GameView {
       const above = E['h-duel'] ? E['h-duel'].getBoundingClientRect().top : rowTop;
       if (this.challenge || this.endless || this.extra.label) {
         const lh = Math.max(30, 1.7 * s);
-        set(E['h-level'], { display: '', left: px(W / 2), top: px(above - 0.2 * s - lh), height: px(lh), fontSize: px(Math.max(12, 0.68 * s)) });
-        E['h-level'].style.setProperty('--h', px(lh));
-      } else set(E['h-level'], { display: 'none' });
+        set(E['h-stage'], { display: '', left: px(W / 2), top: px(above - 0.2 * s - lh), height: px(lh), fontSize: px(Math.max(12, 0.68 * s)) });
+        E['h-stage'].style.setProperty('--h', px(lh));
+      } else set(E['h-stage'], { display: 'none' });
       const fireL = Math.min(W - Math.max(84, 4.8 * s) - 4, f.x + f.w - Math.max(84, 4.8 * s));
       set(E['h-left'], { left: px(f.x + 0.1 * s), top: px(f.y + f.h + 1.0 * s), width: px(Math.max(120, fireL - f.x - 0.1 * s - 8)), gap: px(6) });
       E['h-left'].style.flexDirection = 'row';
@@ -612,14 +612,14 @@ export class GameView {
 
   private checkChallenge() {
     const c = this.challenge;
-    if (!c || !this.els['h-levelt']) return;
+    if (!c || !this.els['h-staget']) return;
     const g = this.game;
     const v = goalProgress(c, g.stats, { shotScore: g.shotScore, won: g.state === 'won', aced: g.aced });
-    this.els['h-levelt'].textContent = `${c.name} · ${goalLabel(c, v)}`;
+    this.els['h-staget'].textContent = `${c.name} · ${goalLabel(c, v)}`;
     if (!this.challengeDone && v >= c.n) {
       this.challengeDone = true;
       this.challengeEndT = 2.6;
-      this.els['h-level'].classList.add('done');
+      this.els['h-stage'].classList.add('done');
       audio.play('win', { volume: 0.35 });
       this.feverBanner('CHALLENGE COMPLETE!', 'clear');
       this.flash(0.4);
@@ -951,17 +951,17 @@ export class GameView {
     this.r.addShake(0.9);
     this.r.firework(peg.x, peg.y);
     this.r.emit(peg.x, peg.y, 120, '#ffffff', { speed: 10, life: 1.2, shape: 1, grav: 0, drag: 2 });
-    this.binLabels.forEach((b) => b.remove());
-    this.binLabels = [];
+    this.bowlLabels.forEach((b) => b.remove());
+    this.bowlLabels = [];
   }
 
-  private onFeverBin(pts: number, bin: number) {
+  private onFeverBowl(pts: number, bowl: number) {
     // the jackpot moment: flash, shockwave, gold fountain, rockets out of the bowl, a giant score
-    audio.play('bin', { volume: 0.9 });
+    audio.play('bowl', { volume: 0.9 });
     audio.play('gem', { volume: 0.6, rate: 0.7 });
-    this.r.feverBinHit(bin);
+    this.r.feverBowlHit(bowl);
     this.updateHud();
-    const x = (bin + 0.5) * (FIELD_W / 5);
+    const x = (bowl + 0.5) * (FIELD_W / 5);
     const big = pts >= 100000;
     this.r.shockwave(x, 0.6, big ? 2.2 : 1.5);
     this.r.addShake(big ? 1.1 : 0.7);
@@ -1041,7 +1041,7 @@ export class GameView {
       this.flash(0.4);
     }
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
-    if (this.game.feverBinHit >= 0) setTimeout(() => { if (!this.ended && !this.challengeDone) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
+    if (this.game.feverBowlHit >= 0) setTimeout(() => { if (!this.ended && !this.challengeDone) this.feverBanner('STAGE CLEAR!', 'clear'); }, 1300);
     if (this.game.pegs.filter((p) => !p.removed).length > 0) {
       // celebratory peg pops
       this.game.pegs.forEach((p, i) => {
@@ -1075,7 +1075,7 @@ export class GameView {
     this.tally?.remove();
     if (this.challenge) this.checkChallenge();
     this.cb.onEnd({
-      won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId, balls: g.ballsLeft,
+      won, score: g.score, aced: g.aced && won, stats: g.stats, stage: this.stage.id, hero: this.heroId, balls: g.ballsLeft,
       challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
       duel: this.duel ? g.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })) : undefined,
       coins: g.coins, targetMet: g.targetMet,
@@ -1367,7 +1367,7 @@ export class GameView {
         if (this.fireworksLeft > 0 && this.fireworkT <= 0) {
           this.fireworksLeft--;
           this.fireworkT = 0.22;
-          if (this.game.feverBinHit >= 0 && this.fireworksLeft % 2 === 0) this.launchRocket((Math.floor(Math.random() * 5) + 0.5) * (FIELD_W / 5));
+          if (this.game.feverBowlHit >= 0 && this.fireworksLeft % 2 === 0) this.launchRocket((Math.floor(Math.random() * 5) + 0.5) * (FIELD_W / 5));
           else {
             this.r.firework(2 + Math.random() * (FIELD_W - 4), 7 + Math.random() * 7);
             audio.play(Math.random() < 0.5 ? 'firework1' : 'firework2', { volume: 0.45, rate: 0.9 + Math.random() * 0.3, minGap: 0.05 });
@@ -1385,8 +1385,8 @@ export class GameView {
         if (this.challengeEndT <= 0 && g.state === 'aim') this.finish(false);
       }
     }
-    // bin labels follow camera
-    for (const el of this.binLabels) {
+    // bowl labels follow camera
+    for (const el of this.bowlLabels) {
       const p = this.r.worldToScreen((el as any)._wx, 0.62);
       el.style.left = `${p.x}px`;
       el.style.top = `${p.y}px`;

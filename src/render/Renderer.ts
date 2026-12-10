@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { HERO_ANIM, type HeroAnim } from './heroAnim';
-import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
+import { FIELD_H, FIELD_W, type StageDef } from '../stages';
 import { ARROW_SPEED, BALL_R, FIRE_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
 
@@ -287,13 +287,13 @@ export class Renderer {
   private heroFacing = 1;
   private lilyMat: THREE.ShaderMaterial;
   private lily: THREE.Mesh;
-  private binsMat: THREE.ShaderMaterial;
-  private bins: THREE.Mesh;
-  private binGroup = new THREE.Group();
-  private binBowls: THREE.Group[] = [];
-  private binPillars: THREE.Mesh[] = [];
-  private binHitT = -1;
-  private binsIn = 0;
+  private bowlsMat: THREE.ShaderMaterial;
+  private bowls: THREE.Mesh;
+  private bowlGroup = new THREE.Group();
+  private bowlHolders: THREE.Group[] = [];
+  private bowlPillars: THREE.Mesh[] = [];
+  private bowlHitT = -1;
+  private bowlsIn = 0;
   private guide: THREE.Points;
   /** Far Sight: the predicted path as one continuous line (a ribbon in field units) */
   private pathGeo!: THREE.BufferGeometry;
@@ -476,22 +476,22 @@ export class Renderer {
       this.flipMats = [rim, gold, wood, stripe];
     }
 
-    // fever bins: five enamel bowls in the catch bowl's style, gold pillars between them,
+    // fever bowls: five enamel bowls in the catch bowl's style, gold pillars between them,
     // light beams rising behind (shader)
     const RIM = 1.2, BH = 4.2;
-    this.binsMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.binsFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uHit: { value: -1 }, uAlpha: { value: 0 }, uSize: { value: new THREE.Vector2(FIELD_W, BH) } } });
-    this.bins = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W, BH), this.binsMat);
-    this.bins.position.set(FIELD_W / 2, RIM - 0.35 + BH / 2, 0.4);
-    this.bins.renderOrder = 5;
-    this.bins.visible = false;
-    this.scene.add(this.bins);
+    this.bowlsMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.bowlsFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uHit: { value: -1 }, uAlpha: { value: 0 }, uSize: { value: new THREE.Vector2(FIELD_W, BH) } } });
+    this.bowls = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W, BH), this.bowlsMat);
+    this.bowls.position.set(FIELD_W / 2, RIM - 0.35 + BH / 2, 0.4);
+    this.bowls.renderOrder = 5;
+    this.bowls.visible = false;
+    this.scene.add(this.bowls);
     {
       const PXB = 460 / 3.55;
       const spriteMat = (f: string) => {
         const t = this.texLoader.load(`${BASE}sprites/${f}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
         return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
       };
-      const files = ['bin_10k.png', 'bin_25k.png', 'bin_100k.png', 'bin_25k.png', 'bin_10k.png'];
+      const files = ['bowl_10k.png', 'bowl_25k.png', 'bowl_100k.png', 'bowl_25k.png', 'bowl_10k.png'];
       const geo = new THREE.PlaneGeometry(460 / PXB, 250 / PXB);
       files.forEach((f, i) => {
         const m = new THREE.Mesh(geo, spriteMat(f));
@@ -500,19 +500,19 @@ export class Renderer {
         holder.position.set((i + 0.5) * (FIELD_W / 5), RIM + 52 / PXB - 125 / PXB, 0.5);
         m.renderOrder = 14;
         holder.add(m);
-        this.binGroup.add(holder);
-        this.binBowls.push(holder);
+        this.bowlGroup.add(holder);
+        this.bowlHolders.push(holder);
       });
-      const pg = new THREE.PlaneGeometry(90 / PXB, 330 / PXB), pm = spriteMat('bin_pillar.png');
+      const pg = new THREE.PlaneGeometry(90 / PXB, 330 / PXB), pm = spriteMat('bowl_pillar.png');
       for (let k = 0; k <= 5; k++) {
         const p = new THREE.Mesh(pg, pm);
         p.position.set(k * (FIELD_W / 5), -0.42 + 165 / PXB, 0.55);
         p.renderOrder = 15;
-        this.binGroup.add(p);
-        this.binPillars.push(p);
+        this.bowlGroup.add(p);
+        this.bowlPillars.push(p);
       }
-      this.binGroup.visible = false;
-      this.scene.add(this.binGroup);
+      this.bowlGroup.visible = false;
+      this.scene.add(this.bowlGroup);
     }
 
     // balls
@@ -667,29 +667,29 @@ export class Renderer {
     }
   }
 
-  /** Set up level visuals (theme + peg meshes). */
-  setLevel(level: LevelDef, game: Game) {
-    this.setTheme(level);
+  /** Set up stage visuals (theme + peg meshes). */
+  setStage(stage: StageDef, game: Game) {
+    this.setTheme(stage);
     this.game = game;
     this.paintExposureTarget = 0.92;
     this.buildPegMeshes(game);
   }
 
-  /** Apply a level's backdrop/theme only (used for menus); clears gameplay objects. */
-  setTheme(level: LevelDef) {
+  /** Apply a stage's backdrop/theme only (used for menus); clears gameplay objects. */
+  setTheme(stage: StageDef) {
     this.game = null;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = b.shield.visible = false;
-    const t = level.theme;
+    const t = stage.theme;
     this.setBackdrop(t.bg, t.accent);
     const u = this.bgMat.uniforms;
     (u.uAccent.value as THREE.Color).setRGB(...t.accent);
     u.uVariant.value = t.variant;
     this.accent.setRGB(...t.accent);
     this.fever = this.feverTarget = 0;
-    this.bins.visible = this.binGroup.visible = false;
-    this.binsMat.uniforms.uHit.value = -1;
-    this.binHitT = -1;
+    this.bowls.visible = this.bowlGroup.visible = false;
+    this.bowlsMat.uniforms.uHit.value = -1;
+    this.bowlHitT = -1;
     this.zoom = this.zoomTarget = 1;
     this.particles.length = 0;
     this.seenLinks = new WeakSet();
@@ -707,7 +707,7 @@ export class Renderer {
     tint.setRGB(0.625 * (0.5 + 0.5 * accent[0] / m), 0.625 * (0.5 + 0.5 * accent[1] / m), 0.625 * (0.5 + 0.5 * accent[2] / m));
     this.paintExposureTarget = exposure;
   }
-  /** Menu backdrop with no level loaded. */
+  /** Menu backdrop with no stage loaded. */
   showMenu() {
     this.game = null;
     for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = b.shield.visible = false;
@@ -986,10 +986,10 @@ export class Renderer {
   }
   setFever(on: boolean, bowls = true) {
     this.feverTarget = on ? 1 : 0;
-    if (on && bowls && !this.bins.visible) this.binsIn = 0;
-    this.bins.visible = this.binGroup.visible = on && bowls;
+    if (on && bowls && !this.bowls.visible) this.bowlsIn = 0;
+    this.bowls.visible = this.bowlGroup.visible = on && bowls;
   }
-  feverBinHit(i: number) { this.binsMat.uniforms.uHit.value = i; this.binHitT = 0; }
+  feverBowlHit(i: number) { this.bowlsMat.uniforms.uHit.value = i; this.bowlHitT = 0; }
 
   emit(x: number, y: number, n: number, color: THREE.Color | string, opts: Partial<{ speed: number; life: number; size: number; grav: number; drag: number; shape: number; spread: number; dir: number; grow: number }> = {}) {
     const c = typeof color === 'string' ? new THREE.Color(color) : color;
@@ -1219,20 +1219,20 @@ export class Renderer {
     this.panelMat.uniforms.uTime.value = t;
     this.panelMat.uniforms.uFever.value = this.fever;
 
-    for (const m of [this.lilyMat, this.binsMat, this.guideMat, this.pathMat, this.fireMat, this.arrowMat]) m.uniforms.uTime.value = t;
-    this.binsMat.uniforms.uAlpha.value = this.fever;
-    if (this.binGroup.visible) {
+    for (const m of [this.lilyMat, this.bowlsMat, this.guideMat, this.pathMat, this.fireMat, this.arrowMat]) m.uniforms.uTime.value = t;
+    this.bowlsMat.uniforms.uAlpha.value = this.fever;
+    if (this.bowlGroup.visible) {
       // bowls rise into place one after another, then bob gently; the hit bowl jumps and glows
-      this.binsIn += dt;
-      if (this.binHitT >= 0) this.binHitT += dt;
-      const hit = this.binsMat.uniforms.uHit.value as number;
-      this.binBowls.forEach((b, i) => {
-        const k = Math.min(1, Math.max(0, (this.binsIn - Math.abs(i - 2) * 0.12) / 0.55));
+      this.bowlsIn += dt;
+      if (this.bowlHitT >= 0) this.bowlHitT += dt;
+      const hit = this.bowlsMat.uniforms.uHit.value as number;
+      this.bowlHolders.forEach((b, i) => {
+        const k = Math.min(1, Math.max(0, (this.bowlsIn - Math.abs(i - 2) * 0.12) / 0.55));
         const back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); // ease-out-back
         let y = (1 - back) * -2.6 + Math.sin(t * 2.2 + i * 1.3) * 0.04, sc = 1;
         const mat = (b.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
-        if (i === hit && this.binHitT >= 0) {
-          const h = this.binHitT;
+        if (i === hit && this.bowlHitT >= 0) {
+          const h = this.bowlHitT;
           y += Math.sin(Math.min(h * 9, Math.PI)) * 0.35;
           sc = 1 + 0.12 * Math.exp(-h * 3) * Math.abs(Math.sin(h * 14));
           mat.color.setScalar(1 + 0.9 * Math.exp(-h * 1.2) * (0.6 + 0.4 * Math.sin(h * 20)));
@@ -1240,13 +1240,13 @@ export class Renderer {
         b.position.y = 1.2 + 52 / (460 / 3.55) - 125 / (460 / 3.55) + y;
         b.scale.setScalar(sc);
       });
-      this.binPillars.forEach((p, k) => {
-        const kk = Math.min(1, Math.max(0, (this.binsIn - 0.25 - Math.abs(k - 2.5) * 0.08) / 0.45));
+      this.bowlPillars.forEach((p, k) => {
+        const kk = Math.min(1, Math.max(0, (this.bowlsIn - 0.25 - Math.abs(k - 2.5) * 0.08) / 0.45));
         p.scale.set(1, kk, 1);
         p.position.y = -0.42 + (165 / (460 / 3.55)) * kk;
       });
     }
-    if (this.bins.visible && this.fever > 0.5) {
+    if (this.bowls.visible && this.fever > 0.5) {
       // motes of light drift up out of the chalices
       const BC = ['#5fe0ff', '#c88aff', '#ffd45a', '#c88aff', '#5fe0ff'];
       for (let i = 0; i < 5; i++) if (Math.random() < dt * (i === 2 ? 14 : 8)) {
@@ -1258,7 +1258,7 @@ export class Renderer {
     const inGame = !!g;
     this.cannonGroup.visible = this.frameGroup.visible = inGame;
     if (!g) { for (const f of this.flippers) f.visible = false; }
-    if (!g) { this.bucket.visible = false; this.lily.visible = false; this.bins.visible = this.binGroup.visible = false; for (const b of this.ballMeshes) { b.ball.visible = b.glow.visible = b.shadow.visible = false; } }
+    if (!g) { this.bucket.visible = false; this.lily.visible = false; this.bowls.visible = this.bowlGroup.visible = false; for (const b of this.ballMeshes) { b.ball.visible = b.glow.visible = b.shadow.visible = false; } }
     if (g) this.renderGame(g, dt, t);
 
     this.kick = Math.max(0, this.kick - dt * 4);
