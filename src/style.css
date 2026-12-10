@@ -43,6 +43,8 @@ img { -webkit-user-drag: none; }
 /* centred when there is room, but content taller than the screen starts at the top and scrolls
    (plain justify-content: center would push its top out of reach) */
 .screen::before, .screen::after { content: ''; flex: 1 1 0; min-height: 0; }
+/* the same screen drawn again (see h() in main.ts): it stays put */
+.screen.still, .screen.still .panel { animation: none; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.7); } 70% { transform: scale(1.04); } 100% { opacity: 1; transform: none; } }
 
@@ -1276,6 +1278,8 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 @media (max-width: 1099px) { .wt-layout { grid-template-columns: minmax(0, 1fr); } }
 .wt-scroll { touch-action: pan-x pan-y; overflow-x: auto; overflow-y: hidden; border-radius: 16px; box-shadow: 0 0 0 3px #e8b64a, 0 0 0 6px #2a1404; overscroll-behavior-x: contain; }
 .wt-svg { display: block; width: 100%; min-width: 880px; height: auto; }
+/* phones: the tree zoomed out a bit, so less of it hides off to the sides */
+@media (max-width: 700px) { .wt-svg { min-width: 600px; } }
 .wt-branches { display: grid; gap: 7px; font-size: 14px; color: var(--text); }
 .wt-branches div { display: flex; gap: 8px; align-items: center; }
 .wt-branches img { width: 24px; height: 24px; flex: none; }

@@ -79,8 +79,36 @@ function persist() {
 }
 
 // ---------------- helpers ----------------
+// A screen that draws itself again (a click in a shop, a skill picked in the tree) keeps its place:
+// no fade or pop replays and every scrolled box stays where it was. Only a new screen animates in.
+const screenKey = (el: Element | null) => el ? `${el.className.replace(/\bstill\b/, '').trim()}|${el.querySelector('h2')?.textContent ?? ''}` : '';
+function scrolled(root: Element) {
+  const out: [number[], number, number][] = [];
+  const walk = (el: Element, path: number[]) => {
+    if (el.scrollTop || el.scrollLeft) out.push([path, el.scrollTop, el.scrollLeft]);
+    Array.from(el.children).forEach((ch, i) => walk(ch, [...path, i]));
+  };
+  walk(root, []);
+  return out;
+}
 function h(html: string) {
+  const old = ui.firstElementChild, key = screenKey(old);
+  const keep = key ? scrolled(old!) : [];
   ui.innerHTML = html;
+  const nu = ui.firstElementChild;
+  if (nu && key && screenKey(nu) === key) {
+    nu.classList.add('still');
+    const set: [Element, number, number, number, number][] = [];
+    for (const [path, top, left] of keep) {
+      let el: Element | undefined = nu;
+      for (const i of path) el = el?.children[i];
+      if (el) { el.scrollTop = top; el.scrollLeft = left; set.push([el, top, left, el.scrollTop, el.scrollLeft]); }
+    }
+    // images may not have their height yet: try once more a frame later, unless the screen scrolled itself meanwhile
+    if (set.length) requestAnimationFrame(() => set.forEach(([el, top, left, t0, l0]) => {
+      if (el.scrollTop === t0 && el.scrollLeft === l0) { el.scrollTop = top; el.scrollLeft = left; }
+    }));
+  }
   ui.querySelectorAll<HTMLButtonElement>('button, .level-card, .hero-card').forEach((b) => {
     b.addEventListener('pointerenter', () => audio.play('hover', { volume: 0.25 }));
     b.addEventListener('click', () => audio.play('click', { volume: 0.5 }));
@@ -212,7 +240,7 @@ function modesScreen() {
       <div class="panel modes-panel">
         <h2>Play</h2>
         <div class="menu modes">
-          ${item('b-adv', 'Adventure', 'The stages in order, each with its own hero.', true)}
+          ${item('b-adv', 'Heromania', 'The stages in order: every one brings a new hero to unlock.', true)}
           ${item('b-quick', 'Quick Play', 'Any unlocked stage with any unlocked hero.')}
           ${item('b-chal', 'Challenges', 'Special tasks with fixed heroes.')}
           ${HIDDEN_MODES.endless ? '' : item('b-endless', 'Endless', 'Random stages, wave after wave.')}
@@ -282,7 +310,7 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel stages">
-        <h2>${m === 'adventure' ? 'Adventure' : m === 'duel' ? 'Local Duel · Choose a Stage' : 'Quick Play'}</h2>
+        <h2>${m === 'adventure' ? 'Heromania' : m === 'duel' ? 'Local Duel · Choose a Stage' : 'Quick Play'}</h2>
         <div class="levels">${rnd}${cards}</div>
         <div class="foot">${m === 'duel' ? `Both rounds are played on this stage. Each player has ${5} balls per round plus the free balls they earn.` : `${m === 'adventure' ? 'New heroes join along the way. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.`}</div>
       </div>
@@ -361,7 +389,7 @@ function heroPick(levelIdx: number, endless = false) {
   const cards = ui.querySelectorAll<HTMLElement>('.hero-card');
   cards.forEach((el) =>
     el.addEventListener('click', () => {
-      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
+      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of Heromania.`); return; }
       sel = el.dataset.id!;
       cards.forEach((c) => c.classList.toggle('sel', c === el));
     }),
@@ -744,7 +772,7 @@ function duelHeroes(levelIdx: number, coop = false, mastery = 0) {
   slots.forEach((el) => el.addEventListener('click', () => { slot = Number(el.dataset.k); if (slot === 1) p2Seen = true; refresh(); }));
   cards.forEach((el) =>
     el.addEventListener('click', () => {
-      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Adventure.`); return; }
+      if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of Heromania.`); return; }
       pick[slot] = el.dataset.id!;
       slots[slot].innerHTML = slotInner(slot);
       refresh();
@@ -1539,7 +1567,7 @@ function lobby() {
   ui.querySelectorAll<HTMLElement>('.lobby .level-card').forEach((el) =>
     el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
-      if (i < 100 && i > (p?.adventure.unlocked ?? 0)) { toast('Unlock it in the Adventure first'); return; }
+      if (i < 100 && i > (p?.adventure.unlocked ?? 0)) { toast('Unlock it in Heromania first'); return; }
       if (el.dataset.locked) { toast(lockedCoopText(i)); return; }
       if (!net?.host || !net.peer) return;
       const start = (m: number) => {
@@ -1557,7 +1585,7 @@ function lobby() {
   );
   ui.querySelectorAll<HTMLElement>('.lobby .hero-card').forEach((el) =>
     el.addEventListener('click', () => {
-      if (el.dataset.locked === 'true') { toast(net?.host ? `${joinsText(el.dataset.id!)} of the Adventure.` : 'The host has not unlocked this hero yet'); return; }
+      if (el.dataset.locked === 'true') { toast(net?.host ? `${joinsText(el.dataset.id!)} of Heromania.` : 'The host has not unlocked this hero yet'); return; }
       if (!net) return;
       net.choice = el.dataset.id!;
       // changing the hero after Ready takes the Ready back
@@ -1753,7 +1781,7 @@ function challengesScreen() {
     return `<div class="chal-card ${ok ? 'ok' : ''} ${locked ? 'locked' : ''}" data-id="${c.id}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
       <img class="hero" src="${heroImg(hr)}" alt=""/>
       <div class="chal-txt"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span><small>${locked
-        ? `Unlocks with stage ${need + 1} of the Adventure`
+        ? `Unlocks with stage ${need + 1} of Heromania`
         : `${esc(L.name)} · ${heroKnown ? esc(hr.name) : '???'}${c.balls ? ` · ${c.balls} balls` : ''}`}</small></div>
       <div class="chal-state">${locked ? '<i class="lock"></i>' : ok ? '✓' : '▶'}</div>
     </div>`;
@@ -1762,13 +1790,13 @@ function challengesScreen() {
       ${backBtn()}
       <div class="panel wide">
         <h2>Challenges</h2>
-        <p class="foot" style="margin:-6px 0 10px">${done} of ${CHALLENGES.length} completed · Pull off special shots, combos and catches. The run ends as soon as the goal is met. New challenges open as you progress in the Adventure.</p>
+        <p class="foot" style="margin:-6px 0 10px">${done} of ${CHALLENGES.length} completed · Pull off special shots, combos and catches. The run ends as soon as the goal is met. New challenges open as you progress in Heromania.</p>
         <div class="chal-list">${cards}</div>
       </div></div>`);
   on('#b-back', modesScreen);
   ui.querySelectorAll<HTMLElement>('.chal-card').forEach((el) => el.addEventListener('click', () => {
     const c = challengeById(el.dataset.id!)!;
-    if (challengeStage(c) > p.adventure.unlocked) { toast(`Reach stage ${challengeStage(c) + 1} in the Adventure first!`); return; }
+    if (challengeStage(c) > p.adventure.unlocked) { toast(`Reach stage ${challengeStage(c) + 1} in Heromania first!`); return; }
     startLevel(c.level, c.hero, 'challenge', undefined, c);
   }));
 }
@@ -1963,7 +1991,7 @@ function howTo() {
           <li><span class="peg-dot" style="background:var(--purple)"></span><b>The purple peg</b> moves each turn and is worth 500.</li>
           <li><span class="peg-dot" style="background:var(--green)"></span><b>Green pegs</b> trigger your hero's magic power.</li>
           <li><span class="peg-dot" style="background:var(--red)"></span><b>The red peg</b> (co-op, from the sixth map on) moves each turn like the purple one. Its wheel gives the next shot a mod. Each fight draws 7 of the 19 mods for its wheel, 5 that help (the boss stunned, new orange pegs, a giant ball, double points ...) and 2 that hinder (the boss heals, fog hides the aim line, a racing bucket ...); it lands on a helpful one three times in four, and always after a hindering one.</li>
-          <li>Co-op maps earn up to <b>three stars</b> for the team's score, as in the Adventure.</li>
+          <li>Co-op maps earn up to <b>three stars</b> for the team's score, as in Heromania.</li>
           <li>Every orange peg you clear raises your <b>score multiplier</b>, up to x10.</li>
           <li>Catch the ball in the <b>moving basket</b> for a free ball. Scoring 25,000, 75,000 and 125,000 in a single shot also earns free balls.</li>
           <li>Hitting the last orange peg sets off <b>Extreme Fever</b>. Land the ball in a bonus bin for up to 100,000 points. Every ball you have left adds 10,000.</li>
