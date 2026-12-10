@@ -22,8 +22,8 @@ export interface RunResult {
 }
 
 /** Every mode the statistics count: solo stages, Endless waves, the Daily Challenge, Wildwood Run stages, duels and co-op fights. */
-export type PlayMode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'daily' | 'wild' | 'duel' | 'coop';
-export const MODE_NAMES: [PlayMode, string][] = [['adventure', 'Hero Trail'], ['quick', 'Quick Play'], ['challenge', 'Challenges'], ['endless', 'Endless waves'],
+export type PlayMode = 'herotrail' | 'quick' | 'challenge' | 'endless' | 'daily' | 'wild' | 'duel' | 'coop';
+export const MODE_NAMES: [PlayMode, string][] = [['herotrail', 'Hero Trail'], ['quick', 'Quick Play'], ['challenge', 'Challenges'], ['endless', 'Endless waves'],
   ['daily', 'Daily Challenge'], ['wild', 'Wildwood Run stages'], ['duel', 'Duels'], ['coop', 'Co-op fights']];
 
 /** One player's shots, pegs and tricks from any mode, added to the profile's totals. */
@@ -56,7 +56,7 @@ export function starsFor(L: LevelDef, score: number, won: boolean, shots = 0) {
   if (won && shots === 1) return 3; // a one-ball clear is always worth every star
   return won ? L.stars.filter((t) => score >= t).length : 0;
 }
-export const totalStars = (p: SaveSlot) => Object.values(p.adventure.stars).reduce((a, b) => a + b, 0);
+export const totalStars = (p: SaveSlot) => Object.values(p.herotrail.stars).reduce((a, b) => a + b, 0);
 
 // ---------------- challenges ----------------
 export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'sweep' | 'freeBalls' | 'shields';
@@ -172,11 +172,11 @@ const count = (n: number, get: (p: SaveSlot) => number) => ({
 });
 
 const groveAch: Achievement[] = [
-  { id: 'first-light', name: 'First Light', desc: 'Clear your first stage.', ...count(1, (p) => Object.values(p.adventure.cleared).filter(Boolean).length) },
-  { id: 'grove-saved', name: 'Grove Saved', desc: `Clear all ${LEVELS.length} stages.`, ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.adventure.cleared[i]).length) },
+  { id: 'first-light', name: 'First Light', desc: 'Clear your first stage.', ...count(1, (p) => Object.values(p.herotrail.cleared).filter(Boolean).length) },
+  { id: 'grove-saved', name: 'Grove Saved', desc: `Clear all ${LEVELS.length} stages.`, ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.herotrail.cleared[i]).length) },
   { id: 'rising-star', name: 'Rising Star', desc: 'Collect 10 stars.', ...count(10, totalStars) },
   { id: 'constellation', name: 'Constellation', desc: 'Earn all 3 stars on every stage.', ...count(LEVELS.length * 3, totalStars) },
-  { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Earn Clean Sweep on every stage.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.achievements[`sweep-${i}`] || p.adventure.aced[i]).length) },
+  { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Earn Clean Sweep on every stage.', ...count(LEVELS.length, (p) => LEVELS.filter((_, i) => p.achievements[`sweep-${i}`] || p.herotrail.aced[i]).length) },
   { id: 'chain-20', name: 'Chain Lightning', desc: 'Hit 20 pegs with a single ball.', check: (_, r) => r.stats.maxCombo >= 20 },
   { id: 'big-75k', name: 'Big Shot', desc: 'Score 75,000 with a single ball.', check: (_, r) => r.stats.biggestShot >= 75000 },
   { id: 'eagle-eye', name: 'Eagle Eye', desc: 'Make 10 long shots.', ...count(10, (p) => p.stats.longShots) },
@@ -202,10 +202,10 @@ export const ACHIEVEMENTS: Achievement[] = [...groveAch, ...stageAch];
 export function recordRun(p: SaveSlot, r: RunResult): Achievement[] {
   const t = p.stats, s = r.stats;
   addStats(p, s, r.hero, r.won);
-  countGame(p, r.mode ?? 'adventure', r.won);
+  countGame(p, r.mode ?? 'herotrail', r.won);
   if (r.won) {
     if (s.bin >= 100000 && !t.jackpotStages.includes(r.level)) t.jackpotStages.push(r.level);
-    if (r.aced) p.adventure.aced[r.level] = true;
+    if (r.aced) p.herotrail.aced[r.level] = true;
   }
   if (r.challenge?.done && !p.challenges[r.challenge.id]) p.challenges[r.challenge.id] = Date.now();
   if (r.endless) {

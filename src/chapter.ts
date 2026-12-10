@@ -301,7 +301,7 @@ export function createChapter(c: Ctx) {
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
             <div><b>${book.bestFloor ? `${book.bestFloor}/${FLOORS}` : '–'}</b><small>Best progress</small></div>
-            ${(book.heat ?? -1) >= 0 ? `<div><b>${MASTERY[book.heat!].name}</b><small>${MASTERY[book.heat!].title} · new runs</small></div>` : ''}
+            ${(book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY[book.mastery!].name}</b><small>${MASTERY[book.mastery!].title} · new runs</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
             ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.floor + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
@@ -355,14 +355,14 @@ export function createChapter(c: Ctx) {
   const MOTES_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 + 2 per floor (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
-    const N = R.map.length, heat = R.heat ?? -1, fl = Math.max(1, Math.min(N, R.floor + 1));
+    const N = R.map.length, mastery = R.mastery ?? -1, fl = Math.max(1, Math.min(N, R.floor + 1));
     const pips = Array.from({ length: N }, (_, k) => `<i class="${k < fl ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.motes}</b><small>coins</small><button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
       <span class="rb-floor" title="Progress ${fl} of ${N}"><span><small class="rb-fw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
-      ${heat >= 0 ? `<span class="rb-heat" title="${esc(MASTERY.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[heat].name}</span>` : ''}
+      ${mastery >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY.slice(0, mastery + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[mastery].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
@@ -683,12 +683,12 @@ export function createChapter(c: Ctx) {
   function endRun(won: boolean, abandoned = false) {
     const R = book.run;
     if (!R) return;
-    const seeds = seedsFor(R, won), heat = R.heat ?? -1;
-    const nextLevel = heat + 1, wasOpen = nextLevel > 4 || masteryOpen(book, nextLevel);
+    const seeds = seedsFor(R, won), mastery = R.mastery ?? -1;
+    const nextLevel = mastery + 1, wasOpen = nextLevel > 4 || masteryOpen(book, nextLevel);
     book.seeds += seeds;
     book.runs++;
     if (won) book.wins++;
-    if (won && (R.heat ?? -1) >= 0) book.heatWon = Math.max(book.heatWon ?? -1, R.heat!);
+    if (won && (R.mastery ?? -1) >= 0) book.masteryWon = Math.max(book.masteryWon ?? -1, R.mastery!);
     book.bestFloor = Math.max(book.bestFloor, R.floor + 1);
     book.bestScore = Math.max(book.bestScore, R.score);
     book.run = null;
@@ -700,10 +700,10 @@ export function createChapter(c: Ctx) {
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
-          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.floor + 1}/${R.map.length}`}${heat >= 0 ? ` · ${MASTERY[heat].name}` : ''}</div>
+          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.floor + 1}/${R.map.length}`}${mastery >= 0 ? ` · ${MASTERY[mastery].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
-          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(MASTERY[heat].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
+          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${mastery >= 0 ? ` (+${Math.round(MASTERY[mastery].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
           ${opened ? `<div class="run-log">${MASTERY[nextLevel].name} · ${MASTERY[nextLevel].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           <div class="row"><button class="btn primary" id="b-wtree2">Skill Tree</button><button class="btn secondary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>
@@ -723,7 +723,7 @@ export function createChapter(c: Ctx) {
       const s = skillById(id)!;
       return hasSkill(book, id) ? 'own' : skillOpen(book, s) ? 'avail' : 'locked';
     };
-    const heat = book.heat ?? -1, msel = sel.startsWith('mastery') ? +sel.slice(7) : -1;
+    const mastery = book.mastery ?? -1, msel = sel.startsWith('mastery') ? +sel.slice(7) : -1;
     if (msel < 0 && !TREE[sel]) sel = 'heart';
     const lit0 = SKILLS.filter((s) => hasSkill(book, s.id)).length;
     h(`<div class="screen wild-screen">
@@ -735,10 +735,10 @@ export function createChapter(c: Ctx) {
             <div class="wt-stat"><b>${lit0} / ${SKILLS.length}</b><small>pegs lit</small></div>
           </div>
           <div class="wt-mastery">
-            <div class="wt-mhead"><b>Mastery</b><small>${heat >= 0 ? `${MASTERY[heat].name} · ${esc(MASTERY[heat].title)}` : 'Off · normal runs'}</small></div>
-            <div class="wt-mrow" style="--fill:${heat < 0 ? 0 : heat / 4}">
+            <div class="wt-mhead"><b>Mastery</b><small>${mastery >= 0 ? `${MASTERY[mastery].name} · ${esc(MASTERY[mastery].title)}` : 'Off · normal runs'}</small></div>
+            <div class="wt-mrow" style="--fill:${mastery < 0 ? 0 : mastery / 4}">
               ${MASTERY.map((T, i) => {
-                const open = masteryOpen(book, i), cls = [open ? 'open' : 'locked', heat >= i ? 'on' : '', heat === i ? 'cur' : '', msel === i ? 'sel' : ''].join(' ');
+                const open = masteryOpen(book, i), cls = [open ? 'open' : 'locked', mastery >= i ? 'on' : '', mastery === i ? 'cur' : '', msel === i ? 'sel' : ''].join(' ');
                 return `<button class="wt-m ${cls}" data-m="${i}" aria-label="${T.name} · ${esc(T.title)}${open ? '' : ' (locked)'}"><span class="gem"><img src="${PEG_ART.red}" alt=""/><i>${['I', 'II', 'III', 'IV', 'V'][i]}</i>${open ? '' : `<img class="lk" src="${import.meta.env.BASE_URL}ui/lock.webp" alt=""/>`}</span><small>${esc(T.title)}</small></button>`;
               }).join('')}
             </div>
@@ -768,8 +768,8 @@ export function createChapter(c: Ctx) {
       card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.red}" alt="" style="${open ? '' : 'opacity:.55'}"/><div><div class="kick">${T.name}</div><h3>${T.title}</h3></div></div><p>${esc(T.desc)}</p>
         <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Includes</span><span>Every mastery level below it</span></div><div><span>Opens</span><span>${msel === 0 ? 'Defeat a boss once' : `Win a run on ${MASTERY[msel - 1].name}`}</span></div></div>`;
       if (open) {
-        const b = document.createElement('button'); b.className = 'btn'; b.textContent = heat === msel ? 'Turn mastery off' : `Run on ${T.name}`;
-        b.onclick = () => { book.heat = heat === msel ? -1 : msel; save(); wildTree(sel); }; card.appendChild(b);
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = mastery === msel ? 'Turn mastery off' : `Run on ${T.name}`;
+        b.onclick = () => { book.mastery = mastery === msel ? -1 : msel; save(); wildTree(sel); }; card.appendChild(b);
         card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">The mastery level counts from your next new run on.</p>');
       }
       return;
@@ -801,6 +801,6 @@ export function createChapter(c: Ctx) {
   return { replaysScreen, openReplayLink, recorder, finishRecording, replayRowHTML, wireReplayRow, dailyScreen, wildMenu };
 }
 
-const MODE_NAMES: Record<ReplayMode, string> = { adventure: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
+const MODE_NAMES: Record<ReplayMode, string> = { herotrail: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
 export type Chapter = ReturnType<typeof createChapter>;
 export type { Replay, ReplayHeader };

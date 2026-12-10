@@ -60,7 +60,7 @@ export const curseById = (id: string) => CURSES.find((c) => c.id === id)!;
 
 // ---------------- meta tree ----------------
 // Four branches of eight skills grow from the Heartwood: two steps, a fork, a joint (either side of the fork
-// leads to it), a second fork and a crown (again either side). Mastery levels I–V sit in their own row above the tree: optional heat for more Seeds.
+// leads to it), a second fork and a crown (again either side). Mastery levels I–V sit in their own row above the tree: optional, harder runs for more Seeds.
 export interface Skill { id: string; name: string; desc: string; cost: number; branch: number; slot: number; needs: string[]; any?: boolean }
 export interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 'gold' | 'green'; hex: string; icon: string }
 export const BRANCHES: Branch[] = [
@@ -107,7 +107,7 @@ export const MASTERY: MasteryLevel[] = [
   { name: 'Mastery V', title: 'Wrath', desc: 'The boss has 30% more hit points and also uses a skill every 3rd shot.', bonus: 2 },
 ];
 /** Mastery level i can be chosen once the boss has fallen (Mastery I) or a run was won on the level below it. */
-export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.heatWon ?? -1) >= i - 1);
+export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? -1) >= i - 1);
 
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'spring' | 'shrine' | 'boss';
@@ -215,9 +215,9 @@ export interface RunState {
   shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
   /** the results of the last stage, shown once */
   log: string[];
-  /** the skills and the heat (highest mastery level, -1 none) the run started with */
+  /** the skills and the mastery level (index, -1 none) the run started with */
   skills?: string[];
-  heat?: number;
+  mastery?: number;
   /** node index walked on each floor */
   path?: number[];
   /** Twin Souls: the other hero */
@@ -231,8 +231,8 @@ export interface RunState {
 }
 
 export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestFloor: number; bestScore: number; run: RunState | null;
-  /** chosen heat for new runs (-1 none) and the highest heat a run was won on */
-  heat?: number; heatWon?: number }
+  /** the mastery level chosen for new runs (-1 none) and the highest one a run was won on */
+  mastery?: number; masteryWon?: number }
 // each profile keeps its book in its own save
 /** Seeds of Light a new grower starts with: enough for two first skills (3 + 4), never more. */
 export const START_SEEDS = 7;
@@ -252,22 +252,22 @@ export function canBuySkill(b: WildBook, s: Skill) {
 }
 /** A skill the run has (runs keep the skills they started with). */
 export const runHas = (run: RunState, id: string) => (run.skills ?? []).includes(id);
-/** Mastery level i is part of this run's heat. */
-export const runHeat = (run: RunState, i: number) => (run.heat ?? -1) >= i;
+/** Mastery level i is part of this run (each level includes those below it). */
+export const runMastery = (run: RunState, i: number) => (run.mastery ?? -1) >= i;
 /** Balls a spring gives. */
-export const springBalls = (run: RunState) => Math.max(1, 5 + (runHas(run, 'springsong') ? 3 : 0) - (runHeat(run, 3) ? 2 : 0));
+export const springBalls = (run: RunState) => Math.max(1, 5 + (runHas(run, 'springsong') ? 3 : 0) - (runMastery(run, 3) ? 2 : 0));
 /** Relics a reward shows. */
 export const choiceCount = (run: RunState) => (runHas(run, 'widechoice') ? 4 : 3);
 
 export const START_BALLS = 15;
 export function newRun(b: WildBook, hero: string, hero2?: string, seed = Math.floor(Math.random() * 1e9)): RunState {
   const balls = START_BALLS + (hasSkill(b, 'pockets1') ? 2 : 0) + (hasSkill(b, 'pockets2') ? 2 : 0) + (hasSkill(b, 'pockets3') ? 3 : 0);
-  const heat = b.heat ?? -1;
+  const mastery = b.mastery ?? -1;
   const run: RunState = {
     seed, hero, map: makeMap(seed), floor: -1, node: -1, balls, motes: hasSkill(b, 'satchel') ? 25 : 0,
     relics: [], curses: [], rerolls: (hasSkill(b, 'reroll1') ? 1 : 0) + (hasSkill(b, 'reroll2') ? 1 : 0), secondWind: hasSkill(b, 'secondwind'),
     score: 0, stages: 0, elites: 0, log: [],
-    skills: [...b.tree], heat: heat >= 0 && masteryOpen(b, heat) ? heat : -1, path: [], shards: 0, ash: hasSkill(b, 'ashcharm'),
+    skills: [...b.tree], mastery: mastery >= 0 && masteryOpen(b, mastery) ? mastery : -1, path: [], shards: 0, ash: hasSkill(b, 'ashcharm'),
   };
   if (hero2) run.hero2 = hero2;
   if (hasSkill(b, 'keepsake')) run.pending = { kind: 'keepsake', choices: relicChoices(run, 3, false, 1) };
@@ -285,7 +285,7 @@ export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const m = fullMods();
   for (const id of run.relics) relicById(id)?.mod?.(m);
   for (const id of run.curses) curseById(id)?.mod?.(m);
-  const armour = runHeat(run, 2) ? 2 : 1;
+  const armour = runMastery(run, 2) ? 2 : 1;
   if (node?.kind === 'elite') { m.shieldExtra += 5 * armour; m.ice += 2 * armour; }
   // skills
   const chargedHero = charged(heroById(run.hero).power);
@@ -298,9 +298,9 @@ export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   if (run.warm) powerUp();
   if (runHas(run, 'deepwell')) m.bucketCharge += 1;
   if (runHas(run, 'goldvein')) m.gold += 2;
-  // heat
-  if (runHeat(run, 0)) m.noCoin = true;
-  if (runHeat(run, 4) && node?.kind === 'boss') { m.bossHp *= 1.3; m.bossEvery = 3; }
+  // mastery
+  if (runMastery(run, 0)) m.noCoin = true;
+  if (runMastery(run, 4) && node?.kind === 'boss') { m.bossHp *= 1.3; m.bossEvery = 3; }
   if (node && node.target) m.target = stageTarget(run, node);
   return m;
 }
@@ -308,7 +308,7 @@ export function stageTarget(run: RunState, node: MapNode) {
   let t = node.target;
   if (run.relics.includes('moonwell')) t *= 0.88;
   if (run.curses.includes('greedy')) t *= 1.2;
-  if (runHeat(run, 1)) t *= 1.15;
+  if (runMastery(run, 1)) t *= 1.15;
   return Math.round(t / 500) * 500;
 }
 
@@ -346,7 +346,7 @@ export const SEED_PRICE = 50;
 /** Seeds of Light for a finished run. */
 export function seedsFor(run: RunState, won: boolean) {
   const base = Math.max(1, run.stages + run.elites * 2 + Math.max(0, run.floor) + (won ? 10 : 0));
-  const h = run.heat ?? -1;
+  const h = run.mastery ?? -1;
   return Math.round(base * (1 + (h >= 0 ? MASTERY[h].bonus : 0)));
 }
 

@@ -1171,8 +1171,8 @@ select {
 .rb-swap:disabled { cursor: default; }
 .rb-swap:disabled::after { display: none; }
 .qm { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #f0c45a; background: #3a2208; color: var(--yellow); font: 400 13px var(--display); cursor: pointer; padding: 0; margin-left: 4px; vertical-align: 2px; }
-.rb-heat { display: inline-flex; align-items: center; gap: 4px; font: 400 15px var(--display); color: #ffb0a0; text-shadow: var(--stroke-sm); }
-.run-bar .rb-heat img { width: 22px; height: 22px; border: 0; border-radius: 0; }
+.rb-mastery { display: inline-flex; align-items: center; gap: 4px; font: 400 15px var(--display); color: #ffb0a0; text-shadow: var(--stroke-sm); }
+.run-bar .rb-mastery img { width: 22px; height: 22px; border: 0; border-radius: 0; }
 button.relic { border: 0; padding: 0; cursor: pointer; }
 
 .wm-layout { display: grid; grid-template-columns: minmax(0, 620px) minmax(260px, 340px); gap: 16px; justify-content: center; align-items: start; }

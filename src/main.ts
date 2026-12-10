@@ -42,8 +42,8 @@ audio.setVolumes(settings.musicVolume, settings.sfxVolume);
 let view: GameView | null = null;
 let currentLevel = 0;
 let currentHero = 'thistle';
-type Mode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'duel' | 'online' | StageMode;
-let mode: Mode = 'adventure';
+type Mode = 'herotrail' | 'quick' | 'challenge' | 'endless' | 'duel' | 'online' | StageMode;
+let mode: Mode = 'herotrail';
 /** the Endless run in progress: wave about to be played, score and balls carried in, stages seen */
 let run: (EndlessRun & { last: number; heroId: string }) | null = null;
 const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
@@ -183,9 +183,9 @@ function title() {
   if (p && join) { onlineMenu(); void openRoom(join, false); return; }
   if (p && pendingReplay) { const d = pendingReplay; pendingReplay = null; void chapter.openReplayLink(d); return; }
   // drop a mid-stage save made with an older version of the level layout
-  if (p?.adventure.inProgress && p.adventure.inProgress.pegCount !== Game.playablePegs(LEVELS[p.adventure.inProgress.levelId]).length) { p.adventure.inProgress = null; persist(); }
+  if (p?.herotrail.inProgress && p.herotrail.inProgress.pegCount !== Game.playablePegs(LEVELS[p.herotrail.inProgress.levelId]).length) { p.herotrail.inProgress = null; persist(); }
   if (p && syncAchievements(p).length) persist();
-  const resume = p?.adventure.inProgress;
+  const resume = p?.herotrail.inProgress;
   h(`<div class="screen">
       ${logo()}
       <p class="tagline">Welcome back, <b>${esc(p?.name ?? 'Traveller')}</b></p>
@@ -207,7 +207,7 @@ function title() {
       <div class="version" title="Build ${VERSION}">${VERSION}</div>
       <div class="foot">Total score: ${(p ? totalScore(p) : 0).toLocaleString()} · ★ ${p ? totalStars(p) : 0} / ${LEVELS.length * 3} · Achievements ${p ? Object.keys(p.achievements).length : 0} / ${ACHIEVEMENTS.length}</div>
     </div>`);
-  on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.mode ?? 'adventure', resume));
+  on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.mode ?? 'herotrail', resume));
   on('#b-play', () => modesScreen());
   on('#b-heroes', () => heroesScreen());
   on('#b-replays', () => chapter.replaysScreen());
@@ -240,7 +240,7 @@ function modesScreen() {
       <div class="panel modes-panel">
         <h2>Play</h2>
         <div class="menu modes">
-          ${item('b-adv', 'Hero Trail', 'The stages in order: every one brings a new hero to unlock.', true)}
+          ${item('b-trail', 'Hero Trail', 'The stages in order: every one brings a new hero to unlock.', true)}
           ${item('b-quick', 'Quick Play', 'Any unlocked stage with any unlocked hero.')}
           ${item('b-chal', 'Challenges', 'Special tasks with fixed heroes.')}
           ${HIDDEN_MODES.endless ? '' : item('b-endless', 'Endless', 'Random stages, wave after wave.')}
@@ -250,7 +250,7 @@ function modesScreen() {
         </div>
       </div></div>`);
   on('#b-back', title);
-  on('#b-adv', () => levelSelect('adventure'));
+  on('#b-trail', () => levelSelect('herotrail'));
   on('#b-quick', () => levelSelect('quick'));
   on('#b-chal', () => challengesScreen());
   on('#b-endless', () => endlessScreen());
@@ -281,13 +281,13 @@ function multiplayerScreen() {
   on('#b-ocoop', () => onlineMenu('coop'));
 }
 
-function levelSelect(m: 'adventure' | 'quick' | 'duel') {
+function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
   mode = m;
   const p = profile()!;
   const cards = LEVELS.map((L, i) => {
-    const locked = i > p.adventure.unlocked;
+    const locked = i > p.herotrail.unlocked;
     // every mode shows its own records
-    const rec = m === 'adventure' ? p.adventure : m === 'quick' ? p.quick : null;
+    const rec = m === 'herotrail' ? p.herotrail : m === 'quick' ? p.quick : null;
     const best = rec ? rec.best[i] : p.duel.best[i];
     const hero = heroById(L.heroId);
     const nStars = rec?.stars[i] ?? 0;
@@ -302,7 +302,7 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
       ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}
     </div>`;
   }).join('');
-  const rnd = m === 'adventure' ? '' : `<div class="level-card random" data-i="${RANDOM_LEVEL}">
+  const rnd = m === 'herotrail' ? '' : `<div class="level-card random" data-i="${RANDOM_LEVEL}">
       <div class="rnd-face">?</div>
       <div class="name">Random Stage</div>
       <div class="sub">Any unlocked stage, revealed when you start</div>
@@ -310,18 +310,18 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel stages">
-        <h2>${m === 'adventure' ? 'Hero Trail' : m === 'duel' ? 'Local Duel · Choose a Stage' : 'Quick Play'}</h2>
+        <h2>${m === 'herotrail' ? 'Hero Trail' : m === 'duel' ? 'Local Duel · Choose a Stage' : 'Quick Play'}</h2>
         <div class="levels">${rnd}${cards}</div>
-        <div class="foot">${m === 'duel' ? `Both rounds are played on this stage. Each player has ${5} balls per round plus the free balls they earn.` : `${m === 'adventure' ? 'New heroes join along the way. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.`}</div>
+        <div class="foot">${m === 'duel' ? `Both rounds are played on this stage. Each player has ${5} balls per round plus the free balls they earn.` : `${m === 'herotrail' ? 'New heroes join along the way. Clear a stage to unlock the next.' : 'Play any unlocked stage with any unlocked hero.'} Clear a stage with a high score to earn up to 3 stars.`}</div>
       </div>
     </div>`);
   on('#b-back', () => (m === 'duel' ? multiplayerScreen() : modesScreen()));
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) =>
     el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
-      if (i > p.adventure.unlocked) { toast('Clear the previous stage first!'); return; }
+      if (i > p.herotrail.unlocked) { toast('Clear the previous stage first!'); return; }
       // (RANDOM_LEVEL is negative, so it is never locked)
-      if (m === 'adventure') levelIntro(i, LEVELS[i].heroId);
+      if (m === 'herotrail') levelIntro(i, LEVELS[i].heroId);
       else if (m === 'duel') duelHeroes(i);
       else heroPick(i);
     }),
@@ -330,13 +330,13 @@ function levelSelect(m: 'adventure' | 'quick' | 'duel') {
 
 /** "Random Stage" in Quick Play and Duel: the stage is drawn (from the unlocked ones) when the game starts. */
 const RANDOM_LEVEL = -1;
-const resolveLevel = (i: number) => (i !== RANDOM_LEVEL ? i : Math.floor(Math.random() * ((profile()?.adventure.unlocked ?? 0) + 1)));
+const resolveLevel = (i: number) => (i !== RANDOM_LEVEL ? i : Math.floor(Math.random() * ((profile()?.herotrail.unlocked ?? 0) + 1)));
 const levelLabel = (i: number) => (i === RANDOM_LEVEL ? 'a Random Stage' : LEVELS[i].name);
 
 /** The stage that introduces a hero (its first stage). */
 const heroStage = (id: string) => LEVELS.findIndex((L) => L.heroId === id);
 /** A hero joins once the stage that introduces them is unlocked. */
-const heroUnlocked = (p: SaveSlot | null, id: string) => heroStage(id) <= (p ? p.adventure.unlocked : 0);
+const heroUnlocked = (p: SaveSlot | null, id: string) => heroStage(id) <= (p ? p.herotrail.unlocked : 0);
 const joinsText = (id: string) => `Joins in stage ${heroStage(id) + 1}`;
 /** "Random" in a hero pick: the hero is drawn (from the unlocked ones) only when the game starts. */
 const RANDOM = 'random';
@@ -418,8 +418,8 @@ function levelIntro(i: number, heroId: string) {
           <button class="btn primary" id="b-go">Begin</button>
         </div>
       </div></div>`);
-  on('#b-back', () => levelSelect(mode === 'quick' ? 'quick' : 'adventure'));
-  on('#b-go', () => startLevel(i, heroId, 'adventure'));
+  on('#b-back', () => levelSelect(mode === 'quick' ? 'quick' : 'herotrail'));
+  on('#b-go', () => startLevel(i, heroId, 'herotrail'));
 }
 
 function endlessScreen() {
@@ -428,7 +428,7 @@ function endlessScreen() {
 
 /** Stages an Endless run can draw from: everything this profile has unlocked. */
 const endlessPool = () => {
-  const n = Math.min(LEVELS.length, (profile()?.adventure.unlocked ?? 0) + 1);
+  const n = Math.min(LEVELS.length, (profile()?.herotrail.unlocked ?? 0) + 1);
   return Array.from({ length: n }, (_, k) => k);
 };
 
@@ -467,7 +467,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
       });
     } else if (m === 'endless' && run) {
       recording = chapter.recorder('endless', L, extra, L.name, { sub: `Endless · Wave ${run.wave}`, balls: run.balls, score: run.score, carry: true });
-    } else if (m === 'adventure' || m === 'quick' || m === 'challenge') {
+    } else if (m === 'herotrail' || m === 'quick' || m === 'challenge') {
       recording = chapter.recorder(m, L, extra, L.name, { ...(m === 'challenge' ? { sub: currentChallenge?.name, chal: currentChallenge?.id } : m === 'quick' ? { sub: 'Quick Play' } : {}) });
     }
     extra.record = recording ?? undefined;
@@ -481,7 +481,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     powerIntro: (heroId) => {
       // the one-time power card is part of the Adventure; the other modes only show the spark
       const p = profile();
-      if (!p || mode !== 'adventure') return false;
+      if (!p || mode !== 'herotrail') return false;
       const seen = p.seen.powers;
       if (seen[heroId]) return false;
       seen[heroId] = Date.now();
@@ -493,7 +493,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   if (import.meta.env.DEV) (window as any).__view = view;
   if (snap) {
     const p = profile();
-    if (p) { p.adventure.inProgress = null; persist(); }
+    if (p) { p.herotrail.inProgress = null; persist(); }
   }
 }
 
@@ -557,7 +557,7 @@ function pause(again = false) {
   on('#b-save', () => {
     const p = profile();
     if (p && view?.checkpoint) {
-      p.adventure.inProgress = { ...view.checkpoint, mode: mode === 'quick' ? 'quick' : 'adventure' };
+      p.herotrail.inProgress = { ...view.checkpoint, mode: mode === 'quick' ? 'quick' : 'herotrail' };
       persist();
       toast('Game saved!');
     }
@@ -1524,7 +1524,7 @@ function lobby() {
         <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss and the next map opens for both of you.</div>`;
     } else if (n.host) {
       const cards = LEVELS.map((Lv, i) => {
-        const locked = i > (p?.adventure.unlocked ?? 0);
+        const locked = i > (p?.herotrail.unlocked ?? 0);
         return `<div class="level-card ${locked ? 'locked' : ''} ${i === L.stage ? 'sel' : ''}" data-i="${i}" style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
           <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
           <div class="name">${Lv.name}</div><div class="sub">${Lv.subtitle}</div>${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
@@ -1567,7 +1567,7 @@ function lobby() {
   ui.querySelectorAll<HTMLElement>('.lobby .level-card').forEach((el) =>
     el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
-      if (i < 100 && i > (p?.adventure.unlocked ?? 0)) { toast('Unlock it on the Hero Trail first'); return; }
+      if (i < 100 && i > (p?.herotrail.unlocked ?? 0)) { toast('Unlock it on the Hero Trail first'); return; }
       if (el.dataset.locked) { toast(lockedCoopText(i)); return; }
       if (!net?.host || !net.peer) return;
       const start = (m: number) => {
@@ -1652,18 +1652,18 @@ function results(r: GameResult) {
   let fresh: Achievement[] = [];
   if (p) {
     // clearing stages (and unlocking the next one) is Adventure progress
-    if (r.won && mode === 'adventure') {
-      p.adventure.cleared[i] = true;
-      if (i + 1 < LEVELS.length) p.adventure.unlocked = Math.max(p.adventure.unlocked, i + 1);
+    if (r.won && mode === 'herotrail') {
+      p.herotrail.cleared[i] = true;
+      if (i + 1 < LEVELS.length) p.herotrail.unlocked = Math.max(p.herotrail.unlocked, i + 1);
     }
-    const rec = mode === 'adventure' ? p.adventure : mode === 'quick' ? p.quick : null;
+    const rec = mode === 'herotrail' ? p.herotrail : mode === 'quick' ? p.quick : null;
     if (rec) {
       if ((rec.best[i] ?? 0) < r.score) { rec.best[i] = r.score; newBest = true; }
       if ((rec.stars[i] ?? 0) < starCount) { rec.stars[i] = starCount; newStars = true; }
     }
-    p.adventure.inProgress = null;
+    p.herotrail.inProgress = null;
     fresh = recordRun(p, { level: i, hero: currentHero, won: r.won, score: r.score, aced: r.aced, stats: r.stats, challenge: r.challenge,
-      mode: mode === 'quick' ? 'quick' : mode === 'challenge' ? 'challenge' : 'adventure' });
+      mode: mode === 'quick' ? 'quick' : mode === 'challenge' ? 'challenge' : 'herotrail' });
     persist();
   }
   const happy = chal ? chalDone : r.won;
@@ -1702,11 +1702,11 @@ function results(r: GameResult) {
           ${r.stats.ballBonus ? tile('t-teal', 'Ball bonus', r.stats.ballBonus.toLocaleString()) : tile('t-teal', 'Powers used', String(r.stats.powers))}
         </div>
         ${achHtml}
-        ${nextHero && mode === 'adventure' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
+        ${nextHero && mode === 'herotrail' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
         ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} stages. Try for higher scores in Quick Play!</p>` : ''}
         ${chapter.replayRowHTML()}
         <div class="row">
-          ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.adventure.unlocked) ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
+          ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.herotrail.unlocked) ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
           <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Play Again' : 'Try Again'}</button>
           <button class="btn secondary" id="b-menu">${chal ? 'Challenges' : 'Stages'}</button>
         </div>
@@ -1728,15 +1728,15 @@ function results(r: GameResult) {
       renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
     }, 650);
   }
-  const backToResults = () => { view?.destroy(); view = null; renderer.showMenu(); audio.playMenu(); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'adventure'); };
+  const backToResults = () => { view?.destroy(); view = null; renderer.showMenu(); audio.playMenu(); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail'); };
   const resMode = mode;
   chapter.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
   // the fever ode belongs to the stage just played: leaving the results returns to the menu music
-  on('#b-next', () => { view?.destroy(); view = null; audio.playMenu(); mode === 'adventure' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
+  on('#b-next', () => { view?.destroy(); view = null; audio.playMenu(); mode === 'herotrail' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
   on('#b-menu', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
-    if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'adventure');
+    if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail');
   });
 }
 
@@ -1776,7 +1776,7 @@ function challengesScreen() {
     const L = LEVELS[c.level], hr = heroById(c.hero);
     const ok = !!p.challenges[c.id];
     const need = challengeStage(c);
-    const locked = need > p.adventure.unlocked;
+    const locked = need > p.herotrail.unlocked;
     const heroKnown = heroUnlocked(p, c.hero);
     return `<div class="chal-card ${ok ? 'ok' : ''} ${locked ? 'locked' : ''}" data-id="${c.id}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
       <img class="hero" src="${heroImg(hr)}" alt=""/>
@@ -1796,7 +1796,7 @@ function challengesScreen() {
   on('#b-back', modesScreen);
   ui.querySelectorAll<HTMLElement>('.chal-card').forEach((el) => el.addEventListener('click', () => {
     const c = challengeById(el.dataset.id!)!;
-    if (challengeStage(c) > p.adventure.unlocked) { toast(`Reach stage ${challengeStage(c) + 1} on the Hero Trail first!`); return; }
+    if (challengeStage(c) > p.herotrail.unlocked) { toast(`Reach stage ${challengeStage(c) + 1} on the Hero Trail first!`); return; }
     startLevel(c.level, c.hero, 'challenge', undefined, c);
   }));
 }
@@ -1806,9 +1806,9 @@ function profilesScreen(first: boolean) {
     const s = slots[i];
     if (!s) return `<div class="slot"><div class="info"><b>Empty slot ${i + 1}</b><small>Start a fresh adventure</small></div>
       <button class="btn small" data-new="${i}">New Game</button></div>`;
-    const cleared = Object.keys(s.adventure.cleared).length;
+    const cleared = Object.keys(s.herotrail.cleared).length;
     return `<div class="slot ${i === active ? 'active' : ''}">
-      <div class="info"><b>${esc(s.name)}</b><small>${cleared}/${LEVELS.length} stages · ${totalScore(s).toLocaleString()} pts${s.adventure.inProgress ? ' · saved mid-stage' : ''}</small>
+      <div class="info"><b>${esc(s.name)}</b><small>${cleared}/${LEVELS.length} stages · ${totalScore(s).toLocaleString()} pts${s.herotrail.inProgress ? ' · saved mid-stage' : ''}</small>
       <small>Last played ${new Date(s.updated).toLocaleString()}</small></div>
       <button class="btn small" data-load="${i}">${i === active ? 'Active' : 'Load'}</button>
       <button class="btn small secondary" data-exp="${i}">Export</button>
@@ -1935,11 +1935,11 @@ function statsScreen() {
   const row = (label: string, value: string) => `<div class="st-row"><span>${label}</span><b>${value}</b></div>`;
   const group = (name: string, rows: string) => `<section class="st-group"><h3>${name}</h3>${rows}</section>`;
   const fav = t ? Object.entries(t.heroRuns).sort((a, b) => b[1] - a[1])[0] : undefined;
-  const cleared = p ? Object.values(p.adventure.cleared).filter(Boolean).length : 0;
+  const cleared = p ? Object.values(p.herotrail.cleared).filter(Boolean).length : 0;
   const winRate = t?.runs ? `${Math.round((t.wins / t.runs) * 100)}%` : '–';
   const body = !p || !t ? '<p class="foot">Create a profile to keep statistics.</p>' : `<div class="stats-grid">
       ${group('Grove', row('Total score', n(totalScore(p))) + row('Stars', `${totalStars(p)} / ${LEVELS.length * 3}`) + row('Stages cleared', `${cleared} / ${LEVELS.length}`)
-        + row('Every peg hit', `${Object.keys(p.adventure.aced).length} stages`) + row('Achievements', `${Object.keys(p.achievements).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${Object.keys(p.challenges).length} / ${CHALLENGES.length}`))}
+        + row('Every peg hit', `${Object.keys(p.herotrail.aced).length} stages`) + row('Achievements', `${Object.keys(p.achievements).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${Object.keys(p.challenges).length} / ${CHALLENGES.length}`))}
       ${group('Play', row('Games played', n(t.runs)) + row('Games won', n(t.wins)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
         + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
       ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Orange rushes', n(t.rushes)) + row('Whirlwinds', n(t.whirls)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))

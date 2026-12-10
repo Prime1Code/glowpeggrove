@@ -116,6 +116,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - **Save slots**
   - 3 profile slots with high scores, stars and unlocks. The game always plays with a profile (the first start asks for one).
   - "Save & Quit" keeps a stage in progress.
+  - Saves are at structure version 3 (src/storage.ts). Version 2 saves (and exports) are migrated on load: `adventure` becomes `herotrail` (records, stage in progress, games per mode) and the Wildwood's `heat` / `heatWon` become `mastery` / `masteryWon` (also in a run in progress). Stored replays of the old `adventure` mode are rewritten as `herotrail`, and shared replay links with it still play.
   - Slots can be exported and imported as JSON. A slot holds everything of its profile, grouped by mode (Hero Trail, Quick Play, Challenges, Endless, Duel, Co-op, Daily Challenge, Wildwood Run), plus achievements, statistics and the hints already shown.
 - **Storage**: the browser keeps three keys: `glowpeg.settings` (settings), `glowpeg.saves` (the active profile and the three slots) and `glowpeg.replays` (the replays). Keys of older versions are only read once, to carry their data over, and are left as they were.
 

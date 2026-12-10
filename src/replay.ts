@@ -23,7 +23,7 @@ export interface ReplayHeader {
   /** build it was recorded with (another build may play out differently) */
   b: number;
   mode: ReplayMode;
-  /** stage id (adventure stages 0+, boss stages 100+, co-op maps 200+) */
+  /** stage id (Hero Trail stages 0+, boss stages 100+, co-op maps 200+) */
   lv: number;
   /** co-op: the mastery level of the map */
   mastery?: number;
@@ -53,6 +53,8 @@ export interface ReplayHeader {
 /** Replays recorded before version 99 had one player (`name`, `hero`) and are read as such. */
 type ReplayHeaderV1 = Omit<ReplayHeader, 'v' | 'players'> & { v: 1; name: string; hero: string };
 function upgradeHeader(h: ReplayHeader | ReplayHeaderV1): ReplayHeader {
+  // the Adventure is called the Hero Trail since version 124
+  if ((h.mode as string) === 'adventure') h = { ...h, mode: 'herotrail' };
   if (h.v === 2) return h;
   const { name, hero, ...rest } = h;
   return { ...rest, v: 2, players: [{ name, hero, score: h.res.score }] };
@@ -309,11 +311,13 @@ let cache: StoredReplay[] | null = null;
 /** At the start: replays found under the old keys are kept under the new one. */
 export function initReplays() {
   if (readKey<unknown>(KEY, null) === null) writeReplays(legacyReplays());
+  // replays of the Adventure (before version 124) are kept under the Hero Trail
+  else if ((readKey<{ list?: { h?: { mode?: string } }[] }>(KEY, {}).list ?? []).some((r) => r.h?.mode === 'adventure')) writeReplays(listReplays());
 }
 export function listReplays(): StoredReplay[] {
   if (!cache) {
     const o = readKey<{ list?: StoredReplay[] } | null>(KEY, null);
-    cache = o ? o.list ?? [] : legacyReplays();
+    cache = o ? (o.list ?? []).map((r) => ({ ...r, h: upgradeHeader(r.h) })) : legacyReplays();
   }
   return cache.map((r) => ({ ...r }));
 }

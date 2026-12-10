@@ -316,7 +316,7 @@ export function isBossLevel(l: LevelDef) {
   return l.pegs.some((p) => p.boss);
 }
 
-/** Any stage by id: adventure stages (0…), Wildwood bosses (100…), co-op maps (200…). */
+/** Any stage by id: Hero Trail stages (0…), Wildwood bosses (100…), co-op maps (200…). */
 export function levelById(id: number): LevelDef {
   if (id >= 200) return COOP_LEVELS[id - 200] ?? COOP_LEVELS[0];
   if (id >= 100) return BOSS_LEVELS[id - 100] ?? BOSS_LEVELS[0];
