@@ -49,7 +49,7 @@ export interface Mods {
   echo: boolean;
   /** a shot that touches nothing never wins its coin toss */
   noCoin: boolean;
-  /** boss hit points factor (Wildwood thorn Wrath) */
+  /** boss hit points factor (Wildwood Mastery V, Wrath) */
   bossHp: number;
   /** the boss also uses a skill every this many shots (0: only when it rages) */
   bossEvery: number;

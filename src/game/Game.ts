@@ -1902,7 +1902,7 @@ export class Game {
       return;
     }
     for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
-    // mastery (and the Wildwood thorn Wrath): every few shots each boss also makes a skill call of its own
+    // mastery (and the Wildwood Mastery V, Wrath): every few shots each boss also makes a skill call of its own
     for (const B of this.bosses) {
       const k = B.def.every ?? (this.mods.bossEvery || undefined);
       if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0) this.bossAct(B, [this.nextSkill(B)], 'The boss strikes');

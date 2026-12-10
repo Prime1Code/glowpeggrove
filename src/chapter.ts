@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
-  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, thornOpen,
+  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, FLOORS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode,
 } from './wildwood';
 import { WildMap, drawTree, TREE, CHAPTERS, chapterOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -301,7 +301,7 @@ export function createChapter(c: Ctx) {
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
             <div><b>${book.bestFloor ? `${book.bestFloor}/${FLOORS}` : '–'}</b><small>Best progress</small></div>
-            ${(book.heat ?? -1) >= 0 ? `<div><b>${THORNS[book.heat!].name}</b><small>${THORNS[book.heat!].title} · new runs</small></div>` : ''}
+            ${(book.heat ?? -1) >= 0 ? `<div><b>${MASTERY[book.heat!].name}</b><small>${MASTERY[book.heat!].title} · new runs</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
             ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.floor + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
@@ -362,7 +362,7 @@ export function createChapter(c: Ctx) {
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.motes}</b><small>coins</small><button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
       <span class="rb-floor" title="Progress ${fl} of ${N}"><span><small class="rb-fw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
-      ${heat >= 0 ? `<span class="rb-heat" title="${esc(THORNS.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${THORNS[heat].name}</span>` : ''}
+      ${heat >= 0 ? `<span class="rb-heat" title="${esc(MASTERY.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[heat].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
@@ -684,7 +684,7 @@ export function createChapter(c: Ctx) {
     const R = book.run;
     if (!R) return;
     const seeds = seedsFor(R, won), heat = R.heat ?? -1;
-    const nextThorn = heat + 1, wasOpen = nextThorn > 4 || thornOpen(book, nextThorn);
+    const nextLevel = heat + 1, wasOpen = nextLevel > 4 || masteryOpen(book, nextLevel);
     book.seeds += seeds;
     book.runs++;
     if (won) book.wins++;
@@ -694,17 +694,17 @@ export function createChapter(c: Ctx) {
     book.run = null;
     save();
     if (abandoned) return;
-    const opened = !wasOpen && thornOpen(book, nextThorn);
+    const opened = !wasOpen && masteryOpen(book, nextLevel);
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
-          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.floor + 1}/${R.map.length}`}${heat >= 0 ? ` · ${THORNS[heat].name}` : ''}</div>
+          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.floor + 1}/${R.map.length}`}${heat >= 0 ? ` · ${MASTERY[heat].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
-          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(THORNS[heat].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
-          ${opened ? `<div class="run-log">${THORNS[nextThorn].name} · ${THORNS[nextThorn].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
+          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(MASTERY[heat].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
+          ${opened ? `<div class="run-log">${MASTERY[nextLevel].name} · ${MASTERY[nextLevel].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           <div class="row"><button class="btn primary" id="b-wtree2">Skill Tree</button><button class="btn secondary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>
         </div></div>`);
@@ -735,10 +735,10 @@ export function createChapter(c: Ctx) {
             <div class="wt-stat"><b>${lit0} / ${SKILLS.length}</b><small>pegs lit</small></div>
           </div>
           <div class="wt-mastery">
-            <div class="wt-mhead"><b>Mastery</b><small>${heat >= 0 ? `${THORNS[heat].name} · ${esc(THORNS[heat].title)}` : 'Off · normal runs'}</small></div>
+            <div class="wt-mhead"><b>Mastery</b><small>${heat >= 0 ? `${MASTERY[heat].name} · ${esc(MASTERY[heat].title)}` : 'Off · normal runs'}</small></div>
             <div class="wt-mrow" style="--fill:${heat < 0 ? 0 : heat / 4}">
-              ${THORNS.map((T, i) => {
-                const open = thornOpen(book, i), cls = [open ? 'open' : 'locked', heat >= i ? 'on' : '', heat === i ? 'cur' : '', msel === i ? 'sel' : ''].join(' ');
+              ${MASTERY.map((T, i) => {
+                const open = masteryOpen(book, i), cls = [open ? 'open' : 'locked', heat >= i ? 'on' : '', heat === i ? 'cur' : '', msel === i ? 'sel' : ''].join(' ');
                 return `<button class="wt-m ${cls}" data-m="${i}" aria-label="${T.name} · ${esc(T.title)}${open ? '' : ' (locked)'}"><span class="gem"><img src="${PEG_ART.red}" alt=""/><i>${['I', 'II', 'III', 'IV', 'V'][i]}</i>${open ? '' : `<img class="lk" src="${import.meta.env.BASE_URL}ui/lock.webp" alt=""/>`}</span><small>${esc(T.title)}</small></button>`;
               }).join('')}
             </div>
@@ -764,9 +764,9 @@ export function createChapter(c: Ctx) {
     // the card for the chosen peg
     const card = $('#wt-info');
     if (msel >= 0) {
-      const T = THORNS[msel], open = thornOpen(book, msel);
+      const T = MASTERY[msel], open = masteryOpen(book, msel);
       card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.red}" alt="" style="${open ? '' : 'opacity:.55'}"/><div><div class="kick">${T.name}</div><h3>${T.title}</h3></div></div><p>${esc(T.desc)}</p>
-        <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Includes</span><span>Every mastery level below it</span></div><div><span>Opens</span><span>${msel === 0 ? 'Defeat a boss once' : `Win a run on ${THORNS[msel - 1].name}`}</span></div></div>`;
+        <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Includes</span><span>Every mastery level below it</span></div><div><span>Opens</span><span>${msel === 0 ? 'Defeat a boss once' : `Win a run on ${MASTERY[msel - 1].name}`}</span></div></div>`;
       if (open) {
         const b = document.createElement('button'); b.className = 'btn'; b.textContent = heat === msel ? 'Turn mastery off' : `Run on ${T.name}`;
         b.onclick = () => { book.heat = heat === msel ? -1 : msel; save(); wildTree(sel); }; card.appendChild(b);

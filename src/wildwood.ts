@@ -98,16 +98,16 @@ export const SKILLS: Skill[] = BRANCH_SKILLS.flatMap((list, branch) => list.map(
 }));
 export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
 
-export interface Thorn { name: string; title: string; desc: string; bonus: number }
-export const THORNS: Thorn[] = [
+export interface MasteryLevel { name: string; title: string; desc: string; bonus: number }
+export const MASTERY: MasteryLevel[] = [
   { name: 'Mastery I', title: 'Bad Luck', desc: 'A shot that touches nothing never wins its coin toss.', bonus: 0.25 },
   { name: 'Mastery II', title: 'Greedy Roots', desc: 'Score targets 15% higher.', bonus: 0.5 },
   { name: 'Mastery III', title: 'Iron Bark', desc: 'Elite stages wear twice the armour.', bonus: 0.8 },
   { name: 'Mastery IV', title: 'Dry Springs', desc: 'Springs give 2 balls less.', bonus: 1.2 },
   { name: 'Mastery V', title: 'Wrath', desc: 'The boss has 30% more hit points and also uses a skill every 3rd shot.', bonus: 2 },
 ];
-/** Thorn i can be chosen once the boss has fallen (Thorn I) or a run was won on the thorn below it. */
-export const thornOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.heatWon ?? -1) >= i - 1);
+/** Mastery level i can be chosen once the boss has fallen (Mastery I) or a run was won on the level below it. */
+export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.heatWon ?? -1) >= i - 1);
 
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'spring' | 'shrine' | 'boss';
@@ -215,7 +215,7 @@ export interface RunState {
   shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
   /** the results of the last stage, shown once */
   log: string[];
-  /** the skills and the heat (highest thorn, -1 none) the run started with */
+  /** the skills and the heat (highest mastery level, -1 none) the run started with */
   skills?: string[];
   heat?: number;
   /** node index walked on each floor */
@@ -252,7 +252,7 @@ export function canBuySkill(b: WildBook, s: Skill) {
 }
 /** A skill the run has (runs keep the skills they started with). */
 export const runHas = (run: RunState, id: string) => (run.skills ?? []).includes(id);
-/** Thorn i is part of this run's heat. */
+/** Mastery level i is part of this run's heat. */
 export const runHeat = (run: RunState, i: number) => (run.heat ?? -1) >= i;
 /** Balls a spring gives. */
 export const springBalls = (run: RunState) => Math.max(1, 5 + (runHas(run, 'springsong') ? 3 : 0) - (runHeat(run, 3) ? 2 : 0));
@@ -267,7 +267,7 @@ export function newRun(b: WildBook, hero: string, hero2?: string, seed = Math.fl
     seed, hero, map: makeMap(seed), floor: -1, node: -1, balls, motes: hasSkill(b, 'satchel') ? 25 : 0,
     relics: [], curses: [], rerolls: (hasSkill(b, 'reroll1') ? 1 : 0) + (hasSkill(b, 'reroll2') ? 1 : 0), secondWind: hasSkill(b, 'secondwind'),
     score: 0, stages: 0, elites: 0, log: [],
-    skills: [...b.tree], heat: heat >= 0 && thornOpen(b, heat) ? heat : -1, path: [], shards: 0, ash: hasSkill(b, 'ashcharm'),
+    skills: [...b.tree], heat: heat >= 0 && masteryOpen(b, heat) ? heat : -1, path: [], shards: 0, ash: hasSkill(b, 'ashcharm'),
   };
   if (hero2) run.hero2 = hero2;
   if (hasSkill(b, 'keepsake')) run.pending = { kind: 'keepsake', choices: relicChoices(run, 3, false, 1) };
@@ -347,7 +347,7 @@ export const SEED_PRICE = 50;
 export function seedsFor(run: RunState, won: boolean) {
   const base = Math.max(1, run.stages + run.elites * 2 + Math.max(0, run.floor) + (won ? 10 : 0));
   const h = run.heat ?? -1;
-  return Math.round(base * (1 + (h >= 0 ? THORNS[h].bonus : 0)));
+  return Math.round(base * (1 + (h >= 0 ? MASTERY[h].bonus : 0)));
 }
 
 export const heroesFor = (unlocked: (id: string) => boolean) => HEROES.filter((h) => unlocked(h.id));
