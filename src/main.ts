@@ -14,13 +14,15 @@ import { STAGES, STAR_GOALS } from './stages';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
-import { VERSION } from './version';
+import { BUILD, VERSION } from './version';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import { starsFor, totalStars, recordRun, syncAchievements, addStats, countGame, MODE_NAMES, type PlayMode, type RunStats, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
   loadSettings, saveSettings, loadSaves, writeSaves, newSlot,
-  exportSlot, importSlotFile, SLOT_COUNT, defaultSettings, totalScore, setSaver, type SaveSlot, type Settings, type StageSnapshot,
+  exportSlot, importSlotFile, SLOT_COUNT, defaultSettings, totalScore, setSaver, backupSaves, unreadSlot, releaseSlot,
+  type SaveSlot, type Settings, type StageSnapshot,
 } from './storage';
+import { findRestorable, type Restorable } from './restore';
 
 const ui = document.getElementById('ui')!;
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -31,6 +33,8 @@ let slots = saves.slots;
 let active = saves.active;
 if (active >= 0 && !slots[active]) active = -1;
 // saves found under the old keys or in an older structure were migrated while loading: keep them under the new key
+// (a copy of the saves as they were is kept first, see Restore)
+backupSaves(BUILD);
 writeSaves({ active, slots });
 saveSettings(settings);
 initReplays();
@@ -1802,8 +1806,15 @@ function challengesScreen() {
 }
 
 function profilesScreen(first: boolean) {
+  const restorable = findRestorable(slots);
   const rows = Array.from({ length: SLOT_COUNT }, (_, i) => {
-    const s = slots[i];
+    const s = slots[i], unread = unreadSlot(i);
+    if (!s && unread === 'newer') return `<div class="slot"><div class="info"><b>Slot ${i + 1}: saved by a newer version</b>
+      <small>This copy of the game is out of date. Reload to play this profile; it stays as it is.</small></div>
+      <button class="btn small" data-reload>Reload</button></div>`;
+    if (!s && unread) return `<div class="slot"><div class="info"><b>Slot ${i + 1}: this save cannot be read</b>
+      <small>It is kept as it is. Try Restore below, or delete it to free the slot.</small></div>
+      <button class="btn small danger" data-del="${i}">Delete</button></div>`;
     if (!s) return `<div class="slot"><div class="info"><b>Empty slot ${i + 1}</b><small>Start a fresh adventure</small></div>
       <button class="btn small" data-new="${i}">New Game</button></div>`;
     const cleared = Object.keys(s.herotrail.cleared).length;
@@ -1819,7 +1830,8 @@ function profilesScreen(first: boolean) {
       <div class="panel" style="max-width:640px">
         <h2>${first ? 'Create Your Profile' : 'Save / Load'}</h2>
         <div class="slots">${rows}</div>
-        <div class="row" style="margin-top:14px"><button class="btn small secondary" id="b-import">Import save file…</button></div>
+        <div class="row" style="margin-top:14px"><button class="btn small secondary" id="b-import">Import save file…</button>
+          ${restorable.length ? `<button class="btn small secondary" id="b-restore">Restore (${restorable.length})…</button>` : ''}</div>
         <div class="foot">Progress saves automatically after every stage. Use "Save &amp; Quit" in the pause menu to keep a stage in progress.</div>
       </div></div>`);
   on('#b-back', title);
@@ -1828,8 +1840,9 @@ function profilesScreen(first: boolean) {
   ui.querySelectorAll<HTMLElement>('[data-exp]').forEach((b) => b.addEventListener('click', () => exportSlot(slots[Number(b.dataset.exp)]!)));
   ui.querySelectorAll<HTMLElement>('[data-del]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.dataset.del);
-    if (!confirm(`Delete profile "${slots[i]!.name}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete profile "${slots[i]?.name ?? `in slot ${i + 1}`}"? This cannot be undone.`)) return;
     slots[i] = null;
+    releaseSlot(i);
     if (active === i) active = slots.findIndex((s) => !!s);
     persist();
     profilesScreen(!profile());
@@ -1837,14 +1850,48 @@ function profilesScreen(first: boolean) {
   on('#b-import', async () => {
     const s = await importSlotFile();
     if (!s) { toast('That file is not a valid save.'); return; }
-    let i = slots.findIndex((x) => !x);
-    if (i < 0) { if (!confirm('All slots are full. Overwrite slot 3?')) return; i = SLOT_COUNT - 1; }
-    slots[i] = s;
-    active = i;
-    persist();
+    if (!placeSlot(s)) return;
     toast(`Imported ${s.name}`);
     profilesScreen(false);
   });
+  on('#b-restore', () => restoreScreen(restorable, first));
+  on('[data-reload]', () => location.reload());
+}
+
+/** Put a save into the first free slot (or, if the player agrees, over the last one) and make it the active profile. */
+function placeSlot(s: SaveSlot) {
+  let i = slots.findIndex((x, k) => !x && !unreadSlot(k));
+  if (i < 0) { if (!confirm(`All slots are full. Overwrite slot ${SLOT_COUNT}?`)) return false; i = SLOT_COUNT - 1; }
+  releaseSlot(i);
+  slots[i] = s;
+  active = i;
+  persist();
+  return true;
+}
+
+/** Saves still found on this device for profiles that were lost (backups, older versions' keys, replays). */
+function restoreScreen(list: Restorable[], first: boolean) {
+  const rows = list.map((r, k) => {
+    const s = r.slot, cleared = Object.values(s.herotrail.cleared).filter(Boolean).length;
+    return `<div class="slot"><div class="info"><b>${esc(s.name)}</b>
+      <small>${cleared}/${STAGES.length} stages · ${totalScore(s).toLocaleString()} pts · last played ${s.updated ? new Date(s.updated).toLocaleString() : 'unknown'}</small>
+      <small>${esc(r.from)}${r.partial ? ' · only best scores, stars and stages cleared' : ''}</small></div>
+      <button class="btn small" data-restore="${k}">Restore</button></div>`;
+  }).join('');
+  h(`<div class="screen">
+      ${backBtn()}
+      <div class="panel" style="max-width:640px">
+        <h2>Restore</h2>
+        <p>Saves still found on this device. Restoring puts a copy into a free slot; nothing else changes.</p>
+        <div class="slots">${rows}</div>
+      </div></div>`);
+  on('#b-back', () => profilesScreen(first && !profile()));
+  ui.querySelectorAll<HTMLElement>('[data-restore]').forEach((b) => b.addEventListener('click', () => {
+    const r = list[Number(b.dataset.restore)];
+    if (!placeSlot(JSON.parse(JSON.stringify(r.slot)) as SaveSlot)) return;
+    toast(`Restored ${r.slot.name}`);
+    profilesScreen(false);
+  }));
 }
 
 function newProfile(i: number) {
@@ -1861,6 +1908,7 @@ function newProfile(i: number) {
   input.select();
   const ok = () => {
     const name = input.value.trim() || `Player ${i + 1}`;
+    releaseSlot(i);
     slots[i] = newSlot(name);
     active = i;
     persist();

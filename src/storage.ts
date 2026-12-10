@@ -190,7 +190,7 @@ function migrateNames(o: Obj): SaveSlot {
   rename(run, 'heat', 'mastery');
   rename(run, 'floor', 'progress');
   rename(run, 'motes', 'coins');
-  if (Array.isArray(run?.map)) for (const row of run.map as Obj[][]) for (const node of row) rename(node, 'level', 'stage');
+  if (Array.isArray(run?.map)) for (const row of run.map as unknown[]) if (Array.isArray(row)) for (const node of row as Obj[]) rename(node, 'level', 'stage');
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;
 }
@@ -284,11 +284,62 @@ export function saveSettings(s: Settings) {
 export function loadSaves(): Saves {
   const o = readKey<{ active?: number; slots?: unknown[] } | null>(SAVES_KEY, null);
   if (!o) return legacySaves();
-  const slots = o.slots ?? [];
-  return { active: o.active ?? -1, slots: Array.from({ length: SLOT_COUNT }, (_, i) => (slots[i] ? loadSlot(slots[i]) : null)) };
+  const slots = Array.isArray(o.slots) ? o.slots : [];
+  const out = { active: o.active ?? -1, slots: Array.from({ length: SLOT_COUNT }, (_, i) => readSlot(i, slots[i])) };
+  // the active profile is one this build cannot read: it stays the active one for the version that can
+  if (out.active >= 0 && unread[out.active]) keptActive = out.active;
+  return out;
 }
 export function writeSaves(s: Saves) {
-  writeKey(SAVES_KEY, { active: s.active, slots: s.slots });
+  writeKey(SAVES_KEY, { active: s.active >= 0 ? s.active : keptActive, slots: s.slots.map((x, i) => x ?? unread[i]) });
+}
+
+// ---------------- saves this build cannot read ----------------
+// A save written by a newer version of the game (or a damaged one) is never dropped: its slot shows as taken and
+// the save is written back exactly as it was, until the player deliberately deletes it or puts another save there.
+const unread: unknown[] = Array(SLOT_COUNT).fill(null);
+let keptActive = -1;
+function readSlot(i: number, raw: unknown): SaveSlot | null {
+  if (!raw) return null;
+  try {
+    const s = loadSlot(raw);
+    if (s) return s;
+  } catch { /* damaged: kept below */ }
+  unread[i] = raw;
+  return null;
+}
+/** What keeps a slot taken although this build cannot load it: 'newer' (saved by a newer version), 'damaged' or null. */
+export function unreadSlot(i: number): 'newer' | 'damaged' | null {
+  const o = unread[i] as { v?: unknown } | null;
+  if (!o) return null;
+  return typeof o.v === 'number' && o.v > SAVE_VERSION ? 'newer' : 'damaged';
+}
+/** The player deleted the slot or put another save into it. */
+export function releaseSlot(i: number) {
+  unread[i] = null;
+  if (keptActive === i) keptActive = -1;
+}
+
+// ---------------- backups ----------------
+// Before a new build writes the saves for the first time (and at least once a day), a copy of them as they were
+// is kept; the last few copies stay. Restore (in Save / Load) offers them.
+const BACKUP_KEY = 'glowpeg.backups';
+const BACKUP_MAX = 5;
+/** a copy of the saves as stored: when it was taken, the build that took it, the saves (as stored, unparsed) */
+export interface Backup { at: number; b: number; saves: string }
+export function listBackups(): Backup[] {
+  const l = readKey<Backup[]>(BACKUP_KEY, []);
+  return Array.isArray(l) ? l.filter((x) => x && typeof x.saves === 'string') : [];
+}
+export function backupSaves(build: number) {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(SAVES_KEY); } catch { return; }
+  if (!raw || !/"name"/.test(raw)) return; // nothing saved yet: no copy
+  const list = listBackups(), last = list[0];
+  if (last && (last.saves === raw || (last.b === build && Date.now() - last.at < 24 * 3600e3))) return;
+  list.unshift({ at: Date.now(), b: build, saves: raw });
+  // if storage is full, the oldest copies give way
+  for (let n = Math.min(list.length, BACKUP_MAX); n > 0; n--) if (writeKey(BACKUP_KEY, list.slice(0, n))) return;
 }
 
 // ---------------- migration of the storage keys from before version 99 ----------------
@@ -301,7 +352,8 @@ function legacySettings(): Partial<Settings> {
 }
 function legacySaves(): Saves {
   const s = readKey<unknown[] | null>('glowpeg.slots.v2', null) ?? readKey<unknown[]>('glowpeg.slots.v1', []);
-  return { active: readKey<number>('glowpeg.active.v1', -1), slots: Array.from({ length: SLOT_COUNT }, (_, i) => (s[i] ? loadSlot(s[i]) : null)) };
+  const list = Array.isArray(s) ? s : [];
+  return { active: readKey<number>('glowpeg.active.v1', -1), slots: Array.from({ length: SLOT_COUNT }, (_, i) => readSlot(i, list[i])) };
 }
 
 /** Export a slot as a downloadable JSON file. */
