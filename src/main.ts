@@ -2080,6 +2080,20 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 window.addEventListener('resize', () => { if (!view) renderer.resize(); });
+// the tap zoom on touch screens: a button grows while the finger is on it, at least briefly for a quick tap,
+// and shrinks back once it lifts (CSS :hover would keep the last tapped button enlarged)
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  const b = (e.target as Element | null)?.closest<HTMLButtonElement>('.btn');
+  if (!b || b.disabled) return;
+  b.classList.add('tap');
+  const t0 = performance.now();
+  const off = () => {
+    window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off);
+    setTimeout(() => b.classList.remove('tap'), Math.max(0, 160 - (performance.now() - t0)));
+  };
+  window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
+}, { passive: true });
 document.addEventListener('visibilitychange', () => {
   // (an online duel goes on without this device: no pause menu to dismiss when coming back)
   if (document.hidden && view && !view.paused && mode !== 'online') pause();
