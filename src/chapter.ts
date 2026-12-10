@@ -178,7 +178,7 @@ export function createChapter(c: Ctx) {
           <h2>Ghost Replays</h2>
           <div class="tabs"><button class="tab ${tab === 'saved' ? 'on' : ''}" id="t-saved">Saved (${all.filter((r) => r.saved).length})</button><button class="tab ${tab === 'recent' ? 'on' : ''}" id="t-recent">Recent (${all.filter((r) => !r.saved).length})</button></div>
           <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a stage, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few games show up here.'}</p>`}</div>
-          <div class="foot">Replays record every shot of every game (Heromania, Quick Play, Challenges, Endless, Daily, Wildwood, Duel and Co-op, on one device or online). Share one as a link: whoever opens it watches your game, shot for shot.</div>
+          <div class="foot">Replays record every shot of every game (Hero Trail, Quick Play, Challenges, Endless, Daily, Wildwood, Duel and Co-op, on one device or online). Share one as a link: whoever opens it watches your game, shot for shot.</div>
         </div></div>`);
     on('#b-back', c.home);
     on('#t-saved', () => replaysScreen('saved'));
@@ -329,7 +329,7 @@ export function createChapter(c: Ctx) {
           <h2>${first ? 'Your second soul' : 'Choose your hero'}</h2>
           ${twin ? `<p class="foot" style="margin:-4px 0 10px">Twin Souls: ${first ? `${esc(heroById(first).name)} travels with a second hero. Switch between them on the map.` : 'pick two heroes for this run.'}</p>` : ''}
           <div class="heroes">${heroes.map((hr) => `<div class="hero-card" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><small>${esc(hr.title)}</small><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>
-          <div class="foot">Unlock more heroes in Heromania.</div>
+          <div class="foot">Unlock more heroes on the Hero Trail.</div>
         </div></div>`);
     on('#b-back', first ? () => wildHeroPick() : wildMenu);
     c.ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) => el.addEventListener('click', () => {
@@ -801,6 +801,6 @@ export function createChapter(c: Ctx) {
   return { replaysScreen, openReplayLink, recorder, finishRecording, replayRowHTML, wireReplayRow, dailyScreen, wildMenu };
 }
 
-const MODE_NAMES: Record<ReplayMode, string> = { adventure: 'Heromania', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
+const MODE_NAMES: Record<ReplayMode, string> = { adventure: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
 export type Chapter = ReturnType<typeof createChapter>;
 export type { Replay, ReplayHeader };

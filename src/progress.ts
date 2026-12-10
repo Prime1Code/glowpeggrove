@@ -23,7 +23,7 @@ export interface RunResult {
 
 /** Every mode the statistics count: solo stages, Endless waves, the Daily Challenge, Wildwood Run stages, duels and co-op fights. */
 export type PlayMode = 'adventure' | 'quick' | 'challenge' | 'endless' | 'daily' | 'wild' | 'duel' | 'coop';
-export const MODE_NAMES: [PlayMode, string][] = [['adventure', 'Heromania'], ['quick', 'Quick Play'], ['challenge', 'Challenges'], ['endless', 'Endless waves'],
+export const MODE_NAMES: [PlayMode, string][] = [['adventure', 'Hero Trail'], ['quick', 'Quick Play'], ['challenge', 'Challenges'], ['endless', 'Endless waves'],
   ['daily', 'Daily Challenge'], ['wild', 'Wildwood Run stages'], ['duel', 'Duels'], ['coop', 'Co-op fights']];
 
 /** One player's shots, pegs and tricks from any mode, added to the profile's totals. */
