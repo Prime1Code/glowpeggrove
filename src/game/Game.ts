@@ -2,7 +2,7 @@ import { World, Vec2, Circle, Box, Edge, Polygon, type Body, type Fixture, type 
 import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type LevelDef, type PegDef } from '../levels';
 import { heroById, type Hero, type PowerId } from '../heroes';
 import type { LevelSnapshot } from '../storage';
-import { GOLD_MOTES, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods';
+import { GOLD_COINS, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods';
 
 export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
 
@@ -244,7 +244,7 @@ export type WireKin = { time: number; bucket: [number, number, number, number]; 
 export type Digest = {
   sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: GameState; fever: boolean;
   /** solo games (replays): the player's own values */
-  solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; motes: number };
+  solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; coins: number };
   /** boss hit points, pegs that wear a shield */
   boss?: number; armor?: number[];
   /** each boss's hit points (a stage with more than one boss) */
@@ -402,7 +402,7 @@ export class Game {
   /** rule changes (relics, curses, the rule of the day); all neutral by default */
   readonly mods: Mods;
   /** Wildwood Run currency picked up in this stage (gold pegs) */
-  motes = 0;
+  coins = 0;
   /** the bosses of a boss stage (their pegs are in `pegs` as kind 'boss'); most have one, a twin map two */
   bosses: Boss[] = [];
   /** the boss: the first one still standing (once all have fallen, the last one) */
@@ -1082,9 +1082,9 @@ export class Game {
   /** Gold, bomb and portal pegs going off. */
   private specialHit(peg: Peg, ball: Ball | null) {
     if (peg.kind === 'gold') {
-      this.motes += GOLD_MOTES;
+      this.coins += GOLD_COINS;
       this.stats.gold++;
-      this.ev.popup(`+${GOLD_MOTES} coins`, peg.x, peg.y + 0.8, '#ffd76a', true);
+      this.ev.popup(`+${GOLD_COINS} coins`, peg.x, peg.y + 0.8, '#ffd76a', true);
       this.ev.special?.('gold', peg.x, peg.y);
     } else if (peg.kind === 'bomb') {
       // the blast lights every peg close by, one after the other from the middle out
@@ -2183,7 +2183,7 @@ export class Game {
       broken: this.pegs.filter((p) => p.armored && !p.shield).map((p) => p.id),
       state: this.state,
       fever: this.feverActive,
-      ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, stats: { ...this.stats }, motes: this.motes } }),
+      ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, stats: { ...this.stats }, coins: this.coins } }),
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       armor: this.pegs.filter((p) => p.armored).map((p) => p.id),
@@ -2230,7 +2230,7 @@ export class Game {
     else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;
     if (d.solo) {
       const o = d.solo;
-      this.score = o.score; this.ballsLeft = o.balls; this.powerCharges = o.charges; this.spunPower = o.spun; this.stats = { ...o.stats }; this.motes = o.motes;
+      this.score = o.score; this.ballsLeft = o.balls; this.powerCharges = o.charges; this.spunPower = o.spun; this.stats = { ...o.stats }; this.coins = o.coins;
     }
     if (this.duel) {
       const turn = this.duel.turn;

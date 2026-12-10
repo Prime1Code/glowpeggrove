@@ -1,4 +1,4 @@
-// The Wildwood map's ground, painted once per run onto a canvas: a forest seen from above. Four chapters
+// The Wildwood map's ground, painted once per run onto a canvas: a forest seen from above. Four seasons
 // (a sunny glade, a fen of ponds, the thornwood, the violet hollow grove), clearings where the stops sit,
 // worn grass along the trails, and trees, pines, rocks, flowers and ponds that keep clear of every path.
 // Everything is drawn from the run's seed, so a run keeps its map; the trails themselves are SVG on top.
@@ -26,7 +26,7 @@ const BIOME = [
   { ground: '#463e7e', light: '#6a5cb0', dark: '#2a1a5a', mid: '#4a2f8e', hi: '#7a5ad0', pine: ['#22184e', '#33276e', '#52449a'], out: '#160c34' },
 ];
 
-/** Which chapter a point lies in (0 glade … 3 hollow). */
+/** Which season a point lies in (0 glade … 3 hollow). */
 const biomeAt = (y: number, b: number[]) => (y > b[0] ? 0 : y > b[1] ? 1 : y > b[2] ? 2 : 3);
 
 /** Paints the ground and resolves to an object URL of the picture. */
@@ -39,7 +39,7 @@ export function paintTerrain(o: TerrainInput, scale = 2): Promise<string | null>
   const R = rng((o.seed % 100000) + 3);
   const B = o.borders;
 
-  // --- ground: one colour per chapter, blending across each border ---
+  // --- ground: one colour per season, blending across each border ---
   const g = c.createLinearGradient(0, 0, 0, o.h);
   const stop = (y: number, col: string) => g.addColorStop(Math.min(1, Math.max(0, y / o.h)), col);
   stop(0, BIOME[3].ground); stop(B[2] - 30, BIOME[3].ground); stop(B[2] + 30, BIOME[2].ground);
@@ -79,7 +79,7 @@ export function paintTerrain(o: TerrainInput, scale = 2): Promise<string | null>
   c.strokeStyle = 'rgba(255, 246, 200, 0.16)'; c.lineWidth = 58; paths.forEach((p) => c.stroke(p));
   c.strokeStyle = 'rgba(40, 24, 8, 0.18)'; c.lineWidth = 40; paths.forEach((p) => c.stroke(p));
 
-  // --- ground details by chapter ---
+  // --- ground details by season ---
   const free = (x: number, y: number, m: number) => trailDist(x, y) > 22 + m && spotDist(x, y) > 8 + m;
   // glade: flowers and grass tufts
   for (let i = 0; i < 900; i++) {

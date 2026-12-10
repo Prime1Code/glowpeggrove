@@ -67,7 +67,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -163,26 +163,31 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
-  if (o.v === 2) return normalizeSlot(migrateV2(o));
-  if (isLegacySlot(o)) return normalizeSlot(migrateV2(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj));
+  if (o.v === 2 || o.v === 3) return normalizeSlot(migrateNames(o));
+  if (isLegacySlot(o)) return normalizeSlot(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj));
   return null;
 }
 
-// ---------------- migration of saves from before version 124 ----------------
-// The Adventure became the Hero Trail and the Wildwood's heat became mastery: the save's names follow.
+// ---------------- migration of saves from before version 125 ----------------
+// The code uses the game's own names: the Adventure became the Hero Trail (version 124, save structure 3), the
+// Wildwood's heat became mastery (124), a floor became a Progress step and motes became coins (125, structure 4).
+// Every rename is safe to run on a save that already has the new name.
 type Obj = Record<string, unknown>;
 const rename = (o: Obj | undefined | null, from: string, to: string) => {
   if (o && typeof o === 'object' && from in o) { if (!(to in o)) o[to] = o[from]; delete o[from]; }
 };
-function migrateV2(o: Obj): SaveSlot {
+function migrateNames(o: Obj): SaveSlot {
   rename(o, 'adventure', 'herotrail');
   const trail = o.herotrail as { inProgress?: { mode?: string } | null } | undefined;
   if (trail?.inProgress?.mode === 'adventure') trail.inProgress.mode = 'herotrail';
   rename((o.stats as Obj | undefined)?.modes as Obj | undefined, 'adventure', 'herotrail');
-  const wild = o.wild as Obj | undefined;
+  const wild = o.wild as Obj | undefined, run = wild?.run as Obj | undefined;
   rename(wild, 'heat', 'mastery');
   rename(wild, 'heatWon', 'masteryWon');
-  rename(wild?.run as Obj | undefined, 'heat', 'mastery');
+  rename(wild, 'bestFloor', 'bestProgress');
+  rename(run, 'heat', 'mastery');
+  rename(run, 'floor', 'progress');
+  rename(run, 'motes', 'coins');
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;
 }

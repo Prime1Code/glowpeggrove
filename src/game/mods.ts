@@ -74,5 +74,5 @@ export function modDiff(m: Mods): Partial<Mods> {
 
 /** Points for a peg kind before the multiplier. */
 export const SPECIAL_POINTS = { gold: 250, bomb: 50, ice: 300, portal: 50 } as const;
-/** coins (the Wildwood Run currency, stored as motes) for each gold peg */
-export const GOLD_MOTES = 3;
+/** coins (the Wildwood Run currency, stored as coins) for each gold peg */
+export const GOLD_COINS = 3;

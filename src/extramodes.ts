@@ -1,4 +1,4 @@
-// The next chapter's screens: ghost replays, the daily challenge and the Wildwood Run.
+// The screens of the extra modes: ghost replays, the daily challenge and the Wildwood Run.
 // main.ts hands in its helpers (Ctx); these screens start stages through it.
 
 import type { Renderer } from './render/Renderer';
@@ -19,10 +19,10 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
-  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, FLOORS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
+  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode,
 } from './wildwood';
-import { WildMap, drawTree, TREE, CHAPTERS, chapterOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
+import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
 
 export type StageMode = 'daily' | 'wild' | 'replay';
 export interface Ctx {
@@ -51,7 +51,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
 const confetti = () => Array.from({ length: 40 }, (_, k) => `<i class="cf ${['round', 'strip', 'star'][k % 3]}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`).join('');
 
-export function createChapter(c: Ctx) {
+export function createExtraModes(c: Ctx) {
   const { h, on, toast, esc } = c;
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => c.ui.querySelector(sel) as T;
   /** the active profile (the menus are only reached with one) */
@@ -300,11 +300,11 @@ export function createChapter(c: Ctx) {
           <div class="daily-stats">
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
-            <div><b>${book.bestFloor ? `${book.bestFloor}/${FLOORS}` : '–'}</b><small>Best progress</small></div>
+            <div><b>${book.bestProgress ? `${book.bestProgress}/${PROGRESS_STEPS}` : '–'}</b><small>Best progress</small></div>
             ${(book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY[book.mastery!].name}</b><small>${MASTERY[book.mastery!].title} · new runs</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
-            ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.floor + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
+            ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.progress + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
             <button class="btn ${R ? 'secondary' : 'primary'}" id="b-wnew">${R ? 'Abandon &amp; Start New' : 'New Run'}</button>
             <button class="btn secondary" id="b-wtree">Skill Tree</button>
           </div>
@@ -344,31 +344,31 @@ export function createChapter(c: Ctx) {
   function resumeRun() {
     const R = run();
     if (R.pending) { rewardScreen(); return; }
-    if (R.playing) { const n = R.map[R.floor][R.node]; playNode(n); return; }
-    const kind = R.floor >= 0 ? R.map[R.floor][R.node].kind : null;
+    if (R.playing) { const n = R.map[R.progress][R.node]; playNode(n); return; }
+    const kind = R.progress >= 0 ? R.map[R.progress][R.node].kind : null;
     if (R.shop && kind === 'shop') { shopScreen(); return; }
     mapScreen();
   }
 
   const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" title="${esc(`${r.name}: ${r.desc}`)}">${r.glyph}</button>` : ''; };
   const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" title="${esc(`${k.name}: ${k.desc}`)}">${k.glyph}</button>` : ''; };
-  const MOTES_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 + 2 per floor (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
+  const COINS_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
-    const N = R.map.length, mastery = R.mastery ?? -1, fl = Math.max(1, Math.min(N, R.floor + 1));
+    const N = R.map.length, mastery = R.mastery ?? -1, fl = Math.max(1, Math.min(N, R.progress + 1));
     const pips = Array.from({ length: N }, (_, k) => `<i class="${k < fl ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
-      <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.motes}</b><small>coins</small><button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
-      <span class="rb-floor" title="Progress ${fl} of ${N}"><span><small class="rb-fw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
+      <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
+      <span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       ${mastery >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY.slice(0, mastery + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[mastery].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
   function wireChips() {
     c.ui.querySelectorAll<HTMLElement>('.relic').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); toast(el.title); }));
-    on('#rb-coins', () => toast(MOTES_HELP));
+    on('#rb-coins', () => toast(COINS_HELP));
   }
 
   let wmap: WildMap | null = null;
@@ -407,21 +407,21 @@ export function createChapter(c: Ctx) {
     const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), onSelect: (p) => info(p) }, heroImg(heroById(R.hero)));
     wmap = M;
     box.appendChild(M.svg);
-    const reachable = () => new Set(R.floor < 0 ? R.map[0].map((_, i) => i) : R.map[R.floor][R.node].next);
+    const reachable = () => new Set(R.progress < 0 ? R.map[0].map((_, i) => i) : R.map[R.progress][R.node].next);
     const info = (p: { f: number; i: number } | null) => {
       M.select(p);
-      const f = p ? p.f : R.floor, i = p ? p.i : R.node;
+      const f = p ? p.f : R.progress, i = p ? p.i : R.node;
       const card = $('#wm-info'), quick = $('#wm-quick');
-      const ch = CHAPTERS[chapterOf(f)];
+      const ch = SEASONS[seasonOf(f)];
       if (f < 0) {
         card.innerHTML = `<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${ch.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Stages ask for a score target; your balls carry on from stage to stage.</p>`;
         quick.hidden = true;
         return;
       }
-      const n = R.map[f][i], can = f === R.floor + 1 && reachable().has(i), here = f === R.floor && i === R.node;
-      const walked = (R.path ?? [])[f] === i && f <= R.floor;
-      const known = n.kind === 'boss' || chapterOf(f) <= chapterOf(R.floor) || can || walked;
-      const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.floor ? 'Passed by' : 'Further up';
+      const n = R.map[f][i], can = f === R.progress + 1 && reachable().has(i), here = f === R.progress && i === R.node;
+      const walked = (R.path ?? [])[f] === i && f <= R.progress;
+      const known = n.kind === 'boss' || seasonOf(f) <= seasonOf(R.progress) || can || walked;
+      const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], lv = n.level >= 0 ? levelById(n.level) : null;
       const reward = n.kind === 'spring' ? `+${springBalls(R)} balls or −1 curse` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${ch.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
@@ -440,12 +440,12 @@ export function createChapter(c: Ctx) {
         const q = document.createElement('button'); q.className = 'btn'; q.textContent = label; q.onclick = () => go(f, i); quick.appendChild(q);
       }
       quick.hidden = !(can && p);
-      if (here || (!p && R.floor >= 0)) card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">Tap a glowing peg above you to choose the next stop.</p>');
+      if (here || (!p && R.progress >= 0)) card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">Tap a glowing peg above you to choose the next stop.</p>');
     };
     const go = (f: number, i: number) => {
       M.travel(f, i, box, () => {
-        const ch0 = chapterOf(R.floor);
-        R.floor = f; R.node = i;
+        const season0 = seasonOf(R.progress);
+        R.progress = f; R.node = i;
         R.path = [...(R.path ?? []).slice(0, f), i];
         const n = R.map[f][i];
         const enter = () => {
@@ -454,10 +454,10 @@ export function createChapter(c: Ctx) {
           else if (n.kind === 'shrine') { save(); shrineScreen(); }
           else playNode(n);
         };
-        if (chapterOf(f) !== ch0) {
+        if (seasonOf(f) !== season0) {
           save(); M.render();
           const t = $('#wm-toast');
-          t.innerHTML = `<small>SEASON ${['I', 'II', 'III', 'IV'][chapterOf(f)]}</small>${CHAPTERS[chapterOf(f)].name}`;
+          t.innerHTML = `<small>SEASON ${['I', 'II', 'III', 'IV'][seasonOf(f)]}</small>${SEASONS[seasonOf(f)].name}`;
           t.classList.add('show');
           audio.play('gem', { volume: 0.5, rate: 0.8 });
           setTimeout(enter, 1500);
@@ -475,11 +475,11 @@ export function createChapter(c: Ctx) {
     const boss = n.kind === 'boss';
     const bark = n.kind === 'elite' && runHas(R, 'bark') ? 2 : 0;
     const extra: StageExtras = {
-      seed: (R.seed + R.floor * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true,
-      label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.floor + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
-      intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Progress ${R.floor + 1}/${R.map.length}`, `Reach ${fmt(stageTarget(R, n))} points`],
+      seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true,
+      label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
+      intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(stageTarget(R, n))} points`],
     };
-    const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Progress ${R.floor + 1}/${R.map.length}` });
+    const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Progress ${R.progress + 1}/${R.map.length}` });
     c.startStage(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); stageEnd(n, r, finishRecording(rec, r)); }, { exit: () => { c.leaveStage(); wildMenu(); } });
   }
 
@@ -489,18 +489,18 @@ export function createChapter(c: Ctx) {
     R.warm = false;
     R.score += Math.max(0, r.score);
     R.balls = r.balls;
-    R.motes += r.motes ?? 0;
+    R.coins += r.coins ?? 0;
     const boss = n.kind === 'boss', elite = n.kind === 'elite';
     const lines: string[] = [];
     let wind = false;
     if (r.won) {
       R.stages++;
       if (elite) R.elites++;
-      const gain = boss ? 0 : 15 + R.floor * 2 + (elite ? 30 : 0);
-      R.motes += gain;
+      const gain = boss ? 0 : 15 + R.progress * 2 + (elite ? 30 : 0);
+      R.coins += gain;
       if (gain) lines.push(`+${gain} coins`);
-      if (runHas(R, 'longshot') && r.stats.longShots) { R.motes += 5 * r.stats.longShots; lines.push(`Long Shot Tips: +${5 * r.stats.longShots} coins`); }
-      if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.motes * 0.1); if (k) { R.motes += k; lines.push(`Golden Hoard: +${k} coins`); } }
+      if (runHas(R, 'longshot') && r.stats.longShots) { R.coins += 5 * r.stats.longShots; lines.push(`Long Shot Tips: +${5 * r.stats.longShots} coins`); }
+      if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.coins * 0.1); if (k) { R.coins += k; lines.push(`Golden Hoard: +${k} coins`); } }
       if (R.relics.includes('acorns')) { R.balls++; lines.push('Acorn Cache: +1 ball'); }
       if (runHas(R, 'encore') && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += 2; lines.push('Encore: every green peg lit, +2 balls'); }
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
@@ -525,11 +525,11 @@ export function createChapter(c: Ctx) {
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${boss ? (r.won ? 'Boss Defeated!' : 'The Boss Prevails') : r.won ? 'Stage Cleared!' : wind ? 'Saved by Second Wind' : 'Out of Balls'}</span></div>
-          <div class="stage-name">${esc(levelById(n.level).name)} · Progress ${R.floor + 1}/${R.map.length}</div>
+          <div class="stage-name">${esc(levelById(n.level).name)} · Progress ${R.progress + 1}/${R.map.length}</div>
           <div class="score-label">Stage score</div>
           <div class="big-score done">${fmt(r.score)}</div>
           ${target}
-          <div class="daily-stats"><div><b>${R.balls}</b><small>Balls left</small></div><div><b>${R.motes}</b><small>Coins</small></div><div><b>${(r.motes ?? 0)}</b><small>From gold</small></div></div>
+          <div class="daily-stats"><div><b>${R.balls}</b><small>Balls left</small></div><div><b>${R.coins}</b><small>Coins</small></div><div><b>${(r.coins ?? 0)}</b><small>From gold</small></div></div>
           ${lines.length ? `<div class="run-log">${lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           ${replayRowHTML()}
           <div class="row"><button class="btn primary" id="b-wnext">${boss && r.won ? 'Finish the Run' : over ? 'End of the Run' : 'Continue'}</button></div>
@@ -571,7 +571,7 @@ export function createChapter(c: Ctx) {
     }));
     on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3); save(); rewardScreen(); });
     on('#b-bag', () => { R.balls += 3; R.log.push('Ball Bag: +3 balls instead of a relic'); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
-    on('#b-skip', () => { R.motes += 15; done(); });
+    on('#b-skip', () => { R.coins += 15; done(); });
   }
 
   function shopScreen() {
@@ -580,10 +580,10 @@ export function createChapter(c: Ctx) {
     const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
     const items = S.relics.map((id) => {
       const r = relicById(id), p = relicPrice(R, book, r), sold = S.sold.includes(id);
-      return `<button class="ware r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.motes < p ? 'disabled' : ''}>
+      return `<button class="ware r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.coins < p ? 'disabled' : ''}>
         <span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span>
         <b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>
-        ${sold ? '<span class="ware-sold">Sold</span>' : price(p, R.motes >= p)}</button>`;
+        ${sold ? '<span class="ware-sold">Sold</span>' : price(p, R.coins >= p)}</button>`;
     }).join('');
     const pawn = runHas(R, 'pawn') && R.relics.length;
     const sellPrice = (id: string) => Math.round(relicPrice(R, book, relicById(id)) / 2);
@@ -597,9 +597,9 @@ export function createChapter(c: Ctx) {
           <div class="shop-wares">${items}</div>
           <h3 class="shop-h"><span>Supplies</span></h3>
           <div class="shop-svcs">
-            <button class="svc" id="b-balls" ${R.motes < BALLS_PRICE ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(BALLS_PRICE, R.motes >= BALLS_PRICE)}</button>
-            <button class="svc" id="b-seed" ${S.seed || R.motes < SEED_PRICE ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(SEED_PRICE, R.motes >= SEED_PRICE)}</button>
-            ${curse ? `<button class="svc" id="b-cleanse" ${R.motes < CLEANSE_PRICE ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(CLEANSE_PRICE, R.motes >= CLEANSE_PRICE)}</button>` : ''}
+            <button class="svc" id="b-balls" ${R.coins < BALLS_PRICE ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(BALLS_PRICE, R.coins >= BALLS_PRICE)}</button>
+            <button class="svc" id="b-seed" ${S.seed || R.coins < SEED_PRICE ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(SEED_PRICE, R.coins >= SEED_PRICE)}</button>
+            ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < CLEANSE_PRICE ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(CLEANSE_PRICE, R.coins >= CLEANSE_PRICE)}</button>` : ''}
           </div>
           ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${R.relics.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id).glyph}</span><span class="svc-t"><b>${esc(relicById(id).name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
           <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
@@ -607,20 +607,20 @@ export function createChapter(c: Ctx) {
     wireChips();
     c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => {
       const r = relicById(el.dataset.id!), price = relicPrice(R, book, r);
-      if (R.motes < price) return;
-      R.motes -= price; R.relics.push(r.id); S.sold.push(r.id);
+      if (R.coins < price) return;
+      R.coins -= price; R.relics.push(r.id); S.sold.push(r.id);
       audio.play('gem', { volume: 0.6 });
       save(); shopScreen();
     }));
     c.ui.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.sell!;
-      R.motes += sellPrice(id); R.relics = R.relics.filter((x) => x !== id);
+      R.coins += sellPrice(id); R.relics = R.relics.filter((x) => x !== id);
       toast(`${relicById(id).name} sold`);
       save(); shopScreen();
     }));
-    on('#b-balls', () => { if (R.motes >= BALLS_PRICE) { R.motes -= BALLS_PRICE; R.balls += 3; S.balls++; save(); shopScreen(); } });
-    on('#b-seed', () => { if (!S.seed && R.motes >= SEED_PRICE) { R.motes -= SEED_PRICE; S.seed = true; book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
-    on('#b-cleanse', () => { if (R.motes >= CLEANSE_PRICE && R.curses.length) { R.motes -= CLEANSE_PRICE; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
+    on('#b-balls', () => { if (R.coins >= BALLS_PRICE) { R.coins -= BALLS_PRICE; R.balls += 3; S.balls++; save(); shopScreen(); } });
+    on('#b-seed', () => { if (!S.seed && R.coins >= SEED_PRICE) { R.coins -= SEED_PRICE; S.seed = true; book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
+    on('#b-cleanse', () => { if (R.coins >= CLEANSE_PRICE && R.curses.length) { R.coins -= CLEANSE_PRICE; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 
@@ -675,7 +675,7 @@ export function createChapter(c: Ctx) {
     wireChips();
     const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt), rare: true }; save(); rewardScreen(); };
     on('#b-blood', () => { R.balls -= 4; relic(9); });
-    on('#b-pact', () => { if (curse) addCurse(curse); R.motes += 30; relic(11); });
+    on('#b-pact', () => { if (curse) addCurse(curse); R.coins += 30; relic(11); });
     on('#b-rite', () => { const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); save(); mapScreen(); });
     on('#b-pass', () => mapScreen());
   }
@@ -689,7 +689,7 @@ export function createChapter(c: Ctx) {
     book.runs++;
     if (won) book.wins++;
     if (won && (R.mastery ?? -1) >= 0) book.masteryWon = Math.max(book.masteryWon ?? -1, R.mastery!);
-    book.bestFloor = Math.max(book.bestFloor, R.floor + 1);
+    book.bestProgress = Math.max(book.bestProgress, R.progress + 1);
     book.bestScore = Math.max(book.bestScore, R.score);
     book.run = null;
     save();
@@ -700,7 +700,7 @@ export function createChapter(c: Ctx) {
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
-          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.floor + 1}/${R.map.length}`}${mastery >= 0 ? ` · ${MASTERY[mastery].name}` : ''}</div>
+          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${mastery >= 0 ? ` · ${MASTERY[mastery].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
           <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${mastery >= 0 ? ` (+${Math.round(MASTERY[mastery].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
@@ -802,5 +802,5 @@ export function createChapter(c: Ctx) {
 }
 
 const MODE_NAMES: Record<ReplayMode, string> = { herotrail: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
-export type Chapter = ReturnType<typeof createChapter>;
+export type ExtraModes = ReturnType<typeof createExtraModes>;
 export type { Replay, ReplayHeader };

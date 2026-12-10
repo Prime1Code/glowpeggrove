@@ -1,7 +1,7 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type StageExtras } from './GameView';
-import { createChapter, type StageMode } from './chapter';
+import { createExtraModes, type StageMode } from './extramodes';
 import { coopLevel, levelById, masteryEvery, COOP_LEVELS, MASTERY_MAX, MASTERY_NAMES } from './bosses';
 import { takeReplayHash, setReplayOwner, initReplays, type ReplayRecorder } from './replay';
 import type { LevelDef } from './levels';
@@ -59,7 +59,7 @@ let recording: ReplayRecorder | null = null;
 let lastReplay: Promise<string | null> = Promise.resolve(null);
 /** The game ended: keep its replay. `names`: the players as the game showed them (solo: this profile's player). */
 function endRecording(r: GameResult, names?: readonly string[]) {
-  lastReplay = chapter.finishRecording(recording, r, names);
+  lastReplay = more.finishRecording(recording, r, names);
   recording = null;
   return lastReplay;
 }
@@ -181,7 +181,7 @@ function title() {
   // opened from an invite link: straight into the friend's room
   const join = takePendingJoin();
   if (p && join) { onlineMenu(); void openRoom(join, false); return; }
-  if (p && pendingReplay) { const d = pendingReplay; pendingReplay = null; void chapter.openReplayLink(d); return; }
+  if (p && pendingReplay) { const d = pendingReplay; pendingReplay = null; void more.openReplayLink(d); return; }
   // drop a mid-stage save made with an older version of the level layout
   if (p?.herotrail.inProgress && p.herotrail.inProgress.pegCount !== Game.playablePegs(LEVELS[p.herotrail.inProgress.levelId]).length) { p.herotrail.inProgress = null; persist(); }
   if (p && syncAchievements(p).length) persist();
@@ -210,7 +210,7 @@ function title() {
   on('#b-resume', () => resume && startLevel(resume.levelId, resume.heroId, resume.mode ?? 'herotrail', resume));
   on('#b-play', () => modesScreen());
   on('#b-heroes', () => heroesScreen());
-  on('#b-replays', () => chapter.replaysScreen());
+  on('#b-replays', () => more.replaysScreen());
   on('#b-ach', () => achievementsScreen());
   on('#b-stats', () => statsScreen());
   on('#b-howto', () => howTo());
@@ -255,8 +255,8 @@ function modesScreen() {
   on('#b-chal', () => challengesScreen());
   on('#b-endless', () => endlessScreen());
   on('#b-multi', () => multiplayerScreen());
-  on('#b-wild', () => chapter.wildMenu());
-  on('#b-daily', () => chapter.dailyScreen());
+  on('#b-wild', () => more.wildMenu());
+  on('#b-daily', () => more.dailyScreen());
 }
 
 /** Multiplayer: the two-player modes, on one device or online. */
@@ -461,14 +461,14 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     const mastery = L.mastery ?? 0, M = mastery ? ` · Mastery ${'I'.repeat(mastery)}` : '';
     if (duel) {
       const coop = !!duel.coop;
-      recording = chapter.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
+      recording = more.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
         sub: coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
         ...(coop ? { balls: duel.coop!.balls, ...(mastery ? { mastery } : {}) } : { balls: DUEL_BALLS }),
       });
     } else if (m === 'endless' && run) {
-      recording = chapter.recorder('endless', L, extra, L.name, { sub: `Endless · Wave ${run.wave}`, balls: run.balls, score: run.score, carry: true });
+      recording = more.recorder('endless', L, extra, L.name, { sub: `Endless · Wave ${run.wave}`, balls: run.balls, score: run.score, carry: true });
     } else if (m === 'herotrail' || m === 'quick' || m === 'challenge') {
-      recording = chapter.recorder(m, L, extra, L.name, { ...(m === 'challenge' ? { sub: currentChallenge?.name, chal: currentChallenge?.id } : m === 'quick' ? { sub: 'Quick Play' } : {}) });
+      recording = more.recorder(m, L, extra, L.name, { ...(m === 'challenge' ? { sub: currentChallenge?.name, chal: currentChallenge?.id } : m === 'quick' ? { sub: 'Quick Play' } : {}) });
     }
     extra.record = recording ?? undefined;
   }
@@ -667,7 +667,7 @@ function endlessWave(r: GameResult) {
             ${r.stats.perfect ? tile('t-violet', 'Perfect clear', '+50,000') : tile('t-violet', 'Best combo', String(r.stats.maxCombo))}
           </div>
           ${achHtml}
-          ${chapter.replayRowHTML(false)}
+          ${more.replayRowHTML(false)}
           <div class="row">
             <button class="btn primary" id="b-next">Wave ${run.wave + 1} · ${balls} balls</button>
             <button class="btn secondary" id="b-menu">End Run</button>
@@ -675,7 +675,7 @@ function endlessWave(r: GameResult) {
         </div></div>`);
     if (fresh.length) setTimeout(() => audio.play('gem', { volume: 0.6, rate: 1.2 }), 900);
     const end = () => { view?.destroy(); view = null; audio.playMenu(); };
-    chapter.wireReplayRow(idP, () => {});
+    more.wireReplayRow(idP, () => {});
     on('#b-next', () => { end(); run = { ...run!, wave: run!.wave + 1, score: r.score, balls }; nextWave(); });
     on('#b-menu', () => { end(); endlessOver(r.score, run!.wave, []); });
     return;
@@ -703,7 +703,7 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
           ${tile('t-blue', 'Most waves', String(p?.endless?.waves ?? waves))}
         </div>
         ${achHtml}
-        ${chapter.replayRowHTML(false)}
+        ${more.replayRowHTML(false)}
         <div class="row">
           <button class="btn primary" id="b-retry">New Run</button>
           <button class="btn secondary" id="b-menu">Menu</button>
@@ -712,7 +712,7 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
   const hid = run?.heroId ?? currentHero;
   run = null;
   const end = () => { view?.destroy(); view = null; audio.playMenu(); };
-  chapter.wireReplayRow(lastReplay, () => {});
+  more.wireReplayRow(lastReplay, () => {});
   on('#b-retry', () => { end(); run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: hid, last: -1 }; nextWave(); });
   on('#b-menu', () => { end(); renderer.showMenu(); title(); });
 }
@@ -829,7 +829,7 @@ function duelRoundEnd(r: GameResult) {
           <thead><tr><th></th><th>Round 1</th><th>Round 2</th><th>Total</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
-        ${chapter.replayRowHTML(final)}
+        ${more.replayRowHTML(final)}
         <div class="row">
           ${final ? '<button class="btn primary" id="b-again">Rematch</button><button class="btn secondary" id="b-setup">New Duel</button>'
             : `<button class="btn primary" id="b-next">Round 2 · ${esc(d.names[1])} starts</button>`}
@@ -844,7 +844,7 @@ function duelRoundEnd(r: GameResult) {
     }, 650);
   }
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
-  chapter.wireReplayRow(idP, () => { duelRun = null; chapter.replaysScreen('recent'); });
+  more.wireReplayRow(idP, () => { duelRun = null; more.replaysScreen('recent'); });
   on('#b-next', () => { leave(); d.round = 2; startDuelRound(); });
   on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; d.level = resolveLevel(d.levelPick); startDuelRound(); });
   on('#b-setup', () => { leave(); renderer.showMenu(); duelHeroes(d.level); });
@@ -1048,13 +1048,13 @@ function localCoopEnd(r: GameResult, idP: Promise<string | null>) {
   const rec = recordCoop(d.level, r.duel, won, d.mastery ?? 0);
   track('coop', d.heroes[0], won, r.duel?.[0]?.stats, true);
   h(coopCardHTML({
-    mastery: d.mastery, stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec, replay: chapter.replayRowHTML(),
+    mastery: d.mastery, stage: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec, replay: more.replayRowHTML(),
     buttons: `${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
       <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
   }));
   coopFireworks(won);
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
-  chapter.wireReplayRow(idP, () => { duelRun = null; chapter.replaysScreen('recent'); });
+  more.wireReplayRow(idP, () => { duelRun = null; more.replaysScreen('recent'); });
   on('#b-cagain', () => { leave(); d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
   on('#b-cnext', () => {
     leave();
@@ -1412,13 +1412,13 @@ function onlineResults() {
           <tbody>${rows}</tbody>
         </table>
         ${n.host ? '' : `<p class="foot wait-note">${wait}</p>`}
-        ${chapter.replayRowHTML(false)}
+        ${more.replayRowHTML(false)}
         <div class="row">
           ${n.host ? hostBtn : ''}
           <button class="btn secondary" id="b-leave">Leave Room</button>
         </div>
       </div></div>`);
-  chapter.wireReplayRow(lastReplay, () => {});
+  more.wireReplayRow(lastReplay, () => {});
   if (happy) {
     audio.play('win', { volume: 0.4 });
     const fw = setInterval(() => {
@@ -1464,13 +1464,13 @@ function coopResults() {
   if (n.rec?.rid !== L.rid) n.rec = { rid: L.rid, r: recordCoop(L.stage, L.rounds[0], won, L.mastery ?? 0) };
   track('coop', L.heroes[me], won, L.rounds[0]?.[me]?.stats, true, L.rid);
   h(coopCardHTML({
-    mastery: L.mastery, stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r, replay: chapter.replayRowHTML(false),
+    mastery: L.mastery, stage: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r, replay: more.replayRowHTML(false),
     foot: n.alone === L.rid ? `<p class="foot wait-note">${esc(L.names[1 - me])}'s connection dropped during the celebration. The win counts for both of you.</p>`
       : n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
     buttons: `${n.host ? `<button class="btn primary" id="b-nextstage">${won && L.stage - 200 + 1 < COOP_LEVELS.length ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
   }));
   coopFireworks(won);
-  chapter.wireReplayRow(lastReplay, () => {});
+  more.wireReplayRow(lastReplay, () => {});
   on('#b-nextstage', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
     const next = won && L.stage - 200 + 1 < COOP_LEVELS.length && coopIsOpen(L.stage - 200 + 1) ? L.stage + 1 : L.stage;
@@ -1704,7 +1704,7 @@ function results(r: GameResult) {
         ${achHtml}
         ${nextHero && mode === 'herotrail' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
         ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} stages. Try for higher scores in Quick Play!</p>` : ''}
-        ${chapter.replayRowHTML()}
+        ${more.replayRowHTML()}
         <div class="row">
           ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.herotrail.unlocked) ? '<button class="btn primary" id="b-next">Next Stage</button>' : ''}
           <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Play Again' : 'Try Again'}</button>
@@ -1730,7 +1730,7 @@ function results(r: GameResult) {
   }
   const backToResults = () => { view?.destroy(); view = null; renderer.showMenu(); audio.playMenu(); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail'); };
   const resMode = mode;
-  chapter.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
+  more.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
   // the fever ode belongs to the stage just played: leaving the results returns to the menu music
   on('#b-next', () => { view?.destroy(); view = null; audio.playMenu(); mode === 'herotrail' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
@@ -2074,8 +2074,8 @@ function installHelp(back: () => void) {
   on('#b-back', back);
 }
 
-// ---------------- next chapter (daily, Wildwood, replays) ----------------
-const chapter = createChapter({
+// ---------------- extra modes (daily, Wildwood, replays) ----------------
+const more = createExtraModes({
   ui, h, on, toast, esc, backBtn, profile, renderer, startStage, leaveStage,
   modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),

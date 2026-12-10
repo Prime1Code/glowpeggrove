@@ -38,7 +38,7 @@ const SYMBOLS = `
   <symbol id="wv-bag" viewBox="-12 -12 24 24" overflow="visible"><path d="M-4.5-11h9L2.5-6.5h-5ZM-3-6.5h6C8-3.5 10.5 1.5 10.5 5c0 3.6-2.6 5.5-6 5.5h-9C-7.9 10.5-10.5 8.6-10.5 5-10.5 1.5-8-3.5-3-6.5Z" stroke-linejoin="round"/></symbol>
   <symbol id="wv-ball" viewBox="-12 -12 24 24" overflow="visible"><circle r="9"/></symbol>
   <symbol id="wv-gem" viewBox="-12 -12 24 24" overflow="visible"><path d="M-6-8H6L10-3 0 10-10-3Z" stroke-linejoin="round"/></symbol>
-  <symbol id="wv-mote" viewBox="-12 -12 24 24" overflow="visible"><path d="M0-11 2.2-4 8-7.8 4.2-2 11 0 4.2 2 8 7.8 2.2 4 0 11-2.2 4-8 7.8-4.2 2-11 0-4.2-2-8-7.8-2.2-4Z" stroke-linejoin="round"/></symbol>
+  <symbol id="wv-coin" viewBox="-12 -12 24 24" overflow="visible"><path d="M0-11 2.2-4 8-7.8 4.2-2 11 0 4.2 2 8 7.8 2.2 4 0 11-2.2 4-8 7.8-4.2 2-11 0-4.2-2-8-7.8-2.2-4Z" stroke-linejoin="round"/></symbol>
   <symbol id="wv-flame" viewBox="-12 -12 24 24" overflow="visible"><path d="M1-11C3-6 9-3.5 9 3a9 8 0 0 1-18 0c0-4 2.5-6.5 4-8 0 3 1.5 4.5 3 5C-1-4-1-8 1-11Z" stroke-linejoin="round"/></symbol>
   <symbol id="wv-seed" viewBox="-12 -12 24 24" overflow="visible"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z" stroke-linejoin="round"/></symbol>
   <filter id="wv-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
@@ -67,19 +67,19 @@ export const NODE_ART: Record<NodeKind, { peg: PegArt; icon: string | null }> = 
   stage: { peg: 'blue', icon: 'flag' }, elite: { peg: 'red', icon: 'skull' }, shop: { peg: 'gold', icon: 'bag' },
   spring: { peg: 'green', icon: 'drop' }, shrine: { peg: 'purple', icon: 'gate' }, boss: { peg: 'orange', icon: 'crown' },
 };
-export const CHAPTERS = [
-  { name: 'Mossy Glade', floors: [0, 2], bg: 'meadow' },
-  { name: 'Glimmer Fen', floors: [3, 5], bg: 'cavern' },
-  { name: 'Thornwood', floors: [6, 7], bg: 'ember' },
-  { name: 'The Hollow Grove', floors: [8, 9], bg: 'fairy' },
+export const SEASONS = [
+  { name: 'Mossy Glade', steps: [0, 2], bg: 'meadow' },
+  { name: 'Glimmer Fen', steps: [3, 5], bg: 'cavern' },
+  { name: 'Thornwood', steps: [6, 7], bg: 'ember' },
+  { name: 'The Hollow Grove', steps: [8, 9], bg: 'fairy' },
 ];
-export const chapterOf = (floor: number) => CHAPTERS.findIndex((c) => Math.max(0, floor) <= c.floors[1]);
-/** the chapter borders (top of chapter 1, 2 and the boss grove) */
+export const seasonOf = (progress: number) => SEASONS.findIndex((c) => Math.max(0, progress) <= c.steps[1]);
+/** the season borders (top of season 1, 2 and the boss grove) */
 const BORDER: [number, number, number] = [1205, 755, 455];
 const W = 640, H = 1810;
 const START = { x: 320, y: 1748 };
 const BOSS_Y = 205;
-const floorY = (f: number) => 1600 - f * 150;
+const stepY = (f: number) => 1600 - f * 150;
 /** where the stops of a row stand across the map */
 const ROW_X: Record<number, number[]> = { 1: [320], 2: [200, 440], 3: [130, 320, 510], 4: [104, 248, 392, 536] };
 
@@ -103,12 +103,12 @@ export class WildMap {
 
   constructor(private R: RunState, private o: MapOpts, heroSrc: string) {
     this.svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'wm-svg', role: 'img', 'aria-label': 'Wildwood map' }) as SVGSVGElement;
-    // node positions: even lanes across the row, each floor nudged a little by the run's seed
+    // node positions: even lanes across the row, each step nudged a little by the run's seed
     const J = rng(R.seed % 100000 + 7);
     this.pos = R.map.map((row, f) => row.map((_, i) => {
       if (f === R.map.length - 1) return { x: 320, y: BOSS_Y };
       const x = ROW_X[row.length][i];
-      return { x: x + (J() - 0.5) * 22, y: floorY(f) + (J() - 0.5) * 18 };
+      return { x: x + (J() - 0.5) * 22, y: stepY(f) + (J() - 0.5) * 18 };
     }));
     this.build(heroSrc);
     window.addEventListener('resize', this.onResize);
@@ -121,13 +121,13 @@ export class WildMap {
   private walked(): { f: number; i: number }[] {
     const p = this.R.path ?? [];
     const out = p.map((i, f) => ({ f, i }));
-    if (this.R.floor >= 0 && (out.length !== this.R.floor + 1 || out[this.R.floor].i !== this.R.node)) return [{ f: this.R.floor, i: this.R.node }];
+    if (this.R.progress >= 0 && (out.length !== this.R.progress + 1 || out[this.R.progress].i !== this.R.node)) return [{ f: this.R.progress, i: this.R.node }];
     return out;
   }
-  private reach() { const R = this.R; return new Set((R.floor < 0 ? R.map[0].map((_, i) => i) : R.map[R.floor][R.node].next).map((i) => `${R.floor + 1}:${i}`)); }
+  private reach() { const R = this.R; return new Set((R.progress < 0 ? R.map[0].map((_, i) => i) : R.map[R.progress][R.node].next).map((i) => `${R.progress + 1}:${i}`)); }
   private known(f: number, i: number) {
     const R = this.R;
-    return f === R.map.length - 1 || chapterOf(f) <= chapterOf(R.floor) || this.reach().has(`${f}:${i}`) || this.walked().some((w) => w.f === f && w.i === i);
+    return f === R.map.length - 1 || seasonOf(f) <= seasonOf(R.progress) || this.reach().has(`${f}:${i}`) || this.walked().some((w) => w.f === f && w.i === i);
   }
   /** a trail: leaves a stop straight up and swings gently into the next one */
   private curve(a: { x: number; y: number }, b: { x: number; y: number }) {
@@ -194,11 +194,11 @@ export class WildMap {
     const bn = svg.querySelector('.wm-banners')!;
     // season names stand upright in the forest strip at the left edge, in the middle of their forest colour
     const mids = [(BORDER[0] + H) / 2, (BORDER[1] + BORDER[0]) / 2, (BORDER[2] + BORDER[1]) / 2, BORDER[2] / 2];
-    CHAPTERS.forEach((ch, ci) => {
+    SEASONS.forEach((ch, ci) => {
       const g = el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': mids[ci] }, bn);
       plaque(el('g', { transform: 'rotate(-90)' }, g), `Season ${['I', 'II', 'III', 'IV'][ci]} · ${ch.name}`);
     });
-    // soft mist over the chapters not reached yet
+    // soft mist over the seasons not reached yet
     const mg = svg.querySelector('.wm-mist')!;
     [1, 2, 3].forEach((ci) => {
       const bottom = BORDER[ci - 1], top = ci === 3 ? 0 : BORDER[ci];
@@ -222,7 +222,7 @@ export class WildMap {
   setHero(src: string) { this.svg.querySelector('.wm-face')?.setAttribute('href', src); }
 
   render() {
-    const R = this.R, svg = this.svg, z = this.z(), next = this.reach(), walked = this.walked(), curCh = chapterOf(R.floor);
+    const R = this.R, svg = this.svg, z = this.z(), next = this.reach(), walked = this.walked(), curSeason = seasonOf(R.progress);
     this.lastZ = z;
     svg.querySelectorAll<SVGGElement>('.wm-bnr').forEach((b) => b.setAttribute('transform', `translate(${b.dataset.x} ${b.dataset.y}) scale(${Math.min(1.2, z)})`));
     const isWalked = (f: number, i: number) => walked.some((w) => w.f === f && w.i === i);
@@ -233,7 +233,7 @@ export class WildMap {
     for (const [f, i, g, j] of this.edges()) {
       const d = this.curve(this.at(f, i), this.at(g, j));
       const w = isWalked(g, j) && (f < 0 || isWalked(f, i));
-      const nx = f === R.floor && (f < 0 || i === R.node);
+      const nx = f === R.progress && (f < 0 || i === R.node);
       el('path', { d, fill: 'none', stroke: '#3a220c', 'stroke-width': 32, 'stroke-linecap': 'round', opacity: 0.8 }, layers[0]);
       el('path', { d, fill: 'none', stroke: w ? '#e8c37a' : '#d2ad6c', 'stroke-width': 25, 'stroke-linecap': 'round' }, layers[1]);
       el('path', { d, fill: 'none', stroke: w ? '#f6dc9e' : '#e2c48a', 'stroke-width': 11, 'stroke-linecap': 'round', opacity: 0.85 }, layers[2]);
@@ -247,7 +247,7 @@ export class WildMap {
     const ng = svg.querySelector('.wm-nodes')!; ng.innerHTML = '';
     R.map.forEach((row, f) => row.forEach((n, i) => {
       const p = this.pos[f][i], art = NODE_ART[n.kind], boss = n.kind === 'boss', show = this.known(f, i);
-      const can = next.has(`${f}:${i}`), here = f === R.floor && i === R.node, done = isWalked(f, i) && !here;
+      const can = next.has(`${f}:${i}`), here = f === R.progress && i === R.node, done = isWalked(f, i) && !here;
       const sel = this.o.sel?.f === f && this.o.sel?.i === i;
       const r = boss ? 52 : n.kind === 'elite' ? 36 : 30;
       const g = el('g', { class: 'wm-node' + (can ? ' reach' : '') + (sel ? ' sel' : ''), transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${z})`, tabindex: 0, role: 'button', 'aria-label': show ? n.kind : 'unknown' }, ng);
@@ -279,20 +279,20 @@ export class WildMap {
       }
       keyable(g, () => { if (!this.busy) this.o.onSelect(here ? null : { f, i }); });
     }));
-    svg.querySelectorAll<SVGGElement>('.wm-fog').forEach((m) => { m.style.opacity = Number(m.dataset.ch) > curCh ? '1' : '0'; });
-    if (!this.busy) this.placeHero(this.at(R.floor, R.node), z);
+    svg.querySelectorAll<SVGGElement>('.wm-fog').forEach((m) => { m.style.opacity = Number(m.dataset.ch) > curSeason ? '1' : '0'; });
+    if (!this.busy) this.placeHero(this.at(R.progress, R.node), z);
   }
   private placeHero(p: { x: number; y: number }, z = this.z()) { this.hero?.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${z})`); }
 
   /** scroll the map so this point (map units) sits a little below the middle */
-  scrollTo(box: HTMLElement, f = this.R.floor, i = this.R.node, smooth = false) {
+  scrollTo(box: HTMLElement, f = this.R.progress, i = this.R.node, smooth = false) {
     const k = (this.svg.clientWidth || W) / W, p = this.at(f, i);
     box.scrollTo({ top: Math.max(0, p.y * k - box.clientHeight * 0.6), behavior: smooth ? 'smooth' : 'auto' });
   }
 
   /** The hero walks the trail to the node; `done` runs once they are there. */
   travel(f: number, i: number, box: HTMLElement, done: () => void) {
-    const R = this.R, path = this.svg.querySelector<SVGPathElement>(`[data-e="${R.floor}:${R.floor < 0 ? 0 : R.node}>${f}:${i}"]`);
+    const R = this.R, path = this.svg.querySelector<SVGPathElement>(`[data-e="${R.progress}:${R.progress < 0 ? 0 : R.node}>${f}:${i}"]`);
     if (!path || matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
     this.busy = true;
     const L = path.getTotalLength(), t0 = performance.now(), dur = 1100, z = this.z();

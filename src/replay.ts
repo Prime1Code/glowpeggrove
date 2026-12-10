@@ -95,17 +95,20 @@ function decDigest(g: Game, a: unknown): Digest {
   if (Array.isArray(a)) return decDigestV1(g, a);
   const o: Record<string, unknown> = { ...(a as Record<string, unknown>) };
   for (const k of BIT_LISTS) if (typeof o[k] === 'string') o[k] = unbits(o[k] as string);
+  // replays from before version 125 kept the coins as 'motes' (the last key, so the order stays the same)
+  const so = o.solo as Record<string, unknown> | undefined;
+  if (so && 'motes' in so) { const { motes, ...rest } = so; o.solo = { ...rest, coins: motes }; }
   return o as unknown as Digest;
 }
 /** Replays from before version 99 (solo only) kept a digest as a list of values. */
 function decDigestV1(g: Game, a: unknown[]): Digest {
-  const [score, balls, charges, spun, motes, boss, state, fever, lit, removed, broken, armor, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
+  const [score, balls, charges, spun, coins, boss, state, fever, lit, removed, broken, armor, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
   const keys = Object.keys(g.stats);
   const st = Object.fromEntries(keys.map((k, i) => [k, stats[i] ?? 0])) as Game['stats'];
   // (the same key order as Game.digest(): the two are compared as JSON)
   return {
     sides: [], lit: unbits(lit), removed: unbits(removed), broken: unbits(broken), state: STATES[state], fever: !!fever,
-    solo: { score, balls, charges, spun: spun >= 0 ? (POWERS[spun] as PowerId) : null, stats: st, motes },
+    solo: { score, balls, charges, spun: spun >= 0 ? (POWERS[spun] as PowerId) : null, stats: st, coins },
     ...(boss >= 0 ? { boss } : {}), armor: unbits(armor),
   };
 }

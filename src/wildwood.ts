@@ -1,6 +1,6 @@
 // Wildwood Run: a roguelike trek through the grove. A map of nodes (stages, elite stages, shops, springs,
 // shrines), a boss at the end. Balls are your life and carry from stage to stage; each stage has a score target.
-// Relics bend the rules in your favour, curses against you; coins (stored as motes) buy things in shops. Seeds of Light, earned on
+// Relics bend the rules in your favour, curses against you; coins buy things in shops. Seeds of Light, earned on
 // every run, grow a small skill tree that only this mode uses.
 
 import { LEVELS } from './levels';
@@ -66,7 +66,7 @@ export interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 
 export const BRANCHES: Branch[] = [
   { name: 'Deep Pockets', theme: 'balls & survival', peg: 'blue', hex: '#49b4ff', icon: 'ball' },
   { name: 'Fortune', theme: 'relics & curses', peg: 'purple', hex: '#b05cff', icon: 'gem' },
-  { name: 'Merchant', theme: 'coins & shops', peg: 'gold', hex: '#ffd23a', icon: 'mote' },
+  { name: 'Merchant', theme: 'coins & shops', peg: 'gold', hex: '#ffd23a', icon: 'coin' },
   { name: 'Kindred', theme: 'heroes & powers', peg: 'green', hex: '#4fe04a', icon: 'flame' },
 ];
 const BRANCH_SKILLS: [string, string, string, number][][] = [
@@ -112,7 +112,7 @@ export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'spring' | 'shrine' | 'boss';
 export interface MapNode { kind: NodeKind; level: number; next: number[]; target: number }
-export const FLOORS = 10; // three seasons of floors, a rest and the boss
+export const PROGRESS_STEPS = 10; // Progress steps: three seasons, a rest and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
   stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
   elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and armoured pegs; a rare relic, extra coins and a Seed of Light.' },
@@ -127,34 +127,34 @@ function rngOf(seed: number) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-/** Score target of a stage on a floor (before relics and curses). */
-const baseTarget = (floor: number, elite: boolean) => Math.round(((24000 + floor * 8000) * (elite ? 1.45 : 1)) / 500) * 500;
+/** Score target of a stage at a Progress step (before relics and curses). */
+const baseTarget = (progress: number, elite: boolean) => Math.round(((24000 + progress * 8000) * (elite ? 1.45 : 1)) / 500) * 500;
 
-/** The floors of the three seasons with stages; the last floor of each is its elite stage, the only stop there, so
+/** The steps of the three seasons with stages; the last step of each is its elite stage, the only stop there, so
  * every trail leads through it. The fourth season (the Hollow Grove) is a rest (spring and shop) and the boss. */
-export const SEASON_FLOORS = [[0, 1, 2], [3, 4, 5], [6, 7]];
-export const GATES = SEASON_FLOORS.map((fl) => fl[fl.length - 1]);
+export const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7]];
+export const GATES = SEASON_STEPS.map((fl) => fl[fl.length - 1]);
 
 export function makeMap(seed: number): MapNode[][] {
   const rnd = rngOf(seed);
-  const floors: MapNode[][] = [];
+  const steps: MapNode[][] = [];
   const used: number[] = [];
-  const pickLevel = (floor: number) => {
-    // early floors draw from the gentler stages, later ones from the whole grove
-    const hi = Math.min(LEVELS.length, 6 + floor * 2);
+  const pickLevel = (progress: number) => {
+    // early steps draw from the gentler stages, later ones from the whole grove
+    const hi = Math.min(LEVELS.length, 6 + progress * 2);
     let lv = Math.floor(rnd() * hi);
     for (let k = 0; k < 6 && used.includes(lv); k++) lv = Math.floor(rnd() * hi);
     used.push(lv);
     return lv;
   };
   const stage = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', level: pickLevel(f), next: [], target: baseTarget(f, elite) });
-  // each season: one shrine between its start and its elite (never on the very first floor)
-  const shrineAt = SEASON_FLOORS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f)); return ok[Math.floor(rnd() * ok.length)]; });
-  for (let f = 0; f < FLOORS; f++) {
+  // each season: one shrine between its start and its elite (never on the very first step)
+  const shrineAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f)); return ok[Math.floor(rnd() * ok.length)]; });
+  for (let f = 0; f < PROGRESS_STEPS; f++) {
     let row: MapNode[];
-    if (f === FLOORS - 1) row = [{ kind: 'boss', level: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }];
+    if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', level: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }];
     else if (GATES.includes(f)) row = [stage(f, true)];
-    else if (f === FLOORS - 2) row = [{ kind: 'spring', level: -1, next: [], target: 0 }, { kind: 'shop', level: -1, next: [], target: 0 }];
+    else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'spring', level: -1, next: [], target: 0 }, { kind: 'shop', level: -1, next: [], target: 0 }];
     else {
       const n = f === 0 ? 3 : 2 + Math.floor(rnd() * 2);
       row = [];
@@ -166,12 +166,12 @@ export function makeMap(seed: number): MapNode[][] {
       if (!row.some((x) => x.kind === 'stage')) row[0] = stage(f);
     }
     if (shrineAt.includes(f)) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', level: -1, next: [], target: 0 });
-    floors.push(row);
+    steps.push(row);
   }
-  // paths: a staircase between neighbouring floors, so trails never cross and every node is reachable;
+  // paths: a staircase between neighbouring steps, so trails never cross and every node is reachable;
   // where both sides step at once, one more crossing-free link is sometimes added
-  for (let f = 0; f < FLOORS - 1; f++) {
-    const a = floors[f], b = floors[f + 1];
+  for (let f = 0; f < PROGRESS_STEPS - 1; f++) {
+    const a = steps[f], b = steps[f + 1];
     let i = 0, j = 0;
     const link = (x: number, y: number) => { if (!a[x].next.includes(y)) a[x].next.push(y); };
     link(0, 0);
@@ -186,7 +186,7 @@ export function makeMap(seed: number): MapNode[][] {
     if (f === 0) a.forEach((node) => { node.next = b.map((_, k) => k); });
     a.forEach((node) => node.next.sort((x, y) => x - y));
   }
-  return floors;
+  return steps;
 }
 
 // ---------------- the run ----------------
@@ -194,11 +194,11 @@ export interface RunState {
   seed: number;
   hero: string;
   map: MapNode[][];
-  /** floor and node the player is on (-1: before the first floor) */
-  floor: number;
+  /** the Progress step (row of the map) and node the player is on (-1: before the first step) */
+  progress: number;
   node: number;
   balls: number;
-  motes: number;
+  coins: number;
   relics: string[];
   curses: string[];
   rerolls: number;
@@ -218,7 +218,7 @@ export interface RunState {
   /** the skills and the mastery level (index, -1 none) the run started with */
   skills?: string[];
   mastery?: number;
-  /** node index walked on each floor */
+  /** node index walked on each Progress step */
   path?: number[];
   /** Twin Souls: the other hero */
   hero2?: string;
@@ -230,14 +230,14 @@ export interface RunState {
   found?: number;
 }
 
-export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestFloor: number; bestScore: number; run: RunState | null;
+export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestProgress: number; bestScore: number; run: RunState | null;
   /** the mastery level chosen for new runs (-1 none) and the highest one a run was won on */
   mastery?: number; masteryWon?: number }
 // each profile keeps its book in its own save
 /** Seeds of Light a new grower starts with: enough for two first skills (3 + 4), never more. */
 export const START_SEEDS = 7;
 export function loadWild(p: SaveSlot): WildBook {
-  return { seeds: START_SEEDS, tree: [], runs: 0, wins: 0, bestFloor: 0, bestScore: 0, run: null, ...(p.wild as Partial<WildBook>) };
+  return { seeds: START_SEEDS, tree: [], runs: 0, wins: 0, bestProgress: 0, bestScore: 0, run: null, ...(p.wild as Partial<WildBook>) };
 }
 export function saveWild(p: SaveSlot, b: WildBook) {
   p.wild = b as unknown as Record<string, unknown>;
@@ -264,7 +264,7 @@ export function newRun(b: WildBook, hero: string, hero2?: string, seed = Math.fl
   const balls = START_BALLS + (hasSkill(b, 'pockets1') ? 2 : 0) + (hasSkill(b, 'pockets2') ? 2 : 0) + (hasSkill(b, 'pockets3') ? 3 : 0);
   const mastery = b.mastery ?? -1;
   const run: RunState = {
-    seed, hero, map: makeMap(seed), floor: -1, node: -1, balls, motes: hasSkill(b, 'satchel') ? 25 : 0,
+    seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: hasSkill(b, 'satchel') ? 25 : 0,
     relics: [], curses: [], rerolls: (hasSkill(b, 'reroll1') ? 1 : 0) + (hasSkill(b, 'reroll2') ? 1 : 0), secondWind: hasSkill(b, 'secondwind'),
     score: 0, stages: 0, elites: 0, log: [],
     skills: [...b.tree], mastery: mastery >= 0 && masteryOpen(b, mastery) ? mastery : -1, path: [], shards: 0, ash: hasSkill(b, 'ashcharm'),
@@ -276,8 +276,8 @@ export function newRun(b: WildBook, hero: string, hero2?: string, seed = Math.fl
 
 /** The nodes the player can go to next. */
 export function reachable(run: RunState): number[] {
-  if (run.floor < 0) return run.map[0].map((_, i) => i);
-  return run.map[run.floor]?.[run.node]?.next ?? [];
+  if (run.progress < 0) return run.map[0].map((_, i) => i);
+  return run.map[run.progress]?.[run.node]?.next ?? [];
 }
 
 /** The run's rule changes: every relic and curse together (plus a stage kind's own). */
@@ -314,7 +314,7 @@ export function stageTarget(run: RunState, node: MapNode) {
 
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` leans to the better ones. */
 export function relicChoices(run: RunState, n: number, rare: boolean, salt: number) {
-  const rnd = rngOf(run.seed + run.floor * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
+  const rnd = rngOf(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
   const pool = RELICS.filter((r) => !run.relics.includes(r.id) && (!r.fits || r.fits(power)));
   const out: string[] = [];
@@ -328,7 +328,7 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   return out;
 }
 export function randomCurse(run: RunState, salt: number) {
-  const rnd = rngOf(run.seed + salt * 4241 + run.floor * 17);
+  const rnd = rngOf(run.seed + salt * 4241 + run.progress * 17);
   const pool = CURSES.filter((c) => !run.curses.includes(c.id));
   return pool.length ? pool[Math.floor(rnd() * pool.length)].id : null;
 }
@@ -345,7 +345,7 @@ export const SEED_PRICE = 50;
 
 /** Seeds of Light for a finished run. */
 export function seedsFor(run: RunState, won: boolean) {
-  const base = Math.max(1, run.stages + run.elites * 2 + Math.max(0, run.floor) + (won ? 10 : 0));
+  const base = Math.max(1, run.stages + run.elites * 2 + Math.max(0, run.progress) + (won ? 10 : 0));
   const h = run.mastery ?? -1;
   return Math.round(base * (1 + (h >= 0 ? MASTERY[h].bonus : 0)));
 }

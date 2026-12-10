@@ -24,8 +24,8 @@ export interface GameResult {
   balls: number;
   /** Duel: both players' results for this round */
   duel?: DuelSide[];
-  /** Wildwood Run: motes picked up, whether the score target was reached */
-  motes?: number;
+  /** Wildwood Run: coins picked up, whether the score target was reached */
+  coins?: number;
   targetMet?: boolean;
   /** a boss stage: hit points left */
   boss?: { hp: number; max: number; name: string };
@@ -1078,7 +1078,7 @@ export class GameView {
       won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId, balls: g.ballsLeft,
       challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
       duel: this.duel ? g.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })) : undefined,
-      motes: g.motes, targetMet: g.targetMet,
+      coins: g.coins, targetMet: g.targetMet,
       boss: g.boss ? { hp: g.bossHp, max: g.bossMax, name: g.bossName } : undefined,
     });
   }

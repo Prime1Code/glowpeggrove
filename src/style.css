@@ -964,7 +964,7 @@ select {
 .net-notice small { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
 .net-notice .row { margin-top: 12px; justify-content: center; }
 
-/* ---------- next chapter: boss and target bars, replay controls ---------- */
+/* ---------- extra modes: boss and target bars, replay controls ---------- */
 .boss-hp {
   position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; opacity: 0; z-index: 4; transition: opacity .35s, translate .35s;
   display: flex; align-items: baseline; gap: 0.45em; translate: 0 6px;
@@ -1001,7 +1001,7 @@ select {
 .replay-bar .rp-track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #b48aff, #ff9ad8); }
 .replay-bar .btn { min-width: 0; padding: 0.2em 0.8em; font-size: 0.95em; height: auto; }
 
-/* ---------- next chapter: replays, daily challenge, Wildwood Run ---------- */
+/* ---------- extra modes: replays, daily challenge, Wildwood Run ---------- */
 .replay-row { margin: 4px 0 8px; }
 .replay-row .btn.small { height: 42px; font-size: 16px; }
 .tabs { display: flex; gap: 6px; justify-content: center; margin-bottom: 12px; }
@@ -1049,13 +1049,13 @@ select {
 .ico-ball { display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff, #e3e9f2 35%, #8a93a3 75%, #444b58); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .ico-peg { width: 26px; height: 26px; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
-.rb-floor { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 4px; color: var(--muted); font-size: 12px; line-height: 1; }
-.rb-floor b { font: 400 19px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
-.rb-floor .pips { display: flex; gap: 3px; }
-.rb-floor .pips i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
-.rb-floor .pips i.on { background: #ffd76a; box-shadow: 0 0 5px rgba(255, 215, 106, 0.8); }
-.rb-floor .pips i.boss { background: rgba(255, 140, 60, 0.35); }
-.rb-floor .pips i.boss.on { background: #ff8a3a; }
+.rb-progress { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 4px; color: var(--muted); font-size: 12px; line-height: 1; }
+.rb-progress b { font: 400 19px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
+.rb-progress .pips { display: flex; gap: 3px; }
+.rb-progress .pips i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.rb-progress .pips i.on { background: #ffd76a; box-shadow: 0 0 5px rgba(255, 215, 106, 0.8); }
+.rb-progress .pips i.boss { background: rgba(255, 140, 60, 0.35); }
+.rb-progress .pips i.boss.on { background: #ff8a3a; }
 .rb-relics { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
 .relic { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; font-size: 18px; cursor: help; background: #3a2a14; box-shadow: inset 0 0 0 2px #b8955a; }
 .relic.r2 { box-shadow: inset 0 0 0 2px #7fd8ff; }
@@ -1065,7 +1065,7 @@ select {
 
 .map { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; padding: 4px 2px; }
 .map-row { display: flex; align-items: center; gap: 8px; }
-.map-floor { width: 34px; flex: none; font-family: var(--display); color: var(--muted); text-align: center; font-size: 15px; }
+.map-progress { width: 34px; flex: none; font-family: var(--display); color: var(--muted); text-align: center; font-size: 15px; }
 .map-cells { flex: 1; display: flex; justify-content: space-around; gap: 6px; min-width: 0; }
 .map-node { flex: 0 1 96px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 14px; border: 0; cursor: pointer;
   background: rgba(60, 24, 2, 0.45); color: var(--muted); font: 700 12px var(--body); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.22); opacity: 0.55; }
@@ -1413,8 +1413,8 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
   .rb-pill small { display: none; }
   .rb-pill b { font-size: 18px; }
   .ico-ball { width: 20px; height: 20px; } .ico-peg { width: 22px; height: 22px; }
-  .rb-floor .pips i { width: 5px; height: 5px; }
-  .run-bar .qm, .rb-fw { display: none; }
+  .rb-progress .pips i { width: 5px; height: 5px; }
+  .run-bar .qm, .rb-pw { display: none; }
   #rb-coins { cursor: help; }
   .rb-relics { margin-left: 0; width: 100%; justify-content: center; }
   .rb-relics:empty { display: none; }
