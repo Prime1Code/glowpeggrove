@@ -395,7 +395,7 @@ export function createChapter(c: Ctx) {
               <div class="wm-card wm-legend">${(['stage', 'elite', 'shop', 'spring', 'shrine', 'boss'] as const).map((k) => `<div><img src="${art(k)}" alt=""/>${k === 'boss' ? 'Boss' : NODE_INFO[k].name}</div>`).join('')}</div>
             </div>
           </div>
-          <div class="foot">Tap a glowing peg to choose your way. Each chapter lifts its mist when you reach it.</div>
+          <div class="foot">Tap a glowing peg to choose your way. Each season lifts its mist when you reach it. Every season has one elite stage all trails lead through, and a shrine off the main way.</div>
         </div></div>`);
     R.log = [];
     save();
@@ -425,7 +425,7 @@ export function createChapter(c: Ctx) {
       const T = NODE_TEXT[n.kind], lv = n.level >= 0 ? levelById(n.level) : null;
       const reward = n.kind === 'spring' ? `+${springBalls(R)} balls or −1 curse` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${ch.name} · ${n.kind === 'boss' ? 'Boss' : `Floor ${f + 1}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
-      if (!known) hh += '<p>This chapter is still covered in mist. Reach it and you see what waits here.</p>';
+      if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
         hh += `<p>${esc(NODE_INFO[n.kind].desc)}${lv && n.kind !== 'boss' ? ` <span class="wm-lv">${esc(lv.name)}</span>` : ''}</p><div class="wm-rows">`;
         if (n.target) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
@@ -457,7 +457,7 @@ export function createChapter(c: Ctx) {
         if (chapterOf(f) !== ch0) {
           save(); M.render();
           const t = $('#wm-toast');
-          t.innerHTML = `<small>CHAPTER ${['I', 'II', 'III', 'IV'][chapterOf(f)]}</small>${CHAPTERS[chapterOf(f)].name}`;
+          t.innerHTML = `<small>SEASON ${['I', 'II', 'III', 'IV'][chapterOf(f)]}</small>${CHAPTERS[chapterOf(f)].name}`;
           t.classList.add('show');
           audio.play('gem', { volume: 0.5, rate: 0.8 });
           setTimeout(enter, 1500);

@@ -191,11 +191,11 @@ export class WildMap {
     }
     for (const L of ['trails', 'mist', 'nodes', 'banners', 'top']) el('g', { class: 'wm-' + L }, svg);
     const bn = svg.querySelector('.wm-banners')!;
-    plaque(el('g', { class: 'wm-bnr', 'data-x': START.x - 175, 'data-y': START.y + 2 }, bn), `I · ${CHAPTERS[0].name}`);
-    // chapter names on the borders, upright in the forest strip at the left edge where no trail runs
+    plaque(el('g', { transform: 'rotate(-90)' }, el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': H - 150 }, bn)), `Season I · ${CHAPTERS[0].name}`);
+    // season names on the borders, upright in the forest strip at the left edge where no trail runs
     [1, 2].forEach((ci) => {
       const g = el('g', { class: 'wm-bnr', 'data-x': 22, 'data-y': BORDER[ci - 1] }, bn);
-      plaque(el('g', { transform: 'rotate(-90)' }, g), `${['II', 'III'][ci - 1]} · ${CHAPTERS[ci].name}`);
+      plaque(el('g', { transform: 'rotate(-90)' }, g), `Season ${['II', 'III'][ci - 1]} · ${CHAPTERS[ci].name}`);
     });
     // soft mist over the chapters not reached yet
     const mg = svg.querySelector('.wm-mist')!;
@@ -248,7 +248,7 @@ export class WildMap {
       const p = this.pos[f][i], art = NODE_ART[n.kind], boss = n.kind === 'boss', show = this.known(f, i);
       const can = next.has(`${f}:${i}`), here = f === R.floor && i === R.node, done = isWalked(f, i) && !here;
       const sel = this.o.sel?.f === f && this.o.sel?.i === i;
-      const r = boss ? 52 : 30;
+      const r = boss ? 52 : n.kind === 'elite' ? 36 : 30;
       const g = el('g', { class: 'wm-node' + (can ? ' reach' : '') + (sel ? ' sel' : ''), transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${z})`, tabindex: 0, role: 'button', 'aria-label': show ? n.kind : 'unknown' }, ng);
       if (done || here) el('circle', { r: r + 12, fill: '#fff2a0', opacity: 0.7, filter: 'url(#wv-blur)' }, g);
       if (can) el('circle', { class: 'wv-halo', r: r + 7, fill: 'none', stroke: '#ffd23a', 'stroke-width': 4 }, g);
