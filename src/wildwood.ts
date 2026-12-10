@@ -115,7 +115,7 @@ export interface MapNode { kind: NodeKind; level: number; next: number[]; target
 export const FLOORS = 9; // 8 floors and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
   stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
-  elite: { name: 'Elite Stage', glyph: '☠', desc: 'A higher target and armoured pegs. A rare relic and extra coins.' },
+  elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and armoured pegs; a rare relic, extra coins and a Seed of Light.' },
   shop: { name: 'Shop', glyph: '⚖', desc: 'Spend coins on relics, balls or cleansing.' },
   spring: { name: 'Spring', glyph: '⛲', desc: 'Rest: balls, or wash away a curse.' },
   shrine: { name: 'Shrine', glyph: '⛩', desc: 'A gamble: power for a price.' },
@@ -130,6 +130,11 @@ function rngOf(seed: number) {
 /** Score target of a stage on a floor (before relics and curses). */
 const baseTarget = (floor: number, elite: boolean) => Math.round(((24000 + floor * 9000) * (elite ? 1.45 : 1)) / 500) * 500;
 
+/** Floors whose only stop is the season's elite stage: every trail leads through it. */
+export const GATES = [2, 4, 6];
+/** The floors of each season (the boss's season has no shrine or gate). */
+export const SEASON_FLOORS = [[0, 1, 2], [3, 4, 5], [6, 7]];
+
 export function makeMap(seed: number): MapNode[][] {
   const rnd = rngOf(seed);
   const floors: MapNode[][] = [];
@@ -142,24 +147,25 @@ export function makeMap(seed: number): MapNode[][] {
     used.push(lv);
     return lv;
   };
+  const stage = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', level: pickLevel(f), next: [], target: baseTarget(f, elite) });
+  // each season: one shrine on a floor that is neither its gate nor the very first floor
+  const shrineAt = SEASON_FLOORS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f)); return ok[Math.floor(rnd() * ok.length)]; });
   for (let f = 0; f < FLOORS; f++) {
-    const n = f === 0 ? 3 : f === FLOORS - 1 ? 1 : f === FLOORS - 2 ? 2 : 2 + Math.floor(rnd() * (f >= FLOORS - 3 ? 2 : 3));
-    const row: MapNode[] = [];
-    for (let i = 0; i < n; i++) {
-      let kind: NodeKind = 'stage';
-      if (f === FLOORS - 1) kind = 'boss';
-      else if (f === FLOORS - 2) kind = i === 0 ? 'spring' : 'shop';
-      else if (f >= 2) {
+    let row: MapNode[];
+    if (f === FLOORS - 1) row = [{ kind: 'boss', level: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }];
+    else if (GATES.includes(f)) row = [stage(f, true)];
+    else if (f === FLOORS - 2) row = [{ kind: 'spring', level: -1, next: [], target: 0 }, { kind: 'shop', level: -1, next: [], target: 0 }];
+    else {
+      const n = f === 0 ? 3 : 2 + Math.floor(rnd() * 2);
+      row = [];
+      for (let i = 0; i < n; i++) {
         const r = rnd();
-        kind = r < 0.5 ? 'stage' : r < 0.66 ? 'elite' : r < 0.78 ? 'shop' : r < 0.9 ? 'spring' : 'shrine';
-      } else if (f === 1 && rnd() < 0.3) kind = 'shrine';
-      const level = kind === 'boss' ? BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id : kind === 'stage' || kind === 'elite' ? pickLevel(f) : -1;
-      row.push({ kind, level, next: [], target: kind === 'stage' || kind === 'elite' ? baseTarget(f, kind === 'elite') : 0 });
+        // stages mostly, now and then a shop or a spring (never two of a kind beside a stage-less row)
+        row.push(f === 0 || r < 0.62 ? stage(f) : { kind: r < 0.82 ? 'shop' : 'spring', level: -1, next: [], target: 0 });
+      }
+      if (!row.some((x) => x.kind === 'stage')) row[0] = stage(f);
     }
-    // no floor without a stage to play before floor 6 (a run needs its relics)
-    if (f > 0 && f < FLOORS - 2 && !row.some((x) => x.kind === 'stage' || x.kind === 'elite')) {
-      row[0] = { kind: 'stage', level: pickLevel(f), next: [], target: baseTarget(f, false) };
-    }
+    if (shrineAt.includes(f)) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', level: -1, next: [], target: 0 });
     floors.push(row);
   }
   // paths: a staircase between neighbouring floors, so trails never cross and every node is reachable;
@@ -173,7 +179,7 @@ export function makeMap(seed: number): MapNode[][] {
       const r = rnd();
       if (i < a.length - 1 && (j >= b.length - 1 || r < 0.33)) i++;
       else if (j < b.length - 1 && (i >= a.length - 1 || r < 0.66)) j++;
-      else { if (rnd() < 0.5) link(i, j + 1); else link(i + 1, j); i++; j++; }
+      else { if (rnd() < 0.25) { if (rnd() < 0.5) link(i, j + 1); else link(i + 1, j); } i++; j++; }
       link(i, j);
     }
     a.forEach((node) => node.next.sort((x, y) => x - y));
