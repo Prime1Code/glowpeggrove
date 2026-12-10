@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
-  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, thornOpen,
+  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, THORNS, FLOORS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, thornOpen,
   type WildBook, type MapNode,
 } from './wildwood';
 import { WildMap, drawTree, TREE, CHAPTERS, chapterOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -300,11 +300,11 @@ export function createChapter(c: Ctx) {
           <div class="daily-stats">
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
-            <div><b>${book.bestFloor ? `${book.bestFloor}` : '–'}</b><small>Best floor</small></div>
+            <div><b>${book.bestFloor ? `${book.bestFloor}/${FLOORS}` : '–'}</b><small>Best progress</small></div>
             ${(book.heat ?? -1) >= 0 ? `<div><b>${THORNS[book.heat!].name}</b><small>${THORNS[book.heat!].title} · new runs</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
-            ${R ? `<button class="btn primary" id="b-wcont">Continue · Floor ${Math.max(1, R.floor + 1)} · ${R.balls} balls</button>` : ''}
+            ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.floor + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
             <button class="btn ${R ? 'secondary' : 'primary'}" id="b-wnew">${R ? 'Abandon &amp; Start New' : 'New Run'}</button>
             <button class="btn secondary" id="b-wtree">Skill Tree</button>
           </div>
@@ -361,7 +361,7 @@ export function createChapter(c: Ctx) {
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.motes}</b><small>coins</small><button class="qm" id="b-motes" aria-label="What are coins?">?</button></span>
-      <span class="rb-floor" title="Progress: floor ${fl} of ${N}"><span><small class="rb-fw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
+      <span class="rb-floor" title="Progress ${fl} of ${N}"><span><small class="rb-fw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       ${heat >= 0 ? `<span class="rb-heat" title="${esc(THORNS.slice(0, heat + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${THORNS[heat].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
@@ -424,7 +424,7 @@ export function createChapter(c: Ctx) {
       const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.floor ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], lv = n.level >= 0 ? levelById(n.level) : null;
       const reward = n.kind === 'spring' ? `+${springBalls(R)} balls or −1 curse` : T.reward;
-      let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${ch.name} · ${n.kind === 'boss' ? 'Boss' : `Floor ${f + 1}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
+      let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${ch.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
         hh += `<p>${esc(NODE_INFO[n.kind].desc)}${lv && n.kind !== 'boss' ? ` <span class="wm-lv">${esc(lv.name)}</span>` : ''}</p><div class="wm-rows">`;
@@ -476,10 +476,10 @@ export function createChapter(c: Ctx) {
     const bark = n.kind === 'elite' && runHas(R, 'bark') ? 2 : 0;
     const extra: StageExtras = {
       seed: (R.seed + R.floor * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true,
-      label: boss ? 'Wildwood · Boss' : `Wildwood · Floor ${R.floor + 1}${n.kind === 'elite' ? ' · Elite' : ''}`,
-      intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Floor ${R.floor + 1}`, `Reach ${fmt(stageTarget(R, n))} points`],
+      label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.floor + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
+      intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Progress ${R.floor + 1}/${R.map.length}`, `Reach ${fmt(stageTarget(R, n))} points`],
     };
-    const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Floor ${R.floor + 1}` });
+    const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Progress ${R.floor + 1}/${R.map.length}` });
     c.startStage(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); stageEnd(n, r, finishRecording(rec, r)); }, { exit: () => { c.leaveStage(); wildMenu(); } });
   }
 
@@ -525,7 +525,7 @@ export function createChapter(c: Ctx) {
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${boss ? (r.won ? 'Boss Defeated!' : 'The Boss Prevails') : r.won ? 'Stage Cleared!' : wind ? 'Saved by Second Wind' : 'Out of Balls'}</span></div>
-          <div class="stage-name">${esc(levelById(n.level).name)} · Floor ${R.floor + 1}</div>
+          <div class="stage-name">${esc(levelById(n.level).name)} · Progress ${R.floor + 1}/${R.map.length}</div>
           <div class="score-label">Stage score</div>
           <div class="big-score done">${fmt(r.score)}</div>
           ${target}
@@ -700,7 +700,7 @@ export function createChapter(c: Ctx) {
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
-          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Floor ${R.floor + 1}`}${heat >= 0 ? ` · ${THORNS[heat].name}` : ''}</div>
+          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.floor + 1}/${R.map.length}`}${heat >= 0 ? ` · ${THORNS[heat].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
           <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${heat >= 0 ? ` (+${Math.round(THORNS[heat].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
