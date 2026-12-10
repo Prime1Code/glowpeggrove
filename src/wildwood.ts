@@ -182,6 +182,8 @@ export function makeMap(seed: number): MapNode[][] {
       else { if (rnd() < 0.25) { if (rnd() < 0.5) link(i, j + 1); else link(i + 1, j); } i++; j++; }
       link(i, j);
     }
+    // the start: each of the three first stops leads to every stop above it
+    if (f === 0) a.forEach((node) => { node.next = b.map((_, k) => k); });
     a.forEach((node) => node.next.sort((x, y) => x - y));
   }
   return floors;
