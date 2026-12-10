@@ -18,7 +18,7 @@ import {
 } from './replay';
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
-  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, joinRun, skillOpen, skillById,
+  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillOpen, skillById,
   relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode,
 } from './wildwood';
@@ -323,32 +323,8 @@ export function createExtraModes(c: Ctx) {
     treeFrom = 'start';
     wildTree();
   }
-  /** Back from the Skill Tree opened on the map: Twin Souls lit on the way asks for the second hero first. */
-  function leaveTree() {
-    const R = run();
-    if (runHas(R, 'twinsouls') && !R.hero2) { secondSoul(); return; }
-    resumeRun();
-  }
-  /** Twin Souls lit during a run: the hero who joins it. */
-  function secondSoul() {
-    const R = run();
-    const heroes = HEROES.filter((x) => c.heroUnlocked(x.id) && x.id !== R.hero);
-    if (!heroes.length) { resumeRun(); return; }
-    h(`<div class="screen">
-        ${c.backBtn()}
-        <div class="panel stages" style="max-width:900px">
-          <h2>Your second soul</h2>
-          <p class="foot" style="margin:-4px 0 10px">Twin Souls: ${esc(heroById(R.hero).name)} travels with a second hero. Switch between them on the map.</p>
-          <div class="heroes">${heroes.map((hr) => `<div class="hero-card" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><small>${esc(hr.title)}</small><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>
-        </div></div>`);
-    on('#b-back', () => mapScreen());
-    c.ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) => el.addEventListener('click', () => {
-      R.hero2 = el.dataset.id!;
-      save();
-      toast(`${heroById(R.hero2).name} joins the run`);
-      resumeRun();
-    }));
-  }
+  /** Back from the Skill Tree opened on the map. */
+  const leaveTree = () => resumeRun();
 
   function wildHeroPick(first?: string) {
     const twin = hasSkill(book, 'twinsouls');
@@ -391,10 +367,22 @@ export function createExtraModes(c: Ctx) {
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
-      <span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       ${mastery >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY.slice(0, mastery + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[mastery].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
+      <span class="rb-end"><span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
+        ${map ? treeBtn() : ''}</span>
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
+  };
+  /** The Skill Tree button in the map's bar (right corner): the tree's own look, a trunk with pegs for fruit, and the
+   *  Seeds of Light there are to spend. It glows while a skill can be lit. */
+  const treeBtn = () => {
+    const ready = SKILLS.some((s) => canBuySkill(book, s));
+    return `<button class="tree-btn${ready ? ' ready' : ''}" id="b-wtree" aria-label="Skill Tree">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="tb-bark" x1="0" x2="1"><stop offset="0" stop-color="#6b3a12"/><stop offset=".5" stop-color="#c8844a"/><stop offset="1" stop-color="#5a2e0c"/></linearGradient></defs>
+        <path d="M21.4 46c.8-5 .9-9-.4-13-1.2-3.6-4.4-6.2-8-8.6l1.2-1.4c3.3 1.8 6 3.9 7.7 6.6.2-3.4-.6-6.6-2.4-9.8l1.6-.8c2 3 3 6.2 3.1 9.5 1-3.6 2.9-6.6 5.8-9.2l1.2 1.3c-2.7 2.6-4.3 5.5-5.1 9 2.4-2.6 5.5-4.4 9.2-5.4l.5 1.7c-4 1.3-7 3.6-8.6 7.2-1 3.6-.9 7.6-.1 12.9z" fill="url(#tb-bark)" stroke="#2a1405" stroke-width=".8" stroke-linejoin="round"/>
+        <image href="${PEG_ART.blue}" x="6" y="17" width="11" height="11"/><image href="${PEG_ART.purple}" x="13.5" y="7" width="11" height="11"/>
+        <image href="${PEG_ART.gold}" x="25.5" y="9" width="11" height="11"/><image href="${PEG_ART.green}" x="32.5" y="18.5" width="11" height="11"/></svg>
+      <span class="tb-text"><b>Skill Tree</b><small>${book.seeds} ✦ Seeds</small></span></button>`;
   };
   function wireChips() {
     c.ui.querySelectorAll<HTMLElement>('.relic').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); toast(el.title); }));
@@ -415,7 +403,6 @@ export function createExtraModes(c: Ctx) {
     const art = (k: MapNode['kind']) => PEG_ART[NODE_ART[k].peg];
     h(`<div class="screen wild-screen">
         ${c.backBtn()}
-        ${treeBtn()}
         <div class="panel wild-map2">
           <h2>Wildwood Run</h2>
           ${runBar(true)}
@@ -746,13 +733,6 @@ export function createExtraModes(c: Ctx) {
     on('#b-wmenu', wildMenu);
   }
 
-  /** The Skill Tree button on the map (top right): Seeds of Light to spend show on it, and it glows while a skill can be lit. */
-  const treeBtn = () => {
-    const ready = SKILLS.some((s) => canBuySkill(book, s));
-    return `<button class="tree-btn${ready ? ' ready' : ''}" id="b-wtree" aria-label="Skill Tree">
-      <span class="tb-ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V27m0 7-7-6m7 2 6-6m-6-2v-6"/><circle cx="24" cy="12" r="5"/><circle cx="13" cy="22" r="4.5"/><circle cx="35" cy="20" r="4.5"/><circle cx="15" cy="32" r="3.5"/><circle cx="33" cy="30" r="3.5"/></svg>${book.seeds ? `<i>${book.seeds}<span>✦</span></i>` : ''}</span>
-      <span class="tb-label">Skill Tree</span></button>`;
-  };
   /** where the Skill Tree was opened: before a new run ('start') or on the map during one ('run') */
   let treeFrom: 'start' | 'run' = 'start';
 
@@ -777,7 +757,7 @@ export function createExtraModes(c: Ctx) {
             <div class="wt-stat"><b>${lit0} / ${SKILLS.length}</b><small>pegs lit</small></div>
             ${fromRun ? '' : '<button class="btn primary" id="b-wgo">Choose your hero</button>'}
           </div>
-          <p class="foot wt-hint">${fromRun ? 'A skill you light now works at once in this run.' : 'Light your skills before you set out: they work from the first stage on.'}</p>
+          <p class="foot wt-hint">${fromRun ? 'A skill you light now counts from your next run on.' : 'Light your skills before you set out: they work from the first stage on.'}</p>
           <div class="wt-mastery">
             <div class="wt-mhead"><b>Mastery</b><small>${mastery >= 0 ? `${MASTERY[mastery].name} · ${esc(MASTERY[mastery].title)}` : 'Off · normal runs'}</small></div>
             <div class="wt-mrow" style="--fill:${mastery < 0 ? 0 : mastery / 4}">
@@ -833,7 +813,6 @@ export function createExtraModes(c: Ctx) {
         b.onclick = () => {
           if (!canBuySkill(book, s)) return;
           book.seeds -= s.cost; book.tree.push(s.id);
-          if (fromRun) joinRun(run(), s.id);
           audio.play('gem', { volume: 0.6, rate: 1.1 });
           save(); wildTree(sel, sel);
         };
