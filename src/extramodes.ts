@@ -356,8 +356,9 @@ export function createExtraModes(c: Ctx) {
     mapScreen();
   }
 
-  const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" title="${esc(`${r.name}: ${r.desc}`)}">${r.glyph}</button>` : ''; };
-  const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" title="${esc(`${k.name}: ${k.desc}`)}">${k.glyph}</button>` : ''; };
+  // a relic's or curse's name and text show in a tooltip over the chip: on a tap, and with a mouse on hover
+  const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" aria-label="${esc(`${r.name}: ${r.desc}`)}" data-tip="r${r.rarity}" data-name="${esc(r.name)}" data-label="${RARITY[r.rarity]}" data-desc="${esc(r.desc)}">${r.glyph}</button>` : ''; };
+  const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" aria-label="${esc(`${k.name}: ${k.desc}`)}" data-tip="curse" data-name="${esc(k.name)}" data-label="Curse" data-desc="${esc(k.desc)}">${k.glyph}</button>` : ''; };
   const COINS_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
@@ -383,8 +384,37 @@ export function createExtraModes(c: Ctx) {
         <image href="${PEG_ART.gold}" x="25.5" y="9" width="11" height="11"/><image href="${PEG_ART.green}" x="32.5" y="18.5" width="11" height="11"/></svg></span>
       <span class="tb-text"><b>Skill Tree</b><small>${book.seeds} ✦ Seeds</small></span></button>`;
   };
+  let tip: HTMLElement | null = null, tipFor: HTMLElement | null = null;
+  const hideTip = () => { tip?.remove(); tip = tipFor = null; };
+  const showTip = (el: HTMLElement) => {
+    hideTip();
+    const t = document.createElement('div');
+    t.className = `chip-tip ${el.dataset.tip ?? ''}`;
+    t.setAttribute('role', 'tooltip');
+    t.innerHTML = `<div class="ct-head"><span class="ct-glyph">${esc(el.textContent ?? '')}</span><b>${esc(el.dataset.name ?? '')}</b><span class="ware-rar">${esc(el.dataset.label ?? '')}</span></div><p>${esc(el.dataset.desc ?? '')}</p>`;
+    c.ui.appendChild(t);
+    // over the chip, or under it where there is no room above; never off the screen's sides
+    const r = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
+    const left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
+    const below = r.top - th - 12 < 8;
+    t.classList.toggle('below', below);
+    Object.assign(t.style, { left: `${Math.round(left)}px`, top: `${Math.round(below ? r.bottom + 12 : r.top - th - 12)}px` });
+    t.style.setProperty('--ax', `${Math.round(r.left + r.width / 2 - left)}px`);
+    tip = t; tipFor = el;
+  };
+  const hover = matchMedia('(hover: hover) and (pointer: fine)');
+  document.addEventListener('pointerdown', (e) => { if (tip && !(e.target as HTMLElement).closest?.('.relic')) hideTip(); }, true);
+  addEventListener('resize', hideTip);
+  document.addEventListener('scroll', hideTip, true);
   function wireChips() {
-    c.ui.querySelectorAll<HTMLElement>('.relic').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); toast(el.title); }));
+    tip = tipFor = null; // a new screen: the old tooltip went with the old one
+    c.ui.querySelectorAll<HTMLElement>('.relic[data-tip]').forEach((el) => {
+      el.addEventListener('click', (e) => { e.stopPropagation(); if (tipFor === el && !hover.matches) hideTip(); else showTip(el); });
+      el.addEventListener('mouseenter', () => { if (hover.matches) showTip(el); });
+      el.addEventListener('mouseleave', () => { if (hover.matches && tipFor === el) hideTip(); });
+      el.addEventListener('focus', () => { if (el.matches(':focus-visible')) showTip(el); });
+      el.addEventListener('blur', () => { if (tipFor === el) hideTip(); });
+    });
     on('#rb-coins', () => toast(COINS_HELP));
   }
 
@@ -407,10 +437,9 @@ export function createExtraModes(c: Ctx) {
           ${treeBtn()}
           ${runBar(true)}
           ${R.log.length ? `<div class="run-log">${R.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
-          <div class="wm-layout">
+          <div class="wm-layout solo">
             <div class="wm-box"><div class="wm-scroll" id="wm-scroll"></div><div class="wm-toast" id="wm-toast"></div><div class="wm-quick" id="wm-quick" hidden></div>
               ${infoBtn('b-wkey', 'Map key')}</div>
-            <div class="wm-side"><div class="wm-card" id="wm-info"></div></div>
           </div>
           <div class="foot">Tap a glowing peg to choose your way. Each season lifts its mist when you reach it. Every season has one elite stage all trails lead through, a row of stages before it, and a shrine off the main way.</div>
         </div></div>`);
@@ -423,18 +452,20 @@ export function createExtraModes(c: Ctx) {
     on('#b-swap', () => { if (!R.hero2) return; [R.hero, R.hero2] = [R.hero2, R.hero]; save(); toast(`${heroById(R.hero).name} leads the way`); mapScreen(sel); });
     const box = $('#wm-scroll');
     const boss = R.map[R.map.length - 1][0];
-    const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), onSelect: (p) => info(p) }, heroImg(heroById(R.hero)));
+    const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), onSelect: (p) => info(p, true) }, heroImg(heroById(R.hero)));
     wmap = M;
     box.appendChild(M.svg);
     const reachable = () => new Set(R.progress < 0 ? R.map[0].map((_, i) => i) : R.map[R.progress][R.node].next);
-    const info = (p: { f: number; i: number } | null) => {
+    // a tap on a peg opens its info in a dialog (with Play or Visit where the trail leads now); the bar on the map
+    // keeps the picked stop's button once the dialog is closed
+    const info = (p: { f: number; i: number } | null, open = false) => {
       M.select(p);
       const f = p ? p.f : R.progress, i = p ? p.i : R.node;
-      const card = $('#wm-info'), quick = $('#wm-quick');
+      const quick = $('#wm-quick');
       const season = SEASONS[seasonOf(f)];
       if (f < 0) {
-        card.innerHTML = `<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${season.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Stages ask for a score target; your balls carry on from stage to stage.</p>`;
         quick.hidden = true;
+        if (open) nodeDialog(`<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${season.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Stages ask for a score target; your balls carry on from stage to stage.</p>`, null);
         return;
       }
       const n = R.map[f][i], can = f === R.progress + 1 && reachable().has(i), here = f === R.progress && i === R.node;
@@ -442,25 +473,40 @@ export function createExtraModes(c: Ctx) {
       const known = n.kind === 'boss' || seasonOf(f) <= seasonOf(R.progress) || can || walked;
       const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? stageById(n.stage) : null;
-      const reward = n.kind === 'spring' || n.kind === 'shrine' ? `+${springBalls(R)} balls, −1 curse or a rare relic` : T.reward;
+      const shrine = n.kind === 'spring' || n.kind === 'shrine';
+      const reward = shrine ? `+${springBalls(R)} balls, −1 curse or a rare relic` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
-        hh += `<p>${esc(NODE_INFO[n.kind].desc)}${S && n.kind !== 'boss' ? ` <span class="wm-stage">${esc(S.name)}</span>` : ''}</p><div class="wm-rows">`;
+        hh += `<p>${esc(NODE_INFO[n.kind].desc)}</p><div class="wm-rows">`;
+        if (S && n.kind !== 'boss') hh += `<div><span>Map</span><span>${esc(S.name)}</span></div>`;
         if (n.target) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
         if (n.kind === 'elite' && runHas(R, 'bark')) hh += '<div><span>Thick Bark</span><span>+2 balls</span></div>';
-        hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${'☠'.repeat(T.risk) || '–'}</span></div></div>`;
+        hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only a curse you accept' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
       }
-      card.innerHTML = hh;
+      if (here) hh += '<p class="wm-hint">Tap a glowing peg above you to choose the next stop.</p>';
       const label = ['stage', 'elite', 'boss'].includes(n.kind) ? 'Play' : 'Visit';
       if (can) {
-        // wide screens: the card's button; phones play from the bar on the map instead (one button is enough)
-        const b = document.createElement('button'); b.className = 'btn wm-go'; b.textContent = label; b.onclick = () => go(f, i); card.appendChild(b);
         quick.innerHTML = `<img src="${art(n.kind)}" alt=""/><div class="q"><b>${esc(nodeName(n))}</b><small>${n.target ? `Target ${fmt(stageTarget(R, n))}` : reward}</small></div>`;
         const q = document.createElement('button'); q.className = 'btn'; q.textContent = label; q.onclick = () => go(f, i); quick.appendChild(q);
       }
       quick.hidden = !(can && p);
-      if (here || (!p && R.progress >= 0)) card.insertAdjacentHTML('beforeend', '<p class="foot" style="text-align:left;margin-top:8px">Tap a glowing peg above you to choose the next stop.</p>');
+      if (open) nodeDialog(hh, can ? { label, act: () => go(f, i) } : null);
+    };
+    /** the stop's info over the map: while it is open the bar's button hides (one Play or Visit at a time) */
+    const nodeDialog = (body: string, act: { label: string; act: () => void } | null) => {
+      c.ui.querySelector('.wconfirm.wm-dlg')?.remove();
+      const quick = $('#wm-quick'), wasHidden = quick.hidden;
+      quick.hidden = true;
+      const box = document.createElement('div');
+      box.className = 'screen wconfirm wm-dlg';
+      box.innerHTML = `<div class="panel wild-panel wconfirm-box infobox">${body}<div class="row">${act ? `<button class="btn primary wc-ok">${act.label}</button>` : ''}<button class="btn ${act ? 'secondary' : 'primary'} wc-no">Close</button></div></div>`;
+      c.ui.appendChild(box);
+      const close = () => { box.remove(); quick.hidden = wasHidden; };
+      box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
+      box.addEventListener('click', (e) => { if (e.target === box) close(); });
+      box.querySelector<HTMLElement>('.wc-ok')?.addEventListener('click', () => { box.remove(); act!.act(); });
+      box.querySelector<HTMLElement>('.wc-ok, .wc-no')!.focus();
     };
     const go = (f: number, i: number) => {
       M.travel(f, i, box, () => {

@@ -425,7 +425,15 @@ export class GameView {
       const tw = f.w - 0.2 * s - mw - 0.3 * s;
       set(E['h-meter'], { width: px(tw), height: px(tw * 160 / 960) });
       set(E['h-right'], { left: px(f.x + 0.1 * s), top: '0px', width: px(f.w - 0.2 * s), gap: px(0.3 * s) });
-      const rowTop = top - 0.3 * s - E['h-right'].offsetHeight;
+      // a Wildwood score target: its own row right above the score plate (beside it there is no room in portrait)
+      let above0 = top;
+      if (E['h-target']) {
+        const th = Math.max(28, 1.35 * s), tw = Math.min(f.w - 0.2 * s, 13 * s);
+        E['h-target'].classList.remove('stack', 'tight');
+        set(E['h-target'], { left: px(W / 2 - tw / 2), width: px(tw), height: px(th), top: px(top - 0.35 * s - th), fontSize: px(Math.max(12, Math.min(17, th * 0.5))) });
+        above0 = top - 0.35 * s - th;
+      }
+      const rowTop = above0 - 0.3 * s - E['h-right'].offsetHeight;
       set(E['h-right'], { top: px(rowTop) });
       // the badges hang off the score plate: lift them over the tower
       if (E['h-duel']) E['h-duel'].style.marginBottom = px(top - rowTop + 0.7 * s); // clear of the gem markers on the tower
@@ -454,10 +462,28 @@ export class GameView {
       const a = this.r.fieldToScreen(0, FIELD_H + 0.6);
       set(E['h-mod'], { left: px(a.x + 3), top: px(a.y + 3), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
     }
-    // a Wildwood score target: across the top of the field (on the right when a boss bar is there too)
-    if (E['h-target']) {
-      const a = this.r.fieldToScreen(E['h-mod'] || this.game.bosses.length ? FIELD_W - 7.3 : 0.3, FIELD_H - 0.25);
-      set(E['h-target'], { left: px(a.x), top: px(a.y), width: px(7 * s), fontSize: px(Math.max(11, 0.36 * s)) });
+    // a Wildwood score target, landscape: beside the score plate, between it and the pause button, in two rows
+    // (the target over its bar; the score itself is on the plate). Where that gap is narrow (phones held sideways)
+    // in three small rows: the word, the number, a thin bar. Only where even that does not fit: across the top of
+    // the field, as before
+    if (E['h-target'] && !port) {
+      const T = E['h-target'];
+      const pr = E['h-score'].getBoundingClientRect(), pa = E['h-pause'].getBoundingClientRect();
+      const gap = Math.max(6, 0.4 * s), left = pr.right + gap, room = pa.left - gap - left;
+      const w = Math.min(5 * s, room);
+      if (w >= Math.max(110, 3 * s)) {
+        const th = Math.min(pr.height * 0.92, 1.35 * s);
+        T.classList.add('stack'); T.classList.remove('tight');
+        set(T, { left: px(left), width: px(w), height: px(th), top: px(pr.top + pr.height / 2 - th / 2), fontSize: px(Math.max(11, Math.min(0.4 * s, th * 0.36))) });
+      } else if (room >= 62) {
+        const tw = Math.min(room, 96), th = Math.max(pr.height, 30);
+        T.classList.add('stack', 'tight');
+        set(T, { left: px(left + (room - tw) / 2), width: px(tw), height: px(th), top: px(pr.top + pr.height / 2 - th / 2), fontSize: px(Math.max(12, Math.min(14, th * 0.4))) });
+      } else {
+        const a = this.r.fieldToScreen(E['h-mod'] || this.game.bosses.length ? FIELD_W - 7.3 : 0.3, FIELD_H - 0.25);
+        T.classList.remove('stack', 'tight');
+        set(T, { left: px(a.x), top: px(a.y), width: px(7 * s), height: '', fontSize: px(Math.max(11, 0.36 * s)) });
+      }
     }
     const rb = E['h-replay'];
     if (rb) {
@@ -578,7 +604,8 @@ export class GameView {
     }
     if (g.mods.target && E['h-target']) {
       E['h-targethp'].style.width = `${Math.min(100, (g.score / g.mods.target) * 100)}%`;
-      E['h-targetn'].textContent = `${Math.min(g.score, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;
+      // beside the score plate only the target (the score is on the plate right next to it)
+      E['h-targetn'].textContent = E['h-target'].classList.contains('stack') ? g.mods.target.toLocaleString() : `${Math.min(g.score, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;
       E['h-target'].classList.toggle('met', g.score >= g.mods.target);
     }
     const charges = g.powerCharges;
