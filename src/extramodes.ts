@@ -609,7 +609,7 @@ export function createExtraModes(c: Ctx) {
     });
   }
 
-  const RARITY = ['', 'Common', 'Uncommon', 'Rare'];
+  const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Epic'];
   /** a relic as a card, the same in the shop and among the relics to choose from */
   const wareInner = (id: string) => { const r = relicById(id); return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
   const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;

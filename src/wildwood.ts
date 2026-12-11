@@ -16,7 +16,7 @@ export interface Relic {
   name: string;
   desc: string;
   /** 1 common, 2 uncommon, 3 rare */
-  rarity: 1 | 2 | 3;
+  rarity: 1 | 2 | 3 | 4;
   glyph: string;
   mod?: (m: Mods) => void;
   /** only offered when it helps this hero */
@@ -26,7 +26,7 @@ const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
 
 export const RELICS: Relic[] = [
   { id: 'emberheart', name: 'Ember Heart', desc: 'Every 5th ball is an Emberball.', rarity: 3, glyph: '🔥', mod: (m) => { m.emberEvery = 5; } },
-  { id: 'thornvine', name: 'Thornvine Seed', desc: 'Vine Chain grows one more vine per hit, a little further.', rarity: 2, glyph: '🌿', mod: (m) => { m.vineExtra += 1; }, fits: (p) => p === 'vinechain' },
+  { id: 'thornvine', name: 'Thornvine Seed', desc: 'Vine Chain grows one more vine per hit, a little further.', rarity: 4, glyph: '🌿', mod: (m) => { m.vineExtra += 1; }, fits: (p) => p === 'vinechain' },
   { id: 'glasshammer', name: 'Glass Hammer', desc: 'Crystal shields shatter and light their peg at once.', rarity: 2, glyph: '🔨', mod: (m) => { m.brittle = true; } },
   { id: 'deepbasket', name: 'Deep Basket', desc: 'A bucket catch adds a power charge (instant powers: 2,500 points).', rarity: 2, glyph: '🧺', mod: (m) => { m.bucketCharge += 1; } },
   { id: 'amethyst', name: 'Amethyst Lens', desc: 'The bonus peg scores double.', rarity: 1, glyph: '💜', mod: (m) => { m.purpleMult *= 2; } },
@@ -169,8 +169,10 @@ export function makeMap(seed: number): MapNode[][] {
         const r = rnd();
         // stages mostly, now and then a shop or a shrine; every row keeps at least one stage
         // (one shrine per step at most: where the season's shrine stands, or one is there already, a shop instead)
+        // (and one shop per step at most: a second one beside it offers nothing new, a stage instead)
         const shrine = r >= 0.82 && !shrineAt.includes(f) && !row.some((x) => x.kind === 'shrine');
-        row.push(must || r < 0.62 ? stageNode(f) : { kind: shrine ? 'shrine' : 'shop', stage: -1, next: [], target: 0 });
+        const shop = !shrine && !row.some((x) => x.kind === 'shop');
+        row.push(must || r < 0.62 || (!shrine && !shop) ? stageNode(f) : { kind: shrine ? 'shrine' : 'shop', stage: -1, next: [], target: 0 });
       }
       if (!row.some((x) => x.kind === 'stage')) row[0] = stageNode(f);
     }
@@ -341,8 +343,8 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   const pool = RELICS.filter((r) => !run.relics.includes(r.id) && (!r.fits || r.fits(power)));
   const out: string[] = [];
   while (out.length < n && pool.length) {
-    // weight: common 3, uncommon 2, rare 1 (a rare reward flips that around)
-    const w = pool.map((r) => (rare ? r.rarity : 4 - r.rarity));
+    // weight: common 3, uncommon 2, rare 1, epic 0.5 (a rare reward flips that around: 1, 2, 3, epic 1.5)
+    const w = pool.map((r) => (rare ? [0, 1, 2, 3, 1.5] : [0, 3, 2, 1, 0.5])[r.rarity]);
     let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0;
     while (x > w[i]) { x -= w[i]; i++; }
     out.push(pool.splice(Math.min(i, pool.length - 1), 1)[0].id);
@@ -356,7 +358,7 @@ export function randomCurse(run: RunState, salt: number) {
 }
 
 export const relicPrice = (run: RunState, b: WildBook, r: Relic) => {
-  let p = [0, 45, 65, 90][r.rarity];
+  let p = [0, 45, 65, 90, 120][r.rarity];
   if (run.relics.includes('merchant')) p *= 0.8;
   if (hasSkill(b, 'haggler')) p *= 0.85;
   return Math.round(p);
