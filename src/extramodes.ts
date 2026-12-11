@@ -492,7 +492,7 @@ export function createExtraModes(c: Ctx) {
       const where = here ? 'You are here' : walked ? (rec && !rec.won ? 'Missed' : 'Cleared') : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? stageById(n.stage) : null;
       const shrine = n.kind === 'spring' || n.kind === 'shrine';
-      const reward = shrine ? `+${springBalls(R)} balls, −1 curse or a rare relic` : T.reward;
+      const reward = shrine ? `+${springBalls(R)} balls, −1 curse, or a rare relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
@@ -502,7 +502,7 @@ export function createExtraModes(c: Ctx) {
         if (rec && rec.target) hh += `<div><span>Score target then</span><span>${fmt(rec.target)} · ${rec.won ? 'reached ✦' : 'missed'}</span></div>`;
         else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
         if (n.kind === 'elite' && runHas(R, 'bark')) hh += '<div><span>Thick Bark</span><span>+2 balls</span></div>';
-        hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only a curse you accept' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
+        hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only what you pay: 4 balls or a curse' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
       }
       if (rec) hh += stageStats(rec);
       if (here) hh += '<p class="wm-hint">Tap a glowing peg above you to choose the next stop.</p>';

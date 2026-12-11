@@ -1014,17 +1014,37 @@ select {
 .boss-bar.hit { animation: bossHit 0.3s ease; }
 .boss-bar.down { opacity: 0.45; filter: grayscale(0.8); }
 @keyframes bossHit { 40% { transform: translateY(2px) scale(1.03); box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(255, 120, 80, 0.9); } }
-.target-bar { box-shadow: 0 0 0 2px rgba(150, 230, 255, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4); color: #e2f6ff; }
-.target-bar .hp i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #4ac8ff, #9affd0); transition: width 0.35s ease; }
-.target-bar.met { box-shadow: 0 0 0 2px #9affb0, 0 0 16px rgba(120, 255, 170, 0.7); }
+/* the score target: dressed like the score plate beside it (deep indigo enamel in a gold bevel), gold lettering,
+   and a gold fill in a dark groove; once the target is reached the fill turns to a bright glowing gold */
+.target-bar {
+  border: 2px solid transparent; border-radius: 0.6em; color: #f6e6c0;
+  background: linear-gradient(180deg, #2c1f5e 0%, #1a113b 55%, #140c2e 100%) padding-box,
+    linear-gradient(180deg, #fff1b8 0%, #e9b95c 35%, #a8702c 70%, #f2cd78 100%) border-box;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 150, 0.22), inset 0 1px 6px rgba(140, 110, 255, 0.25), 0 0 0 1px #1c0f30, 0 4px 8px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 0 #1c0f30, 0 0 2px #1c0f30;
+}
+.target-bar b {
+  font-size: 0.8em; letter-spacing: 0.12em; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3c4 15%, #f0c060 60%, #c88a34 95%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: none; filter: drop-shadow(0 1px 0 #1c0f30);
+}
+.target-bar span { color: #fbeccb; }
+.target-bar .hp { background: #0d0820; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(233, 185, 92, 0.55); }
+.target-bar .hp i {
+  display: block; height: 100%; width: 0; border-radius: inherit; transition: width 0.35s ease;
+  background: linear-gradient(180deg, #fff0b0 0%, #ffc94a 45%, #e08a1e 100%); box-shadow: 0 0 6px rgba(255, 190, 80, 0.55);
+}
+.target-bar.met { box-shadow: inset 0 0 0 1px rgba(255, 224, 150, 0.4), inset 0 1px 6px rgba(140, 110, 255, 0.25), 0 0 0 1px #1c0f30, 0 0 14px rgba(255, 205, 100, 0.75); }
+.target-bar.met .hp i { background: linear-gradient(180deg, #fffbe0 0%, #ffe27a 45%, #ffb63a 100%); box-shadow: 0 0 10px rgba(255, 220, 120, 0.9); }
+.target-bar.met span { color: #fff6d0; }
 /* beside the score plate (landscape): the target over its bar, in two rows */
-.target-bar.stack { grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 0.18em 0.5em; padding: 0.3em 0.85em 0.4em; border-radius: 0.9em; align-content: center; }
+.target-bar.stack { grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 0.22em 0.5em; padding: 0.25em 0.8em 0.35em; border-radius: 0.6em; align-content: center; }
 .target-bar.stack b { grid-area: 1 / 1; }
 .target-bar.stack span { grid-area: 1 / 2; justify-self: end; font-size: 1em; }
 .target-bar.stack .hp { grid-area: 2 / 1 / 3 / 3; }
 /* a narrow gap (phones held sideways): the word, the number and a thin bar, one under the other */
-.target-bar.stack.tight { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 1px; padding: 2px 7px 4px; border-radius: 0.7em; justify-items: center; }
-.target-bar.stack.tight b { grid-area: 1 / 1; font-size: 0.66em; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; }
+.target-bar.stack.tight { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 1px; padding: 2px 7px 4px; border-radius: 0.55em; justify-items: center; }
+.target-bar.stack.tight b { grid-area: 1 / 1; font-size: 0.66em; letter-spacing: 0.1em; line-height: 1; }
 .target-bar.stack.tight span { grid-area: 2 / 1; justify-self: center; font-size: 1em; line-height: 1; }
 .target-bar.stack.tight .hp { grid-area: 3 / 1; width: 100%; height: 3px; }
 .replay-bar {
