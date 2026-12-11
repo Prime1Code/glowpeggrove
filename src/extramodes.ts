@@ -454,7 +454,7 @@ export function createExtraModes(c: Ctx) {
           ${R.log.length ? `<div class="run-log">${R.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           <div class="wm-layout solo">
             <div class="wm-box"><div class="wm-scroll" id="wm-scroll"></div><div class="wm-toast" id="wm-toast"></div><div class="wm-quick" id="wm-quick" hidden></div>
-              ${infoBtn('b-wkey', 'Map key')}</div>
+              ${infoBtn('b-wmapinfo', 'Map info')}</div>
           </div>
           <div class="foot">Tap a glowing peg to choose your way. Each season lifts its mist when you reach it. Every season has one elite stage all trails lead through, a row of stages before it, and a shrine off the main way.</div>
         </div></div>`);
@@ -463,7 +463,7 @@ export function createExtraModes(c: Ctx) {
     wireChips();
     on('#b-back', () => { wmap?.dispose(); wildMenu(); });
     on('#b-wtree', () => { wmap?.dispose(); treeFrom = 'run'; wildTree(); });
-    on('#b-wkey', () => mapKey(art));
+    on('#b-wmapinfo', () => mapInfo(art));
     on('#b-swap', () => { if (!R.hero2) return; [R.hero, R.hero2] = [R.hero2, R.hero]; save(); toast(`${heroById(R.hero).name} leads the way`); mapScreen(sel); });
     const box = $('#wm-scroll');
     const boss = R.map[R.map.length - 1][0];
@@ -643,7 +643,7 @@ export function createExtraModes(c: Ctx) {
   /** a relic as a card, the same in the shop and among the relics to choose from */
   const wareInner = (id: string) => { const r = relicById(id); return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
   const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
-  /** The info button (map key, skill tree help): a gold-rimmed glass gem with a drawn “i”, in the corner of a view. */
+  /** The info button (map info, skill tree help): a gold-rimmed glass gem with a drawn “i”, in the corner of a view. */
   const infoBtn = (id: string, label: string) => `<button class="info-btn" id="${id}" aria-label="${label}"><svg viewBox="0 0 40 40" aria-hidden="true">
     <defs><linearGradient id="ib-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f0c45a"/><stop offset="1" stop-color="#9a6418"/></linearGradient>
     <radialGradient id="ib-glass" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#7b5cf0"/><stop offset=".55" stop-color="#34208a"/><stop offset="1" stop-color="#160a3e"/></radialGradient></defs>
@@ -754,10 +754,10 @@ export function createExtraModes(c: Ctx) {
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 
-  /** The map key: what each peg on the map stands for, in a dialog of its own (the info button on the map). */
-  function mapKey(art: (k: MapNode['kind']) => string) {
-    const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => `<div class="mk-row"><img src="${art(k)}" alt=""/><div><b>${NODE_INFO[k].name}</b><small>${esc(NODE_INFO[k].desc)}</small></div></div>`).join('');
-    infoDialog('Map Key', `<div class="mk-rows">${rows}</div>`);
+  /** The map info: what each peg on the map stands for, in a dialog of its own (the info button on the map). */
+  function mapInfo(art: (k: MapNode['kind']) => string) {
+    const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => `<div class="info-row"><img src="${art(k)}" alt=""/><div><b>${NODE_INFO[k].name}</b><small>${esc(NODE_INFO[k].desc)}</small></div></div>`).join('');
+    infoDialog('Map Info', `<div class="info-rows">${rows}</div>`);
   }
 
   /** a new curse, unless Ash Charm burns the first one */
@@ -884,8 +884,8 @@ export function createExtraModes(c: Ctx) {
     on('#b-back', fromRun ? leaveTree : wildMenu);
     on('#b-wgo', () => wildHeroPick());
     // the branches and how the tree works: in a dialog behind the info button on the tree
-    on('#b-wthelp', () => infoDialog('Skill Tree', `<div class="mk-rows">${BRANCHES.map((b) => `<div class="mk-row"><img src="${PEG_ART[b.peg]}" alt=""/><div><b style="color:${b.hex}">${b.name}</b><small>${b.theme}</small></div></div>`).join('')}
-      <div class="mk-row"><img src="${PEG_ART.red}" alt=""/><div><b style="color:#ff6a5a">Mastery</b><small>The red row above the tree: optional harder runs for more Seeds</small></div></div></div>
+    on('#b-wthelp', () => infoDialog('Skill Tree', `<div class="info-rows">${BRANCHES.map((b) => `<div class="info-row"><img src="${PEG_ART[b.peg]}" alt=""/><div><b style="color:${b.hex}">${b.name}</b><small>${b.theme}</small></div></div>`).join('')}
+      <div class="info-row"><img src="${PEG_ART.red}" alt=""/><div><b style="color:#ff6a5a">Mastery</b><small>The red row above the tree: optional harder runs for more Seeds</small></div></div></div>
       <p class="ib-text">Every skill is a peg: light it with Seeds of Light to grow the tree. A bright peg in a golden ring can be lit now; a dark peg with a padlock needs the skill below it first. Skills only work in the Wildwood.</p>`));
     const svg = c.ui.querySelector<SVGSVGElement>('.wt-svg')!;
     drawTree(svg, { state, sel, onSelect: (id) => wildTree(id) }, lit);

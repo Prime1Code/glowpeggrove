@@ -120,6 +120,8 @@ h1.logo {
 .ibtn:hover, .hud-btn:hover { transform: scale(1.08) rotate(-3deg); filter: drop-shadow(0 7px 6px rgba(0, 0, 0, 0.45)) brightness(1.08); }
 .ibtn:active, .hud-btn:active { transform: scale(0.92); }
 .back { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 16px; z-index: 2; }
+/* on a board: its centre over the board's top-left corner (the 40px frame), never past the screen's edge */
+.panel > .back.on-panel { top: -66px; left: -66px; z-index: 5; }
 .menu-icons { display: flex; gap: 12px; margin-top: 18px; }
 
 /* ---------- level select ---------- */
@@ -1272,7 +1274,7 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wm-stats span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wm-stats b { font-family: var(--display); font-weight: 400; color: var(--text); white-space: nowrap; }
 @media (max-width: 360px) { .wm-stats { grid-template-columns: minmax(0, 1fr); } }
-/* the map key and the skill tree help: an info button in the view's top right corner opens a dialog */
+/* the map info and the skill tree help: an info button in the view's top right corner opens a dialog */
 .info-btn { position: absolute; top: 10px; right: 10px; z-index: 4; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
   filter: drop-shadow(0 3px 3px rgba(10, 4, 30, 0.55)); transition: transform 0.15s, filter 0.15s; }
 .info-btn svg { display: block; width: 100%; height: 100%; }
@@ -1281,11 +1283,11 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wt-box { position: relative; min-width: 0; }
 .wconfirm-box.infobox { max-width: 460px; }
 .ib-text { text-align: left; font-size: 14px; line-height: 1.4; margin: 14px 0 0; }
-.mk-rows { display: flex; flex-direction: column; gap: 10px; text-align: left; }
-.mk-row { display: flex; align-items: center; gap: 12px; }
-.mk-row img { width: 40px; height: 40px; flex: none; }
-.mk-row b { display: block; font: 400 19px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
-.mk-row small { color: var(--text); font-size: 14px; line-height: 1.3; }
+.info-rows { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.info-row { display: flex; align-items: center; gap: 12px; }
+.info-row img { width: 40px; height: 40px; flex: none; }
+.info-row b { display: block; font: 400 19px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
+.info-row small { color: var(--text); font-size: 14px; line-height: 1.3; }
 @media (max-width: 899px) { .wm-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-height: 520px) and (orientation: landscape) { .wm-scroll { height: calc(100dvh - 60px); } }
 
@@ -1371,6 +1373,8 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 @media (max-width: 640px) { .wt-mastery { flex-direction: column; padding: 8px 8px 6px; } .wt-m .gem { width: 44px; height: 44px; } .wt-mrow { width: 100%; } .wt-mrow::before, .wt-mrow::after { top: 24px; } .wt-m small { font-size: 11.5px; } }
 .wt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 @media (max-width: 1099px) { .wt-layout { grid-template-columns: minmax(0, 1fr); } }
+/* with the info card beside the tree (desktop), the Mastery bar starts at the tree's left edge */
+@media (min-width: 1100px) { .wt-mastery { margin-left: 0; } }
 .wt-scroll { touch-action: pan-x pan-y; overflow-x: auto; overflow-y: hidden; border-radius: 16px; box-shadow: 0 0 0 3px #e8b64a, 0 0 0 6px #2a1404; overscroll-behavior-x: contain; }
 .wt-svg { display: block; width: 100%; min-width: 880px; height: auto; }
 /* phones: the tree zoomed out a bit, so less of it hides off to the sides */
@@ -1536,3 +1540,9 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .svc-ico.seed img { width: 46px; height: 46px; }
 .svc-ico.seed svg { position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; fill: #fff; stroke: #1e1250; stroke-width: 2.4; paint-order: stroke; }
 @media (max-width: 420px) { .rb-progress .rb-pw { display: none; } }
+/* How to Play: the pegs, each with its own art */
+.howto h3 { margin: 12px 0 4px; }
+.howto-pegs { list-style: none; padding-left: 0 !important; }
+.howto-pegs li { display: flex; align-items: center; gap: 10px; }
+.howto-pegs img { width: 30px; height: 30px; flex: none; }
+.howto-note { margin: 0 0 4px; font-size: 14px; }

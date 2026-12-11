@@ -21,6 +21,7 @@ no redistribution of the source files on their own. Files were cropped, recolour
 | `public/ui/*` (boards, icon buttons, stars, toggles, bars; recoloured) | Free Jungle Cartoon GUI |
 | `public/ui/btn_*` | Buttons PNG |
 | `public/sprites/peg_round.png` | Crystals PNG (recoloured) |
+| `public/ui/peg_*.webp` (menu and HUD pegs from the same peg art; gold and red made from the orange one with `tools/pegcolors.py`) | Crystals PNG (recoloured) |
 | `public/sprites/peg_brick.png` | Buttons PNG (recoloured) |
 | `public/heroes/thistle` (+ `_anim`) | Free Wizard Sprite |
 | `public/heroes/ember` (+ `_anim`) | Free 2D Fairy Sprite Sheets |

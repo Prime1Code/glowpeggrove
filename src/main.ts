@@ -11,6 +11,7 @@ import qrcode from 'qrcode-generator';
 import type { DuelSide } from './game/Game';
 import { Game } from './game/Game';
 import { STAGES, STAR_GOALS } from './stages';
+import { PEG_ART } from './wildview';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
@@ -95,11 +96,24 @@ function scrolled(root: Element) {
   walk(root, []);
   return out;
 }
+/** A board that reaches the screen's edge would push the back arrow off it: it then moves in just enough to stay
+ *  6px clear (offsetLeft ignores the board's pop-in scale). */
+function placeBack() {
+  const back = ui.querySelector<HTMLElement>('.panel > .back.on-panel');
+  if (!back) return;
+  back.style.removeProperty('margin-left');
+  const left = (back.parentElement as HTMLElement).offsetLeft + back.offsetLeft;
+  if (left < 6) back.style.marginLeft = `${6 - left}px`;
+}
+addEventListener('resize', placeBack);
 function h(html: string) {
   const old = ui.firstElementChild, key = screenKey(old);
   const keep = key ? scrolled(old!) : [];
   ui.innerHTML = html;
   const nu = ui.firstElementChild;
+  // the back arrow sits on the board's top-left corner, not far off in the screen's corner
+  const back = nu?.querySelector(':scope > .back'), board = back?.nextElementSibling;
+  if (back && board?.classList.contains('panel')) { board.prepend(back); back.classList.add('on-panel'); placeBack(); }
   if (nu && key && screenKey(nu) === key) {
     nu.classList.add('still');
     const set: [Element, number, number, number, number][] = [];
@@ -2032,22 +2046,33 @@ function howTo() {
       ${backBtn()}
       <div class="panel howto">
         <h2>How to Play</h2>
+        <h3>Basics</h3>
         <ul>
-          <li><b>Aim</b> the enchanted launcher with your mouse (or drag on touch screens) and <b>click</b> (or tap FIRE) to shoot. Keyboard: ←/→ to aim, Shift for fine aim, Space to fire.</li>
-          <li>Clear all <span class="peg-dot" style="background:var(--orange)"></span><b>orange pegs</b> to win the stage. Pegs you hit light up and vanish when the ball leaves the field.</li>
-          <li><span class="peg-dot" style="background:var(--blue)"></span><b>Blue pegs</b> are worth 10 points, orange 100.</li>
-          <li><span class="peg-dot" style="background:var(--purple)"></span><b>The purple peg</b> moves each turn and is worth 500.</li>
-          <li><span class="peg-dot" style="background:var(--green)"></span><b>Green pegs</b> trigger your hero's magic power.</li>
-          <li><span class="peg-dot" style="background:var(--red)"></span><b>The red peg</b> (co-op, from the sixth map on) moves each turn like the purple one. Its wheel gives the next shot a mod. Each fight draws 7 of the 19 mods for its wheel, 5 that help (the boss stunned, new orange pegs, a giant ball, double points ...) and 2 that hinder (the boss heals, fog hides the aim line, a racing bucket ...); it lands on a helpful one three times in four, and always after a hindering one.</li>
-          <li>Co-op maps earn up to <b>three stars</b> for the team's score, as on the Hero Trail.</li>
-          <li>Every orange peg you clear raises your <b>score multiplier</b>, up to x10.</li>
-          <li>Catch the ball in the <b>moving basket</b> for a free ball. Scoring 25,000, 75,000 and 125,000 in a single shot also earns free balls.</li>
-          <li>Hitting the last orange peg sets off <b>Extreme Fever</b>. Land the ball in a bonus bowl for up to 100,000 points. Every ball you have left adds 10,000.</li>
-          <li>A <b>Long Shot</b> (an orange peg hit far from the previous peg) adds 25,000.</li>
-          <li>A <b>Bank Shot</b> (off a side wall straight into an orange peg) adds 5,000. In a duel both count a tenth.</li>
-          <li>If a ball touches no peg at all, a <b>Lucky Coin</b> is tossed: heads gives you the ball back.</li>
-          <li>Clear a stage to earn <b>stars</b> for your score: ${STAR_GOALS.map((t, k) => `${'★'.repeat(k + 1)} ${t.toLocaleString()}`).join(' · ')} points, the same on every stage.</li>
-          <li><b>Achievements</b> reward feats on each stage and across the whole grove. <b>Challenges</b> set you one special goal: a combo, a trick shot, a catch or a jackpot.</li>
+          <li><b>Aim</b> with the mouse (or drag on touch screens) and <b>click</b> (or tap FIRE) to shoot. Keyboard: ←/→ to aim, Shift for fine aim, Space to fire.</li>
+          <li>Pegs you hit light up and vanish when the ball leaves the field. Clear every <b>orange peg</b> to win the stage.</li>
+          <li>Every orange peg cleared raises your <b>score multiplier</b>, up to x10.</li>
+          <li>Catch the ball in the <b>moving bucket</b> for a free ball. 25,000, 75,000 and 125,000 points in one shot also earn free balls.</li>
+          <li>The last orange peg sets off <b>Extreme Fever</b>: land in a bonus bowl for up to 100,000 points; every ball left adds 10,000.</li>
+          <li>Trick shots: a <b>Long Shot</b> adds 25,000, a <b>Bank Shot</b> off a side wall 5,000. A ball that touches nothing tosses a <b>Lucky Coin</b>: heads gives it back.</li>
+          <li>Clear a stage to earn <b>stars</b>: ${STAR_GOALS.map((t, k) => `${'★'.repeat(k + 1)} ${t.toLocaleString()}`).join(' · ')} points. <b>Achievements</b> and <b>Challenges</b> add goals of their own.</li>
+        </ul>
+        <h3>Pegs</h3>
+        <ul class="howto-pegs">
+          <li><img src="${PEG_ART.orange}" alt=""/><span><b>Orange</b>: clear them all to win. 100 points.</span></li>
+          <li><img src="${PEG_ART.blue}" alt=""/><span><b>Blue</b>: 10 points.</span></li>
+          <li><img src="${PEG_ART.purple}" alt=""/><span><b>Purple</b>: the bonus peg, moves every turn. 500 points.</span></li>
+          <li><img src="${PEG_ART.green}" alt=""/><span><b>Green</b>: sets off your hero's power.</span></li>
+          <li><img src="${PEG_ART.gold}" alt=""/><span><b>Gold</b>: 250 points; in Wildwood Run also coins.</span></li>
+          <li><img src="${PEG_ART.red}" alt=""/><span><b>Red</b> (co-op): moves every turn; a hit spins a wheel that changes the next shot.</span></li>
+        </ul>
+        <h3>Special pegs</h3>
+        <p class="howto-note">On some stages, and from relics, curses, the daily rule, elites and bosses.</p>
+        <ul>
+          <li><b>Crystal shield</b>: needs two hits; the first breaks the shield.</li>
+          <li><b>Bomb</b>: blasts the pegs around it.</li>
+          <li><b>Ice</b>: needs two hits, 300 points.</li>
+          <li><b>Portal pair</b>: the ball goes in one and comes out of the other.</li>
+          <li><b>Boss</b>: a big peg with hit points. Every ball contact hurts it, every orange peg lit hurts it more.</li>
         </ul>
       </div></div>`);
   on('#b-back', title);
