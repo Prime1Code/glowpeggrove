@@ -18,7 +18,7 @@ import {
 } from './replay';
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
-  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
+  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
   relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode, type StageRecord,
 } from './wildwood';
@@ -597,7 +597,7 @@ export function createExtraModes(c: Ctx) {
         R.shards = (R.shards ?? 0) + 1;
         if (R.shards >= 3) { R.shards -= 3; picks++; lines.push('Purple Prize: three shards, one more relic!'); } else lines.push(`Purple Prize: shard ${R.shards}/3`);
       }
-      if (!boss) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R) + picks - 1, elite, 1, true), rare: elite, picks };
+      if (!boss) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R) + picks - 1, elite, 1, LEGEND_CHANCE), rare: elite, picks };
     } else if (R.secondWind && !boss) {
       R.secondWind = false;
       R.balls = 3;
@@ -700,7 +700,7 @@ export function createExtraModes(c: Ctx) {
       if (picks > 1) { P.picks = picks - 1; P.choices = P.choices.filter((x) => x !== el.dataset.id); save(); rewardScreen(); return; }
       done();
     })));
-    on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined); save(); rewardScreen(); });
+    on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined ? LEGEND_CHANCE : SHRINE_LEGEND_CHANCE); save(); rewardScreen(); });
     on('#b-bag', () => { R.balls += 3; R.log.push('Ball Bag: +3 balls instead of a relic'); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
     on('#b-skip', () => { R.coins += 15; done(); });
   }
@@ -791,7 +791,7 @@ export function createExtraModes(c: Ctx) {
           <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>
         </div></div>`);
     wireChips();
-    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt), rare: true }; save(); rewardScreen(); };
+    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt, SHRINE_LEGEND_CHANCE), rare: true }; save(); rewardScreen(); };
     on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next stage starts powered up' : ''}`); save(); mapScreen(); });
     on('#b-wash', () => { const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
     on('#b-blood', () => { R.balls -= 4; relic(9); });

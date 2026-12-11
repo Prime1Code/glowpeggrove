@@ -365,24 +365,24 @@ export function stageTarget(run: RunState, node: MapNode) {
   return Math.round(t / 500) * 500;
 }
 
-/** the chance that a cleared stage's relic choice holds a Legendary relic */
-export const LEGEND_CHANCE = 0.05;
+/** the chance that a relic choice holds a Legendary relic: after a cleared stage, and at a shrine */
+export const LEGEND_CHANCE = 0.025, SHRINE_LEGEND_CHANCE = 0.05;
 /** how often a rarity is drawn: a normal choice (and shops) leans to the common ones, a rare one (elites, the shrine)
  *  draws Rare and Epic only (and the others only once those run out); Legendary only from the 5 % roll */
 const WEIGHT = [0, 3, 2, 1, 0.5, 0], RARE_WEIGHT = [0, 0, 0, 3, 1.5, 0];
 
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
- *  `legend`: a cleared stage's choice; with a 5 % chance one of them is Legendary. That roll depends on the stage
- *  alone, so a reroll keeps it. */
-export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = false) {
+ *  `legend`: the chance that one of them is Legendary (a cleared stage's choice 2.5 %, a shrine's 5 %, else 0). That
+ *  roll depends on the stop alone, so a reroll keeps it. */
+export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0) {
   const rnd = rngOf(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
   const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && (!r.fits || r.fits(power)));
   const out: string[] = [];
-  if (legend) {
+  if (legend > 0) {
     const lr = rngOf(run.seed + run.progress * 977 + run.node * 131 + 4243);
     const legends = open.filter((r) => r.rarity === 5);
-    if (lr() < LEGEND_CHANCE && legends.length) out.push(legends[Math.floor(lr() * legends.length)].id);
+    if (lr() < legend && legends.length) out.push(legends[Math.floor(lr() * legends.length)].id);
   }
   const draw = (pool: Relic[], weight: number[]) => {
     while (out.length < n && pool.length) {
