@@ -36,15 +36,22 @@ img { -webkit-user-drag: none; }
 /* ---------- screens ---------- */
 .screen {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); overflow-y: auto;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); overflow-y: auto; overflow-x: hidden;
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.45));
-  animation: fadeIn 0.35s ease;
 }
+/* a new screen fades its content in, not its darkened edges: they stay put between screens (no flicker at the
+   edges); the board pops in on its own. Dialogs laid over a screen still fade in whole. */
+.screen > :not(.panel) { animation: fadeIn 0.35s ease; }
+.screen.wconfirm { animation: fadeIn 0.35s ease; }
+/* the board overshoots a little as it pops in (scale 1.04): while it does, no scrollbar may flash at the right edge,
+   and the gutter is kept either way so nothing shifts when a long screen's scrollbar then shows */
+.screen { scrollbar-gutter: stable both-edges; }
+.screen.popping { overflow-y: hidden; }
 /* centred when there is room, but content taller than the screen starts at the top and scrolls
    (plain justify-content: center would push its top out of reach) */
 .screen::before, .screen::after { content: ''; flex: 1 1 0; min-height: 0; }
 /* the same screen drawn again (see h() in main.ts): it stays put */
-.screen.still, .screen.still .panel { animation: none; }
+.screen.still, .screen.still > *, .screen.still .panel { animation: none; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.7); } 70% { transform: scale(1.04); } 100% { opacity: 1; transform: none; } }
 

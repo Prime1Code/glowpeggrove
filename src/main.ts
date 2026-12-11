@@ -114,6 +114,16 @@ function h(html: string) {
   // the back arrow sits on the board's top-left corner, not far off in the screen's corner
   const back = nu?.querySelector(':scope > .back'), board = back?.nextElementSibling;
   if (back && board?.classList.contains('panel')) { board.prepend(back); back.classList.add('on-panel'); placeBack(); }
+  if (nu?.classList.contains('screen') && !(key && screenKey(nu) === key)) {
+    // no scrollbar while the board and logo pop in; back to normal once their pop is over (or after 1 s at the latest)
+    const screen = nu as HTMLElement, done = () => screen.classList.remove('popping');
+    const popping = () => screen.getAnimations({ subtree: true }).some((a) => (a as CSSAnimation).animationName === 'pop' && a.playState === 'running');
+    if (popping()) {
+      screen.classList.add('popping');
+      screen.addEventListener('animationend', () => { if (!popping()) done(); });
+      setTimeout(done, 1000);
+    }
+  }
   if (nu && key && screenKey(nu) === key) {
     nu.classList.add('still');
     const set: [Element, number, number, number, number][] = [];
