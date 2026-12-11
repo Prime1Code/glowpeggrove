@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
-  relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
+  relicById, relicRun, activeRelics, gainRelic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode, type StageRecord,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -588,7 +588,7 @@ export function createExtraModes(c: Ctx) {
       if (gain) lines.push(`+${gain} coins`);
       if (runHas(R, 'longshot') && r.stats.longShots) { R.coins += 5 * r.stats.longShots; lines.push(`Long Shot Tips: +${5 * r.stats.longShots} coins`); }
       if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.coins * 0.1); if (k) { R.coins += k; lines.push(`Golden Hoard: +${k} coins`); } }
-      if (R.relics.includes('acorns')) { R.balls++; lines.push('Acorn Cache: +1 ball'); }
+      { const n = relicRun(R).balls; if (n) { R.balls += n; lines.push(`${activeRelics(R).find((x) => x.effects?.some((e) => e.key === 'ballsPerStage'))?.name ?? 'Relics'}: +${n} ball${n > 1 ? 's' : ''}`); } }
       if (runHas(R, 'encore') && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += 2; lines.push('Encore: every green peg lit, +2 balls'); }
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
@@ -695,7 +695,7 @@ export function createExtraModes(c: Ctx) {
     wireChips();
     const done = () => { R.pending = undefined; save(); mapScreen(); };
     c.ui.querySelectorAll<HTMLElement>('.ware').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Take it', () => {
-      R.relics.push(el.dataset.id!);
+      gainRelic(R, el.dataset.id!);
       audio.play('gem', { volume: 0.6, rate: 1.2 });
       if (picks > 1) { P.picks = picks - 1; P.choices = P.choices.filter((x) => x !== el.dataset.id); save(); rewardScreen(); return; }
       done();
@@ -736,7 +736,7 @@ export function createExtraModes(c: Ctx) {
     c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Buy', () => {
       const r = relicById(el.dataset.id!), price = relicPrice(R, book, r);
       if (R.coins < price || S.sold.includes(r.id)) return;
-      R.coins -= price; R.relics.push(r.id); S.sold.push(r.id);
+      R.coins -= price; gainRelic(R, r.id); S.sold.push(r.id);
       audio.play('gem', { volume: 0.6 });
       save(); shopScreen();
     })));

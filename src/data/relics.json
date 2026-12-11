@@ -1,0 +1,1352 @@
+{
+ "format": "glowpeg-relics",
+ "version": 2,
+ "basedOnBuild": 142,
+ "settings": {
+  "weights": {
+   "normal": [
+    0,
+    5,
+    2,
+    1,
+    0,
+    0
+   ],
+   "rare": [
+    0,
+    0,
+    0,
+    3,
+    1.5,
+    0
+   ]
+  },
+  "prices": [
+   0,
+   40,
+   60,
+   85,
+   120,
+   160
+  ],
+  "legend": {
+   "stage": 2.5,
+   "shrine": 5
+  }
+ },
+ "relics": [
+  {
+   "id": "lazyriver",
+   "name": "Lazy River I",
+   "glyph": "🛶",
+   "rarity": 1,
+   "desc": "The bucket moves 10% slower.",
+   "family": "lazyriver",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketSpeed",
+     "mult": 0.9
+    }
+   ]
+  },
+  {
+   "id": "lazyriver2",
+   "name": "Lazy River II",
+   "glyph": "🛶",
+   "rarity": 2,
+   "desc": "The bucket moves 20% slower.",
+   "family": "lazyriver",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketSpeed",
+     "mult": 0.8
+    }
+   ]
+  },
+  {
+   "id": "lazyriver3",
+   "name": "Lazy River III",
+   "glyph": "🛶",
+   "rarity": 3,
+   "desc": "The bucket moves 30% slower.",
+   "family": "lazyriver",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketSpeed",
+     "mult": 0.7
+    }
+   ]
+  },
+  {
+   "id": "lazyriver4",
+   "name": "Lazy River IV",
+   "glyph": "🛶",
+   "rarity": 4,
+   "desc": "The bucket moves 40% slower.",
+   "family": "lazyriver",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketSpeed",
+     "mult": 0.6
+    }
+   ]
+  },
+  {
+   "id": "lazyriver5",
+   "name": "Lazy River V",
+   "glyph": "🛶",
+   "rarity": 5,
+   "desc": "The bucket moves 50% slower.",
+   "family": "lazyriver",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketSpeed",
+     "mult": 0.5
+    }
+   ]
+  },
+  {
+   "id": "feather",
+   "name": "Featherfall I",
+   "glyph": "🪶",
+   "rarity": 1,
+   "desc": "Gravity 15% lower: longer, floatier shots.",
+   "family": "feather",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "gravity",
+     "mult": 0.85
+    }
+   ]
+  },
+  {
+   "id": "feather2",
+   "name": "Featherfall II",
+   "glyph": "🪶",
+   "rarity": 2,
+   "desc": "Gravity 25% lower: longer, floatier shots.",
+   "family": "feather",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "gravity",
+     "mult": 0.75
+    }
+   ]
+  },
+  {
+   "id": "feather3",
+   "name": "Featherfall III",
+   "glyph": "🪶",
+   "rarity": 3,
+   "desc": "Gravity 35% lower: longer, floatier shots.",
+   "family": "feather",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "gravity",
+     "mult": 0.65
+    }
+   ]
+  },
+  {
+   "id": "amethyst",
+   "name": "Amethyst Lens I",
+   "glyph": "💜",
+   "rarity": 1,
+   "desc": "The bonus peg scores double.",
+   "family": "amethyst",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "colorMult",
+     "color": "purple",
+     "mult": 2
+    }
+   ]
+  },
+  {
+   "id": "amethyst2",
+   "name": "Amethyst Lens II",
+   "glyph": "💜",
+   "rarity": 2,
+   "desc": "The bonus peg scores triple.",
+   "family": "amethyst",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "colorMult",
+     "color": "purple",
+     "mult": 3
+    }
+   ]
+  },
+  {
+   "id": "amethyst3",
+   "name": "Amethyst Lens III",
+   "glyph": "💜",
+   "rarity": 3,
+   "desc": "The bonus peg scores four times.",
+   "family": "amethyst",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "colorMult",
+     "color": "purple",
+     "mult": 4
+    }
+   ]
+  },
+  {
+   "id": "foxgate",
+   "name": "Fox Gate I",
+   "glyph": "🌀",
+   "rarity": 1,
+   "desc": "A pair of portal pegs on every stage.",
+   "family": "foxgate",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "portal",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "foxgate2",
+   "name": "Fox Gate II",
+   "glyph": "🌀",
+   "rarity": 2,
+   "desc": "Two pairs of portal pegs on every stage.",
+   "family": "foxgate",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "portal",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "foxgate3",
+   "name": "Fox Gate III",
+   "glyph": "🌀",
+   "rarity": 3,
+   "desc": "Three pairs of portal pegs on every stage.",
+   "family": "foxgate",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "portal",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "merchant",
+   "name": "Merchant's Coin I",
+   "glyph": "🪙",
+   "rarity": 1,
+   "desc": "5% off in shops.",
+   "family": "merchant",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shopMult",
+     "mult": 0.95
+    }
+   ]
+  },
+  {
+   "id": "merchant2",
+   "name": "Merchant's Coin II",
+   "glyph": "🪙",
+   "rarity": 2,
+   "desc": "10% off in shops.",
+   "family": "merchant",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shopMult",
+     "mult": 0.9
+    }
+   ]
+  },
+  {
+   "id": "merchant3",
+   "name": "Merchant's Coin III",
+   "glyph": "🪙",
+   "rarity": 4,
+   "desc": "20% off in shops.",
+   "family": "merchant",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shopMult",
+     "mult": 0.8
+    }
+   ]
+  },
+  {
+   "id": "merchant4",
+   "name": "Merchant's Coin IV",
+   "glyph": "🪙",
+   "rarity": 5,
+   "desc": "35% off in shops.",
+   "family": "merchant",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shopMult",
+     "mult": 0.65
+    }
+   ]
+  },
+  {
+   "id": "powder",
+   "name": "Powder Burr I",
+   "glyph": "💣",
+   "rarity": 2,
+   "desc": "One bomb peg on every stage.",
+   "family": "powder",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "bomb",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "powder2",
+   "name": "Powder Burr II",
+   "glyph": "💣",
+   "rarity": 3,
+   "desc": "Two bomb pegs on every stage.",
+   "family": "powder",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "bomb",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "powder3",
+   "name": "Powder Burr III",
+   "glyph": "💣",
+   "rarity": 4,
+   "desc": "Three bomb pegs on every stage.",
+   "family": "powder",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "bomb",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "midas",
+   "name": "Midas Moth I",
+   "glyph": "🦋",
+   "rarity": 2,
+   "desc": "Two gold pegs on every stage (points and coins).",
+   "family": "midas",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "gold",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "midas2",
+   "name": "Midas Moth II",
+   "glyph": "🦋",
+   "rarity": 3,
+   "desc": "Three gold pegs on every stage (points and coins).",
+   "family": "midas",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "gold",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "midas3",
+   "name": "Midas Moth III",
+   "glyph": "🦋",
+   "rarity": 4,
+   "desc": "Five gold pegs on every stage (points and coins).",
+   "family": "midas",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "gold",
+     "n": 5
+    }
+   ]
+  },
+  {
+   "id": "honeycomb",
+   "name": "Honeycomb I",
+   "glyph": "🍯",
+   "rarity": 2,
+   "desc": "Every shot adds 5% of its own points on top.",
+   "family": "honeycomb",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shotBonus",
+     "pct": 5
+    }
+   ]
+  },
+  {
+   "id": "honeycomb2",
+   "name": "Honeycomb II",
+   "glyph": "🍯",
+   "rarity": 3,
+   "desc": "Every shot adds 10% of its own points on top.",
+   "family": "honeycomb",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shotBonus",
+     "pct": 10
+    }
+   ]
+  },
+  {
+   "id": "honeycomb3",
+   "name": "Honeycomb III",
+   "glyph": "🍯",
+   "rarity": 4,
+   "desc": "Every shot adds 15% of its own points on top.",
+   "family": "honeycomb",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shotBonus",
+     "pct": 15
+    }
+   ]
+  },
+  {
+   "id": "honeycomb4",
+   "name": "Honeycomb IV",
+   "glyph": "🍯",
+   "rarity": 5,
+   "desc": "Every shot adds 25% of its own points on top.",
+   "family": "honeycomb",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shotBonus",
+     "pct": 25
+    }
+   ]
+  },
+  {
+   "id": "deepbasket",
+   "name": "Deep Basket I",
+   "glyph": "🧺",
+   "rarity": 2,
+   "desc": "A bucket catch adds a power charge (instant powers: 2,500 points).",
+   "family": "deepbasket",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketCharge",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "deepbasket2",
+   "name": "Deep Basket II",
+   "glyph": "🧺",
+   "rarity": 3,
+   "desc": "A bucket catch adds 2 power charges (instant powers: 5,000 points).",
+   "family": "deepbasket",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketCharge",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "deepbasket3",
+   "name": "Deep Basket III",
+   "glyph": "🧺",
+   "rarity": 4,
+   "desc": "A bucket catch adds 3 power charges (instant powers: 7,500 points).",
+   "family": "deepbasket",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bucketCharge",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "sparkpouch",
+   "name": "Spark Pouch I",
+   "glyph": "✨",
+   "rarity": 2,
+   "desc": "Start every stage with a power charge.",
+   "family": "sparkpouch",
+   "tier": 1,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "startCharges",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "sparkpouch2",
+   "name": "Spark Pouch II",
+   "glyph": "✨",
+   "rarity": 3,
+   "desc": "Start every stage with two power charges.",
+   "family": "sparkpouch",
+   "tier": 2,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "startCharges",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "acorns",
+   "name": "Acorn Cache I",
+   "glyph": "🌰",
+   "rarity": 3,
+   "desc": "+1 ball after every cleared stage.",
+   "family": "acorns",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "ballsPerStage",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "acorns2",
+   "name": "Acorn Cache II",
+   "glyph": "🌰",
+   "rarity": 4,
+   "desc": "+2 balls after every cleared stage.",
+   "family": "acorns",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "ballsPerStage",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "slayer",
+   "name": "Giant Slayer I",
+   "glyph": "⚔",
+   "rarity": 3,
+   "desc": "Every ball contact hurts a boss once more.",
+   "family": "slayer",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bossDmg",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "slayer2",
+   "name": "Giant Slayer II",
+   "glyph": "💎",
+   "rarity": 4,
+   "desc": "Every ball contact hurts a boss two more times.",
+   "family": "slayer",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "bossDmg",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "geode",
+   "name": "Violet Geode I",
+   "glyph": "🔮",
+   "rarity": 3,
+   "desc": "One more purple bonus peg on every turn.",
+   "family": "geode",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shotPegs",
+     "color": "purple",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "geode2",
+   "name": "Violet Geode II",
+   "glyph": "🔮",
+   "rarity": 4,
+   "desc": "Two more purple bonus pegs on every turn.",
+   "family": "geode",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shotPegs",
+     "color": "purple",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "moonwell",
+   "name": "Moonwell I",
+   "glyph": "🌙",
+   "rarity": 4,
+   "desc": "Score targets 15% lower.",
+   "family": "moonwell",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "targetMult",
+     "mult": 0.85
+    }
+   ]
+  },
+  {
+   "id": "moonwell2",
+   "name": "Moonwell II",
+   "glyph": "🌙",
+   "rarity": 5,
+   "desc": "Score targets 25% lower.",
+   "family": "moonwell",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "targetMult",
+     "mult": 0.75
+    }
+   ]
+  },
+  {
+   "id": "sunstone",
+   "name": "Sunstone I",
+   "glyph": "☀",
+   "rarity": 4,
+   "desc": "Orange pegs score 50% more.",
+   "family": "sunstone",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "colorMult",
+     "color": "orange",
+     "mult": 1.5
+    }
+   ]
+  },
+  {
+   "id": "sunstone2",
+   "name": "Sunstone II",
+   "glyph": "☀",
+   "rarity": 5,
+   "desc": "Orange pegs score double.",
+   "family": "sunstone",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "colorMult",
+     "color": "orange",
+     "mult": 2
+    }
+   ]
+  },
+  {
+   "id": "thickmoss",
+   "name": "Thick Moss I",
+   "glyph": "🍃",
+   "rarity": 4,
+   "desc": "One more green peg on every stage.",
+   "family": "thickmoss",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "green",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "thickmoss2",
+   "name": "Thick Moss II",
+   "glyph": "🍃",
+   "rarity": 5,
+   "desc": "Two more green pegs on every stage.",
+   "family": "thickmoss",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "green",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "clover",
+   "name": "Four-Leaf Clover",
+   "glyph": "🍀",
+   "rarity": 2,
+   "desc": "A shot that touches nothing always wins its coin toss.",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "coinLuck",
+     "pct": 100
+    }
+   ]
+  },
+  {
+   "id": "glasshammer",
+   "name": "Glass Hammer",
+   "glyph": "🔨",
+   "rarity": 3,
+   "desc": "Crystal shields shatter and light their peg at once.",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "brittle"
+    }
+   ]
+  },
+  {
+   "id": "thornvine",
+   "name": "Thornvine Seed",
+   "glyph": "🌿",
+   "rarity": 3,
+   "desc": "Vine Chain grows one more vine per hit, a little further.",
+   "fits": "vine",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "vineExtra",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "crown",
+   "name": "Heartwood Crown",
+   "glyph": "👑",
+   "rarity": 5,
+   "desc": "Every peg scores double.",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "colorMult",
+     "color": "any",
+     "mult": 2
+    }
+   ]
+  },
+  {
+   "id": "hydra",
+   "name": "Hydra",
+   "glyph": "🐉",
+   "rarity": 5,
+   "desc": "The first peg each shot lights sends a second ball off in a random direction.",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "split",
+     "color": "any",
+     "at": 1,
+     "balls": 1
+    }
+   ]
+  }
+ ]
+}

@@ -9,53 +9,100 @@ import { HEROES, heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS } from './game/Game';
 import { mods as fullMods, type Mods } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
+import RELIC_DATA from './data/relics.json';
 
 // ---------------- relics and curses ----------------
+// The relics live in src/data/relics.json (the relic editor's format, version 2): each one a list of effects. A
+// family's tiers (I to V) replace each other: a run counts only its highest tier of a family and is offered only higher
+// ones. Relics that are gone from the data stay below as retired ones, so runs that carry them keep them.
+export interface RelicEffect {
+  key: string;
+  /** a peg kind ('any': every peg) */
+  color?: string;
+  n?: number;
+  mult?: number;
+  /** percent */
+  pct?: number;
+  at?: number;
+  balls?: number;
+  every?: number;
+  same?: boolean;
+  points?: number;
+}
+export interface RelicAvail {
+  /** offered in runs without a Mastery level */
+  normal: boolean;
+  /** offered in runs on these Mastery levels (1 to 5) */
+  mastery: number[];
+  /** the chance (percent) that it is in the draw at all, each time relics are offered */
+  chance: number;
+}
 export interface Relic {
   id: string;
   name: string;
   desc: string;
-  /** 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary (legendary relics come only from the 5 % roll after a stage) */
+  /** 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary (legendary relics come only from the Legendary roll) */
   rarity: 1 | 2 | 3 | 4 | 5;
   glyph: string;
-  mod?: (m: Mods) => void;
+  /** tiers of one relic share a family; a higher tier replaces a lower one */
+  family?: string;
+  tier?: number;
+  effects?: RelicEffect[];
+  avail?: RelicAvail;
   /** only offered when it helps this hero */
   fits?: (power: PowerId) => boolean;
   /** no longer offered; runs that already carry it keep it, and it keeps working there */
   retired?: boolean;
+  /** retired relics' own rule changes */
+  mod?: (m: Mods) => void;
 }
 const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
+const FITS: Record<string, (p: PowerId) => boolean> = { charged, vine: (p) => p === 'vinechain' };
 
+/** Peg kinds that a relic adds on every stage, and the mod that counts them. */
+const STAGE_PEGS: Record<string, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' | 'ice' | 'portal'> =
+  { orange: 'extraOrange', green: 'extraGreen', gold: 'gold', bomb: 'bomb', ice: 'ice', portal: 'portal' };
+/** One effect's rule change. Run-wide effects (shopMult, targetMult, ballsPerStage) are read by the run itself. */
+export function applyEffect(m: Mods, e: RelicEffect) {
+  const n = e.n ?? 0, mult = e.mult ?? 1, pct = e.pct ?? 0, c = e.color ?? 'any';
+  switch (e.key) {
+    case 'stagePegs': if (STAGE_PEGS[c]) m[STAGE_PEGS[c]] += n; break;
+    case 'shotPegs':
+      if (c === 'purple') m.extraPurple += n;
+      else if (['orange', 'green', 'gold', 'bomb', 'ice'].includes(c)) { const k = c as keyof Mods['shotPegs']; m.shotPegs[k] = (m.shotPegs[k] ?? 0) + n; }
+      break;
+    case 'colorMult': { const k = c as keyof Mods['colorMult']; m.colorMult[k] = (m.colorMult[k] ?? 1) * mult; break; }
+    case 'respawn':
+      if (['blue', 'orange', 'green', 'gold', 'bomb', 'ice'].includes(c))
+        m.respawn.push({ color: c as Mods['respawn'][number]['color'], chance: pct / 100, every: Math.max(1, e.every ?? 1), same: !!e.same });
+      break;
+    case 'split': m.split.push({ color: c as Mods['split'][number]['color'], at: Math.max(1, e.at ?? 1), balls: e.balls ?? 1 }); break;
+    case 'redRemoveBad': m.redRemoveBad += n; break;
+    case 'chargePoints': m.chargePoints = e.points ?? m.chargePoints; break;
+    case 'bucketCharge': m.bucketCharge += n; break;
+    case 'startCharges': m.startCharges += n; break;
+    case 'bossDmg': m.bossDmg += n; break;
+    case 'vineExtra': m.vineExtra += n; break;
+    case 'goldCoins': m.goldCoins += n; break;
+    case 'bucketSpeed': m.bucketSpeed *= mult; break;
+    case 'gravity': m.gravity *= mult; break;
+    case 'bucketScale': m.bucketScale *= mult; break;
+    case 'shotBonus': m.shotBonus += pct / 100; break;
+    case 'brittle': m.brittle = true; break;
+    // a sure win needs no random number (as the Four-Leaf Clover always did)
+    case 'coinLuck': if (pct >= 100) m.luckyCoin = true; else m.coinLuck = 1 - (1 - m.coinLuck) * (1 - pct / 100); break;
+  }
+}
+
+type RelicJson = Omit<Relic, 'fits' | 'rarity'> & { rarity: number; fits?: string };
+export const RELIC_SETTINGS = RELIC_DATA.settings as { weights: { normal: number[]; rare: number[] }; prices: number[]; legend: { stage: number; shrine: number } };
 export const RELICS: Relic[] = [
-  // Common
-  { id: 'amethyst', name: 'Amethyst Lens', desc: 'The bonus peg scores double.', rarity: 1, glyph: '💜', mod: (m) => { m.purpleMult *= 2; } },
-  { id: 'foxgate', name: 'Fox Gate', desc: 'A pair of portal pegs on every stage.', rarity: 1, glyph: '🌀', mod: (m) => { m.portal += 1; } },
-  { id: 'lazyriver', name: 'Lazy River', desc: 'The bucket moves 35% slower.', rarity: 1, glyph: '🛶', mod: (m) => { m.bucketSpeed *= 0.65; } },
-  { id: 'feather', name: 'Featherfall', desc: 'Gravity 15% lower: longer, floatier shots.', rarity: 1, glyph: '🪶', mod: (m) => { m.gravity *= 0.85; } },
-  { id: 'merchant', name: "Merchant's Coin", desc: '20% off in shops.', rarity: 1, glyph: '🪙' },
-  { id: 'frostbite', name: 'Frostbite Charm', desc: 'Three ice pegs on every stage (two hits, 300 points).', rarity: 1, glyph: '❄', mod: (m) => { m.ice += 3; } },
-  // Uncommon
-  { id: 'deepbasket', name: 'Deep Basket', desc: 'A bucket catch adds a power charge (instant powers: 2,500 points).', rarity: 2, glyph: '🧺', mod: (m) => { m.bucketCharge += 1; } },
-  { id: 'sparkpouch', name: 'Spark Pouch', desc: 'Start every stage with a power charge.', rarity: 2, glyph: '✨', mod: (m) => { m.startCharges += 1; }, fits: charged },
-  { id: 'powder', name: 'Powder Burr', desc: 'Two bomb pegs on every stage.', rarity: 2, glyph: '💣', mod: (m) => { m.bomb += 2; } },
-  { id: 'clover', name: 'Four-Leaf Clover', desc: 'A shot that touches nothing always wins its coin toss.', rarity: 2, glyph: '🍀', mod: (m) => { m.luckyCoin = true; } },
-  { id: 'midas', name: 'Midas Moth', desc: 'Three gold pegs on every stage (points and coins).', rarity: 2, glyph: '🦋', mod: (m) => { m.gold += 3; } },
-  { id: 'honeycomb', name: 'Honeycomb', desc: 'Every shot adds 5% of its own points on top.', rarity: 2, glyph: '🍯', mod: (m) => { m.shotBonus += 0.05; } },
-  // Rare
-  { id: 'acorns', name: 'Acorn Cache', desc: '+1 ball after every cleared stage.', rarity: 3, glyph: '🌰' },
-  { id: 'slayer', name: 'Giant Slayer', desc: 'Every ball contact hurts a boss once more.', rarity: 3, glyph: '⚔', mod: (m) => { m.bossDmg += 1; } },
-  { id: 'glasshammer', name: 'Glass Hammer', desc: 'Crystal shields shatter and light their peg at once.', rarity: 3, glyph: '🔨', mod: (m) => { m.brittle = true; } },
-  { id: 'thornvine', name: 'Thornvine Seed', desc: 'Vine Chain grows one more vine per hit, a little further.', rarity: 3, glyph: '🌿', mod: (m) => { m.vineExtra += 1; }, fits: (p) => p === 'vinechain' },
-  { id: 'geode', name: 'Violet Geode', desc: 'One more purple bonus peg on every turn.', rarity: 3, glyph: '🔮', mod: (m) => { m.extraPurple += 1; } },
-  // Epic
-  { id: 'moonwell', name: 'Moonwell', desc: 'Score targets 12% lower.', rarity: 4, glyph: '🌙' },
-  { id: 'sunstone', name: 'Sunstone', desc: 'Orange pegs score 50% more.', rarity: 4, glyph: '☀', mod: (m) => { m.orangeMult *= 1.5; } },
-  { id: 'goldbucket', name: 'Golden Bucket', desc: 'The bucket is 40% wider.', rarity: 4, glyph: '🪣', mod: (m) => { m.bucketScale *= 1.4; } },
-  { id: 'thickmoss', name: 'Thick Moss', desc: 'One more green peg on every stage.', rarity: 4, glyph: '🍃', mod: (m) => { m.extraGreen += 1; } },
-  // Legendary
-  { id: 'crown', name: 'Heartwood Crown', desc: 'Every peg scores double.', rarity: 5, glyph: '👑', mod: (m) => { m.pegMult *= 2; } },
-  { id: 'hydra', name: 'Hydra', desc: 'The first peg each shot lights sends a second ball off in a random direction.', rarity: 5, glyph: '🐉', mod: (m) => { m.hydra = true; } },
-  // retired in build 136 (Hydra took its place): runs that carry it keep it
+  ...(RELIC_DATA.relics as RelicJson[]).map((r): Relic => ({
+    ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? FITS[r.fits] : undefined,
+  })),
+  // retired: runs that carry them keep them
+  { id: 'frostbite', name: 'Frostbite Charm', desc: 'Three ice pegs on every stage (two hits, 300 points).', rarity: 1, glyph: '❄', mod: (m) => { m.ice += 3; }, retired: true },
+  { id: 'goldbucket', name: 'Golden Bucket', desc: 'The bucket is 40% wider.', rarity: 4, glyph: '🪣', mod: (m) => { m.bucketScale *= 1.4; }, retired: true },
   { id: 'emberheart', name: 'Ember Heart', desc: 'Every 5th ball is an Emberball.', rarity: 3, glyph: '🔥', mod: (m) => { m.emberEvery = 5; }, retired: true },
 ];
 
@@ -70,6 +117,40 @@ export const CURSES: Curse[] = [
   { id: 'thin', name: 'Thin Pockets', desc: 'Two balls fewer after every boss and elite.', glyph: '👝' },
 ];
 export const relicById = (id: string) => RELICS.find((r) => r.id === id)!;
+/** The relics that count in a run: of each family only the highest tier (unknown ids are left out). */
+export function activeRelics(run: RunState): Relic[] {
+  const out: Relic[] = [];
+  for (const id of run.relics) {
+    const r = relicById(id);
+    if (!r) continue;
+    if (r.family) {
+      const i = out.findIndex((o) => o.family === r.family);
+      if (i >= 0) { if ((r.tier ?? 1) > (out[i].tier ?? 1)) out[i] = r; continue; }
+    }
+    out.push(r);
+  }
+  return out;
+}
+/** A run's run-wide relic effects: shop prices and score targets times these, balls after every cleared stage. */
+export function relicRun(run: RunState) {
+  let shop = 1, target = 1, balls = 0;
+  for (const r of activeRelics(run)) for (const e of r.effects ?? []) {
+    if (e.key === 'shopMult') shop *= e.mult ?? 1;
+    else if (e.key === 'targetMult') target *= e.mult ?? 1;
+    else if (e.key === 'ballsPerStage') balls += e.n ?? 0;
+  }
+  return { shop, target, balls };
+}
+/** The run takes a relic: a higher tier replaces the lower ones of its family. */
+export function gainRelic(run: RunState, id: string) {
+  const r = relicById(id);
+  if (r?.family) {
+    // a higher tier already there: nothing changes
+    if (run.relics.some((x) => { const o = relicById(x); return o?.family === r.family && (o.tier ?? 1) >= (r.tier ?? 1); })) return;
+    run.relics = run.relics.filter((x) => relicById(x)?.family !== r.family);
+  }
+  run.relics.push(id);
+}
 export const curseById = (id: string) => CURSES.find((c) => c.id === id)!;
 
 // ---------------- meta tree ----------------
@@ -341,7 +422,7 @@ export function reachable(run: RunState): number[] {
 /** The run's rule changes: every relic and curse together (plus a stage kind's own). */
 export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const m = fullMods();
-  for (const id of run.relics) relicById(id)?.mod?.(m);
+  for (const r of activeRelics(run)) { r.mod?.(m); for (const e of r.effects ?? []) applyEffect(m, e); }
   for (const id of run.curses) curseById(id)?.mod?.(m);
   const shields = runMastery(run, 2) ? 2 : 1;
   if (node?.kind === 'elite') { m.shieldExtra += 5 * shields; m.ice += 2 * shields; }
@@ -366,17 +447,17 @@ export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
 }
 export function stageTarget(run: RunState, node: MapNode) {
   let t = node.target;
-  if (run.relics.includes('moonwell')) t *= 0.88;
+  t *= relicRun(run).target;
   if (run.curses.includes('greedy')) t *= 1.2;
   if (runMastery(run, 1)) t *= 1.15;
   return Math.round(t / 500) * 500;
 }
 
 /** the chance that a relic choice holds a Legendary relic: after a cleared stage, and at a shrine */
-export const LEGEND_CHANCE = 0.025, SHRINE_LEGEND_CHANCE = 0.05;
+export const LEGEND_CHANCE = RELIC_SETTINGS.legend.stage / 100, SHRINE_LEGEND_CHANCE = RELIC_SETTINGS.legend.shrine / 100;
 /** how often a rarity is drawn: a normal choice (and shops) leans to the common ones, a rare one (elites, the shrine)
  *  draws Rare and Epic only (and the others only once those run out); Legendary only from the 5 % roll */
-const WEIGHT = [0, 3, 2, 1, 0.5, 0], RARE_WEIGHT = [0, 0, 0, 3, 1.5, 0];
+const WEIGHT = RELIC_SETTINGS.weights.normal, RARE_WEIGHT = RELIC_SETTINGS.weights.rare;
 
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
  *  `legend`: the chance that one of them is Legendary (a cleared stage's choice 2.5 %, a shrine's 5 %, else 0). That
@@ -384,7 +465,16 @@ const WEIGHT = [0, 3, 2, 1, 0.5, 0], RARE_WEIGHT = [0, 0, 0, 3, 1.5, 0];
 export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0) {
   const rnd = rngOf(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
-  const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && (!r.fits || r.fits(power)));
+  // a family's next tiers only; the relic's own modes (normal, Mastery levels) and its chance to be in the draw
+  const owned = new Map<string, number>();
+  for (const r of activeRelics(run)) if (r.family) owned.set(r.family, r.tier ?? 1);
+  const level = run.mastery ?? -1;
+  const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && (!r.fits || r.fits(power))
+    && (!r.family || (r.tier ?? 1) > (owned.get(r.family) ?? 0))
+    && (!r.avail || (level < 0 ? r.avail.normal : r.avail.mastery.includes(level + 1)))
+    && (!r.avail || r.avail.chance >= 100 || rnd() * 100 < r.avail.chance));
+  // one tier of a family per choice
+  const taken = (id: string) => { const f = relicById(id)?.family; return f ? open.filter((r) => r.family === f) : []; };
   const out: string[] = [];
   if (legend > 0) {
     const lr = rngOf(run.seed + run.progress * 977 + run.node * 131 + 4243);
@@ -396,12 +486,15 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
       const w = pool.map((r) => weight[r.rarity]);
       let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0;
       while (x > w[i]) { x -= w[i]; i++; }
-      out.push(pool.splice(Math.min(i, pool.length - 1), 1)[0].id);
+      const id = pool.splice(Math.min(i, pool.length - 1), 1)[0].id;
+      out.push(id);
+      for (const r of taken(id)) { const k = pool.indexOf(r); if (k >= 0) pool.splice(k, 1); }
     }
   };
-  const rest = open.filter((r) => r.rarity < 5 && !out.includes(r.id));
+  const fam = (r: Relic) => !!r.family && out.some((id) => relicById(id)?.family === r.family);
+  const rest = open.filter((r) => r.rarity < 5 && !out.includes(r.id) && !fam(r));
   if (rare) draw(rest.filter((r) => r.rarity >= 3), RARE_WEIGHT);
-  draw(rest.filter((r) => !out.includes(r.id)), WEIGHT);
+  draw(rest.filter((r) => !out.includes(r.id) && !fam(r)), WEIGHT);
   return out;
 }
 export function randomCurse(run: RunState, salt: number) {
@@ -411,8 +504,8 @@ export function randomCurse(run: RunState, salt: number) {
 }
 
 export const relicPrice = (run: RunState, b: WildBook, r: Relic) => {
-  let p = [0, 40, 60, 85, 120, 160][r.rarity];
-  if (run.relics.includes('merchant')) p *= 0.8;
+  let p = RELIC_SETTINGS.prices[r.rarity] ?? 0;
+  p *= relicRun(run).shop;
   if (hasSkill(b, 'haggler')) p *= 0.85;
   return Math.round(p);
 };
