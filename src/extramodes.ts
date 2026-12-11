@@ -562,10 +562,28 @@ export function createExtraModes(c: Ctx) {
     });
   }
 
+  const RARITY = ['', 'Common', 'Uncommon', 'Rare'];
+  /** a relic as a card, the same in the shop and among the relics to choose from */
+  const wareInner = (id: string) => { const r = relicById(id); return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
+  const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
+  /** nothing is bought or taken on the first tap: the picked card is shown again, and only its button does it */
+  function confirmPick(el: HTMLElement, ok: string, act: () => void) {
+    const box = document.createElement('div');
+    box.className = 'screen wconfirm';
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><div class="${el.className} still">${el.innerHTML}</div>
+      <div class="row"><button class="btn primary wc-ok">${esc(ok)}</button><button class="btn secondary wc-no">Cancel</button></div></div>`;
+    c.ui.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    box.querySelector<HTMLElement>('.wc-ok')!.addEventListener('click', () => { close(); act(); });
+    box.querySelector<HTMLElement>('.wc-ok')!.focus();
+  }
+
   function rewardScreen() {
     const R = run(), P = R.pending!;
     const picks = P.picks ?? 1;
-    const card = (id: string) => { const r = relicById(id); return `<button class="relic-card r${r.rarity}" data-id="${id}"><i>${r.glyph}</i><b>${esc(r.name)}</b><span>${esc(r.desc)}</span><small>${['', 'Common', 'Uncommon', 'Rare'][r.rarity]}</small></button>`; };
+    const card = (id: string) => `<button class="ware r${relicById(id).rarity}" data-id="${id}">${wareInner(id)}</button>`;
     const keepsake = P.kind === 'keepsake';
     const rare = P.kind === 'relic' && P.rare;
     h(`<div class="screen">
@@ -573,7 +591,7 @@ export function createExtraModes(c: Ctx) {
           <h2>${keepsake ? 'Keepsake' : picks > 1 ? `Choose ${picks} Relics` : 'Choose a Relic'}</h2>
           ${runBar()}
           <p class="foot" style="text-align:center">${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
-          <div class="relic-cards">${P.choices.map(card).join('')}</div>
+          <div class="shop-wares">${P.choices.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
             ${R.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${R.rerolls} left)</button>` : ''}
             ${!keepsake && runHas(R, 'ballbag') ? '<button class="btn secondary" id="b-bag">Ball Bag · +3 balls</button>' : ''}
@@ -582,12 +600,12 @@ export function createExtraModes(c: Ctx) {
         </div></div>`);
     wireChips();
     const done = () => { R.pending = undefined; save(); mapScreen(); };
-    c.ui.querySelectorAll<HTMLElement>('.relic-card').forEach((el) => el.addEventListener('click', () => {
+    c.ui.querySelectorAll<HTMLElement>('.ware').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Take it', () => {
       R.relics.push(el.dataset.id!);
       audio.play('gem', { volume: 0.6, rate: 1.2 });
       if (picks > 1) { P.picks = picks - 1; P.choices = P.choices.filter((x) => x !== el.dataset.id); save(); rewardScreen(); return; }
       done();
-    }));
+    })));
     on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3); save(); rewardScreen(); });
     on('#b-bag', () => { R.balls += 3; R.log.push('Ball Bag: +3 balls instead of a relic'); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
     on('#b-skip', () => { R.coins += 15; done(); });
@@ -595,13 +613,10 @@ export function createExtraModes(c: Ctx) {
 
   function shopScreen() {
     const R = run(), S = R.shop!;
-    const RARITY = ['', 'Common', 'Uncommon', 'Rare'];
-    const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
     const items = S.relics.map((id) => {
       const r = relicById(id), p = relicPrice(R, book, r), sold = S.sold.includes(id);
       return `<button class="ware r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.coins < p ? 'disabled' : ''}>
-        <span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span>
-        <b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>
+        ${wareInner(id)}
         ${sold ? '<span class="ware-sold">Sold</span>' : price(p, R.coins >= p)}</button>`;
     }).join('');
     const pawn = runHas(R, 'pawn') && R.relics.length;
@@ -624,22 +639,24 @@ export function createExtraModes(c: Ctx) {
           <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();
-    c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => {
+    c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Buy', () => {
       const r = relicById(el.dataset.id!), price = relicPrice(R, book, r);
-      if (R.coins < price) return;
+      if (R.coins < price || S.sold.includes(r.id)) return;
       R.coins -= price; R.relics.push(r.id); S.sold.push(r.id);
       audio.play('gem', { volume: 0.6 });
       save(); shopScreen();
-    }));
-    c.ui.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => el.addEventListener('click', () => {
+    })));
+    c.ui.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Sell', () => {
       const id = el.dataset.sell!;
+      if (!R.relics.includes(id)) return;
       R.coins += sellPrice(id); R.relics = R.relics.filter((x) => x !== id);
       toast(`${relicById(id).name} sold`);
       save(); shopScreen();
-    }));
-    on('#b-balls', () => { if (R.coins >= BALLS_PRICE) { R.coins -= BALLS_PRICE; R.balls += 3; S.balls++; save(); shopScreen(); } });
-    on('#b-seed', () => { if (!S.seed && R.coins >= SEED_PRICE) { R.coins -= SEED_PRICE; S.seed = true; book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
-    on('#b-cleanse', () => { if (R.coins >= CLEANSE_PRICE && R.curses.length) { R.coins -= CLEANSE_PRICE; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
+    })));
+    const buy = (sel: string, act: () => void) => on(sel, () => confirmPick($(sel), 'Buy', act));
+    buy('#b-balls', () => { if (R.coins >= BALLS_PRICE) { R.coins -= BALLS_PRICE; R.balls += 3; S.balls++; save(); shopScreen(); } });
+    buy('#b-seed', () => { if (!S.seed && R.coins >= SEED_PRICE) { R.coins -= SEED_PRICE; S.seed = true; book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
+    buy('#b-cleanse', () => { if (R.coins >= CLEANSE_PRICE && R.curses.length) { R.coins -= CLEANSE_PRICE; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 
@@ -684,12 +701,12 @@ export function createExtraModes(c: Ctx) {
           <h2>The Mossy Shrine</h2>
           ${runBar()}
           <p class="foot" style="text-align:center">An old shrine hums with power. It always asks for something in return.</p>
-          <div class="menu" style="margin:auto">
-            <button class="btn secondary" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>Offer 4 balls · gain a rare relic</button>
-            ${curse ? `<button class="btn secondary" id="b-pact">Accept ${esc(curseById(curse).name)} (${esc(curseById(curse).desc)}) · gain a rare relic and 30 coins</button>` : ''}
-            ${rite ? `<button class="btn secondary" id="b-rite">Shrine Rite · lift ${esc(curseById(R.curses[0]).name)}</button>` : ''}
-            <button class="btn primary" id="b-pass">Walk on</button>
+          <div class="shop-svcs shrine-opts">
+            <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare relic</small></span></button>
+            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare relic and 30 coins</small></span></button>` : ''}
+            ${rite ? `<button class="svc" id="b-rite"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Shrine Rite</b><small>Lift ${esc(curseById(R.curses[0]).name)}</small></span></button>` : ''}
           </div>
+          <div class="shop-foot"><button class="btn primary" id="b-pass">Walk on</button></div>
         </div></div>`);
     wireChips();
     const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt), rare: true }; save(); rewardScreen(); };

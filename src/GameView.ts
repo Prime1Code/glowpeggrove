@@ -139,7 +139,7 @@ export class GameView {
       extremeFever: (peg) => this.onFever(peg),
       feverBowl: (pts, bowl) => this.onFeverBowl(pts, bowl),
       styleShot: (name, pts, x, y) => this.onStyleShot(name, pts, x, y),
-      coinFlip: (win) => this.coinFlip(win),
+      coinFlip: (win, clover) => this.coinFlip(win, clover),
       slowMo: (on, x, y) => {
         this.r.setSlowMo(on, x, y);
         audio.setMusicRate(on ? 0.8 : 1);
@@ -1057,7 +1057,7 @@ export class GameView {
     const B = this.game.boss;
     if (B) this.banner(`${esc(this.game.bosses.filter((b) => b.hp > 0).map((b) => b.def.name).join(' & '))} ${this.game.bosses.filter((b) => b.hp > 0).length > 1 ? 'survive' : 'survives'}`, `${this.game.bossHp} of ${this.game.bossMax} hit points left`);
     else if (this.duel) this.banner('Round Over', 'Both players are out of balls');
-    else if (this.game.mods.target) this.banner('Out of Balls', `${(this.game.mods.target - this.game.score).toLocaleString()} points short of the target`);
+    else if (this.game.mods.target) this.banner(this.game.orangeLeft ? 'Out of Balls' : 'Target Missed', `${(this.game.mods.target - this.game.score).toLocaleString()} points short of the target`);
     else this.banner('Out of Balls', `${this.game.orangeLeft} orange pegs remained`);
     setTimeout(() => this.finish(false), 2300);
   }
@@ -1168,15 +1168,17 @@ export class GameView {
   }
 
   /** Animated coin toss for a shot that touched nothing; the outcome was already decided by the game. */
-  private coinFlip(win: boolean) {
+  private coinFlip(win: boolean, clover = false) {
     const f = this.r.fieldRect;
     const el = document.createElement('div');
-    el.className = `coinflip ${win ? 'win' : 'lose'}`;
+    el.className = `coinflip ${win ? 'win' : 'lose'}${clover ? ' clover' : ''}`;
     const size = Math.max(90, f.scale * 3.6);
     el.style.left = `${f.x + f.w / 2}px`;
     el.style.top = `${f.y + f.h * 0.55}px`;
     el.style.setProperty('--s', `${size}px`);
-    el.innerHTML = `<small>Lucky Coin</small><div class="coin"><i class="face front"></i><i class="face back"></i></div><b>${win ? 'Free Ball!' : 'No luck'}</b>`;
+    // the Four-Leaf Clover sits beside the coin and sends a spark into it: this toss is its doing
+    const leaf = clover ? '<i class="cf-leaf">🍀</i><i class="cf-spark"></i>' : '';
+    el.innerHTML = `<small>${clover ? 'Four-Leaf Clover' : 'Lucky Coin'}</small>${leaf}<div class="coin"><i class="face front"></i><i class="face back"></i></div><b>${win ? 'Free Ball!' : 'No luck'}</b>`;
     this.fx.appendChild(el);
     audio.play('spring', { volume: 0.4, rate: 1.3 });
     // a few ticks while it spins, then the landing
@@ -1185,6 +1187,7 @@ export class GameView {
       audio.play(win ? 'gem' : 'out', { volume: win ? 0.7 : 0.5 });
       const w = this.r.screenToWorld(f.x + f.w / 2, f.y + f.h * 0.55);
       if (win) this.r.emit(w.x, w.y, 50, '#fff0a0', { speed: 6, life: 1, shape: 1 });
+      if (clover) this.r.emit(w.x, w.y, 30, '#7dff6a', { speed: 5, life: 1.1, shape: 1 });
     }, 1250);
     setTimeout(() => el.remove(), 2700);
   }

@@ -131,7 +131,8 @@ export interface GameEvents {
   bucketCatch(x: number, y: number): void;
   ballOut(x: number): void;
   /** The shot touched no peg: a coin is tossed for a free ball (result already decided). */
-  coinFlip(win: boolean): void;
+  /** clover: the Four-Leaf Clover decides this toss (it is always won) */
+  coinFlip(win: boolean, clover?: boolean): void;
   wallBounce(x: number, y: number, speed: number): void;
   /** A ball cracked a peg's crystal shield (the peg itself is not lit yet). */
   shieldBreak(peg: Peg): void;
@@ -1852,6 +1853,12 @@ export class Game {
         this.stats.sharpshooter = sharp;
         this.ev.sharpshooter(sharp, this.stats.shots);
       }
+      // Wildwood Run: clearing every orange peg wins only with the score target reached
+      if (!this.duel && this.mods.target > 0 && this.score < this.mods.target) {
+        this.state = 'lost';
+        this.ev.lost();
+        return;
+      }
       // Everything left lights up in celebration, then win.
       for (const p of this.pegs) if (!p.removed) p.lit = true;
       // every ball left is worth a bonus; GameView cashes them in one by one (Endless carries them on)
@@ -1870,7 +1877,7 @@ export class Game {
       const heads = this.rng() < 0.5;
       this.coinWin = !this.mods.noCoin && (heads || this.mods.luckyCoin);
       this.coinHold = 2.6;
-      this.ev.coinFlip(this.coinWin);
+      this.ev.coinFlip(this.coinWin, !this.mods.noCoin && this.mods.luckyCoin);
     }
   }
 
