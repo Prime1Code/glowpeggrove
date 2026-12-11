@@ -1464,7 +1464,13 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .ware.r3 .ware-rar, .chip-tip.r3 .ware-rar { background: #5aa8ff; color: #06204a; }
 .ware.r4 .ware-rar, .chip-tip.r4 .ware-rar { background: #b98cff; color: #2a0a5a; }
 .ware.r5 .ware-rar, .chip-tip.r5 .ware-rar { background: #ffc94a; color: #4a2200; }
-.ware.r5 { box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 0 22px rgba(255, 200, 70, 0.75); }
+/* the card's rim in its rarity colour */
+.ware.r1 { border-color: #c4c4cc; }
+.ware.r2 { border-color: #72dc5e; }
+.ware.r3 { border-color: #5aa8ff; }
+.ware.r4 { border-color: #b98cff; }
+.ware.r5 { border-color: #ffc94a; }
+.ware.r5 { box-shadow:0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 0 22px rgba(255, 200, 70, 0.75); }
 .legend-note { color: #ffd45a; }
 .ware b { font: 400 21px var(--display); color: #fff; text-shadow: var(--stroke-sm); line-height: 1.1; }
 .ware-desc { font-size: 14px; line-height: 1.35; color: var(--text); flex: 1; text-shadow: 0 2px 0 rgba(30, 8, 40, 0.55); }
