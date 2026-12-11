@@ -129,7 +129,7 @@ function rngOf(seed: number) {
 }
 
 /** Score target of a stage at a Progress step (before relics and curses). */
-const baseTarget = (progress: number, elite: boolean) => Math.round(((24000 + progress * 8000) * (elite ? 1.45 : 1)) / 500) * 500;
+const baseTarget = (progress: number, elite: boolean) => Math.round(((35000 + progress * 6000) * (elite ? 1.3 : 1)) / 500) * 500;
 
 /** The steps of the three seasons with stages; the last step of each is its elite stage, the only stop there, so
  * every trail leads through it. The fourth season (the Hollow Grove) is a rest (a shrine and a shop) and the boss. */
@@ -322,6 +322,8 @@ export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   if (runMastery(run, 0)) m.noCoin = true;
   if (runMastery(run, 4) && node?.kind === 'boss') { m.bossHp *= 1.3; m.bossEvery = 3; }
   if (node && node.target) m.target = stageTarget(run, node);
+  // stages and elites: a quarter more pegs than the Hero Trail stage they use (the boss maps have their own)
+  if (node?.kind === 'stage' || node?.kind === 'elite') m.morePegs = 0.25;
   return m;
 }
 export function stageTarget(run: RunState, node: MapNode) {

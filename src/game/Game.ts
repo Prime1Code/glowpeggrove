@@ -466,8 +466,10 @@ export class Game {
   targetMet = false;
 
   constructor(stage: StageDef, heroId: string, private ev: GameEvents, snapshot?: StageSnapshot, seed?: number, mods?: Partial<Mods>) {
-    this.stage = stage;
     this.mods = fullMods(mods);
+    // Wildwood Run: more pegs, set into the stage's free gaps before anything else looks at its pegs
+    if (this.mods.morePegs > 0) stage = Game.withMorePegs(stage, this.mods.morePegs);
+    this.stage = stage;
     this.hero = heroById(heroId);
     this.flip = Game.flipperGeom(stage);
     this.seed = snapshot?.seed ?? seed ?? Math.floor(Math.random() * 1e9);
@@ -517,6 +519,75 @@ export class Game {
     this.adoptWorld(ws);
     this.pickPurple();
     this.pickRed();
+  }
+
+  private static moreMemo = new Map<StageDef, Map<number, StageDef>>();
+  /** The stage with `share` of its pegs more: blue round pegs in the widest free gaps, in mirrored pairs (one on
+   *  the middle line counts alone), each with room for a ball to pass on every side, clear of moving pegs' whole
+   *  path, the cannon, the bucket's lane and the top rail. The same stage and share always give the same pegs
+   *  (replays and online games agree). */
+  static withMorePegs(stage: StageDef, share: number): StageDef {
+    let byShare = Game.moreMemo.get(stage);
+    if (!byShare) Game.moreMemo.set(stage, (byShare = new Map()));
+    const hit = byShare.get(share);
+    if (hit) return hit;
+    // every point a peg of the stage ever covers, with its radius
+    const pts: number[][] = [];
+    for (const def of Game.playablePegs(stage)) {
+      const m = def.motion, samples = m ? 36 : 1;
+      for (let k = 0; k < samples; k++) {
+        let cx = def.x, cy = def.y, rot = def.angle ?? 0;
+        if (m?.type === 'orbit') {
+          const a = (k / samples) * Math.PI * 2, dx = def.x - m.cx, dy = def.y - m.cy;
+          cx = m.cx + dx * Math.cos(a) - dy * Math.sin(a); cy = m.cy + dx * Math.sin(a) + dy * Math.cos(a); rot += a;
+        } else if (m?.type === 'slide') {
+          const t = Math.sin((k / samples) * Math.PI * 2); cx += m.dx * t; cy += m.dy * t;
+        }
+        if (def.shape !== 'brick') { pts.push([cx, cy, def.boss ? def.boss.r : PEG_R]); continue; }
+        const len = def.len ?? 0.8, bend = def.bend ?? 0, c = Math.cos(rot), sn = Math.sin(rot);
+        for (let u = -len / 2; u <= len / 2 + 1e-6; u += 0.15) {
+          const lx = bend ? bend * Math.sin(u / bend) : u, ly = bend ? bend - bend * Math.cos(u / bend) : 0;
+          pts.push([cx + lx * c - ly * sn, cy + lx * sn + ly * c, BRICK_T / 2]);
+        }
+      }
+    }
+    // what is further than CAP away does not matter: a coarse grid of cells finds the near points fast
+    const CAP = 2, CELL = 0.5, R = Math.ceil(CAP / CELL) + 1, cells = new Map<number, number[][]>(), key = (cx: number, cy: number) => (cx + 50) * 1000 + cy + 50;
+    for (const q of pts) { const k = key(Math.floor(q[0] / CELL), Math.floor(q[1] / CELL)); let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(q); }
+    const near = (x: number, y: number) => {
+      let d = CAP;
+      const gx = Math.floor(x / CELL), gy = Math.floor(y / CELL);
+      for (let cx = gx - R; cx <= gx + R; cx++) for (let cy = gy - R; cy <= gy + R; cy++) {
+        for (const [px, py, r] of cells.get(key(cx, cy)) ?? []) d = Math.min(d, Math.hypot(x - px, y - py) - r);
+      }
+      return d;
+    };
+    const ROOM = BALL_R * 2 + 0.2; // a ball fits between any two pegs
+    const W = FIELD_W, cand: { x: number; y: number; d: number }[] = [];
+    for (let x = 0.8; x <= W / 2 + 1e-6; x += 0.25) {
+      for (let y = 2.3; y <= FIELD_H - 1.4; y += 0.25) {
+        const mid = Math.abs(x - W / 2) < 1e-6;
+        if (!mid && x > W / 2 - (PEG_R + ROOM / 2)) continue;
+        if (Math.hypot(x - CANNON.x, y - CANNON.y) - PEG_R < Game.CANNON_CLEAR + 0.5) continue;
+        cand.push({ x, y, d: Math.min(near(x, y), near(W - x, y)) });
+      }
+    }
+    const want = Math.round(stage.pegs.length * share), added: PegDef[] = [];
+    const need = PEG_R + ROOM;
+    while (added.length < want) {
+      let best: (typeof cand)[number] | null = null;
+      for (const q of cand) if (q.d >= need && (!best || q.d > best.d + 1e-9)) best = q;
+      if (!best) break;
+      const mid = Math.abs(best.x - W / 2) < 1e-6;
+      const xs = mid ? [best.x] : [best.x, W - best.x];
+      for (const x of xs) {
+        added.push({ x, y: best.y, shape: 'round' });
+        for (const q of cand) q.d = Math.min(q.d, Math.hypot(q.x - x, q.y - best.y) - PEG_R, Math.hypot(W - q.x - x, q.y - best.y) - PEG_R);
+      }
+    }
+    const out: StageDef = { ...stage, pegs: [...stage.pegs, ...added] };
+    byShare.set(share, out);
+    return out;
   }
 
   /** Radius around the cannon pivot that no peg may ever enter (barrel + ball + margin). */

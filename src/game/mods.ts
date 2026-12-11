@@ -53,13 +53,15 @@ export interface Mods {
   bossHp: number;
   /** the boss also uses a skill every this many shots (0: only when it rages) */
   bossEvery: number;
+  /** this share of the stage's pegs more (0.25 = 25 %), as blue pegs set in the free gaps, mirrored (Wildwood Run) */
+  morePegs: number;
 }
 
 export const NO_MODS: Mods = {
   emberEvery: 0, vineExtra: 0, brittle: false, bucketCharge: 0, leakyBucket: false,
   orangeMult: 1, purpleMult: 1, blueMult: 1, startCharges: 0, bucketSpeed: 1, gravity: 1,
   shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,
-  luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, noCoin: false, bossHp: 1, bossEvery: 0,
+  luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
 };
 
 /** A full set of mods from a partial one. */
