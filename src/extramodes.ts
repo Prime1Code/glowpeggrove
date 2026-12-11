@@ -20,7 +20,7 @@ import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } f
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
   relicById, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
-  type WildBook, type MapNode,
+  type WildBook, type MapNode, type StageRecord,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
 
@@ -426,6 +426,21 @@ export function createExtraModes(c: Ctx) {
     spring: { reward: '', risk: 1 }, shrine: { reward: '', risk: 1 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
   };
 
+  /** A played stage's numbers, two to a row (the ones that only count now and then only where they did). */
+  function stageStats(rec: StageRecord) {
+    const S = rec.stats ?? {}, v = (k: string) => (typeof S[k] === 'number' ? S[k] : 0);
+    const rows: [string, string][] = [
+      ['Shots', fmt(v('shots'))], ['Pegs lit', fmt(v('pegsHit'))], ['Orange pegs', fmt(v('orange'))], ['Biggest shot', fmt(v('biggestShot'))],
+      ['Best combo', fmt(v('maxCombo'))], ['Long shots', fmt(v('longShots'))], ['Bank shots', fmt(v('bankShots'))], ['Free balls', fmt(v('freeBalls'))],
+      ['Bucket catches', fmt(v('bucket'))], ['Coin tosses won', fmt(v('coinWins'))], ['Bonus peg', v('purple') ? 'lit' : '–'],
+      ['Green pegs', `${fmt(v('greens'))} / ${fmt(v('greenTotal'))}`], ['Powers used', fmt(v('powers'))], ['Gold coins', fmt(rec.coins ?? 0)],
+    ];
+    const extra: [string, number][] = [['Fever bowl', v('bowl')], ['Ball bonus', v('ballBonus')], ['Perfect Clear', v('perfect')], ['Sharpshooter', v('sharpshooter')],
+      ['Shields broken', v('shields')], ['Gold pegs', v('gold')], ['Bombs', v('bombs')], ['Boss damage', v('boss')], ['Orange rushes', v('rushes')], ['Whirlwinds', v('whirls')]];
+    for (const [k, x] of extra) if (x) rows.push([k, fmt(x)]);
+    return `<h4 class="wm-sh">Stage stats</h4><div class="wm-stats">${rows.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>`;
+  }
+
   function mapScreen(sel: { f: number; i: number } | null = null) {
     const R = run();
     wmap?.dispose();
@@ -452,7 +467,9 @@ export function createExtraModes(c: Ctx) {
     on('#b-swap', () => { if (!R.hero2) return; [R.hero, R.hero2] = [R.hero2, R.hero]; save(); toast(`${heroById(R.hero).name} leads the way`); mapScreen(sel); });
     const box = $('#wm-scroll');
     const boss = R.map[R.map.length - 1][0];
-    const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), onSelect: (p) => info(p, true) }, heroImg(heroById(R.hero)));
+    // a stop's kept result (only where the run walked: the record names its node)
+    const resultAt = (f: number, i: number) => { const x = R.results?.[String(f)]; return x && typeof x === 'object' && typeof x.score === 'number' && x.node === i && (R.path ?? [])[f] === i ? x : null; };
+    const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), result: (f, i) => resultAt(f, i)?.score ?? null, onSelect: (p) => info(p, true) }, heroImg(heroById(R.hero)));
     wmap = M;
     box.appendChild(M.svg);
     const reachable = () => new Set(R.progress < 0 ? R.map[0].map((_, i) => i) : R.map[R.progress][R.node].next);
@@ -471,7 +488,8 @@ export function createExtraModes(c: Ctx) {
       const n = R.map[f][i], can = f === R.progress + 1 && reachable().has(i), here = f === R.progress && i === R.node;
       const walked = (R.path ?? [])[f] === i && f <= R.progress;
       const known = n.kind === 'boss' || seasonOf(f) <= seasonOf(R.progress) || can || walked;
-      const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
+      const rec = walked ? resultAt(f, i) : null;
+      const where = here ? 'You are here' : walked ? (rec && !rec.won ? 'Missed' : 'Cleared') : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? stageById(n.stage) : null;
       const shrine = n.kind === 'spring' || n.kind === 'shrine';
       const reward = shrine ? `+${springBalls(R)} balls, −1 curse or a rare relic` : T.reward;
@@ -480,10 +498,13 @@ export function createExtraModes(c: Ctx) {
       else {
         hh += `<p>${esc(NODE_INFO[n.kind].desc)}</p><div class="wm-rows">`;
         if (S && n.kind !== 'boss') hh += `<div><span>Map</span><span>${esc(S.name)}</span></div>`;
-        if (n.target) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
+        if (rec) hh += `<div><span>Your score</span><b>${fmt(rec.score)}</b></div>`;
+        if (rec && rec.target) hh += `<div><span>Score target then</span><span>${fmt(rec.target)} · ${rec.won ? 'reached ✦' : 'missed'}</span></div>`;
+        else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
         if (n.kind === 'elite' && runHas(R, 'bark')) hh += '<div><span>Thick Bark</span><span>+2 balls</span></div>';
         hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only a curse you accept' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
       }
+      if (rec) hh += stageStats(rec);
       if (here) hh += '<p class="wm-hint">Tap a glowing peg above you to choose the next stop.</p>';
       const label = ['stage', 'elite', 'boss'].includes(n.kind) ? 'Play' : 'Visit';
       if (can) {
@@ -583,6 +604,15 @@ export function createExtraModes(c: Ctx) {
       wind = true;
       lines.push('Second Wind: you carry on with 3 balls');
     }
+    // the stage's score and numbers stay with the run (the map shows them); an unexpected value there is kept aside
+    // under another key rather than overwritten
+    const stats: Record<string, number> = {};
+    for (const [k, v] of Object.entries(r.stats)) if (typeof v === 'number') stats[k] = v;
+    if (R.results !== undefined && (typeof R.results !== 'object' || R.results === null || Array.isArray(R.results))) {
+      (R as unknown as Record<string, unknown>).resultsOld = R.results;
+      R.results = undefined;
+    }
+    (R.results ??= {})[String(R.progress)] = { node: R.node, score: Math.max(0, r.score), target: boss ? 0 : stageTarget(R, n), won: r.won, coins: r.coins ?? 0, stats };
     save();
     const over = !r.won && !wind;
     const target = r.boss ? '' : `<div class="perfect-line">Target ${fmt(stageTarget(R, n))} · ${r.targetMet || r.won ? 'reached ✦' : 'missed'}</div>`;

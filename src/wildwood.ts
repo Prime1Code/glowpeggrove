@@ -254,6 +254,21 @@ export interface RunState {
   warm?: boolean;
   /** Seeds of Light already gained on the way (elite and boss wins, bought in shops); they are in the book at once */
   found?: number;
+  /** every stage played on this run (since build 136), by Progress step: its score and the game's numbers */
+  results?: Record<string, StageRecord>;
+}
+/** What a played stage left behind: shown on the map (score) and in the stop's dialog (all of it). */
+export interface StageRecord {
+  /** the node on that Progress step */
+  node: number;
+  score: number;
+  /** the score target then (0: the boss) */
+  target: number;
+  won: boolean;
+  /** coins from gold pegs */
+  coins: number;
+  /** the game's numbers (GameStats: shots, pegs hit, biggest shot, …), numbers only */
+  stats: Record<string, number>;
 }
 
 export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestProgress: number; bestScore: number; run: RunState | null;

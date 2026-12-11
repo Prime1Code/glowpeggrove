@@ -1264,6 +1264,14 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
   .wm-dlg .wconfirm-box .row .btn { flex: 1 1 0; min-width: 0; }
 }
 .wm-hint { color: var(--muted); font-size: 14px !important; }
+/* a played stage's numbers in its dialog: two to a row; a long list scrolls inside the dialog */
+.wm-dlg .wconfirm-box { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+.wm-sh { margin: 12px 0 4px; font: 400 16px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
+.wm-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.wm-stats > div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 2px; border-top: 1px solid rgba(232, 182, 74, 0.22); font-size: 14px; min-width: 0; }
+.wm-stats span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-stats b { font-family: var(--display); font-weight: 400; color: var(--text); white-space: nowrap; }
+@media (max-width: 360px) { .wm-stats { grid-template-columns: minmax(0, 1fr); } }
 /* the map key and the skill tree help: an info button in the view's top right corner opens a dialog */
 .info-btn { position: absolute; top: 10px; right: 10px; z-index: 4; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
   filter: drop-shadow(0 3px 3px rgba(10, 4, 30, 0.55)); transition: transform 0.15s, filter 0.15s; }

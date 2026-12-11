@@ -89,8 +89,12 @@ export interface MapOpts {
   sel: MapPick | null;
   bossName: string;
   target(n: MapNode): number;
+  /** the score a played stop left (null: none kept, e.g. played before build 136) */
+  result?(f: number, i: number): number | null;
   onSelect(p: MapPick | null): void;
 }
+/** a played stage's score on the map: 43,210 → 43.2K */
+export const scoreK = (v: number) => `${(Math.floor(v / 100) / 10).toFixed(1)}K`;
 
 export class WildMap {
   readonly svg: SVGSVGElement;
@@ -263,6 +267,13 @@ export class WildMap {
         if (n.target && !done && !here) {
           el('rect', { x: -26, y: r + 8, width: 52, height: 22, rx: 11, fill: '#2a1650', stroke: '#f0c45a', 'stroke-width': 2.2 }, g);
           txt(g, `${Math.round(this.o.target(n) / 1000)}k`, { y: r + 24.5, 'font-size': 15, fill: '#ffe39a', 'stroke-width': 3, 'letter-spacing': 0.4 });
+        }
+        // a played stage: its score where the target stood (green rim: done)
+        const got = done || here ? this.o.result?.(f, i) ?? null : null;
+        if (got !== null) {
+          const label = scoreK(got), w = 16 + label.length * 8.6;
+          el('rect', { x: -w / 2, y: r + 8, width: w, height: 22, rx: 11, fill: '#163a1a', stroke: '#7ee06a', 'stroke-width': 2.2 }, g);
+          txt(g, label, { y: r + 24.5, 'font-size': 15, fill: '#d8ffc8', 'stroke-width': 3, 'letter-spacing': 0.4 });
         }
         if (done) {
           el('circle', { cx: r * 0.7, cy: r * 0.7, r: 10, fill: '#4fe04a', stroke: '#0a3a08', 'stroke-width': 2.5 }, g);
