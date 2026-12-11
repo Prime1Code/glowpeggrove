@@ -311,7 +311,14 @@ export const springBalls = (run: RunState) => Math.max(1, 5 + (runHas(run, 'spri
 export const choiceCount = (run: RunState) => (runHas(run, 'widechoice') ? 4 : 3);
 
 export const START_BALLS = 15;
-export function newRun(b: WildBook, hero: string, hero2?: string, seed = Math.floor(Math.random() * 1e9)): RunState {
+/** A fresh run's seed: the browser's own random source (where it has one), mixed with Math.random and the clock, so two
+ *  runs never share a map or relic draws by chance of one weak source. Still a number below 1e9, as stored before. */
+export function runSeed() {
+  let x = Math.floor(Math.random() * 1e9) ^ (Date.now() % 1e9);
+  try { x ^= crypto.getRandomValues(new Uint32Array(1))[0]; } catch { /* no crypto: Math.random and the clock alone */ }
+  return Math.abs(x) % 1e9;
+}
+export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed()): RunState {
   const balls = START_BALLS + (hasSkill(b, 'pockets1') ? 2 : 0) + (hasSkill(b, 'pockets2') ? 2 : 0) + (hasSkill(b, 'pockets3') ? 3 : 0);
   const mastery = b.mastery ?? -1;
   const run: RunState = {
