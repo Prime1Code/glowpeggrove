@@ -73,19 +73,19 @@ const BRANCH_SKILLS: [string, string, string, number][][] = [
   [['pockets1', 'Deep Pockets I', '+2 starting balls.', 3], ['pockets2', 'Deep Pockets II', '+2 more starting balls.', 7],
     ['pockets3', 'Deep Pockets III', '+3 more starting balls.', 14], ['bigbucket', 'Big Bucket', 'The bucket is 25% wider: more free balls.', 9],
     ['bark', 'Thick Bark', 'Start every elite stage with 2 extra balls.', 10],
-    ['springsong', 'Spring Song', 'Springs give 3 balls more.', 9], ['secondwind', 'Second Wind', 'Once per run, failing a stage leaves you 3 balls and moves you on.', 15],
+    ['springsong', 'Spring Song', 'Resting at a shrine gives 3 balls more.', 9], ['secondwind', 'Second Wind', 'Once per run, failing a stage leaves you 3 balls and moves you on.', 15],
     ['lastlight', 'Last Light', 'Once per stage your last ball splits in two on the first peg it hits, blue pegs too.', 22]],
   [['reroll1', 'Second Look', 'Reroll a relic choice once per run.', 4], ['reroll2', 'Third Look', 'One more reroll per run.', 9],
     ['keepsake', 'Keepsake', 'Start each run with a relic (1 of 3).', 12], ['ashcharm', 'Ash Charm', 'The first curse of each run fizzles.', 6],
     ['purpleprize', 'Purple Prize', 'Each stage you light the purple bonus peg gives a relic shard. Three shards: one more relic.', 11],
-    ['widechoice', 'Wide Choice', 'Relic rewards show 4 relics instead of 3.', 12], ['rite', 'Shrine Rite', 'Shrines can also lift a curse, for free.', 9],
+    ['widechoice', 'Wide Choice', 'Relic rewards show 4 relics instead of 3.', 12], ['rite', 'Shrine Rite', 'Shrines also lift a curse, for free: it does not use up your visit.', 9],
     ['twintreasure', 'Twin Treasure', 'Elite stages let you take 2 relics.', 22]],
   [['satchel', 'Coin Purse', 'Start each run with 25 coins.', 4], ['haggler', 'Haggler', 'Shop prices 15% lower.', 8],
     ['shelf', 'Extra Shelf', 'Shops stock one more relic.', 10], ['longshot', 'Long Shot Tips', 'Every long shot pays 5 coins.', 9],
     ['pawn', 'Pawnbroker', 'Sell relics in shops, for half their price.', 9],
     ['ballbag', 'Ball Bag', 'Any relic reward can be swapped for 3 balls.', 12], ['goldvein', 'Gold Vein', 'Two more gold pegs on every stage (points and coins).', 10],
     ['hoard', 'Golden Hoard', 'After every cleared stage, gain 10% of the coins you hold.', 20]],
-  [['kindred', 'Kindred', 'Swap your hero at springs.', 6], ['warmhands', 'Warm Hands', 'Resting at a spring powers up your next stage: a power charge (instant powers: one more green peg).', 10],
+  [['kindred', 'Kindred', 'Swap your hero at shrines.', 6], ['warmhands', 'Warm Hands', 'Resting at a shrine powers up your next stage: a power charge (instant powers: one more green peg).', 10],
     ['echo', 'Echo', 'Once per stage a green peg gives one charge more (instant powers: 2,500 points).', 14], ['encore', 'Encore', 'Light every green peg of a stage: +2 balls.', 12],
     ['bloom', 'Green Bloom', 'One more green peg on every stage.', 18],
     ['spark', 'First Spark', 'Start every stage with a power charge (instant powers: one more green peg).', 24], ['deepwell', 'Deep Well', 'A bucket catch also gives a power charge (instant powers: 2,500 points).', 16],
@@ -103,7 +103,7 @@ export const MASTERY: MasteryLevel[] = [
   { name: 'Mastery I', title: 'Bad Luck', desc: 'A shot that touches nothing never wins its coin toss.', bonus: 0.25 },
   { name: 'Mastery II', title: 'Greedy Roots', desc: 'Score targets 15% higher.', bonus: 0.5 },
   { name: 'Mastery III', title: 'Iron Bark', desc: 'Elite stages carry twice the crystal shields.', bonus: 0.8 },
-  { name: 'Mastery IV', title: 'Dry Springs', desc: 'Springs give 2 balls less.', bonus: 1.2 },
+  { name: 'Mastery IV', title: 'Dry Springs', desc: 'Resting at a shrine gives 2 balls less.', bonus: 1.2 },
   { name: 'Mastery V', title: 'Wrath', desc: 'The boss has 30% more hit points and also uses a skill every 3rd shot.', bonus: 2 },
 ];
 /** Mastery level i can be chosen once the boss has fallen (Mastery I) or a run was won on the level below it. */
@@ -117,8 +117,9 @@ export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: st
   stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
   elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and shielded pegs; a rare relic, extra coins and a Seed of Light.' },
   shop: { name: 'Shop', glyph: '⚖', desc: 'Spend coins on relics, balls or cleansing.' },
-  spring: { name: 'Spring', glyph: '⛲', desc: 'Rest: balls, or wash away a curse.' },
-  shrine: { name: 'Shrine', glyph: '⛩', desc: 'A gamble: power for a price.' },
+  // springs and shrines are one stop since build 133: older runs keep 'spring' nodes, which open the same shrine
+  spring: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, or gamble for a rare relic.' },
+  shrine: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, or gamble for a rare relic.' },
   boss: { name: 'Boss', glyph: '♛', desc: 'Defeat the boss to win the run.' },
 };
 
@@ -131,7 +132,7 @@ function rngOf(seed: number) {
 const baseTarget = (progress: number, elite: boolean) => Math.round(((24000 + progress * 8000) * (elite ? 1.45 : 1)) / 500) * 500;
 
 /** The steps of the three seasons with stages; the last step of each is its elite stage, the only stop there, so
- * every trail leads through it. The fourth season (the Hollow Grove) is a rest (spring and shop) and the boss. */
+ * every trail leads through it. The fourth season (the Hollow Grove) is a rest (a shrine and a shop) and the boss. */
 export const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7]];
 export const GATES = SEASON_STEPS.map((fl) => fl[fl.length - 1]);
 
@@ -158,19 +159,23 @@ export function makeMap(seed: number): MapNode[][] {
     let row: MapNode[];
     if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', stage: BOSS_STAGES[Math.floor(rnd() * BOSS_STAGES.length)].id, next: [], target: 0 }];
     else if (GATES.includes(f)) row = [stageNode(f, true)];
-    else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'spring', stage: -1, next: [], target: 0 }, { kind: 'shop', stage: -1, next: [], target: 0 }];
+    // the rest before the boss: a shop, and the third season's shrine joins it (below)
+    else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'shop', stage: -1, next: [], target: 0 }];
     else {
       const must = mustAt.includes(f);
       const n = f === 0 ? 3 : 2 + Math.floor(rnd() * 2);
       row = [];
       for (let i = 0; i < n; i++) {
         const r = rnd();
-        // stages mostly, now and then a shop or a spring; every row keeps at least one stage
-        row.push(must || r < 0.62 ? stageNode(f) : { kind: r < 0.82 ? 'shop' : 'spring', stage: -1, next: [], target: 0 });
+        // stages mostly, now and then a shop or a shrine; every row keeps at least one stage
+        // (one shrine per step at most: where the season's shrine stands, or one is there already, a shop instead)
+        const shrine = r >= 0.82 && !shrineAt.includes(f) && !row.some((x) => x.kind === 'shrine');
+        row.push(must || r < 0.62 ? stageNode(f) : { kind: shrine ? 'shrine' : 'shop', stage: -1, next: [], target: 0 });
       }
       if (!row.some((x) => x.kind === 'stage')) row[0] = stageNode(f);
     }
-    if (shrineAt.includes(f)) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', stage: -1, next: [], target: 0 });
+    // the season's shrine, unless the step already has one (two of the same side by side offer nothing new)
+    if (shrineAt.includes(f) && !row.some((x) => x.kind === 'shrine')) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', stage: -1, next: [], target: 0 });
     steps.push(row);
   }
   // paths: a staircase between neighbouring steps, so trails never cross and every node is reachable;
@@ -269,7 +274,7 @@ export function litOnTheWay(run: RunState, id: string) {
 }
 /** Mastery level i is part of this run (each level includes those below it). */
 export const runMastery = (run: RunState, i: number) => (run.mastery ?? -1) >= i;
-/** Balls a spring gives. */
+/** Balls resting at a shrine gives. */
 export const springBalls = (run: RunState) => Math.max(1, 5 + (runHas(run, 'springsong') ? 3 : 0) - (runMastery(run, 3) ? 2 : 0));
 /** Relics a reward shows. */
 export const choiceCount = (run: RunState) => (runHas(run, 'widechoice') ? 4 : 3);

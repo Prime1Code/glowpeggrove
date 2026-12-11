@@ -393,7 +393,7 @@ export function createExtraModes(c: Ctx) {
   const bossName = (n: MapNode) => stageById(n.stage).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
   const NODE_TEXT: Record<string, { reward: string; risk: number }> = {
     stage: { reward: 'Coins + a relic', risk: 1 }, elite: { reward: 'A rarer relic + 30 more coins', risk: 3 }, shop: { reward: 'Shopping', risk: 0 },
-    spring: { reward: '', risk: 0 }, shrine: { reward: 'A rare relic, for a price', risk: 2 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
+    spring: { reward: '', risk: 1 }, shrine: { reward: '', risk: 1 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
   };
 
   function mapScreen(sel: { f: number; i: number } | null = null) {
@@ -408,18 +408,18 @@ export function createExtraModes(c: Ctx) {
           ${runBar(true)}
           ${R.log.length ? `<div class="run-log">${R.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           <div class="wm-layout">
-            <div class="wm-box"><div class="wm-scroll" id="wm-scroll"></div><div class="wm-toast" id="wm-toast"></div><div class="wm-quick" id="wm-quick" hidden></div></div>
-            <div class="wm-side"><div class="wm-card" id="wm-info"></div>
-              <div class="wm-card wm-legend">${(['stage', 'elite', 'shop', 'spring', 'shrine', 'boss'] as const).map((k) => `<div><img src="${art(k)}" alt=""/>${k === 'boss' ? 'Boss' : NODE_INFO[k].name}</div>`).join('')}</div>
-            </div>
+            <div class="wm-box"><div class="wm-scroll" id="wm-scroll"></div><div class="wm-toast" id="wm-toast"></div><div class="wm-quick" id="wm-quick" hidden></div>
+              <button class="qm wm-key" id="b-wkey" aria-label="Map key">i</button></div>
+            <div class="wm-side"><div class="wm-card" id="wm-info"></div></div>
           </div>
-          <div class="foot">Tap a glowing peg to choose your way. Each season lifts its mist when you reach it. Every season has one elite stage all trails lead through, and a shrine off the main way.</div>
+          <div class="foot">Tap a glowing peg to choose your way. Each season lifts its mist when you reach it. Every season has one elite stage all trails lead through, a row of stages before it, and a shrine off the main way.</div>
         </div></div>`);
     R.log = [];
     save();
     wireChips();
     on('#b-back', () => { wmap?.dispose(); wildMenu(); });
     on('#b-wtree', () => { wmap?.dispose(); treeFrom = 'run'; wildTree(); });
+    on('#b-wkey', () => mapKey(art));
     on('#b-swap', () => { if (!R.hero2) return; [R.hero, R.hero2] = [R.hero2, R.hero]; save(); toast(`${heroById(R.hero).name} leads the way`); mapScreen(sel); });
     const box = $('#wm-scroll');
     const boss = R.map[R.map.length - 1][0];
@@ -442,7 +442,7 @@ export function createExtraModes(c: Ctx) {
       const known = n.kind === 'boss' || seasonOf(f) <= seasonOf(R.progress) || can || walked;
       const where = here ? 'You are here' : walked ? 'Cleared' : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? stageById(n.stage) : null;
-      const reward = n.kind === 'spring' ? `+${springBalls(R)} balls or −1 curse` : T.reward;
+      const reward = n.kind === 'spring' || n.kind === 'shrine' ? `+${springBalls(R)} balls, −1 curse or a rare relic` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
@@ -454,7 +454,8 @@ export function createExtraModes(c: Ctx) {
       card.innerHTML = hh;
       const label = ['stage', 'elite', 'boss'].includes(n.kind) ? 'Play' : 'Visit';
       if (can) {
-        const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.onclick = () => go(f, i); card.appendChild(b);
+        // wide screens: the card's button; phones play from the bar on the map instead (one button is enough)
+        const b = document.createElement('button'); b.className = 'btn wm-go'; b.textContent = label; b.onclick = () => go(f, i); card.appendChild(b);
         quick.innerHTML = `<img src="${art(n.kind)}" alt=""/><div class="q"><b>${esc(nodeName(n))}</b><small>${n.target ? `Target ${fmt(stageTarget(R, n))}` : reward}</small></div>`;
         const q = document.createElement('button'); q.className = 'btn'; q.textContent = label; q.onclick = () => go(f, i); quick.appendChild(q);
       }
@@ -469,8 +470,8 @@ export function createExtraModes(c: Ctx) {
         const n = R.map[f][i];
         const enter = () => {
           if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, runHas(R, 'shelf') ? 4 : 3, false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
-          else if (n.kind === 'spring') { save(); springScreen(); }
-          else if (n.kind === 'shrine') { save(); shrineScreen(); }
+          // springs are part of the shrine since build 133 ('spring' nodes in older runs open it too)
+          else if (n.kind === 'spring' || n.kind === 'shrine') { save(); shrineScreen(); }
           else playNode(n);
         };
         if (seasonOf(f) !== season0) {
@@ -660,29 +661,16 @@ export function createExtraModes(c: Ctx) {
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 
-  function springScreen() {
-    const R = run(), n = springBalls(R);
-    const kindred = runHas(R, 'kindred'), warm = runHas(R, 'warmhands');
-    h(`<div class="screen">
-        <div class="panel wild-panel" style="max-width:600px">
-          <h2>A Quiet Spring</h2>
-          ${runBar()}
-          <p class="foot" style="text-align:center">The water glows softly. Rest a while, or wash something away.</p>
-          <div class="menu" style="margin:auto">
-            <button class="btn primary" id="b-rest">Rest · +${n} balls${warm ? ' · warm hands' : ''}</button>
-            ${R.curses.length ? `<button class="btn secondary" id="b-wash">Wash away ${esc(curseById(R.curses[0]).name)}</button>` : ''}
-          </div>
-          ${kindred ? `<h3 style="text-align:center">Kindred · swap your hero</h3><div class="heroes swap">${HEROES.filter((x) => c.heroUnlocked(x.id)).map((hr) => `<div class="hero-card ${hr.id === R.hero ? 'picked' : ''}" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>` : ''}
-        </div></div>`);
-    wireChips();
-    on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the spring: +${n} balls${warm ? ', your next stage starts powered up' : ''}`); save(); mapScreen(); });
-    on('#b-wash', () => { const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
-    c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
-      const id = el.dataset.id!;
-      if (id === R.hero) return;
-      if (id === R.hero2) R.hero2 = R.hero;
-      R.hero = id; save(); toast(`${heroById(id).name} joins the trek`); springScreen();
-    }));
+  /** The map key: what each peg on the map stands for, in a dialog of its own (the info button on the map). */
+  function mapKey(art: (k: MapNode['kind']) => string) {
+    const box = document.createElement('div');
+    box.className = 'screen wconfirm';
+    const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => `<div class="mk-row"><img src="${art(k)}" alt=""/><div><b>${NODE_INFO[k].name}</b><small>${esc(NODE_INFO[k].desc)}</small></div></div>`).join('');
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box mapkey"><h2>Map Key</h2><div class="mk-rows">${rows}</div><div class="row"><button class="btn primary wc-no">Close</button></div></div>`;
+    c.ui.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
   }
 
   /** a new curse, unless Ash Charm burns the first one */
@@ -692,29 +680,45 @@ export function createExtraModes(c: Ctx) {
     R.curses.push(id);
   }
 
-  function shrineScreen() {
-    const R = run();
+  /** The shrine (springs are part of it since build 133): one thing per visit, rest, wash away a curse, offer balls
+   *  or make a pact. Shrine Rite (lift a curse) and Kindred (swap the hero) come on top and do not use up the visit. */
+  function shrineScreen(riteDone = false) {
+    const R = run(), n = springBalls(R);
     const curse = randomCurse(R, 3);
-    const rite = runHas(R, 'rite') && R.curses.length;
+    const warm = runHas(R, 'warmhands'), kindred = runHas(R, 'kindred');
+    const rite = !riteDone && runHas(R, 'rite') && R.curses.length;
+    const balls = '<span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span>';
     h(`<div class="screen">
         <div class="panel wild-panel" style="max-width:640px">
           <h2>The Mossy Shrine</h2>
           ${runBar()}
-          <p class="foot" style="text-align:center">An old shrine hums with power. It always asks for something in return.</p>
+          <p class="foot" style="text-align:center">Clear water and old stones. Choose one thing, then walk on.</p>
           <div class="shop-svcs shrine-opts">
-            <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare relic</small></span></button>
+            <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? 'Warm Hands: your next stage starts powered up' : 'Drink and catch your breath'}</small></span></button>
+            ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}</b><small>${esc(curseById(R.curses[0]).desc)}</small></span></button>` : ''}
+            <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare relic</small></span></button>
             ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare relic and 30 coins</small></span></button>` : ''}
-            ${rite ? `<button class="svc" id="b-rite"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Shrine Rite</b><small>Lift ${esc(curseById(R.curses[0]).name)}</small></span></button>` : ''}
           </div>
-          <div class="shop-foot"><button class="btn primary" id="b-pass">Walk on</button></div>
+          ${rite ? `<h3 class="shop-h"><span>Shrine Rite · free</span></h3><div class="shop-svcs shrine-opts"><button class="svc" id="b-rite"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Lift ${esc(curseById(R.curses[0]).name)}</b><small>Does not use up your visit</small></span></button></div>` : ''}
+          ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.filter((x) => c.heroUnlocked(x.id)).map((hr) => `<div class="hero-card ${hr.id === R.hero ? 'picked' : ''}" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>` : ''}
+          <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>
         </div></div>`);
     wireChips();
     const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt), rare: true }; save(); rewardScreen(); };
+    on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next stage starts powered up' : ''}`); save(); mapScreen(); });
+    on('#b-wash', () => { const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
     on('#b-blood', () => { R.balls -= 4; relic(9); });
     on('#b-pact', () => { if (curse) addCurse(curse); R.coins += 30; relic(11); });
-    on('#b-rite', () => { const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); save(); mapScreen(); });
+    on('#b-rite', () => { const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); toast(`${curseById(k).name} lifted`); save(); shrineScreen(true); });
     on('#b-pass', () => mapScreen());
+    c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
+      const id = el.dataset.id!;
+      if (id === R.hero) return;
+      if (id === R.hero2) R.hero2 = R.hero;
+      R.hero = id; save(); toast(`${heroById(id).name} joins the trek`); shrineScreen(riteDone);
+    }));
   }
+
 
   function endRun(won: boolean, abandoned = false) {
     const R = book.run;

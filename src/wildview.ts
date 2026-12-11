@@ -65,7 +65,7 @@ const keyable = (g: Element, fn: () => void) => {
 
 export const NODE_ART: Record<NodeKind, { peg: PegArt; icon: string | null }> = {
   stage: { peg: 'blue', icon: 'flag' }, elite: { peg: 'red', icon: 'skull' }, shop: { peg: 'gold', icon: 'bag' },
-  spring: { peg: 'green', icon: 'drop' }, shrine: { peg: 'purple', icon: 'gate' }, boss: { peg: 'orange', icon: 'crown' },
+  spring: { peg: 'green', icon: 'gate' }, shrine: { peg: 'green', icon: 'gate' }, boss: { peg: 'orange', icon: 'crown' },
 };
 export const SEASONS = [
   { name: 'Mossy Glade', steps: [0, 2], bg: 'meadow' },
