@@ -63,7 +63,32 @@ export interface Mods {
   shotBonus: number;
   /** this many more purple bonus pegs on every turn (Violet Geode) */
   extraPurple: number;
+  /** points for each power charge an instant power cannot store (a bucket catch's charge, Echo) */
+  chargePoints: number;
+  /** a peg kind's points times this ('any': every peg); on top of the older factors above */
+  colorMult: Partial<Record<PegColor | 'any', number>>;
+  /** on every turn this many blue pegs become this kind (for good) */
+  shotPegs: Partial<Record<ShotPegColor, number>>;
+  /** pegs of a kind coming back after they are gone: every `every` shots with this chance one of them returns, on
+   *  its own place (`same`) or on the place of any peg already gone */
+  respawn: Respawn[];
+  /** the ball splits on the `at`-th hit of a peg of this kind in a shot ('any': any peg), into `balls` more balls
+   *  flying off in random directions */
+  split: Split[];
+  /** this many bad mods fewer on the red peg's wheel */
+  redRemoveBad: number;
+  /** a shot that touches nothing wins its coin toss with this chance even when the coin says no (0 to 1) */
+  coinLuck: number;
+  /** coins more for every gold peg */
+  goldCoins: number;
 }
+export type PegColor = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'red';
+/** kinds a blue peg can turn into for good */
+export type ShotPegColor = 'orange' | 'green' | 'gold' | 'bomb' | 'ice';
+/** kinds that can come back */
+export type RespawnColor = 'blue' | 'orange' | 'green' | 'gold' | 'bomb' | 'ice';
+export interface Respawn { color: RespawnColor; chance: number; every: number; same: boolean }
+export interface Split { color: PegColor | 'any'; at: number; balls: number }
 
 export const NO_MODS: Mods = {
   emberEvery: 0, vineExtra: 0, brittle: false, bucketCharge: 0, leakyBucket: false,
@@ -71,15 +96,22 @@ export const NO_MODS: Mods = {
   shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,
   luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
   pegMult: 1, hydra: false, shotBonus: 0, extraPurple: 0,
+  chargePoints: 2500, colorMult: {}, shotPegs: {}, respawn: [], split: [], redRemoveBad: 0, coinLuck: 0, goldCoins: 0,
 };
 
 /** A full set of mods from a partial one. */
-export const mods = (m: Partial<Mods> = {}): Mods => ({ ...NO_MODS, ...m });
+export const mods = (m: Partial<Mods> = {}): Mods => {
+  const out = { ...NO_MODS, ...m };
+  // own copies of the objects and lists, so a relic changing them never changes the defaults or a stored set
+  out.colorMult = { ...out.colorMult }; out.shotPegs = { ...out.shotPegs };
+  out.respawn = out.respawn.map((r) => ({ ...r })); out.split = out.split.map((x) => ({ ...x }));
+  return out;
+};
 
 /** Only what differs from the defaults (to store or share). */
 export function modDiff(m: Mods): Partial<Mods> {
   const out: Partial<Mods> = {};
-  for (const k of Object.keys(NO_MODS) as (keyof Mods)[]) if (m[k] !== NO_MODS[k]) (out as Record<string, unknown>)[k] = m[k];
+  for (const k of Object.keys(NO_MODS) as (keyof Mods)[]) if (JSON.stringify(m[k]) !== JSON.stringify(NO_MODS[k])) (out as Record<string, unknown>)[k] = m[k];
   return out;
 }
 

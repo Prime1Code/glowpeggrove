@@ -367,6 +367,8 @@ export class Game {
   private lastSplitUsed = false;
   /** Hydra has sent its second ball this shot */
   private hydraUsed = false;
+  /** per split relic: hits of its kind in this shot */
+  private splitCount: number[] = [];
   private echoUsed = false;
   stats: GameStats = newStats();
   /** Duel mode: two players take turns on one field (null in every other mode) */
@@ -478,7 +480,7 @@ export class Game {
     this.rng = mulberry32(this.seed);
     this.ballsLeft = stage.balls;
     this.redLeft = stage.red ?? 0;
-    this.redPool = stage.red ? Game.pickRedPool(this.seed) : [];
+    this.redPool = stage.red ? this.makeRedPool() : [];
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
     Game.playablePegs(stage).forEach((def, id) => {
@@ -519,6 +521,7 @@ export class Game {
     this.world = ws.world;
     this.bucketBody = ws.bucket;
     this.adoptWorld(ws);
+    if (!snapshot) this.turnPegs();
     this.pickPurple();
     this.pickRed();
   }
@@ -887,6 +890,7 @@ export class Game {
     this.stats.shots++;
     this.shotScore = 0;
     this.hydraUsed = false;
+    this.splitCount = [];
     this.shotHits = 0;
     this.shotTouches = 0;
     this.shotOrange = 0; this.shotSpark = false; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
@@ -1035,7 +1039,7 @@ export class Game {
           if (CHARGED_POWERS.includes(this.chargePower)) {
             this.powerCharges += n;
             this.ev.popup(`+${n} charge`, pos.x, pos.y + 1.6, '#9fe8ff', true);
-          } else this.addScore(2500 * n);
+          } else this.addScore(this.mods.chargePoints * n);
         }
       }
     } else if (other.type === 'lily') {
@@ -1070,7 +1074,7 @@ export class Game {
     const M = this.mods;
     const base = (peg.kind === 'orange' ? 100 * M.orangeMult : peg.kind === 'purple' ? 500 * M.purpleMult
       : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind]
-      : peg.kind === 'red' ? 250 : 10 * M.blueMult) * M.pegMult;
+      : peg.kind === 'red' ? 250 : 10 * M.blueMult) * M.pegMult * this.colorFactor(peg.kind);
     const mult = this.multiplier; // multiplier before this hit counts
     const pts = base * mult;
     this.addScore(pts);
@@ -1095,6 +1099,21 @@ export class Game {
       this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
       this.ev.popup('Hydra!', peg.x, peg.y + 0.7, '#9affc8', true);
     }
+
+    // Split (relics): the ball splits on the n-th hit of a peg of a kind in this shot, into more balls flying off in
+    // random directions (from the seeded random numbers, so replays agree; drawn only when such a relic is owned)
+    M.split.forEach((sp, i) => {
+      if (sp.color !== 'any' && sp.color !== peg.kind) return;
+      this.splitCount[i] = (this.splitCount[i] ?? 0) + 1;
+      if (this.splitCount[i] !== Math.max(1, sp.at)) return;
+      const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
+      const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = Math.max(6, v ? Math.hypot(v.x, v.y) : 0);
+      for (let k = 0; k < sp.balls; k++) {
+        const a = this.rng() * Math.PI * 2, svx = Math.cos(a) * speed, svy = Math.sin(a) * speed;
+        this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
+      }
+      if (sp.balls > 0) this.ev.popup('Split!', peg.x, peg.y + 0.7, '#9affc8', true);
+    });
 
     // Long shot: big distance between consecutive hits with a lit orange.
     if (ball && !chained) {
@@ -1167,9 +1186,10 @@ export class Game {
   /** Gold, bomb and portal pegs going off. */
   private specialHit(peg: Peg, ball: Ball | null) {
     if (peg.kind === 'gold') {
-      this.coins += GOLD_COINS;
+      const coins = GOLD_COINS + this.mods.goldCoins;
+      this.coins += coins;
       this.stats.gold++;
-      this.ev.popup(`+${GOLD_COINS} coins`, peg.x, peg.y + 0.8, '#ffd76a', true);
+      this.ev.popup(`+${coins} coins`, peg.x, peg.y + 0.8, '#ffd76a', true);
       this.ev.special?.('gold', peg.x, peg.y);
     } else if (peg.kind === 'bomb') {
       // the blast lights every peg close by, one after the other from the middle out
@@ -1306,7 +1326,7 @@ export class Game {
     }
     if (this.rng() < 0.5) {
       this.redLeft++;
-      if (!this.redPool.length) this.redPool = Game.pickRedPool(this.seed);
+      if (!this.redPool.length) this.redPool = this.makeRedPool();
     } else {
       const blues = list.filter((p) => p.kind === 'blue');
       if (blues.length) blues[Math.floor(this.rng() * blues.length)].kind = 'green';
@@ -1411,11 +1431,11 @@ export class Game {
 
   private triggerPower(peg: Peg, ball: Ball | null) {
     this.stats.powers++;
-    // Echo (Wildwood skill): the stage's first green peg gives one charge more (instant powers: 2,500 points)
+    // Echo (Wildwood skill): the stage's first green peg gives one charge more (instant powers: chargePoints, 2,500)
     if (this.mods.echo && !this.echoUsed) {
       this.echoUsed = true;
       if (CHARGED_POWERS.includes(this.chargePower)) { this.powerCharges += 1; this.ev.popup('Echo: +1 charge', peg.x, peg.y + 1.5, '#9fe8ff', true); }
-      else this.addScore(2500);
+      else this.addScore(this.mods.chargePoints);
     }
     const p = this.hero.power;
     this.ev.power(p, peg.x, peg.y);
@@ -1453,11 +1473,17 @@ export class Game {
     good.forEach((g, i) => { out.push(g); if (i % 2 === 0 && bad.length) out.push(bad.shift()!); });
     return [...out, ...bad];
   }
+  /** This fight's red wheel, with as many bad mods taken off as the mods say (redRemoveBad). */
+  private makeRedPool(): RedMod[] {
+    let drop = this.mods.redRemoveBad;
+    return Game.pickRedPool(this.seed).filter((id) => redMod(id).good || drop-- <= 0);
+  }
   /** A red peg: its wheel decides now which mod the next shot gets (shown once it has stopped). */
   private redHit(peg: Peg) {
     this.redLeft--;
     // a good mod three times in four, and always after a bad one; within each side all are equally likely
-    const roll = this.rng(), good = this.redLastBad || roll < this.redGood;
+    // (no bad mod left on the wheel: always a good one; the roll is drawn all the same, so the draws stay in step)
+    const roll = this.rng(), good = this.redLastBad || roll < this.redGood || !this.redPool.some((id) => !redMod(id).good);
     this.redLastBad = !good;
     const pool = this.redPool.filter((id) => redMod(id).good === good);
     const mod = pool[Math.floor(this.rng() * pool.length)];
@@ -1655,6 +1681,57 @@ export class Game {
     if (this.redLeft <= 0 || this.feverActive) return;
     const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit && !p.def.boss);
     if (blues.length) blues[Math.floor(this.rng() * blues.length)].kind = 'red';
+  }
+
+  /** A peg kind's own points factor from the relics (colorMult), 1 without one. */
+  private colorFactor(kind: Peg['kind']) {
+    const c = this.mods.colorMult;
+    return (c[kind as keyof typeof c] ?? 1) * (c.any ?? 1);
+  }
+
+  /** The turn starts: pegs from the relics come back (respawn) and blue pegs turn into other kinds (shotPegs). With
+   *  random numbers of their own, so the game's own draws (purple, red) stay exactly as without these relics. */
+  private turnPegs() {
+    const M = this.mods;
+    if (!M.respawn.length && !Object.values(M.shotPegs).some((n) => n && n > 0)) return;
+    if (this.feverActive) return;
+    const r = mulberry32(((this.seed ^ 0x51ed270b) + this.shotIndex * 7919) >>> 0);
+    const any = <T>(list: T[]) => list[Math.floor(r() * list.length)];
+    const round = (k: string) => k === 'gold' || k === 'bomb' || k === 'ice';
+    let greens = 0;
+    const setKind = (p: Peg, k: Peg['kind']) => {
+      p.kind = k;
+      if (k === 'green') greens++;
+      if (k === 'ice') { p.shielded = true; p.shield = 1; }
+    };
+    let changed = false;
+    if (this.shotIndex > 0) for (const rule of M.respawn) {
+      const every = Math.max(1, Math.round(rule.every));
+      if (this.shotIndex % every !== 0 || !(r() < rule.chance)) continue;
+      // only gone pegs that can come back where they were (not moving ones, not bosses)
+      const gone = this.pegs.filter((p) => p.removed && !p.def.boss && !p.def.motion && !p.body && p.kind !== 'portal');
+      const mine = gone.filter((p) => p.kind === rule.color && (!round(rule.color) || p.def.shape === 'round'));
+      if (!mine.length) continue;
+      const from = any(mine);
+      const spots = rule.same ? [from] : gone.filter((p) => !round(rule.color) || p.def.shape === 'round');
+      const to = any(spots);
+      if (to !== from) from.kind = 'blue'; // the gone peg's kind has moved to the new place
+      to.removed = false; to.removing = 0; to.lit = false; to.touchCount = 0; to.partner = undefined;
+      setKind(to, rule.color);
+      changed = true;
+    }
+    for (const [k, n] of Object.entries(M.shotPegs) as [Peg['kind'], number][]) {
+      for (let i = 0; i < n; i++) {
+        const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit && !p.def.boss && (!round(k) || p.def.shape === 'round'));
+        if (!blues.length) break;
+        setKind(any(blues), k);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+      this.stats.greenTotal += greens;
+    }
   }
 
   private pickPurple() {
@@ -1969,7 +2046,7 @@ export class Game {
     // a shot that touched nothing at all gets a coin toss for a free ball
     if (!caught && this.shotTouches === 0) {
       const heads = this.rng() < 0.5;
-      this.coinWin = !this.mods.noCoin && (heads || this.mods.luckyCoin);
+      this.coinWin = !this.mods.noCoin && (heads || this.mods.luckyCoin || (this.mods.coinLuck > 0 && this.rng() < this.mods.coinLuck));
       this.coinHold = 2.6;
       this.ev.coinFlip(this.coinWin, !this.mods.noCoin && this.mods.luckyCoin);
     }
@@ -2027,6 +2104,7 @@ export class Game {
       return;
     }
     this.rng = mulberry32(this.seed + this.shotIndex * 7919);
+    this.turnPegs();
     this.pickPurple();
     this.pickRed();
     this.startMod();
@@ -2314,7 +2392,7 @@ export class Game {
       this.bucketOff = (d.red[4] ?? 0) / 1000;
       this.redLastBad = !!d.red[5];
     }
-    if (d.red && !this.redPool.length) this.redPool = Game.pickRedPool(this.seed);
+    if (d.red && !this.redPool.length) this.redPool = this.makeRedPool();
     if (d.wv !== undefined) this.waves = d.wv;
     if (d.gr) {
       const g = new Set(d.gr);
