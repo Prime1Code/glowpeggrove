@@ -942,7 +942,7 @@ export class GameView {
     card.innerHTML = `<div class="pi-card">
         <div class="pi-title">Hero Power!</div>
         <div class="pi-flow">
-          <div class="pi-step"><i class="pi-peg"></i><small>Green peg</small></div>
+          <div class="pi-step"><img class="pi-peg" src="${import.meta.env.BASE_URL}ui/peg_green.webp" alt=""/><small>Green peg</small></div>
           <b class="pi-arrow">➜</b>
           <div class="pi-step"><img src="${heroImg(hr)}" alt=""/><small>${esc(hr.name)}</small></div>
           <b class="pi-arrow">➜</b>

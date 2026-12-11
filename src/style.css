@@ -953,7 +953,8 @@ select {
 .power-intro .pi-flow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
 .power-intro .pi-step { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .power-intro .pi-step small { font-size: 12px; color: #c9b8ee; font-weight: 800; }
-.power-intro .pi-peg { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #b8ffcc, #18d85a 55%, #0a7a30); box-shadow: 0 0 16px #3aff7a; margin: 13px 0; }
+/* the green peg itself (its art, not the hero portrait's gold ring) */
+.power-intro .pi-step img.pi-peg { width: 40px; height: 40px; margin: 10px 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; object-fit: contain; filter: drop-shadow(0 0 8px rgba(58, 255, 122, 0.7)); }
 .power-intro .pi-step img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 3px solid var(--hc); box-shadow: 0 0 14px var(--hc); background: radial-gradient(circle at 50% 35%, #6a4ac0, #221448); }
 .power-intro .pi-pw { font-family: var(--display); font-size: 17px; color: #fff; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--hc); background: rgba(255, 255, 255, 0.06); text-shadow: 0 0 8px var(--hc); margin: 10px 0; white-space: nowrap; }
 .power-intro .pi-arrow { color: var(--hc); font-size: 22px; margin-bottom: 18px; }
