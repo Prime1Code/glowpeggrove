@@ -514,7 +514,8 @@ select {
 .credits .homage .fine { font-size: 13px; color: var(--muted); }
 .credits ul, .howto ul, .howto ol { padding-left: 20px; margin: 6px 0; }
 .howto li { margin-bottom: 8px; line-height: 1.4; }
-.peg-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 5px; box-shadow: 0 0 0 2px #fff, inset -2px -2px 3px rgba(0, 0, 0, 0.35), inset 2px 2px 3px rgba(255, 255, 255, 0.5); }
+/* a peg named in running text: the peg's own art */
+.peg-dot, .intro-hero img.peg-dot { display: inline-block; flex: none; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; background: none; object-fit: contain; width: 1.15em; height: 1.15em; vertical-align: -0.22em; margin-right: 4px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .toast {
   position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 10; white-space: nowrap;
   font-family: var(--display); font-size: 20px; color: #fff; text-shadow: var(--stroke-sm);
@@ -1211,7 +1212,7 @@ select {
 .mod-chip.next { opacity: 0.85; box-shadow: 0 0 0 2px rgba(90, 208, 122, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4); }
 .mod-chip.bad { background: rgba(40, 6, 12, 0.8); box-shadow: 0 0 0 2px #ff5a6a, 0 0 12px rgba(255, 90, 106, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4); color: #ffe2e6; }
 @keyframes modIn { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.red-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; vertical-align: -0.05em; background: radial-gradient(circle at 35% 30%, #fff, #ff2a50 50%, #7a0820); box-shadow: 0 0 5px #ff2a50; }
+.red-dot { display: inline-block; width: 1em; height: 1em; vertical-align: -0.15em; filter: drop-shadow(0 0 4px rgba(255, 42, 80, 0.6)); }
 @media (min-width: 700px) { .duel-card.res-card .stage-name { margin-top: 26px; } }
 
 /* boss news (rage, a boss falls, a red peg's mod): between the turn banner and a full panel: a compact,

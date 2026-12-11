@@ -436,7 +436,7 @@ function stageIntro(i: number, heroId: string) {
           <img src="${heroImg(hero)}" alt=""/>
           <div>
             <h3>${hero.name}, ${hero.title}</h3>
-            <p>Hit a <span class="peg-dot" style="background:var(--green)"></span><b>green peg</b> to unleash <b style="color:var(--green)">${hero.powerName}</b>:<br/>${hero.description}</p>
+            <p>Hit a <img class="peg-dot" src="${PEG_ART.green}" alt=""/><b>green peg</b> to unleash <b style="color:var(--green)">${hero.powerName}</b>:<br/>${hero.description}</p>
             <p>Clear all <b style="color:var(--orange)">${L.orangeCount} orange pegs</b> with ${L.balls} balls.</p>
             <p class="star-goals">${L.stars.map((t, k) => `<span>${'<i class="star on"></i>'.repeat(k + 1)} ${t.toLocaleString()}</span>`).join('')}</p>
           </div>
@@ -1008,7 +1008,7 @@ function coopCards(sel: number) {
     const rec = profile()?.coop, best = rec?.best[i] ?? 0, nStars = rec?.stars[i] ?? 0;
     return `<div class="stage-card coop ${Lv.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-i="${Lv.id}" ${locked ? 'data-locked="1"' : ''} style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
-      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP${Lv.red ? ' · <span class="red-dot" title="Red pegs"></span>' : ''}</div>
+      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP${Lv.red ? ` · <img class="red-dot" src="${PEG_ART.red}" alt="Red pegs" title="Red pegs"/>` : ''}</div>
       <div class="cfoot"><div class="best"${best ? ` title="Best: ${best.toLocaleString()}"` : ''}>${locked ? 'Locked' : best ? `Best <b>${compact(best)}</b>` : won.has(i) ? 'Defeated ✦' : 'New!'}</div>
       ${locked ? '' : `<div class="stars" title="Team stars at ${Lv.stars.map((t) => t.toLocaleString()).join(' / ')} points">${[0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('')}</div>`}</div>
       ${!locked && masteryOpen(i) > 0 ? `<div class="mast" title="Mastery: ${masteryDone(i) > 0 ? `${MASTERY_NAMES[masteryDone(i)]} won with three stars` : 'Mastery I is open'}">${[1, 2, 3].map((m) => `<i class="mchip mini ${m <= masteryDone(i) ? 'done' : m <= masteryOpen(i) ? 'open' : ''}">${roman(m)}</i>`).join('')}</div>` : ''}
