@@ -2,8 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    # master once the default branch is renamed; until then its current name
-    branches: [master, ccr-799bf379-oc0d4w]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
