@@ -391,16 +391,19 @@ select {
 @keyframes cfFall { from { transform: translateY(0); } to { transform: translateY(112vh); } }
 @keyframes cfSpin { from { rotate: -35deg; translate: -14px 0; } to { rotate: 35deg; translate: 14px 0; } }
 
+/* the results card is the same wooden board as every panel (--bw: its frame; the medal, ribbon and stamp are placed
+   from inside that frame, so they move out by it) */
 .res-card {
-  position: relative; width: 100%; max-width: 560px; margin-top: 78px; padding: 124px clamp(14px, 4vw, 30px) 20px; text-align: center;
-  background: linear-gradient(180deg, #33205f 0%, #21123f 55%, #170b2e 100%);
-  border: 3px solid #f0c45a; border-radius: 28px;
-  box-shadow: 0 0 0 5px #4a2a10, 0 0 0 8px #f0c45a55, 0 22px 50px rgba(0, 0, 0, 0.55), inset 0 0 40px rgba(160, 110, 255, 0.25), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  --bw: 40px;
+  position: relative; width: 100%; max-width: 560px; margin-top: 78px; padding: calc(124px - var(--bw)) clamp(0px, 2vw, 14px) 6px; text-align: center;
+  border: var(--bw) solid transparent; border-image: url('/ui/panel.webp') 40 fill / var(--bw) stretch;
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.45));
   animation: cardIn 0.6s cubic-bezier(.2, 1.2, .3, 1) both;
 }
+@media (max-width: 640px) { .res-card { --bw: 30px; } }
 @keyframes cardIn { from { opacity: 0; transform: translateY(40px) scale(0.85); } }
 .res-card .medal {
-  position: absolute; left: 50%; top: -70px; width: 128px; height: 128px; margin-left: -64px; border-radius: 50%; padding: 6px;
+  position: absolute; left: 50%; top: calc(-70px - var(--bw)); width: 128px; height: 128px; margin-left: -64px; border-radius: 50%; padding: 6px;
   background: conic-gradient(from 200deg, #fff2b0, #f0a830, #ffe08a, #b8741a, #fff2b0);
   box-shadow: 0 0 0 4px #4a2a10, 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 40px rgba(255, 200, 80, 0.55);
   animation: medalIn 0.7s 0.15s cubic-bezier(.2, 1.6, .4, 1) both, medalBob 2.4s 1s ease-in-out infinite;
@@ -409,7 +412,7 @@ select {
 .lose .res-card .medal { filter: saturate(0.6) brightness(0.85); box-shadow: 0 0 0 4px #4a2a10, 0 10px 24px rgba(0, 0, 0, 0.5); }
 @keyframes medalIn { from { transform: scale(0) rotate(-30deg); } }
 @keyframes medalBob { 50% { transform: translateY(-6px); } }
-.res-card .ribbon { position: absolute; left: 50%; top: 74px; transform: translate(-50%, -50%); z-index: 1; white-space: nowrap; }
+.res-card .ribbon { position: absolute; left: 50%; top: calc(74px - var(--bw)); transform: translate(-50%, -50%); z-index: 1; white-space: nowrap; }
 .res-card .ribbon span {
   display: block; position: relative; z-index: 1; padding: 10px 34px 12px; font-family: var(--display); font-size: clamp(26px, 5vw, 38px); line-height: 1; color: #fff;
   background: linear-gradient(#ffe48e, #f5b23a 55%, #d8891c); border-radius: 8px;
@@ -462,7 +465,7 @@ select {
 .res-card .finale { color: var(--text); }
 .res-card .row { justify-content: center; }
 .newbest {
-  position: absolute; right: -10px; top: 118px; z-index: 2; padding: 8px 14px; font-family: var(--display); font-size: 19px; line-height: 1; color: #fff;
+  position: absolute; right: calc(-10px - var(--bw)); top: calc(118px - var(--bw)); z-index: 2; padding: 8px 14px; font-family: var(--display); font-size: 19px; line-height: 1; color: #fff;
   background: radial-gradient(circle at 40% 30%, #ff8ac8, #e0347a); border-radius: 12px; transform: rotate(12deg);
   box-shadow: 0 3px 0 #7a1040, 0 0 18px rgba(255, 90, 160, 0.6); text-shadow: 0 2px 0 #7a1040;
   animation: stampIn 0.5s 1.7s cubic-bezier(.2, 1.8, .4, 1) both, stampPulse 1.4s 2.3s ease-in-out infinite;
@@ -470,9 +473,9 @@ select {
 @keyframes stampIn { from { opacity: 0; transform: rotate(12deg) scale(2.4); } }
 @media (max-height: 820px) {
   .results { padding-top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
-  .res-card { padding-top: 90px; } /* the ribbon (centre 54px, its tails 12px lower) stays clear of the line under it */
-  .res-card .medal { width: 100px; height: 100px; margin-left: -50px; top: -54px; }
-  .res-card .ribbon { top: 54px; }
+  .res-card { padding-top: calc(90px - var(--bw)); } /* the ribbon (centre 54px, its tails 12px lower) stays clear of the line under it */
+  .res-card .medal { width: 100px; height: 100px; margin-left: -50px; top: calc(-54px - var(--bw)); }
+  .res-card .ribbon { top: calc(54px - var(--bw)); }
   .res-card .ribbon span { font-size: 28px; padding: 8px 28px 10px; }
   .results .stars-row .star { width: 48px; height: 48px; }
   .results .stars-row .star-slot:nth-child(2) .star { width: 62px; height: 62px; margin-bottom: 2px; }
@@ -480,7 +483,7 @@ select {
   .res-card .tiles { gap: 7px; margin: 10px 0 10px; }
   .res-card .tile { padding: 6px 4px 6px; }
   .res-card .tile b { font-size: 20px; }
-  .newbest { top: 92px; }
+  .newbest { top: calc(92px - var(--bw)); }
 }
 @keyframes stampPulse { 50% { transform: rotate(12deg) scale(1.12); } }
 .intro-hero { display: flex; gap: 22px; align-items: center; }
@@ -942,8 +945,9 @@ select {
 
 /* power feedback: the one-time card on a hero's first power (Adventure) */
 .power-intro { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; pointer-events: auto; z-index: 20; background: rgba(10, 4, 24, 0.45); animation: fadeIn 0.25s ease; }
-.power-intro .pi-card { max-width: 420px; width: 100%; box-sizing: border-box; padding: 18px 18px 16px; text-align: center; border-radius: 22px; color: #f4ecff;
-  background: linear-gradient(180deg, #2c1858, #1a0e38); border: 3px solid var(--hc); box-shadow: 0 0 30px color-mix(in srgb, var(--hc) 55%, transparent), 0 10px 30px rgba(0, 0, 0, 0.6); animation: piPop 0.4s cubic-bezier(.3, 1.5, .5, 1); }
+.power-intro .pi-card { max-width: 420px; width: 100%; box-sizing: border-box; padding: 4px 4px 2px; text-align: center; color: #f4ecff;
+  border: 30px solid transparent; border-image: url('/ui/panel.webp') 40 fill / 30px stretch;
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--hc) 55%, transparent)) drop-shadow(0 10px 16px rgba(0, 0, 0, 0.5)); animation: piPop 0.4s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes piPop { from { transform: scale(0.7); opacity: 0; } }
 .power-intro .pi-title { font-family: var(--display); font-size: 28px; color: #fff; text-shadow: 0 0 12px var(--hc), var(--stroke-sm); margin-bottom: 10px; }
 .power-intro .pi-flow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
@@ -985,7 +989,7 @@ select {
 .watch-tag i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 7px; box-shadow: 0 0 8px var(--pc); animation: pulseText 1.2s ease-in-out infinite; }
 .net-notice {
   position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); pointer-events: auto; text-align: center; width: min(360px, calc(100vw - 32px));
-  padding: 16px 18px; border-radius: 18px; background: rgba(40, 16, 2, 0.88); box-shadow: 0 0 0 3px #7a3c10, 0 10px 24px rgba(0, 0, 0, 0.5);
+  padding: 2px 4px; border: 30px solid transparent; border-image: url('/ui/panel.webp') 40 fill / 30px stretch; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.5));
 }
 .net-notice small { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
 .net-notice .row { margin-top: 12px; justify-content: center; }
