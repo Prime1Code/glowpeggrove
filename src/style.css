@@ -1223,9 +1223,15 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 @media (min-width: 900px) { .wm-quick { display: none !important; } }
 /* phones play from the bar on the map, so the card below has no second Play/Visit button */
 @media (max-width: 899px) { .wm-card .wm-go { display: none; } }
-/* the map key: an info button in the map's top right corner opens it as a dialog */
-.qm.wm-key { position: absolute; top: 10px; right: 10px; z-index: 4; width: 40px; height: 40px; margin: 0; border-width: 3px; font-size: 22px; font-style: italic; box-shadow: 0 4px 0 rgba(30, 10, 0, 0.5); }
-.wconfirm-box.mapkey { max-width: 460px; }
+/* the map key and the skill tree help: an info button in the view's top right corner opens a dialog */
+.info-btn { position: absolute; top: 10px; right: 10px; z-index: 4; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+  filter: drop-shadow(0 3px 3px rgba(10, 4, 30, 0.55)); transition: transform 0.15s, filter 0.15s; }
+.info-btn svg { display: block; width: 100%; height: 100%; }
+.info-btn:hover, .info-btn:focus-visible { transform: scale(1.08); filter: drop-shadow(0 3px 3px rgba(10, 4, 30, 0.55)) drop-shadow(0 0 8px rgba(240, 196, 90, 0.75)); outline: none; }
+.info-btn:active { transform: scale(0.95); }
+.wt-box { position: relative; min-width: 0; }
+.wconfirm-box.infobox { max-width: 460px; }
+.ib-text { text-align: left; font-size: 14px; line-height: 1.4; margin: 14px 0 0; }
 .mk-rows { display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .mk-row { display: flex; align-items: center; gap: 12px; }
 .mk-row img { width: 40px; height: 40px; flex: none; }
@@ -1320,10 +1326,6 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wt-svg { display: block; width: 100%; min-width: 880px; height: auto; }
 /* phones: the tree zoomed out a bit, so less of it hides off to the sides */
 @media (max-width: 700px) { .wt-svg { min-width: 600px; } }
-.wt-branches { display: grid; gap: 7px; font-size: 14px; color: var(--text); }
-.wt-branches div { display: flex; gap: 8px; align-items: center; }
-.wt-branches img { width: 24px; height: 24px; flex: none; }
-.wt-branches b { font-family: var(--display); font-weight: 400; }
 .pawn-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .heroes.swap .hero-card.picked { box-shadow: inset 0 0 0 3px #4fe04a; }
 

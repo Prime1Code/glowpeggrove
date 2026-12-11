@@ -409,7 +409,7 @@ export function createExtraModes(c: Ctx) {
           ${R.log.length ? `<div class="run-log">${R.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           <div class="wm-layout">
             <div class="wm-box"><div class="wm-scroll" id="wm-scroll"></div><div class="wm-toast" id="wm-toast"></div><div class="wm-quick" id="wm-quick" hidden></div>
-              <button class="qm wm-key" id="b-wkey" aria-label="Map key">i</button></div>
+              ${infoBtn('b-wkey', 'Map key')}</div>
             <div class="wm-side"><div class="wm-card" id="wm-info"></div></div>
           </div>
           <div class="foot">Tap a glowing peg to choose your way. Each season lifts its mist when you reach it. Every season has one elite stage all trails lead through, a row of stages before it, and a shrine off the main way.</div>
@@ -567,6 +567,23 @@ export function createExtraModes(c: Ctx) {
   /** a relic as a card, the same in the shop and among the relics to choose from */
   const wareInner = (id: string) => { const r = relicById(id); return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
   const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
+  /** The info button (map key, skill tree help): a gold-rimmed glass gem with a drawn “i”, in the corner of a view. */
+  const infoBtn = (id: string, label: string) => `<button class="info-btn" id="${id}" aria-label="${label}"><svg viewBox="0 0 40 40" aria-hidden="true">
+    <defs><linearGradient id="ib-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f0c45a"/><stop offset="1" stop-color="#9a6418"/></linearGradient>
+    <radialGradient id="ib-glass" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#7b5cf0"/><stop offset=".55" stop-color="#34208a"/><stop offset="1" stop-color="#160a3e"/></radialGradient></defs>
+    <circle cx="20" cy="20" r="19" fill="#2a1404" opacity=".55"/><circle cx="20" cy="19.4" r="18" fill="url(#ib-gold)"/><circle cx="20" cy="19.4" r="15" fill="url(#ib-glass)"/>
+    <path d="M9.5 15.5a11 9 0 0 1 21 0a14 9 0 0 0-21 0z" fill="#fff" opacity=".22"/>
+    <circle cx="20" cy="12.4" r="2.3" fill="url(#ib-gold)"/><path d="M16.6 17h4.9v9.6h2.1V29h-7.2v-2.4h2.1v-7.2h-1.9z" fill="url(#ib-gold)"/></svg></button>`;
+  /** A dialog over the screen with a title, some content and Close. */
+  function infoDialog(title: string, body: string, cls = '') {
+    const box = document.createElement('div');
+    box.className = 'screen wconfirm';
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box infobox ${cls}"><h2>${title}</h2>${body}<div class="row"><button class="btn primary wc-no">Close</button></div></div>`;
+    c.ui.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  }
   /** nothing is bought or taken on the first tap: the picked card is shown again, and only its button does it */
   function confirmPick(el: HTMLElement, ok: string, act: () => void) {
     const box = document.createElement('div');
@@ -663,14 +680,8 @@ export function createExtraModes(c: Ctx) {
 
   /** The map key: what each peg on the map stands for, in a dialog of its own (the info button on the map). */
   function mapKey(art: (k: MapNode['kind']) => string) {
-    const box = document.createElement('div');
-    box.className = 'screen wconfirm';
     const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => `<div class="mk-row"><img src="${art(k)}" alt=""/><div><b>${NODE_INFO[k].name}</b><small>${esc(NODE_INFO[k].desc)}</small></div></div>`).join('');
-    box.innerHTML = `<div class="panel wild-panel wconfirm-box mapkey"><h2>Map Key</h2><div class="mk-rows">${rows}</div><div class="row"><button class="btn primary wc-no">Close</button></div></div>`;
-    c.ui.appendChild(box);
-    const close = () => box.remove();
-    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
-    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    infoDialog('Map Key', `<div class="mk-rows">${rows}</div>`);
   }
 
   /** a new curse, unless Ash Charm burns the first one */
@@ -789,17 +800,17 @@ export function createExtraModes(c: Ctx) {
             </div>
           </div>
           <div class="wt-layout">
-            <div class="wt-scroll" id="wt-scroll"><svg class="wt-svg" role="img" aria-label="Skill tree"></svg></div>
-            <div class="wm-side"><div class="wm-card" id="wt-info"></div>
-              <div class="wm-card"><h3>Branches</h3><div class="wt-branches">${BRANCHES.map((b) => `<div><img src="${PEG_ART[b.peg]}" alt=""/><span><b style="color:${b.hex}">${b.name}</b> · ${b.theme}</span></div>`).join('')}
-                <div><img src="${PEG_ART.red}" alt=""/><span><b style="color:#ff6a5a">Mastery</b> · the red row above the tree: optional harder runs for more Seeds</span></div></div>
-                <p class="foot" style="text-align:left;margin-top:8px">Every skill is a peg: light it with Seeds of Light to grow the tree. A bright peg in a golden ring can be lit now; a dark peg with a padlock needs the skill below it first. Skills only work in the Wildwood.</p></div>
-            </div>
+            <div class="wt-box"><div class="wt-scroll" id="wt-scroll"><svg class="wt-svg" role="img" aria-label="Skill tree"></svg></div>${infoBtn('b-wthelp', 'About the Skill Tree')}</div>
+            <div class="wm-side"><div class="wm-card" id="wt-info"></div></div>
           </div>
           <div class="foot">Seeds of Light come from every Wildwood Run, more the further you get and the higher your mastery.</div>
         </div></div>`);
     on('#b-back', fromRun ? leaveTree : wildMenu);
     on('#b-wgo', () => wildHeroPick());
+    // the branches and how the tree works: in a dialog behind the info button on the tree
+    on('#b-wthelp', () => infoDialog('Skill Tree', `<div class="mk-rows">${BRANCHES.map((b) => `<div class="mk-row"><img src="${PEG_ART[b.peg]}" alt=""/><div><b style="color:${b.hex}">${b.name}</b><small>${b.theme}</small></div></div>`).join('')}
+      <div class="mk-row"><img src="${PEG_ART.red}" alt=""/><div><b style="color:#ff6a5a">Mastery</b><small>The red row above the tree: optional harder runs for more Seeds</small></div></div></div>
+      <p class="ib-text">Every skill is a peg: light it with Seeds of Light to grow the tree. A bright peg in a golden ring can be lit now; a dark peg with a padlock needs the skill below it first. Skills only work in the Wildwood.</p>`));
     const svg = c.ui.querySelector<SVGSVGElement>('.wt-svg')!;
     drawTree(svg, { state, sel, onSelect: (id) => wildTree(id) }, lit);
     c.ui.querySelectorAll<HTMLElement>('.wt-m').forEach((b) => { b.onclick = () => wildTree('mastery' + b.dataset.m); });
