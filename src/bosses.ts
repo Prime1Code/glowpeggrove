@@ -301,8 +301,9 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): StageDef
     stars: id >= 200 ? m.coopStars?.[0] ?? (m.twin ? [100000, 200000, 300000] : [60000, 120000, 180000]) : STAR_GOALS,
     // co-op from the sixth map on: two red pegs
     ...(id >= 205 && id < 300 ? { red: 2 } : {}),
-    // the bosses go first, so any peg in their way is the one left out
-    pegs: clean([...bosses, ...lift([...m.pegs(), ...(id >= 200 && m.coopPegs ? m.coopPegs() : [])])]),
+    // the bosses go first, so any peg in their way is the one left out; the Wildwood finale has the co-op map's extra
+    // pegs too (on its own pegs alone the field was too empty)
+    pegs: clean([...bosses, ...lift([...m.pegs(), ...(id >= 100 && m.coopPegs ? m.coopPegs() : [])])]),
   };
 }
 

@@ -148,20 +148,25 @@ export function makeMap(seed: number): MapNode[][] {
     return pick;
   };
   const stageNode = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', stage: pickStage(f), next: [], target: baseTarget(f, elite) });
-  // each season: one shrine between its start and its elite (never on the very first step)
-  const shrineAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f)); return ok[Math.floor(rnd() * ok.length)]; });
+  // each season has one step of stages only, so every trail plays at least one stage before the season's elite:
+  // the first step, one of the second season's two, and the third season's only one
+  const mustAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => !GATES.includes(f)); return fl[0] === 0 ? 0 : ok[Math.floor(rnd() * ok.length)]; });
+  // each season: one shrine between its start and its elite, on a step that is not the season's stage-only one; where
+  // the season has no such step (the third), the shrine waits at the rest before the boss
+  const shrineAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f) && !mustAt.includes(f)); return ok.length ? ok[Math.floor(rnd() * ok.length)] : PROGRESS_STEPS - 2; });
   for (let f = 0; f < PROGRESS_STEPS; f++) {
     let row: MapNode[];
     if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', stage: BOSS_STAGES[Math.floor(rnd() * BOSS_STAGES.length)].id, next: [], target: 0 }];
     else if (GATES.includes(f)) row = [stageNode(f, true)];
     else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'spring', stage: -1, next: [], target: 0 }, { kind: 'shop', stage: -1, next: [], target: 0 }];
     else {
+      const must = mustAt.includes(f);
       const n = f === 0 ? 3 : 2 + Math.floor(rnd() * 2);
       row = [];
       for (let i = 0; i < n; i++) {
         const r = rnd();
         // stages mostly, now and then a shop or a spring; every row keeps at least one stage
-        row.push(f === 0 || r < 0.62 ? stageNode(f) : { kind: r < 0.82 ? 'shop' : 'spring', stage: -1, next: [], target: 0 });
+        row.push(must || r < 0.62 ? stageNode(f) : { kind: r < 0.82 ? 'shop' : 'spring', stage: -1, next: [], target: 0 });
       }
       if (!row.some((x) => x.kind === 'stage')) row[0] = stageNode(f);
     }
