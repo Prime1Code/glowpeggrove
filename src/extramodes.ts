@@ -576,7 +576,7 @@ export function createExtraModes(c: Ctx) {
         R.shards = (R.shards ?? 0) + 1;
         if (R.shards >= 3) { R.shards -= 3; picks++; lines.push('Purple Prize: three shards, one more relic!'); } else lines.push(`Purple Prize: shard ${R.shards}/3`);
       }
-      if (!boss) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R) + picks - 1, elite, 1), rare: elite, picks };
+      if (!boss) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R) + picks - 1, elite, 1, true), rare: elite, picks };
     } else if (R.secondWind && !boss) {
       R.secondWind = false;
       R.balls = 3;
@@ -609,7 +609,7 @@ export function createExtraModes(c: Ctx) {
     });
   }
 
-  const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Epic'];
+  const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
   /** a relic as a card, the same in the shop and among the relics to choose from */
   const wareInner = (id: string) => { const r = relicById(id); return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
   const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
@@ -654,7 +654,7 @@ export function createExtraModes(c: Ctx) {
         <div class="panel wild-panel" style="max-width:820px">
           <h2>${keepsake ? 'Keepsake' : picks > 1 ? `Choose ${picks} Relics` : 'Choose a Relic'}</h2>
           ${runBar()}
-          <p class="foot" style="text-align:center">${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
+          <p class="foot" style="text-align:center">${!keepsake && P.choices.some((id) => relicById(id)?.rarity === 5) ? '<b class="legend-note">A Legendary relic glows among them!</b> ' : ''}${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
           <div class="shop-wares">${P.choices.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
             ${R.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${R.rerolls} left)</button>` : ''}
@@ -670,7 +670,7 @@ export function createExtraModes(c: Ctx) {
       if (picks > 1) { P.picks = picks - 1; P.choices = P.choices.filter((x) => x !== el.dataset.id); save(); rewardScreen(); return; }
       done();
     })));
-    on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3); save(); rewardScreen(); });
+    on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined); save(); rewardScreen(); });
     on('#b-bag', () => { R.balls += 3; R.log.push('Ball Bag: +3 balls instead of a relic'); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
     on('#b-skip', () => { R.coins += 15; done(); });
   }

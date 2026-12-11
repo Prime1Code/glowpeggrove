@@ -55,6 +55,14 @@ export interface Mods {
   bossEvery: number;
   /** this share of the stage's pegs more (0.25 = 25 %), as blue pegs set in the free gaps, mirrored (Wildwood Run) */
   morePegs: number;
+  /** every peg's points (all kinds) times this (Heartwood Crown) */
+  pegMult: number;
+  /** a shot's first lit peg sends a second ball off in a random direction (Hydra) */
+  hydra: boolean;
+  /** every shot adds this share of its own points on top when it ends (Honeycomb: 0.05) */
+  shotBonus: number;
+  /** this many more purple bonus pegs on every turn (Violet Geode) */
+  extraPurple: number;
 }
 
 export const NO_MODS: Mods = {
@@ -62,6 +70,7 @@ export const NO_MODS: Mods = {
   orangeMult: 1, purpleMult: 1, blueMult: 1, startCharges: 0, bucketSpeed: 1, gravity: 1,
   shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,
   luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
+  pegMult: 1, hydra: false, shotBonus: 0, extraPurple: 0,
 };
 
 /** A full set of mods from a partial one. */

@@ -15,34 +15,48 @@ export interface Relic {
   id: string;
   name: string;
   desc: string;
-  /** 1 common, 2 uncommon, 3 rare */
-  rarity: 1 | 2 | 3 | 4;
+  /** 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary (legendary relics come only from the 5 % roll after a stage) */
+  rarity: 1 | 2 | 3 | 4 | 5;
   glyph: string;
   mod?: (m: Mods) => void;
   /** only offered when it helps this hero */
   fits?: (power: PowerId) => boolean;
+  /** no longer offered; runs that already carry it keep it, and it keeps working there */
+  retired?: boolean;
 }
 const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
 
 export const RELICS: Relic[] = [
-  { id: 'emberheart', name: 'Ember Heart', desc: 'Every 5th ball is an Emberball.', rarity: 3, glyph: '🔥', mod: (m) => { m.emberEvery = 5; } },
-  { id: 'thornvine', name: 'Thornvine Seed', desc: 'Vine Chain grows one more vine per hit, a little further.', rarity: 4, glyph: '🌿', mod: (m) => { m.vineExtra += 1; }, fits: (p) => p === 'vinechain' },
-  { id: 'glasshammer', name: 'Glass Hammer', desc: 'Crystal shields shatter and light their peg at once.', rarity: 2, glyph: '🔨', mod: (m) => { m.brittle = true; } },
-  { id: 'deepbasket', name: 'Deep Basket', desc: 'A bucket catch adds a power charge (instant powers: 2,500 points).', rarity: 2, glyph: '🧺', mod: (m) => { m.bucketCharge += 1; } },
+  // Common
   { id: 'amethyst', name: 'Amethyst Lens', desc: 'The bonus peg scores double.', rarity: 1, glyph: '💜', mod: (m) => { m.purpleMult *= 2; } },
-  { id: 'sunstone', name: 'Sunstone', desc: 'Orange pegs score 50% more.', rarity: 2, glyph: '☀', mod: (m) => { m.orangeMult *= 1.5; } },
-  { id: 'sparkpouch', name: 'Spark Pouch', desc: 'Start every stage with a power charge.', rarity: 2, glyph: '✨', mod: (m) => { m.startCharges += 1; }, fits: charged },
-  { id: 'acorns', name: 'Acorn Cache', desc: '+1 ball after every cleared stage.', rarity: 1, glyph: '🌰' },
-  { id: 'midas', name: 'Midas Moth', desc: 'Three gold pegs on every stage (points and coins).', rarity: 1, glyph: '🦋', mod: (m) => { m.gold += 3; } },
-  { id: 'powder', name: 'Powder Burr', desc: 'Two bomb pegs on every stage.', rarity: 2, glyph: '💣', mod: (m) => { m.bomb += 2; } },
   { id: 'foxgate', name: 'Fox Gate', desc: 'A pair of portal pegs on every stage.', rarity: 1, glyph: '🌀', mod: (m) => { m.portal += 1; } },
   { id: 'lazyriver', name: 'Lazy River', desc: 'The bucket moves 35% slower.', rarity: 1, glyph: '🛶', mod: (m) => { m.bucketSpeed *= 0.65; } },
-  { id: 'clover', name: 'Four-Leaf Clover', desc: 'A shot that touches nothing always wins its coin toss.', rarity: 2, glyph: '🍀', mod: (m) => { m.luckyCoin = true; } },
-  { id: 'slayer', name: 'Giant Slayer', desc: 'Every ball contact hurts a boss once more.', rarity: 3, glyph: '⚔', mod: (m) => { m.bossDmg += 1; } },
   { id: 'feather', name: 'Featherfall', desc: 'Gravity 15% lower: longer, floatier shots.', rarity: 1, glyph: '🪶', mod: (m) => { m.gravity *= 0.85; } },
-  { id: 'moonwell', name: 'Moonwell', desc: 'Score targets 12% lower.', rarity: 2, glyph: '🌙' },
   { id: 'merchant', name: "Merchant's Coin", desc: '20% off in shops.', rarity: 1, glyph: '🪙' },
   { id: 'frostbite', name: 'Frostbite Charm', desc: 'Three ice pegs on every stage (two hits, 300 points).', rarity: 1, glyph: '❄', mod: (m) => { m.ice += 3; } },
+  // Uncommon
+  { id: 'deepbasket', name: 'Deep Basket', desc: 'A bucket catch adds a power charge (instant powers: 2,500 points).', rarity: 2, glyph: '🧺', mod: (m) => { m.bucketCharge += 1; } },
+  { id: 'sparkpouch', name: 'Spark Pouch', desc: 'Start every stage with a power charge.', rarity: 2, glyph: '✨', mod: (m) => { m.startCharges += 1; }, fits: charged },
+  { id: 'powder', name: 'Powder Burr', desc: 'Two bomb pegs on every stage.', rarity: 2, glyph: '💣', mod: (m) => { m.bomb += 2; } },
+  { id: 'clover', name: 'Four-Leaf Clover', desc: 'A shot that touches nothing always wins its coin toss.', rarity: 2, glyph: '🍀', mod: (m) => { m.luckyCoin = true; } },
+  { id: 'midas', name: 'Midas Moth', desc: 'Three gold pegs on every stage (points and coins).', rarity: 2, glyph: '🦋', mod: (m) => { m.gold += 3; } },
+  { id: 'honeycomb', name: 'Honeycomb', desc: 'Every shot adds 5% of its own points on top.', rarity: 2, glyph: '🍯', mod: (m) => { m.shotBonus += 0.05; } },
+  // Rare
+  { id: 'acorns', name: 'Acorn Cache', desc: '+1 ball after every cleared stage.', rarity: 3, glyph: '🌰' },
+  { id: 'slayer', name: 'Giant Slayer', desc: 'Every ball contact hurts a boss once more.', rarity: 3, glyph: '⚔', mod: (m) => { m.bossDmg += 1; } },
+  { id: 'glasshammer', name: 'Glass Hammer', desc: 'Crystal shields shatter and light their peg at once.', rarity: 3, glyph: '🔨', mod: (m) => { m.brittle = true; } },
+  { id: 'thornvine', name: 'Thornvine Seed', desc: 'Vine Chain grows one more vine per hit, a little further.', rarity: 3, glyph: '🌿', mod: (m) => { m.vineExtra += 1; }, fits: (p) => p === 'vinechain' },
+  { id: 'geode', name: 'Violet Geode', desc: 'One more purple bonus peg on every turn.', rarity: 3, glyph: '🔮', mod: (m) => { m.extraPurple += 1; } },
+  // Epic
+  { id: 'moonwell', name: 'Moonwell', desc: 'Score targets 12% lower.', rarity: 4, glyph: '🌙' },
+  { id: 'sunstone', name: 'Sunstone', desc: 'Orange pegs score 50% more.', rarity: 4, glyph: '☀', mod: (m) => { m.orangeMult *= 1.5; } },
+  { id: 'goldbucket', name: 'Golden Bucket', desc: 'The bucket is 40% wider.', rarity: 4, glyph: '🪣', mod: (m) => { m.bucketScale *= 1.4; } },
+  { id: 'thickmoss', name: 'Thick Moss', desc: 'One more green peg on every stage.', rarity: 4, glyph: '🍃', mod: (m) => { m.extraGreen += 1; } },
+  // Legendary
+  { id: 'crown', name: 'Heartwood Crown', desc: 'Every peg scores double.', rarity: 5, glyph: '👑', mod: (m) => { m.pegMult *= 2; } },
+  { id: 'hydra', name: 'Hydra', desc: 'The first peg each shot lights sends a second ball off in a random direction.', rarity: 5, glyph: '🐉', mod: (m) => { m.hydra = true; } },
+  // retired in build 136 (Hydra took its place): runs that carry it keep it
+  { id: 'emberheart', name: 'Ember Heart', desc: 'Every 5th ball is an Emberball.', rarity: 3, glyph: '🔥', mod: (m) => { m.emberEvery = 5; }, retired: true },
 ];
 
 export interface Curse { id: string; name: string; desc: string; glyph: string; mod?: (m: Mods) => void }
@@ -336,19 +350,36 @@ export function stageTarget(run: RunState, node: MapNode) {
   return Math.round(t / 500) * 500;
 }
 
-/** Relics to choose from: ones the run does not have yet and that help its hero; `rare` leans to the better ones. */
-export function relicChoices(run: RunState, n: number, rare: boolean, salt: number) {
+/** the chance that a cleared stage's relic choice holds a Legendary relic */
+export const LEGEND_CHANCE = 0.05;
+/** how often a rarity is drawn: a normal choice (and shops) leans to the common ones, a rare one (elites, the shrine)
+ *  draws Rare and Epic only (and the others only once those run out); Legendary only from the 5 % roll */
+const WEIGHT = [0, 3, 2, 1, 0.5, 0], RARE_WEIGHT = [0, 0, 0, 3, 1.5, 0];
+
+/** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
+ *  `legend`: a cleared stage's choice; with a 5 % chance one of them is Legendary. That roll depends on the stage
+ *  alone, so a reroll keeps it. */
+export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = false) {
   const rnd = rngOf(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
-  const pool = RELICS.filter((r) => !run.relics.includes(r.id) && (!r.fits || r.fits(power)));
+  const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && (!r.fits || r.fits(power)));
   const out: string[] = [];
-  while (out.length < n && pool.length) {
-    // weight: common 3, uncommon 2, rare 1, epic 0.5 (a rare reward flips that around: 1, 2, 3, epic 1.5)
-    const w = pool.map((r) => (rare ? [0, 1, 2, 3, 1.5] : [0, 3, 2, 1, 0.5])[r.rarity]);
-    let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0;
-    while (x > w[i]) { x -= w[i]; i++; }
-    out.push(pool.splice(Math.min(i, pool.length - 1), 1)[0].id);
+  if (legend) {
+    const lr = rngOf(run.seed + run.progress * 977 + run.node * 131 + 4243);
+    const legends = open.filter((r) => r.rarity === 5);
+    if (lr() < LEGEND_CHANCE && legends.length) out.push(legends[Math.floor(lr() * legends.length)].id);
   }
+  const draw = (pool: Relic[], weight: number[]) => {
+    while (out.length < n && pool.length) {
+      const w = pool.map((r) => weight[r.rarity]);
+      let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0;
+      while (x > w[i]) { x -= w[i]; i++; }
+      out.push(pool.splice(Math.min(i, pool.length - 1), 1)[0].id);
+    }
+  };
+  const rest = open.filter((r) => r.rarity < 5 && !out.includes(r.id));
+  if (rare) draw(rest.filter((r) => r.rarity >= 3), RARE_WEIGHT);
+  draw(rest.filter((r) => !out.includes(r.id)), WEIGHT);
   return out;
 }
 export function randomCurse(run: RunState, salt: number) {
@@ -358,7 +389,7 @@ export function randomCurse(run: RunState, salt: number) {
 }
 
 export const relicPrice = (run: RunState, b: WildBook, r: Relic) => {
-  let p = [0, 45, 65, 90, 120][r.rarity];
+  let p = [0, 40, 60, 85, 120, 160][r.rarity];
   if (run.relics.includes('merchant')) p *= 0.8;
   if (hasSkill(b, 'haggler')) p *= 0.85;
   return Math.round(p);

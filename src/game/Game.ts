@@ -365,6 +365,8 @@ export class Game {
   feverBowlHit = -1;
   /** Wildwood skills that work once per stage */
   private lastSplitUsed = false;
+  /** Hydra has sent its second ball this shot */
+  private hydraUsed = false;
   private echoUsed = false;
   stats: GameStats = newStats();
   /** Duel mode: two players take turns on one field (null in every other mode) */
@@ -884,6 +886,7 @@ export class Game {
     this.shotIndex++;
     this.stats.shots++;
     this.shotScore = 0;
+    this.hydraUsed = false;
     this.shotHits = 0;
     this.shotTouches = 0;
     this.shotOrange = 0; this.shotSpark = false; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
@@ -1065,9 +1068,9 @@ export class Game {
     if (peg.kind === 'purple') this.stats.purple++;
     if (peg.kind === 'green') this.stats.greens++;
     const M = this.mods;
-    const base = peg.kind === 'orange' ? 100 * M.orangeMult : peg.kind === 'purple' ? 500 * M.purpleMult
+    const base = (peg.kind === 'orange' ? 100 * M.orangeMult : peg.kind === 'purple' ? 500 * M.purpleMult
       : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind]
-      : peg.kind === 'red' ? 250 : 10 * M.blueMult;
+      : peg.kind === 'red' ? 250 : 10 * M.blueMult) * M.pegMult;
     const mult = this.multiplier; // multiplier before this hit counts
     const pts = base * mult;
     this.addScore(pts);
@@ -1081,6 +1084,16 @@ export class Game {
       const sx = pos.x, sy = pos.y, svx = -v.x || 2, svy = Math.max(v.y, 3);
       this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
       this.ev.popup('Last Light!', peg.x, peg.y + 0.7, '#fff3b0', true);
+    }
+    // Hydra (Wildwood relic): the shot's first lit peg sends a second ball off in a random direction (from the
+    // seeded random numbers, so replays agree)
+    if (M.hydra && !this.hydraUsed && ball && !ball.wisp && !chained) {
+      this.hydraUsed = true;
+      const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
+      const a = this.rng() * Math.PI * 2, sp = Math.max(6, Math.hypot(v.x, v.y));
+      const sx = pos.x, sy = pos.y, svx = Math.cos(a) * sp, svy = Math.sin(a) * sp;
+      this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
+      this.ev.popup('Hydra!', peg.x, peg.y + 0.7, '#9affc8', true);
     }
 
     // Long shot: big distance between consecutive hits with a lit orange.
@@ -1647,7 +1660,8 @@ export class Game {
   private pickPurple() {
     for (const p of this.pegs) if (p.kind === 'purple' && !p.lit) p.kind = 'blue';
     const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit);
-    if (blues.length) blues[Math.floor(this.rng() * blues.length)].kind = 'purple';
+    // one, and one more for each Violet Geode (the first pick draws the same number as ever, so replays agree)
+    for (let k = 0; k <= this.mods.extraPurple && blues.length; k++) blues.splice(Math.floor(this.rng() * blues.length), 1)[0].kind = 'purple';
   }
 
   private setSlowMo(on: boolean, peg?: Peg) {
@@ -1901,6 +1915,15 @@ export class Game {
     this.activePowerShot = null;
     if (this.lilyActive && this.powerCharges <= 0) this.removeLily();
     if (this.flippersOn && !(this.chargePower === 'flippers' && this.powerCharges > 0)) this.removeFlippers();
+    // Honeycomb (Wildwood relic): the shot pays a share of its own points again
+    if (this.mods.shotBonus > 0 && this.shotScore > 0) {
+      const bonus = Math.round((this.shotScore * this.mods.shotBonus) / 10) * 10;
+      if (bonus > 0) {
+        this.score += bonus;
+        this.shotScore += bonus;
+        this.ev.popup(`Honeycomb +${bonus.toLocaleString('en-US')}`, CANNON.x, CANNON.y - 2.2, '#ffd45a', false);
+      }
+    }
     if (this.shotScore > this.stats.biggestShot) this.stats.biggestShot = this.shotScore;
     const caught = this.pendingFreeBalls.length > 0;
     for (const f of this.pendingFreeBalls) {
