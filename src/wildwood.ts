@@ -10,6 +10,7 @@ import { CHARGED_POWERS } from './game/Game';
 import { mods as fullMods, type Mods, type PegColor } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import RELIC_DATA from './data/relics.json';
+import SKILL_DATA from './data/skills.json';
 
 // ---------------- relics and curses ----------------
 // The relics live in src/data/relics.json (the relic editor's format, version 2): each one a list of effects. A
@@ -99,6 +100,9 @@ export function applyEffect(m: Mods, e: RelicEffect) {
     case 'bucketScale': m.bucketScale *= mult; break;
     case 'shotBonus': m.shotBonus += pct / 100; break;
     case 'brittle': m.brittle = true; break;
+    case 'lastSplit': m.lastSplit = true; break;
+    case 'echo': m.echo = true; break;
+    case 'noCoin': m.noCoin = true; break;
     // a sure win needs no random number (as the Four-Leaf Clover always did)
     case 'coinLuck': if (pct >= 100) m.luckyCoin = true; else m.coinLuck = 1 - (1 - m.coinLuck) * (1 - pct / 100); break;
   }
@@ -141,15 +145,10 @@ export function activeRelics(run: RunState): Relic[] {
   }
   return out;
 }
-/** A run's run-wide relic effects: shop prices and score targets times these, balls after every cleared stage. */
+/** A run's run-wide effects (relics, skills, Mastery): shop prices and score targets times these, balls after every cleared stage. */
 export function relicRun(run: RunState) {
-  let shop = 1, target = 1, balls = 0;
-  for (const r of activeRelics(run)) for (const e of r.effects ?? []) {
-    if (e.key === 'shopMult') shop *= e.mult ?? 1;
-    else if (e.key === 'targetMult') target *= e.mult ?? 1;
-    else if (e.key === 'ballsPerStage') balls += e.n ?? 0;
-  }
-  return { shop, target, balls };
+  const fx = runFx(run);
+  return { shop: fx.mult('shopMult'), target: fx.mult('targetMult'), balls: fx.n('ballsPerStage') };
 }
 /** The run takes a relic: a higher tier replaces the lower ones of its family. */
 export function gainRelic(run: RunState, id: string) {
@@ -165,52 +164,51 @@ export const curseById = (id: string) => CURSES.find((c) => c.id === id)!;
 
 // ---------------- meta tree ----------------
 // Four branches of eight skills grow from the Heartwood: two steps, a fork, a joint (either side of the fork
-// leads to it), a second fork and a crown (again either side). Mastery levels I–V sit in their own row above the tree: optional, harder runs for more Seeds.
-export interface Skill { id: string; name: string; desc: string; cost: number; branch: number; slot: number; needs: string[]; any?: boolean }
+// leads to it), a second fork and a crown (again either side). Mastery levels I–V sit in their own row above the tree:
+// optional, harder runs for more Seeds. Skills, branches and Mastery levels live in src/data/skills.json (the skill
+// editor's format): each a list of effects, the same blocks as the relics' (see runFx).
+export interface Skill {
+  id: string; name: string; desc: string;
+  /** Seeds of Light */
+  cost: number;
+  /** its place in the tree: branch 0–3, slot 0–7 */
+  branch: number; slot: number;
+  /** the skills it grows from: all of them, or (any) one of them */
+  needs: string[]; any?: boolean;
+  /** works during a run: lit on the map it joins the run at once (the others count from the next run on) */
+  now?: boolean;
+  effects: RelicEffect[];
+}
 export interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 'gold' | 'green'; hex: string; icon: string }
-export const BRANCHES: Branch[] = [
-  { name: 'Deep Pockets', theme: 'balls & survival', peg: 'blue', hex: '#49b4ff', icon: 'ball' },
-  { name: 'Fortune', theme: 'relics & curses', peg: 'purple', hex: '#b05cff', icon: 'gem' },
-  { name: 'Merchant', theme: 'coins & shops', peg: 'gold', hex: '#ffd23a', icon: 'coin' },
-  { name: 'Kindred', theme: 'heroes & powers', peg: 'green', hex: '#4fe04a', icon: 'flame' },
-];
-const BRANCH_SKILLS: [string, string, string, number][][] = [
-  [['pockets1', 'Deep Pockets I', '+2 starting balls.', 3], ['pockets2', 'Deep Pockets II', '+2 more starting balls.', 7],
-    ['pockets3', 'Deep Pockets III', '+3 more starting balls.', 14], ['bigbucket', 'Big Bucket', 'The bucket is 25% wider: more free balls.', 9],
-    ['bark', 'Thick Bark', 'Start every elite stage with 2 extra balls.', 10],
-    ['springsong', 'Spring Song', 'Resting at a shrine gives 3 balls more.', 9], ['secondwind', 'Second Wind', 'Once per run, failing a stage leaves you 3 balls and moves you on.', 15],
-    ['lastlight', 'Last Light', 'Once per stage your last ball splits in two on the first peg it hits, blue pegs too.', 22]],
-  [['reroll1', 'Second Look', 'Reroll a relic choice once per run.', 4], ['reroll2', 'Third Look', 'One more reroll per run.', 9],
-    ['keepsake', 'Keepsake', 'Start each run with a relic (1 of 3).', 12], ['ashcharm', 'Ash Charm', 'The first curse of each run fizzles.', 6],
-    ['purpleprize', 'Purple Prize', 'Each stage you light the purple bonus peg gives a relic shard. Three shards: one more relic.', 11],
-    ['widechoice', 'Wide Choice', 'Relic rewards show 4 relics instead of 3.', 12], ['rite', 'Shrine Rite', 'Shrines also lift a curse, for free: it does not use up your visit.', 9],
-    ['twintreasure', 'Twin Treasure', 'Elite stages let you take 2 relics.', 22]],
-  [['satchel', 'Coin Purse', 'Start each run with 25 coins.', 4], ['haggler', 'Haggler', 'Shop prices 15% lower.', 8],
-    ['shelf', 'Extra Shelf', 'Shops stock one more relic.', 10], ['longshot', 'Long Shot Tips', 'Every long shot pays 5 coins.', 9],
-    ['pawn', 'Pawnbroker', 'Sell relics in shops, for half their price.', 9],
-    ['ballbag', 'Ball Bag', 'Any relic reward can be swapped for 3 balls.', 12], ['goldvein', 'Gold Vein', 'Two more gold pegs on every stage (points and coins).', 10],
-    ['hoard', 'Golden Hoard', 'After every cleared stage, gain 10% of the coins you hold.', 20]],
-  [['kindred', 'Kindred', 'Swap your hero at shrines.', 6], ['warmhands', 'Warm Hands', 'Resting at a shrine powers up your next stage: a power charge (instant powers: one more green peg).', 10],
-    ['echo', 'Echo', 'Once per stage a green peg gives one charge more (instant powers: 2,500 points).', 14], ['encore', 'Encore', 'Light every green peg of a stage: +2 balls.', 12],
-    ['bloom', 'Green Bloom', 'One more green peg on every stage.', 18],
-    ['spark', 'First Spark', 'Start every stage with a power charge (instant powers: one more green peg).', 24], ['deepwell', 'Deep Well', 'A bucket catch also gives a power charge (instant powers: 2,500 points).', 16],
-    ['twinsouls', 'Twin Souls', 'Bring a second hero and switch between them on the map.', 28]],
-];
-export const SKILLS: Skill[] = BRANCH_SKILLS.flatMap((list, branch) => list.map(([id, name, desc, cost], slot) => {
-  const at = (k: number) => list[k][0];
-  const needs = [[], [at(0)], [at(1)], [at(1)], [at(2), at(3)], [at(4)], [at(4)], [at(5), at(6)]][slot];
-  return { id, name, desc, cost, branch, slot, needs, any: slot === 4 || slot === 7 };
-}));
+export const BRANCHES = SKILL_DATA.branches as Branch[];
+export const SKILLS = SKILL_DATA.skills as Skill[];
 export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
 
-export interface MasteryLevel { name: string; title: string; desc: string; bonus: number }
-export const MASTERY: MasteryLevel[] = [
-  { name: 'Mastery I', title: 'Bad Luck', desc: 'A shot that touches nothing never wins its coin toss.', bonus: 0.25 },
-  { name: 'Mastery II', title: 'Greedy Roots', desc: 'Score targets 15% higher.', bonus: 0.5 },
-  { name: 'Mastery III', title: 'Iron Bark', desc: 'Elite stages carry twice the crystal shields.', bonus: 0.8 },
-  { name: 'Mastery IV', title: 'Dry Springs', desc: 'Resting at a shrine gives 2 balls less.', bonus: 1.2 },
-  { name: 'Mastery V', title: 'Wrath', desc: 'The boss has 30% more hit points and also uses a skill every 3rd shot.', bonus: 2 },
-];
+export interface MasteryLevel { name: string; title: string; desc: string; bonus: number; effects: RelicEffect[] }
+export const MASTERY = SKILL_DATA.mastery as MasteryLevel[];
+
+/** A list of effects read as numbers: n sums counts (or percents), mult multiplies factors, has: any of the key. */
+export function fxOf(effects: RelicEffect[]) {
+  return {
+    n: (k: string) => effects.reduce((a, e) => a + (e.key === k ? e.n ?? e.pct ?? 0 : 0), 0),
+    mult: (k: string) => effects.reduce((a, e) => a * (e.key === k ? e.mult ?? 1 : 1), 1),
+    has: (k: string) => effects.some((e) => e.key === k),
+  };
+}
+const skillEffects = (ids: string[]) => ids.flatMap((id) => skillById(id)?.effects ?? []);
+/** The book's skills (what a new run starts with). */
+export const bookFx = (b: WildBook) => fxOf(skillEffects(b.tree));
+/** Everything a run carries: its skills, its relics (the highest tier of each) and its Mastery levels. */
+export function runEffects(run: RunState): RelicEffect[] {
+  return [...skillEffects(run.skills ?? []), ...activeRelics(run).flatMap((r) => r.effects ?? []),
+    ...MASTERY.slice(0, (run.mastery ?? -1) + 1).flatMap((m) => m.effects ?? [])];
+}
+export const runFx = (run: RunState) => fxOf(runEffects(run));
+/** The name of the first skill or relic of a run with this effect (for the lines after a stage). */
+export function fxName(run: RunState, key: string, fallback: string) {
+  const has = (l?: RelicEffect[]) => !!l?.some((e) => e.key === key);
+  return (run.skills ?? []).map(skillById).find((x) => has(x?.effects))?.name ?? activeRelics(run).find((x) => has(x.effects))?.name ?? fallback;
+}
 /** Mastery level i can be chosen once the boss has fallen (Mastery I) or a run was won on the level below it. */
 export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? -1) >= i - 1);
 
@@ -387,9 +385,7 @@ export const runHas = (run: RunState, id: string) => (run.skills ?? []).includes
 /** Skills that work during a run (in stages, shops, springs, shrines and rewards): lit on the map, they join the run
  *  at once. The others give something when a run starts (balls, coins, rerolls, a relic, Twin Souls' second hero, a
  *  once-per-run effect), so lit on the way they count from the next run on. Before a run starts every skill counts. */
-const SKILLS_NOW = new Set(['bigbucket', 'bark', 'springsong', 'lastlight', 'purpleprize', 'widechoice', 'rite', 'twintreasure',
-  'haggler', 'shelf', 'longshot', 'pawn', 'ballbag', 'goldvein', 'hoard', 'kindred', 'warmhands', 'echo', 'encore', 'bloom', 'spark', 'deepwell']);
-export const skillNow = (id: string) => SKILLS_NOW.has(id);
+export const skillNow = (id: string) => !!skillById(id)?.now;
 /** A skill lit on the map: it joins the run in progress if it works during a run. */
 export function litOnTheWay(run: RunState, id: string) {
   if (skillNow(id) && !runHas(run, id)) (run.skills ??= []).push(id);
@@ -397,9 +393,9 @@ export function litOnTheWay(run: RunState, id: string) {
 /** Mastery level i is part of this run (each level includes those below it). */
 export const runMastery = (run: RunState, i: number) => (run.mastery ?? -1) >= i;
 /** Balls resting at a shrine gives. */
-export const springBalls = (run: RunState) => Math.max(1, 5 + (runHas(run, 'springsong') ? 3 : 0) - (runMastery(run, 3) ? 2 : 0));
+export const springBalls = (run: RunState) => Math.max(1, 5 + runFx(run).n('restBalls'));
 /** Relics a reward shows. */
-export const choiceCount = (run: RunState) => (runHas(run, 'widechoice') ? 4 : 3);
+export const choiceCount = (run: RunState) => 3 + runFx(run).n('choiceExtra');
 
 export const START_BALLS = 15;
 /** A fresh run's seed: the browser's own random source (where it has one), mixed with Math.random and the clock, so two
@@ -410,16 +406,17 @@ export function runSeed() {
   return Math.abs(x) % 1e9;
 }
 export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed()): RunState {
-  const balls = START_BALLS + (hasSkill(b, 'pockets1') ? 2 : 0) + (hasSkill(b, 'pockets2') ? 2 : 0) + (hasSkill(b, 'pockets3') ? 3 : 0);
+  const fx = bookFx(b);
+  const balls = START_BALLS + fx.n('startBalls');
   const mastery = b.mastery ?? -1;
   const run: RunState = {
-    seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: hasSkill(b, 'satchel') ? 25 : 0,
-    relics: [], curses: [], rerolls: (hasSkill(b, 'reroll1') ? 1 : 0) + (hasSkill(b, 'reroll2') ? 1 : 0), secondWind: hasSkill(b, 'secondwind'),
+    seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: fx.n('startCoins'),
+    relics: [], curses: [], rerolls: fx.n('rerolls'), secondWind: fx.has('secondWind'),
     score: 0, stages: 0, elites: 0, log: [],
-    skills: [...b.tree], mastery: mastery >= 0 && masteryOpen(b, mastery) ? mastery : -1, path: [], shards: 0, ash: hasSkill(b, 'ashcharm'),
+    skills: [...b.tree], mastery: mastery >= 0 && masteryOpen(b, mastery) ? mastery : -1, path: [], shards: 0, ash: fx.has('ashCharm'),
   };
   if (hero2) run.hero2 = hero2;
-  if (hasSkill(b, 'keepsake')) run.pending = { kind: 'keepsake', choices: relicChoices(run, 3, false, 1) };
+  if (fx.n('startRelic') > 0) run.pending = { kind: 'keepsake', choices: relicChoices(run, fx.n('startRelic'), false, 1) };
   return run;
 }
 
@@ -432,24 +429,18 @@ export function reachable(run: RunState): number[] {
 /** The run's rule changes: every relic and curse together (plus a stage kind's own). */
 export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const m = fullMods();
-  for (const r of activeRelics(run)) { r.mod?.(m); for (const e of r.effects ?? []) applyEffect(m, e); }
+  // retired relics' own changes, then every effect of the run's relics, skills and Mastery levels
+  for (const r of activeRelics(run)) r.mod?.(m);
+  for (const e of runEffects(run)) applyEffect(m, e);
   for (const id of run.curses) curseById(id)?.mod?.(m);
-  const shields = runMastery(run, 2) ? 2 : 1;
+  const fx = runFx(run);
+  const shields = fx.mult('eliteShields');
   if (node?.kind === 'elite') { m.shieldExtra += 5 * shields; m.ice += 2 * shields; }
-  // skills
-  const chargedHero = charged(heroById(run.hero).power);
-  const powerUp = () => { if (chargedHero) m.startCharges += 1; else m.extraGreen += 1; };
-  if (runHas(run, 'bigbucket')) m.bucketScale *= 1.25;
-  if (runHas(run, 'lastlight')) m.lastSplit = true;
-  if (runHas(run, 'echo')) m.echo = true;
-  if (runHas(run, 'bloom')) m.extraGreen += 1;
-  if (runHas(run, 'spark')) powerUp();
-  if (run.warm) powerUp();
-  if (runHas(run, 'deepwell')) m.bucketCharge += 1;
-  if (runHas(run, 'goldvein')) m.gold += 2;
-  // mastery
-  if (runMastery(run, 0)) m.noCoin = true;
-  if (runMastery(run, 4) && node?.kind === 'boss') { m.bossHp *= 1.3; m.bossEvery = 3; }
+  // a power charge on every stage (heroes whose power goes off at once: a green peg more); Warm Hands: the next one
+  const ups = fx.n('powerUp') + (run.warm ? Math.max(1, fx.n('warmHands')) : 0);
+  if (charged(heroById(run.hero).power)) m.startCharges += ups; else m.extraGreen += ups;
+  // the boss's own (Mastery V)
+  if (node?.kind === 'boss') { m.bossHp *= fx.mult('bossHp'); if (fx.n('bossEvery') > 0) m.bossEvery = fx.n('bossEvery'); }
   if (node && node.target) m.target = stageTarget(run, node);
   // stages and elites: a quarter more pegs than the Hero Trail stage they use (the boss maps have their own)
   if (node?.kind === 'stage' || node?.kind === 'elite') m.morePegs = 0.25;
@@ -459,7 +450,6 @@ export function stageTarget(run: RunState, node: MapNode) {
   let t = node.target;
   t *= relicRun(run).target;
   if (run.curses.includes('greedy')) t *= 1.2;
-  if (runMastery(run, 1)) t *= 1.15;
   return Math.round(t / 500) * 500;
 }
 
@@ -516,7 +506,7 @@ export function randomCurse(run: RunState, salt: number) {
 export const relicPrice = (run: RunState, b: WildBook, r: Relic) => {
   let p = RELIC_SETTINGS.prices[r.rarity] ?? 0;
   p *= relicRun(run).shop;
-  if (hasSkill(b, 'haggler')) p *= 0.85;
+  void b;
   return Math.round(p);
 };
 export const BALLS_PRICE = 20, CLEANSE_PRICE = 40;

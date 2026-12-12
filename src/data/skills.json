@@ -1,0 +1,706 @@
+{
+ "format": "glowpeg-skills",
+ "version": 1,
+ "basedOnBuild": 143,
+ "branches": [
+  {
+   "name": "Deep Pockets",
+   "theme": "balls & survival",
+   "peg": "blue",
+   "hex": "#49b4ff",
+   "icon": "ball"
+  },
+  {
+   "name": "Fortune",
+   "theme": "relics & curses",
+   "peg": "purple",
+   "hex": "#b05cff",
+   "icon": "gem"
+  },
+  {
+   "name": "Merchant",
+   "theme": "coins & shops",
+   "peg": "gold",
+   "hex": "#ffd23a",
+   "icon": "coin"
+  },
+  {
+   "name": "Kindred",
+   "theme": "heroes & powers",
+   "peg": "green",
+   "hex": "#4fe04a",
+   "icon": "flame"
+  }
+ ],
+ "skills": [
+  {
+   "id": "pockets1",
+   "name": "Deep Pockets I",
+   "desc": "+2 starting balls.",
+   "cost": 3,
+   "branch": 0,
+   "slot": 0,
+   "needs": [],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "startBalls",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "pockets2",
+   "name": "Deep Pockets II",
+   "desc": "+2 more starting balls.",
+   "cost": 7,
+   "branch": 0,
+   "slot": 1,
+   "needs": [
+    "pockets1"
+   ],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "startBalls",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "pockets3",
+   "name": "Deep Pockets III",
+   "desc": "+3 more starting balls.",
+   "cost": 14,
+   "branch": 0,
+   "slot": 2,
+   "needs": [
+    "pockets2"
+   ],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "startBalls",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "bigbucket",
+   "name": "Big Bucket",
+   "desc": "The bucket is 25% wider: more free balls.",
+   "cost": 9,
+   "branch": 0,
+   "slot": 3,
+   "needs": [
+    "pockets2"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "bucketScale",
+     "mult": 1.25
+    }
+   ]
+  },
+  {
+   "id": "bark",
+   "name": "Thick Bark",
+   "desc": "Start every elite stage with 2 extra balls.",
+   "cost": 10,
+   "branch": 0,
+   "slot": 4,
+   "needs": [
+    "pockets3",
+    "bigbucket"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "eliteBalls",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "springsong",
+   "name": "Spring Song",
+   "desc": "Resting at a shrine gives 3 balls more.",
+   "cost": 9,
+   "branch": 0,
+   "slot": 5,
+   "needs": [
+    "bark"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "restBalls",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "secondwind",
+   "name": "Second Wind",
+   "desc": "Once per run, failing a stage leaves you 3 balls and moves you on.",
+   "cost": 15,
+   "branch": 0,
+   "slot": 6,
+   "needs": [
+    "bark"
+   ],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "secondWind",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "lastlight",
+   "name": "Last Light",
+   "desc": "Once per stage your last ball splits in two on the first peg it hits, blue pegs too.",
+   "cost": 22,
+   "branch": 0,
+   "slot": 7,
+   "needs": [
+    "springsong",
+    "secondwind"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "lastSplit"
+    }
+   ]
+  },
+  {
+   "id": "reroll1",
+   "name": "Second Look",
+   "desc": "Reroll a relic choice once per run.",
+   "cost": 4,
+   "branch": 1,
+   "slot": 0,
+   "needs": [],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "rerolls",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "reroll2",
+   "name": "Third Look",
+   "desc": "One more reroll per run.",
+   "cost": 9,
+   "branch": 1,
+   "slot": 1,
+   "needs": [
+    "reroll1"
+   ],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "rerolls",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "keepsake",
+   "name": "Keepsake",
+   "desc": "Start each run with a relic (1 of 3).",
+   "cost": 12,
+   "branch": 1,
+   "slot": 2,
+   "needs": [
+    "reroll2"
+   ],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "startRelic",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "ashcharm",
+   "name": "Ash Charm",
+   "desc": "The first curse of each run fizzles.",
+   "cost": 6,
+   "branch": 1,
+   "slot": 3,
+   "needs": [
+    "reroll2"
+   ],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "ashCharm"
+    }
+   ]
+  },
+  {
+   "id": "purpleprize",
+   "name": "Purple Prize",
+   "desc": "Each stage you light the purple bonus peg gives a relic shard. Three shards: one more relic.",
+   "cost": 11,
+   "branch": 1,
+   "slot": 4,
+   "needs": [
+    "keepsake",
+    "ashcharm"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "purplePrize",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "widechoice",
+   "name": "Wide Choice",
+   "desc": "Relic rewards show 4 relics instead of 3.",
+   "cost": 12,
+   "branch": 1,
+   "slot": 5,
+   "needs": [
+    "purpleprize"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "choiceExtra",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "rite",
+   "name": "Shrine Rite",
+   "desc": "Shrines also lift a curse, for free: it does not use up your visit.",
+   "cost": 9,
+   "branch": 1,
+   "slot": 6,
+   "needs": [
+    "purpleprize"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "shrineCleanse"
+    }
+   ]
+  },
+  {
+   "id": "twintreasure",
+   "name": "Twin Treasure",
+   "desc": "Elite stages let you take 2 relics.",
+   "cost": 22,
+   "branch": 1,
+   "slot": 7,
+   "needs": [
+    "widechoice",
+    "rite"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "elitePicks",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "satchel",
+   "name": "Coin Purse",
+   "desc": "Start each run with 25 coins.",
+   "cost": 4,
+   "branch": 2,
+   "slot": 0,
+   "needs": [],
+   "any": false,
+   "now": false,
+   "effects": [
+    {
+     "key": "startCoins",
+     "n": 25
+    }
+   ]
+  },
+  {
+   "id": "haggler",
+   "name": "Haggler",
+   "desc": "Shop prices 15% lower.",
+   "cost": 8,
+   "branch": 2,
+   "slot": 1,
+   "needs": [
+    "satchel"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "shopMult",
+     "mult": 0.85
+    }
+   ]
+  },
+  {
+   "id": "shelf",
+   "name": "Extra Shelf",
+   "desc": "Shops stock one more relic.",
+   "cost": 10,
+   "branch": 2,
+   "slot": 2,
+   "needs": [
+    "haggler"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "shopSlots",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "longshot",
+   "name": "Long Shot Tips",
+   "desc": "Every long shot pays 5 coins.",
+   "cost": 9,
+   "branch": 2,
+   "slot": 3,
+   "needs": [
+    "haggler"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "longShotCoins",
+     "n": 5
+    }
+   ]
+  },
+  {
+   "id": "pawn",
+   "name": "Pawnbroker",
+   "desc": "Sell relics in shops, for half their price.",
+   "cost": 9,
+   "branch": 2,
+   "slot": 4,
+   "needs": [
+    "shelf",
+    "longshot"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "pawn",
+     "pct": 50
+    }
+   ]
+  },
+  {
+   "id": "ballbag",
+   "name": "Ball Bag",
+   "desc": "Any relic reward can be swapped for 3 balls.",
+   "cost": 12,
+   "branch": 2,
+   "slot": 5,
+   "needs": [
+    "pawn"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "ballBag",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "goldvein",
+   "name": "Gold Vein",
+   "desc": "Two more gold pegs on every stage (points and coins).",
+   "cost": 10,
+   "branch": 2,
+   "slot": 6,
+   "needs": [
+    "pawn"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "gold",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "hoard",
+   "name": "Golden Hoard",
+   "desc": "After every cleared stage, gain 10% of the coins you hold.",
+   "cost": 20,
+   "branch": 2,
+   "slot": 7,
+   "needs": [
+    "ballbag",
+    "goldvein"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "hoard",
+     "pct": 10
+    }
+   ]
+  },
+  {
+   "id": "kindred",
+   "name": "Kindred",
+   "desc": "Swap your hero at shrines.",
+   "cost": 6,
+   "branch": 3,
+   "slot": 0,
+   "needs": [],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "heroSwap"
+    }
+   ]
+  },
+  {
+   "id": "warmhands",
+   "name": "Warm Hands",
+   "desc": "Resting at a shrine powers up your next stage: a power charge (heroes whose power goes off at once: one more green peg).",
+   "cost": 10,
+   "branch": 3,
+   "slot": 1,
+   "needs": [
+    "kindred"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "warmHands",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "echo",
+   "name": "Echo",
+   "desc": "Once per stage a green peg gives your hero one charge more (heroes whose power goes off at once: 2,500 points).",
+   "cost": 14,
+   "branch": 3,
+   "slot": 2,
+   "needs": [
+    "warmhands"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "echo"
+    }
+   ]
+  },
+  {
+   "id": "encore",
+   "name": "Encore",
+   "desc": "Light every green peg of a stage: +2 balls.",
+   "cost": 12,
+   "branch": 3,
+   "slot": 3,
+   "needs": [
+    "warmhands"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "encore",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "bloom",
+   "name": "Green Bloom",
+   "desc": "One more green peg on every stage.",
+   "cost": 18,
+   "branch": 3,
+   "slot": 4,
+   "needs": [
+    "echo",
+    "encore"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "stagePegs",
+     "color": "green",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "spark",
+   "name": "First Spark",
+   "desc": "Start every stage with a power charge (heroes whose power goes off at once: one more green peg).",
+   "cost": 24,
+   "branch": 3,
+   "slot": 5,
+   "needs": [
+    "bloom"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "powerUp",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "deepwell",
+   "name": "Deep Well",
+   "desc": "A bucket catch also gives your hero a power charge (heroes whose power goes off at once: 2,500 points).",
+   "cost": 16,
+   "branch": 3,
+   "slot": 6,
+   "needs": [
+    "bloom"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "bucketCharge",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "twinsouls",
+   "name": "Twin Souls",
+   "desc": "Bring a second hero and switch between them on the map.",
+   "cost": 28,
+   "branch": 3,
+   "slot": 7,
+   "needs": [
+    "spark",
+    "deepwell"
+   ],
+   "any": true,
+   "now": false,
+   "effects": [
+    {
+     "key": "twinSouls"
+    }
+   ]
+  }
+ ],
+ "mastery": [
+  {
+   "name": "Mastery I",
+   "title": "Bad Luck",
+   "desc": "A shot that touches nothing never wins its coin toss.",
+   "bonus": 0.25,
+   "effects": [
+    {
+     "key": "noCoin"
+    }
+   ]
+  },
+  {
+   "name": "Mastery II",
+   "title": "Greedy Roots",
+   "desc": "Score targets 15% higher.",
+   "bonus": 0.5,
+   "effects": [
+    {
+     "key": "targetMult",
+     "mult": 1.15
+    }
+   ]
+  },
+  {
+   "name": "Mastery III",
+   "title": "Iron Bark",
+   "desc": "Elite stages carry twice the crystal shields.",
+   "bonus": 0.8,
+   "effects": [
+    {
+     "key": "eliteShields",
+     "mult": 2
+    }
+   ]
+  },
+  {
+   "name": "Mastery IV",
+   "title": "Dry Springs",
+   "desc": "Resting at a shrine gives 2 balls less.",
+   "bonus": 1.2,
+   "effects": [
+    {
+     "key": "restBalls",
+     "n": -2
+    }
+   ]
+  },
+  {
+   "name": "Mastery V",
+   "title": "Wrath",
+   "desc": "The boss has 30% more hit points and also uses a skill every 3rd shot.",
+   "bonus": 2,
+   "effects": [
+    {
+     "key": "bossHp",
+     "mult": 1.3
+    },
+    {
+     "key": "bossEvery",
+     "n": 3
+    }
+   ]
+  }
+ ]
+}

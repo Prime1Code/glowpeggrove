@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
-  relicById, relicRun, activeRelics, gainRelic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
+  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode, type StageRecord,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -327,7 +327,7 @@ export function createExtraModes(c: Ctx) {
   const leaveTree = () => resumeRun();
 
   function wildHeroPick(first?: string) {
-    const twin = hasSkill(book, 'twinsouls');
+    const twin = bookFx(book).has('twinSouls');
     const heroes = HEROES.filter((x) => c.heroUnlocked(x.id) && x.id !== first);
     h(`<div class="screen">
         ${c.backBtn()}
@@ -369,7 +369,7 @@ export function createExtraModes(c: Ctx) {
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
       ${mastery >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY.slice(0, mastery + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[mastery].name}</span>` : ''}
-      ${R.shards ? `<span class="rb-pill" title="Purple Prize: three shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/3 shards</small></span>` : ''}
+      ${R.shards ? `<span class="rb-pill" title="${esc(fxName(R, 'purplePrize', 'Purple Prize'))}: ${runFx(R).n('purplePrize') || 3} shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/${runFx(R).n('purplePrize') || 3} shards</small></span>` : ''}
       <span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
@@ -501,7 +501,7 @@ export function createExtraModes(c: Ctx) {
         if (rec) hh += `<div><span>Your score</span><b>${fmt(rec.score)}</b></div>`;
         if (rec && rec.target) hh += `<div><span>Score target then</span><span>${fmt(rec.target)} · ${rec.won ? 'reached ✦' : 'missed'}</span></div>`;
         else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
-        if (n.kind === 'elite' && runHas(R, 'bark')) hh += '<div><span>Thick Bark</span><span>+2 balls</span></div>';
+        if (n.kind === 'elite' && runFx(R).n('eliteBalls') > 0) hh += `<div><span>${esc(fxName(R, 'eliteBalls', 'Thick Bark'))}</span><span>+${runFx(R).n('eliteBalls')} balls</span></div>`;
         hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only what you pay: 4 balls or a curse' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
       }
       if (rec) hh += stageStats(rec);
@@ -536,7 +536,7 @@ export function createExtraModes(c: Ctx) {
         R.path = [...(R.path ?? []).slice(0, f), i];
         const n = R.map[f][i];
         const enter = () => {
-          if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, runHas(R, 'shelf') ? 4 : 3, false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
+          if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, 3 + runFx(R).n('shopSlots'), false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
           // springs are part of the shrine since build 133 ('spring' nodes in older runs open it too)
           else if (n.kind === 'spring' || n.kind === 'shrine') { save(); shrineScreen(); }
           else playNode(n);
@@ -560,7 +560,7 @@ export function createExtraModes(c: Ctx) {
     R.playing = true;
     save();
     const boss = n.kind === 'boss';
-    const bark = n.kind === 'elite' && runHas(R, 'bark') ? 2 : 0;
+    const bark = n.kind === 'elite' ? runFx(R).n('eliteBalls') : 0;
     const extra: StageExtras = {
       seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true,
       label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
@@ -586,23 +586,25 @@ export function createExtraModes(c: Ctx) {
       const gain = boss ? 0 : 15 + R.progress * 2 + (elite ? 30 : 0);
       R.coins += gain;
       if (gain) lines.push(`+${gain} coins`);
-      if (runHas(R, 'longshot') && r.stats.longShots) { R.coins += 5 * r.stats.longShots; lines.push(`Long Shot Tips: +${5 * r.stats.longShots} coins`); }
-      if (runHas(R, 'hoard') && !boss) { const k = Math.floor(R.coins * 0.1); if (k) { R.coins += k; lines.push(`Golden Hoard: +${k} coins`); } }
-      { const n = relicRun(R).balls; if (n) { R.balls += n; lines.push(`${activeRelics(R).find((x) => x.effects?.some((e) => e.key === 'ballsPerStage'))?.name ?? 'Relics'}: +${n} ball${n > 1 ? 's' : ''}`); } }
-      if (runHas(R, 'encore') && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += 2; lines.push('Encore: every green peg lit, +2 balls'); }
+      const fx = runFx(R);
+      if (fx.n('longShotCoins') > 0 && r.stats.longShots) { const k = fx.n('longShotCoins') * r.stats.longShots; R.coins += k; lines.push(`${fxName(R, 'longShotCoins', 'Long Shot Tips')}: +${k} coins`); }
+      if (fx.n('hoard') > 0 && !boss) { const k = Math.floor(R.coins * fx.n('hoard') / 100); if (k) { R.coins += k; lines.push(`${fxName(R, 'hoard', 'Golden Hoard')}: +${k} coins`); } }
+      { const n = fx.n('ballsPerStage'); if (n) { R.balls += n; lines.push(`${fxName(R, 'ballsPerStage', 'Relics')}: +${n} ball${n > 1 ? 's' : ''}`); } }
+      if (fx.n('encore') > 0 && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += fx.n('encore'); lines.push(`${fxName(R, 'encore', 'Encore')}: every green peg lit, +${fx.n('encore')} balls`); }
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
-      let picks = elite && runHas(R, 'twintreasure') ? 2 : 1;
-      if (runHas(R, 'purpleprize') && r.stats.purple && !boss) {
+      let picks = elite ? 1 + fx.n('elitePicks') : 1;
+      const need = fx.n('purplePrize'), prize = fxName(R, 'purplePrize', 'Purple Prize');
+      if (need > 0 && r.stats.purple && !boss) {
         R.shards = (R.shards ?? 0) + 1;
-        if (R.shards >= 3) { R.shards -= 3; picks++; lines.push('Purple Prize: three shards, one more relic!'); } else lines.push(`Purple Prize: shard ${R.shards}/3`);
+        if (R.shards >= need) { R.shards -= need; picks++; lines.push(`${prize}: ${need} shards, one more relic!`); } else lines.push(`${prize}: shard ${R.shards}/${need}`);
       }
       if (!boss) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R) + picks - 1, elite, 1, LEGEND_CHANCE), rare: elite, picks };
     } else if (R.secondWind && !boss) {
       R.secondWind = false;
-      R.balls = 3;
+      R.balls = runFx(R).n('secondWind') || 3;
       wind = true;
-      lines.push('Second Wind: you carry on with 3 balls');
+      lines.push(`${fxName(R, 'secondWind', 'Second Wind')}: you carry on with ${R.balls} balls`);
     }
     // the stage's score and numbers stay with the run (the map shows them); an unexpected value there is kept aside
     // under another key rather than overwritten
@@ -688,7 +690,7 @@ export function createExtraModes(c: Ctx) {
           <div class="shop-wares">${P.choices.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
             ${R.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${R.rerolls} left)</button>` : ''}
-            ${!keepsake && runHas(R, 'ballbag') ? '<button class="btn secondary" id="b-bag">Ball Bag · +3 balls</button>' : ''}
+            ${!keepsake && runFx(R).n('ballBag') > 0 ? `<button class="btn secondary" id="b-bag">${esc(fxName(R, 'ballBag', 'Ball Bag'))} · +${runFx(R).n('ballBag')} balls</button>` : ''}
             ${keepsake ? '' : '<button class="btn secondary" id="b-skip">Skip · +15 coins</button>'}
           </div>
         </div></div>`);
@@ -701,7 +703,7 @@ export function createExtraModes(c: Ctx) {
       done();
     })));
     on('#b-reroll', () => { R.rerolls--; P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined ? LEGEND_CHANCE : SHRINE_LEGEND_CHANCE); save(); rewardScreen(); });
-    on('#b-bag', () => { R.balls += 3; R.log.push('Ball Bag: +3 balls instead of a relic'); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
+    on('#b-bag', () => { const k = runFx(R).n('ballBag'); R.balls += k; R.log.push(`${fxName(R, 'ballBag', 'Ball Bag')}: +${k} balls instead of a relic`); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
     on('#b-skip', () => { R.coins += 15; done(); });
   }
 
@@ -713,8 +715,8 @@ export function createExtraModes(c: Ctx) {
         ${wareInner(id)}
         ${sold ? '<span class="ware-sold">Sold</span>' : price(p, R.coins >= p)}</button>`;
     }).join('');
-    const pawn = runHas(R, 'pawn') && R.relics.length;
-    const sellPrice = (id: string) => Math.round(relicPrice(R, book, relicById(id)) / 2);
+    const pawn = runFx(R).n('pawn') > 0 && R.relics.length;
+    const sellPrice = (id: string) => Math.round(relicPrice(R, book, relicById(id)) * runFx(R).n('pawn') / 100);
     const curse = R.curses.length ? curseById(R.curses[0]) : null;
     h(`<div class="screen wild-screen">
         <div class="panel wild-panel shop-panel">
@@ -772,8 +774,8 @@ export function createExtraModes(c: Ctx) {
   function shrineScreen(riteDone = false) {
     const R = run(), n = springBalls(R);
     const curse = randomCurse(R, 3);
-    const warm = runHas(R, 'warmhands'), kindred = runHas(R, 'kindred');
-    const rite = !riteDone && runHas(R, 'rite') && R.curses.length;
+    const fx = runFx(R), warm = fx.has('warmHands'), kindred = fx.has('heroSwap');
+    const rite = !riteDone && fx.has('shrineCleanse') && R.curses.length;
     const balls = '<span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span>';
     h(`<div class="screen">
         <div class="panel wild-panel" style="max-width:640px">
