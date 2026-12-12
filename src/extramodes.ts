@@ -344,6 +344,9 @@ export function createExtraModes(c: Ctx) {
   function wildMenu() {
     book = loadWild(me());
     const R = book.run;
+    // steps cleared: the save keeps the step a run reached (the boss counts as reached even when it won), so a won run
+    // stands for all of them and otherwise the step the best run ended on was not cleared
+    const bestDone = book.wins > 0 ? PROGRESS_STEPS : Math.max(0, Math.min(PROGRESS_STEPS - 1, book.bestProgress - 1));
     h(`<div class="screen">
         ${c.backBtn()}
         <div class="panel wild-panel" style="max-width:600px">
@@ -352,7 +355,7 @@ export function createExtraModes(c: Ctx) {
           <div class="daily-stats">
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
-            <div><b>${book.bestProgress ? `${book.bestProgress}/${PROGRESS_STEPS}` : '–'}</b><small>Best progress</small></div>
+            <div><b>${bestDone ? `${bestDone}/${PROGRESS_STEPS}` : '–'}</b><small>Best progress</small></div>
             ${(book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY[book.mastery!].name}</b><small>${MASTERY[book.mastery!].title} · new runs</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
