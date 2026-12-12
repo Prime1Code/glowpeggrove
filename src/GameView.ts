@@ -58,8 +58,9 @@ export interface DuelSetup {
   round: number;
   /** online duel: the link to the other device, this device's side and the round's shared seed */
   online?: { link: OnlineDuel; me: number; seed: number };
-  /** co-op: both players fight one boss together, with this many balls each */
-  coop?: { balls: number };
+  /** co-op: both players fight one boss together, with this many balls each (Wildwood co-op: each their own number
+   *  of balls and their own rule changes) */
+  coop?: { balls: number | [number, number]; mods?: [Partial<Mods>, Partial<Mods>] };
 }
 export const DUEL_BALLS = 5;
 export const DUEL_COLORS = ['#5fd0ff', '#ff8a5a'];
@@ -217,7 +218,7 @@ export class GameView {
     this.game = new Game(stage, heroId, ev, snapshot, duel?.online?.seed ?? extra.seed, extra.mods);
     this.game.settingsSlowMo = settings.slowMo;
     if (duel?.coop) this.game.coop = true;
-    if (duel) { this.game.startDuel(duel.heroes, duel.coop?.balls ?? DUEL_BALLS, duel.first); this.duelTurn = duel.first; }
+    if (duel) { this.game.startDuel(duel.heroes, duel.coop?.balls ?? DUEL_BALLS, duel.first, duel.coop?.mods); this.duelTurn = duel.first; }
     if (duel?.online) { this.game.net = duel.online.link; duel.online.link.game = this.game; }
     if (endless) {
       this.game.score = endless.score;
@@ -603,10 +604,11 @@ export class GameView {
       this.lastMult = m;
     }
     if (g.mods.target && E['h-target']) {
-      E['h-targethp'].style.width = `${Math.min(100, (g.score / g.mods.target) * 100)}%`;
+      const ts = g.teamScore;
+      E['h-targethp'].style.width = `${Math.min(100, (ts / g.mods.target) * 100)}%`;
       // beside the score plate only the target (the score is on the plate right next to it)
-      E['h-targetn'].textContent = E['h-target'].classList.contains('stack') ? g.mods.target.toLocaleString() : `${Math.min(g.score, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;
-      E['h-target'].classList.toggle('met', g.score >= g.mods.target);
+      E['h-targetn'].textContent = E['h-target'].classList.contains('stack') ? g.mods.target.toLocaleString() : `${Math.min(ts, g.mods.target).toLocaleString()} / ${g.mods.target.toLocaleString()}`;
+      E['h-target'].classList.toggle('met', ts >= g.mods.target);
     }
     const charges = g.powerCharges;
     E['h-power'].textContent = charges > 0 ? `${powerName(g.chargePower)} ×${charges}` : g.hero.powerName;
@@ -1084,7 +1086,7 @@ export class GameView {
     const B = this.game.boss;
     if (B) this.banner(`${esc(this.game.bosses.filter((b) => b.hp > 0).map((b) => b.def.name).join(' & '))} ${this.game.bosses.filter((b) => b.hp > 0).length > 1 ? 'survive' : 'survives'}`, `${this.game.bossHp} of ${this.game.bossMax} hit points left`);
     else if (this.duel) this.banner('Round Over', 'Both players are out of balls');
-    else if (this.game.mods.target) this.banner(this.game.orangeLeft ? 'Out of Balls' : 'Target Missed', `${(this.game.mods.target - this.game.score).toLocaleString()} points short of the target`);
+    else if (this.game.mods.target) this.banner(this.game.orangeLeft ? 'Out of Balls' : 'Target Missed', `${(this.game.mods.target - this.game.teamScore).toLocaleString()} points short of the target`);
     else this.banner('Out of Balls', `${this.game.orangeLeft} orange pegs remained`);
     setTimeout(() => this.finish(false), 2300);
   }

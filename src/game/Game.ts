@@ -303,7 +303,12 @@ export interface DuelSide {
   spun: PowerId | null;
   lily: boolean;
   stats: GameStats;
+  /** Wildwood co-op: coins this player picked up */
+  coins?: number;
 }
+/** Wildwood co-op: rule changes that belong to the field, the same for both players (the rest follow whoever shoots). */
+const FIELD_MODS: (keyof Mods)[] = ['target', 'morePegs', 'shieldExtra', 'extraOrange', 'extraGreen', 'gold', 'bomb', 'ice', 'portal',
+  'extraPurple', 'shotPegs', 'stagePegs', 'respawn', 'redRemoveBad', 'bossHp', 'bossEvery', 'bucketSpeed', 'bucketScale'];
 
 export class Game {
   world!: World;
@@ -411,7 +416,9 @@ export class Game {
   private wasWatching = false;
   private shotEnded = false;
   /** rule changes (relics, curses, the rule of the day); all neutral by default */
-  readonly mods: Mods;
+  mods: Mods;
+  /** Wildwood co-op: each player's own rule changes (their relics, skills and curses), in force on their own turns */
+  sideMods: Mods[] | null = null;
   /** Wildwood Run currency picked up in this stage (gold pegs) */
   coins = 0;
   /** the bosses of a boss stage (their pegs are in `pegs` as kind 'boss'); most have one, a twin map two */
@@ -766,12 +773,27 @@ export class Game {
 
   // ---------- duel ----------
   /** Two players, each with their own hero, balls, score and charges; `first` shoots first. */
-  startDuel(heroIds: [string, string], balls: number, first: number) {
+  startDuel(heroIds: [string, string], balls: number | number[], first: number, sideMods?: Partial<Mods>[]) {
+    if (sideMods) {
+      // the field stays as it is for both; everything else is each player's own
+      const field = this.mods;
+      this.sideMods = sideMods.map((m) => { const o = fullMods(m) as unknown as Record<string, unknown>; for (const k of FIELD_MODS) o[k] = field[k]; return o as unknown as Mods; });
+    }
     this.duel = {
-      sides: heroIds.map((heroId) => ({ heroId, score: 0, balls, charges: 0, spun: null, lily: false, stats: newStats() })),
+      sides: heroIds.map((heroId, i) => ({
+        heroId, score: 0, balls: Array.isArray(balls) ? balls[i] : balls, spun: null, lily: false, stats: newStats(),
+        charges: this.sideMods && CHARGED_POWERS.includes(heroById(heroId).power) ? this.sideMods[i].startCharges : 0,
+        ...(this.sideMods ? { coins: 0 } : {}),
+      })),
       turn: first,
     };
     this.loadSide(first);
+  }
+  /** Co-op: both players' points together (the team's score against a Wildwood target). */
+  get teamScore() {
+    if (!this.duel || !this.coop) return this.score;
+    const d = this.duel;
+    return d.sides.reduce((a, s, i) => a + (i === d.turn ? this.score : s.score), 0);
   }
   /** The duel sides with the active player's live values. */
   get duelSides(): DuelSide[] {
@@ -783,6 +805,7 @@ export class Game {
     const d = this.duel!, s = d.sides[d.turn];
     s.score = this.score; s.balls = this.ballsLeft; s.charges = this.powerCharges;
     s.spun = this.spunPower; s.lily = this.lilyActive; s.stats = this.stats;
+    if (this.sideMods) s.coins = this.coins;
   }
   private loadSide(i: number) {
     const d = this.duel!, s = d.sides[i];
@@ -790,6 +813,7 @@ export class Game {
     this.hero = heroById(s.heroId);
     this.score = s.score; this.ballsLeft = s.balls; this.powerCharges = s.charges;
     this.spunPower = s.spun; this.stats = s.stats;
+    if (this.sideMods) { this.mods = this.sideMods[i]; this.coins = s.coins ?? 0; }
     // a lily pad or flippers belong to the player who charged them
     if (this.lilyActive && !s.lily) this.removeLily();
     else if (!this.lilyActive && s.lily) this.spawnLily();
@@ -1346,7 +1370,8 @@ export class Game {
    * places (oranges orange, the rest blue), and with them one red peg or one green peg (even odds).
    */
   private pegWave() {
-    if (!this.coop || this.feverActive || !this.bosses.some((b) => b.hp > 0)) return;
+    // (co-op boss maps only: a Wildwood boss plays as it does alone)
+    if (!this.coop || this.sideMods || this.feverActive || !this.bosses.some((b) => b.hp > 0)) return;
     const field = this.pegs.filter((p) => !p.def.boss);
     if (field.filter((p) => !p.removed).length >= WAVE_BELOW * field.length) return;
     const list = this.shuffle(field.filter((p) => p.removed && !p.def.motion && !p.body)).slice(0, Math.ceil(WAVE_SIZE * field.length));
@@ -2084,8 +2109,8 @@ export class Game {
         this.stats.sharpshooter = sharp;
         this.ev.sharpshooter(sharp, this.stats.shots);
       }
-      // Wildwood Run: clearing every orange peg wins only with the score target reached
-      if (!this.duel && this.mods.target > 0 && this.score < this.mods.target) {
+      // Wildwood Run: clearing every orange peg wins only with the score target reached (co-op: the team's score)
+      if ((!this.duel || this.coop) && this.mods.target > 0 && this.teamScore < this.mods.target) {
         this.state = 'lost';
         this.ev.lost();
         return;
@@ -2131,8 +2156,8 @@ export class Game {
 
   private endTurn() {
     if (this.state !== 'clearing') return;
-    // Wildwood Run: the score target reached clears the stage
-    if (!this.duel && this.mods.target > 0 && this.score >= this.mods.target) {
+    // Wildwood Run: the score target reached clears the stage (co-op: the team's score)
+    if ((!this.duel || this.coop) && this.mods.target > 0 && this.teamScore >= this.mods.target) {
       this.targetMet = true;
       this.ballBonusLeft = 0;
       this.state = 'won';
