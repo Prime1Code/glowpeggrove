@@ -225,6 +225,36 @@ export class WildMap {
 
   setHero(src: string) { this.svg.querySelector('.wm-face')?.setAttribute('href', src); }
 
+  /** Co-op: the friend's token at the stop they stand on (a little smaller, with their name; beside the hero
+   *  when both stand on one stop). null takes it away. */
+  private mate: SVGGElement | null = null;
+  private mateAt: { f: number; i: number } | null = null;
+  setPartner(p: { f: number; i: number; src: string; name: string } | null) {
+    if (!p || p.f >= this.pos.length || (p.f >= 0 && !this.pos[p.f]?.[p.i])) { this.mate?.remove(); this.mate = null; this.mateAt = null; return; }
+    if (!this.mate) {
+      const h = el('g', { class: 'wm-mate' }) as SVGGElement, b = el('g', { class: 'wv-bob', style: 'animation-delay:-0.7s' }, h);
+      this.svg.querySelector('.wm-top')!.insertBefore(h, this.hero);
+      el('path', { d: 'M-7-22 0-11 7-22Z', fill: '#7fd8ff', stroke: OUT, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, b);
+      const face = el('g', { transform: 'translate(0 -44) scale(0.82)' }, b);
+      el('circle', { r: 24, fill: '#2a1550' }, face);
+      el('image', { class: 'wm-mface', x: -24, y: -24, width: 48, height: 48, 'clip-path': 'url(#wm-face)', preserveAspectRatio: 'xMidYMid slice' }, face);
+      el('image', { href: ART.ring, x: -31, y: -31, width: 62, height: 62 }, face);
+      txt(b, '', { class: 'wm-mname', y: -76, 'font-size': 14, 'stroke-width': 3.5 });
+      this.mate = h;
+    }
+    this.mate.querySelector('.wm-mface')!.setAttribute('href', p.src);
+    const n = p.name.length > 14 ? `${p.name.slice(0, 13)}…` : p.name;
+    this.mate.querySelector('.wm-mname')!.textContent = n;
+    this.mateAt = { f: p.f, i: p.i };
+    this.placeMate();
+  }
+  private placeMate(z = this.z()) {
+    if (!this.mate || !this.mateAt) return;
+    const { f, i } = this.mateAt, a = this.at(f, i);
+    const same = f === this.R.progress && (f < 0 || i === this.R.node);
+    this.mate.setAttribute('transform', `translate(${(a.x + (same ? 46 * z : 0)).toFixed(1)} ${a.y.toFixed(1)}) scale(${z})`);
+  }
+
   render() {
     const R = this.R, svg = this.svg, z = this.z(), next = this.reach(), walked = this.walked(), curSeason = seasonOf(R.progress);
     this.lastZ = z;
@@ -292,6 +322,7 @@ export class WildMap {
     }));
     svg.querySelectorAll<SVGGElement>('.wm-fog').forEach((m) => { m.style.opacity = Number(m.dataset.season) > curSeason ? '1' : '0'; });
     if (!this.busy) this.placeHero(this.at(R.progress, R.node), z);
+    this.placeMate(z);
   }
   private placeHero(p: { x: number; y: number }, z = this.z()) { this.hero?.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${z})`); }
 

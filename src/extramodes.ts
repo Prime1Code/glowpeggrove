@@ -678,8 +678,15 @@ export function createExtraModes(c: Ctx) {
     if (import.meta.env.DEV) Object.assign(window, { __wgo: go, __wrun: run, __wco: () => co, __wbook: () => book });
     if (co) {
       const C = co;
+      // the friend's token where they stand on the shared map (their hero; gone when they leave)
+      const mate = () => {
+        const P = C.p, ph = P?.hero ? heroById(P.hero) : null;
+        M.setPartner(P && !C.gone && ph && Number.isInteger(P.f) && Number.isInteger(P.i) && P.f >= -1 ? { f: P.f, i: P.i, src: heroImg(ph), name: C.link.partner || 'Friend' } : null);
+      };
+      mate();
       C.onP = () => {
         if (co !== C || C.st !== 'map' || wmap !== M) return;
+        mate();
         const line = c.ui.querySelector('#wc-line');
         if (line) line.innerHTML = partnerLine();
         if (!c.ui.querySelector('.wm-dlg')) info(cur);
