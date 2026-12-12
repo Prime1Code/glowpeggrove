@@ -21,7 +21,7 @@ import {
 } from './replay';
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
-  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
+  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
   relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, stagePicks, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   coopRunOf, runSeed, type WildBook, type MapNode, type StageRecord, type RunState,
 } from './wildwood';
@@ -874,6 +874,8 @@ export function createExtraModes(c: Ctx) {
   function shopScreen() {
     const R = run(), S = R.shop!;
     if (co) coopSt('shop');
+    // every ware at the run's shop price (Merchant's Coin): the relics and the supplies alike
+    const pBalls = supplyPrice(R, BALLS_PRICE), pSeed = supplyPrice(R, SEED_PRICE), pCleanse = supplyPrice(R, CLEANSE_PRICE);
     const items = S.relics.map((id) => {
       const r = relicById(id), p = relicPrice(R, book, r), sold = S.sold.includes(id);
       return `<button class="ware r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.coins < p ? 'disabled' : ''}>
@@ -892,9 +894,9 @@ export function createExtraModes(c: Ctx) {
           <div class="shop-wares">${items}</div>
           <h3 class="shop-h"><span>Supplies</span></h3>
           <div class="shop-svcs">
-            <button class="svc" id="b-balls" ${R.coins < BALLS_PRICE ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(BALLS_PRICE, R.coins >= BALLS_PRICE)}</button>
-            <button class="svc" id="b-seed" ${S.seed || R.coins < SEED_PRICE ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(SEED_PRICE, R.coins >= SEED_PRICE)}</button>
-            ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < CLEANSE_PRICE ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(CLEANSE_PRICE, R.coins >= CLEANSE_PRICE)}</button>` : ''}
+            <button class="svc" id="b-balls" ${R.coins < pBalls ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(pBalls, R.coins >= pBalls)}</button>
+            <button class="svc" id="b-seed" ${S.seed || R.coins < pSeed ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(pSeed, R.coins >= pSeed)}</button>
+            ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < pCleanse ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(pCleanse, R.coins >= pCleanse)}</button>` : ''}
           </div>
           ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${R.relics.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id).glyph}</span><span class="svc-t"><b>${esc(relicById(id).name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
           <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
@@ -915,9 +917,9 @@ export function createExtraModes(c: Ctx) {
       save(); shopScreen();
     })));
     const buy = (sel: string, act: () => void) => on(sel, () => confirmPick($(sel), 'Buy', act));
-    buy('#b-balls', () => { if (R.coins >= BALLS_PRICE) { R.coins -= BALLS_PRICE; R.balls += 3; S.balls++; save(); shopScreen(); } });
-    buy('#b-seed', () => { if (!S.seed && R.coins >= SEED_PRICE) { R.coins -= SEED_PRICE; S.seed = true; book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
-    buy('#b-cleanse', () => { if (R.coins >= CLEANSE_PRICE && R.curses.length) { R.coins -= CLEANSE_PRICE; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
+    buy('#b-balls', () => { if (R.coins >= pBalls) { R.coins -= pBalls; R.balls += 3; S.balls++; save(); shopScreen(); } });
+    buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
+    buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 

@@ -554,6 +554,8 @@ export const relicPrice = (run: RunState, b: WildBook, r: Relic) => {
   return Math.round(p);
 };
 export const BALLS_PRICE = 20, CLEANSE_PRICE = 40;
+/** a shop's supplies (balls, a Seed of Light, a cleansing) at this run's shop price (Merchant's Coin counts here too) */
+export const supplyPrice = (run: RunState, base: number) => Math.round(base * relicRun(run).shop);
 /** a Seed of Light in a shop: one per shop */
 export const SEED_PRICE = 50;
 
