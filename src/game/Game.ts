@@ -2,7 +2,7 @@ import { World, Vec2, Circle, Box, Edge, Polygon, type Body, type Fixture, type 
 import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type StageDef, type PegDef } from '../stages';
 import { heroById, type Hero, type PowerId } from '../heroes';
 import type { StageSnapshot } from '../storage';
-import { GOLD_COINS, SPECIAL_POINTS, mods as fullMods, type Mods } from './mods';
+import { GOLD_COINS, SPECIAL_POINTS, mods as fullMods, type Mods, type PegColor } from './mods';
 
 export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
 
@@ -43,6 +43,8 @@ export const ABILITY_NAMES: Record<BossAbility, string> = {
   shields: 'crystal shields', regrow: 'regrowing pegs', armor: 'crystal armor', shuffle: 'orange shuffle',
   heal: 'healing (when it rages)', fog: 'fog on the next shot', shrink: 'a shrunken bucket', racing: 'a racing bucket', leaky: 'a leaky bucket', crystals: 'crystals all over the field',
 };
+/** red wheel mods that only touch a boss: left off the wheel on stages without one (a relic's red pegs) */
+const BOSS_ONLY: RedMod[] = ['stun', 'heal', 'armor', 'spark'];
 /** chance that the red wheel lands on a good mod (mastery: two in three, see Game.redGood) */
 export const RED_GOOD = 3 / 4;
 /** mods on one fight's wheel: two thirds of them good */
@@ -77,6 +79,8 @@ export interface Peg {
   shielded: boolean;
   /** portal: the id of the other end */
   partner?: number;
+  /** purple from a relic: stays purple instead of moving on every turn */
+  fixed?: boolean;
 }
 
 export interface Ball {
@@ -367,6 +371,8 @@ export class Game {
   private lastSplitUsed = false;
   /** Hydra has sent its second ball this shot */
   private hydraUsed = false;
+  /** Shadow Step returns left in this shot without a charge (a relic) */
+  private shadowFree = 0;
   /** per split relic: hits of its kind in this shot */
   private splitCount: number[] = [];
   private echoUsed = false;
@@ -480,7 +486,6 @@ export class Game {
     this.rng = mulberry32(this.seed);
     this.ballsLeft = stage.balls;
     this.redLeft = stage.red ?? 0;
-    this.redPool = stage.red ? this.makeRedPool() : [];
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
     Game.playablePegs(stage).forEach((def, id) => {
@@ -490,6 +495,7 @@ export class Game {
       if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0, turn: 0, abilities: [] }); }
     });
     this.bosses.forEach((B, i) => { B.abilities = Game.bossSkills(this.seed, i); });
+    this.redPool = stage.red ? this.makeRedPool() : [];
 
     // Assign colours (or restore them from a snapshot)
     if (snapshot) {
@@ -891,6 +897,7 @@ export class Game {
     this.shotScore = 0;
     this.hydraUsed = false;
     this.splitCount = [];
+    this.shadowFree = 0;
     this.shotHits = 0;
     this.shotTouches = 0;
     this.shotOrange = 0; this.shotSpark = false; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
@@ -1010,7 +1017,14 @@ export class Game {
         ball.arrow = false;
         const v = ball.body.getLinearVelocity(), l = v.length();
         this.ev.power('arrow', pos.x, pos.y);
-        this.arrowFrom(pos.x, pos.y, l > 0.5 ? v.x / l : 0, l > 0.5 ? v.y / l : -1, other.peg);
+        const dx = l > 0.5 ? v.x / l : 0, dy = l > 0.5 ? v.y / l : -1;
+        this.arrowFrom(pos.x, pos.y, dx, dy, other.peg);
+        // a relic: more arrows, evenly round the circle (3 more: all four ways)
+        const k = this.mods.arrowDirs;
+        for (let i = 1; i <= k; i++) {
+          const a = (i * Math.PI * 2) / (k + 1), c = Math.cos(a), sn = Math.sin(a);
+          this.arrowFrom(pos.x, pos.y, dx * c - dy * sn, dx * sn + dy * c, other.peg);
+        }
         this.ev.popup('Piercing Arrow!', pos.x, pos.y + 0.7, '#c8ff9a', true);
       }
       other.peg.touchCount++;
@@ -1114,6 +1128,23 @@ export class Game {
       }
       if (sp.balls > 0) this.ev.popup('Split!', peg.x, peg.y + 0.7, '#9affc8', true);
     });
+
+    // relics for the heroes' powers: more charges on lit pegs of a kind; Twin Spark: more balls on them
+    const match = (c: string) => c === 'any' || c === peg.kind;
+    if (M.chargeOnHit.length && CHARGED_POWERS.includes(this.chargePower) && !this.feverActive) {
+      const n = M.chargeOnHit.reduce((a, x) => a + (match(x.color) ? x.n : 0), 0);
+      if (n > 0) { this.powerCharges += n; this.ev.popup(`+${n} charge${n > 1 ? 's' : ''}`, peg.x, peg.y + 1.5, '#9fe8ff', true); }
+    }
+    if (M.twinBalls.length && this.hero.power === 'twinspark') {
+      const n = M.twinBalls.reduce((a, x) => a + (match(x.color) ? x.n : 0), 0);
+      const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
+      const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = Math.max(6, v ? Math.hypot(v.x, v.y) : 0);
+      for (let k = 0; k < n; k++) {
+        const a = this.rng() * Math.PI * 2, svx = Math.cos(a) * speed, svy = Math.sin(a) * speed;
+        this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
+      }
+      if (n > 0) this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
+    }
 
     // Long shot: big distance between consecutive hits with a lit orange.
     if (ball && !chained) {
@@ -1406,9 +1437,11 @@ export class Game {
     };
     // eight stars: 4 or 5 of them (at random) on orange pegs, the rest on the others
     // (more oranges if too few other pegs are left)
-    take(open.filter((p) => p.kind === 'orange'), this.rng() < 0.5 ? 4 : 5);
-    take(open.filter((p) => p.kind !== 'orange'), 8 - pick.length);
-    take(open, 8 - pick.length);
+    // (a Starfall relic adds stars, each on an orange peg)
+    const more = this.mods.starfallOrange, stars = 8 + more;
+    take(open.filter((p) => p.kind === 'orange'), (this.rng() < 0.5 ? 4 : 5) + more);
+    take(open.filter((p) => p.kind !== 'orange'), stars - pick.length);
+    take(open, stars - pick.length);
     pick.forEach((p, i) => this.chainQueue.push({ peg: p, from: { x: p.x + (this.rng() - 0.5) * 6, y: FIELD_H + 1 }, t: this.time + 0.14 * (i + 1), kind: 'star' }));
   }
 
@@ -1460,10 +1493,10 @@ export class Game {
   }
   /** The mods on this fight's red wheel: 5 good and 2 bad ones, drawn from the seed with an rng of their own
    *  (so both devices of an online game agree, and the game's own draws stay as they were); good and bad alternate. */
-  static pickRedPool(seed: number): RedMod[] {
+  static pickRedPool(seed: number, noBoss = false): RedMod[] {
     const r = mulberry32((seed ^ 0x2545f491) >>> 0);
     const pick = (good: boolean, n: number) => {
-      const ids = RED_MODS.filter((m) => m.good === good).map((m) => m.id);
+      const ids = RED_MODS.filter((m) => m.good === good && !(noBoss && BOSS_ONLY.includes(m.id))).map((m) => m.id);
       for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
       return ids.slice(0, n);
     };
@@ -1476,7 +1509,7 @@ export class Game {
   /** This fight's red wheel, with as many bad mods taken off as the mods say (redRemoveBad). */
   private makeRedPool(): RedMod[] {
     let drop = this.mods.redRemoveBad;
-    return Game.pickRedPool(this.seed).filter((id) => redMod(id).good || drop-- <= 0);
+    return Game.pickRedPool(this.seed, !this.bosses.length).filter((id) => redMod(id).good || drop-- <= 0);
   }
   /** A red peg: its wheel decides now which mod the next shot gets (shown once it has stopped). */
   private redHit(peg: Peg) {
@@ -1689,45 +1722,70 @@ export class Game {
     return (c[kind as keyof typeof c] ?? 1) * (c.any ?? 1);
   }
 
-  /** The turn starts: pegs from the relics come back (respawn) and blue pegs turn into other kinds (shotPegs). With
-   *  random numbers of their own, so the game's own draws (purple, red) stay exactly as without these relics. */
+  /** The turn starts: pegs from the relics come back (respawn), blue pegs turn into other kinds (shotPegs), and on
+   *  the first turn also the stage's own (stagePegs). With random numbers of their own, so the game's own draws
+   *  (purple, red) stay exactly as without these relics. */
   private turnPegs() {
     const M = this.mods;
-    if (!M.respawn.length && !Object.values(M.shotPegs).some((n) => n && n > 0)) return;
+    const has = (o: Partial<Record<string, number>>) => Object.values(o).some((n) => n && n > 0);
+    if (!M.respawn.length && !has(M.shotPegs) && !(this.shotIndex === 0 && has(M.stagePegs))) return;
     if (this.feverActive) return;
     const r = mulberry32(((this.seed ^ 0x51ed270b) + this.shotIndex * 7919) >>> 0);
     const any = <T>(list: T[]) => list[Math.floor(r() * list.length)];
-    const round = (k: string) => k === 'gold' || k === 'bomb' || k === 'ice';
-    let greens = 0;
-    const setKind = (p: Peg, k: Peg['kind']) => {
+    // gold, bomb, ice and portal pegs only on round pegs (their art is round)
+    const round = (k: string) => k === 'gold' || k === 'bomb' || k === 'ice' || k === 'portal';
+    const live = (k: string) => this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit && !p.def.boss && (!round(k) || p.def.shape === 'round'));
+    let greens = 0, changed = false;
+    /** a peg becomes this kind; false when it cannot (no partner for a portal) */
+    const make = (p: Peg, k: PegColor): boolean => {
+      if (k === 'red') {
+        // the red peg wanders (see pickRed): one more of it, with its wheel
+        this.redLeft++;
+        if (!this.redPool.length) this.redPool = this.makeRedPool();
+        if (p.kind !== 'blue' && p.removed) p.kind = 'blue';
+        return true;
+      }
+      if (k === 'portal') {
+        const others = live('portal').filter((q) => q !== p);
+        if (!others.length) return false;
+        const q = others.sort((u, v) => Math.hypot(v.x - p.x, v.y - p.y) - Math.hypot(u.x - p.x, u.y - p.y))[0];
+        p.kind = q.kind = 'portal'; p.partner = q.id; q.partner = p.id;
+        return true;
+      }
       p.kind = k;
+      p.fixed = k === 'purple' || undefined;
       if (k === 'green') greens++;
       if (k === 'ice') { p.shielded = true; p.shield = 1; }
+      return true;
     };
-    let changed = false;
     if (this.shotIndex > 0) for (const rule of M.respawn) {
       const every = Math.max(1, Math.round(rule.every));
       if (this.shotIndex % every !== 0 || !(r() < rule.chance)) continue;
       // only gone pegs that can come back where they were (not moving ones, not bosses)
-      const gone = this.pegs.filter((p) => p.removed && !p.def.boss && !p.def.motion && !p.body && p.kind !== 'portal');
+      const gone = this.pegs.filter((p) => p.removed && !p.def.boss && !p.def.motion && !p.body);
       const mine = gone.filter((p) => p.kind === rule.color && (!round(rule.color) || p.def.shape === 'round'));
       if (!mine.length) continue;
       const from = any(mine);
       const spots = rule.same ? [from] : gone.filter((p) => !round(rule.color) || p.def.shape === 'round');
       const to = any(spots);
-      if (to !== from) from.kind = 'blue'; // the gone peg's kind has moved to the new place
+      if (to !== from) { from.kind = 'blue'; from.partner = undefined; } // the gone peg's kind has moved to the new place
       to.removed = false; to.removing = 0; to.lit = false; to.touchCount = 0; to.partner = undefined;
-      setKind(to, rule.color);
+      to.kind = 'blue';
+      if (!make(to, rule.color)) to.removed = true;
       changed = true;
     }
-    for (const [k, n] of Object.entries(M.shotPegs) as [Peg['kind'], number][]) {
-      for (let i = 0; i < n; i++) {
-        const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit && !p.def.boss && (!round(k) || p.def.shape === 'round'));
-        if (!blues.length) break;
-        setKind(any(blues), k);
-        changed = true;
+    const turn = (list: Partial<Record<PegColor, number>>) => {
+      for (const [k, n] of Object.entries(list) as [PegColor, number][]) {
+        for (let i = 0; i < n; i++) {
+          if (k === 'blue') break; // blue pegs are blue already
+          const blues = live(k);
+          if (!blues.length || !make(any(blues), k)) break;
+          changed = true;
+        }
       }
-    }
+    };
+    if (this.shotIndex === 0) turn(M.stagePegs);
+    turn(M.shotPegs);
     if (changed) {
       this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
       this.stats.greenTotal += greens;
@@ -1735,7 +1793,7 @@ export class Game {
   }
 
   private pickPurple() {
-    for (const p of this.pegs) if (p.kind === 'purple' && !p.lit) p.kind = 'blue';
+    for (const p of this.pegs) if (p.kind === 'purple' && !p.lit && !p.fixed) p.kind = 'blue';
     const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit);
     // one, and one more for each Violet Geode (the first pick draws the same number as ever, so replays agree)
     for (let k = 0; k <= this.mods.extraPurple && blues.length; k++) blues.splice(Math.floor(this.rng() * blues.length), 1)[0].kind = 'purple';
@@ -1916,9 +1974,11 @@ export class Game {
         ball.ghost = true;
         for (let f = ball.body.getFixtureList(); f; f = f.getNext()) f.setSensor(true);
       }
-      if (pos.y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && this.powerCharges > 0) {
-        // Shadow Step: the ball slips through the shadows and drops in again from the top
-        this.powerCharges--;
+      if (pos.y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0)) {
+        // Shadow Step: the ball slips through the shadows and drops in again from the top (a relic: a charge does
+        // it more than once in the same shot)
+        if (this.shadowFree > 0) this.shadowFree--;
+        else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
         const x = Math.max(1, Math.min(FIELD_W - 1, pos.x));
         this.ev.power('shadowstep', pos.x, 0.2);
         const b = ball.body;

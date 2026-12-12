@@ -68,7 +68,10 @@ export interface Mods {
   /** a peg kind's points times this ('any': every peg); on top of the older factors above */
   colorMult: Partial<Record<PegColor | 'any', number>>;
   /** on every turn this many blue pegs become this kind (for good) */
-  shotPegs: Partial<Record<ShotPegColor, number>>;
+  shotPegs: Partial<Record<PegColor, number>>;
+  /** on every stage this many more pegs of these kinds (the kinds without a field of their own above: purple stays
+   *  purple, red adds a red peg with its wheel, blue changes nothing) */
+  stagePegs: Partial<Record<PegColor, number>>;
   /** pegs of a kind coming back after they are gone: every `every` shots with this chance one of them returns, on
    *  its own place (`same`) or on the place of any peg already gone */
   respawn: Respawn[];
@@ -81,13 +84,19 @@ export interface Mods {
   coinLuck: number;
   /** coins more for every gold peg */
   goldCoins: number;
+  /** powers with charges: this many charges more for every lit peg of a kind (green: each time the power goes off) */
+  chargeOnHit: { color: PegColor | 'any'; n: number }[];
+  /** Twin Spark: this many balls more on each lit peg of a kind, flying off in random directions */
+  twinBalls: { color: PegColor | 'any'; n: number }[];
+  /** Starfall: this many stars more, each on an orange peg */
+  starfallOrange: number;
+  /** Piercing Arrow: the arrow flies in this many directions more, evenly spread round the circle */
+  arrowDirs: number;
+  /** Shadow Step: a charge brings the ball back this many times more in the same shot */
+  shadowRepeat: number;
 }
 export type PegColor = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'red';
-/** kinds a blue peg can turn into for good */
-export type ShotPegColor = 'orange' | 'green' | 'gold' | 'bomb' | 'ice';
-/** kinds that can come back */
-export type RespawnColor = 'blue' | 'orange' | 'green' | 'gold' | 'bomb' | 'ice';
-export interface Respawn { color: RespawnColor; chance: number; every: number; same: boolean }
+export interface Respawn { color: PegColor; chance: number; every: number; same: boolean }
 export interface Split { color: PegColor | 'any'; at: number; balls: number }
 
 export const NO_MODS: Mods = {
@@ -97,13 +106,15 @@ export const NO_MODS: Mods = {
   luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
   pegMult: 1, hydra: false, shotBonus: 0, extraPurple: 0,
   chargePoints: 2500, colorMult: {}, shotPegs: {}, respawn: [], split: [], redRemoveBad: 0, coinLuck: 0, goldCoins: 0,
+  stagePegs: {}, chargeOnHit: [], twinBalls: [], starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0,
 };
 
 /** A full set of mods from a partial one. */
 export const mods = (m: Partial<Mods> = {}): Mods => {
   const out = { ...NO_MODS, ...m };
   // own copies of the objects and lists, so a relic changing them never changes the defaults or a stored set
-  out.colorMult = { ...out.colorMult }; out.shotPegs = { ...out.shotPegs };
+  out.colorMult = { ...out.colorMult }; out.shotPegs = { ...out.shotPegs }; out.stagePegs = { ...out.stagePegs };
+  out.chargeOnHit = out.chargeOnHit.map((x) => ({ ...x })); out.twinBalls = out.twinBalls.map((x) => ({ ...x }));
   out.respawn = out.respawn.map((r) => ({ ...r })); out.split = out.split.map((x) => ({ ...x }));
   return out;
 };
