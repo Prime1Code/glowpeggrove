@@ -1489,11 +1489,11 @@ export class Game {
 
   private triggerPower(peg: Peg, ball: Ball | null) {
     this.stats.powers++;
-    // Echo (Wildwood skill): the stage's first green peg gives one charge more (instant powers: chargePoints, 2,500)
+    // Echo (Wildwood skill): the stage's first green peg gives one charge more (instant powers: echoPoints)
     if (this.mods.echo && !this.echoUsed) {
       this.echoUsed = true;
       if (CHARGED_POWERS.includes(this.chargePower)) { this.powerCharges += 1; this.ev.popup('Echo: +1 charge', peg.x, peg.y + 1.5, '#9fe8ff', true); }
-      else this.addScore(this.mods.chargePoints);
+      else this.addScore(this.mods.echoPoints);
     }
     const p = this.hero.power;
     this.ev.power(p, peg.x, peg.y);

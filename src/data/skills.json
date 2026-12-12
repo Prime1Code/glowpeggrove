@@ -525,7 +525,7 @@
   {
    "id": "echo",
    "name": "Echo",
-   "desc": "Once per stage a green peg gives your hero one charge more (heroes whose power goes off at once: 2,500 points).",
+   "desc": "Once per stage a green peg gives your hero one charge more (heroes whose power goes off at once: 5,000 points).",
    "cost": 14,
    "branch": 3,
    "slot": 2,

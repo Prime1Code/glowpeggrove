@@ -103,7 +103,7 @@ export function applyEffect(m: Mods, e: RelicEffect) {
     case 'shotBonus': m.shotBonus += pct / 100; break;
     case 'brittle': m.brittle = true; break;
     case 'lastSplit': m.lastSplit = true; break;
-    case 'echo': m.echo = true; break;
+    case 'echo': m.echo = true; m.echoPoints = e.points ?? 5000; break;
     case 'noCoin': m.noCoin = true; break;
     // a sure win needs no random number (as the Four-Leaf Clover always did)
     case 'coinLuck': if (pct >= 100) m.luckyCoin = true; else m.coinLuck = 1 - (1 - m.coinLuck) * (1 - pct / 100); break;
