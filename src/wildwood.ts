@@ -28,6 +28,8 @@ export interface RelicEffect {
   balls?: number;
   every?: number;
   same?: boolean;
+  /** relicPicks: which won stages it counts on */
+  stage?: boolean; elite?: boolean; boss?: boolean;
   points?: number;
 }
 export interface RelicAvail {
@@ -204,6 +206,13 @@ export function runEffects(run: RunState): RelicEffect[] {
     ...MASTERY.slice(0, (run.mastery ?? -1) + 1).flatMap((m) => m.effects ?? [])];
 }
 export const runFx = (run: RunState) => fxOf(runEffects(run));
+/** Relics to take after a won stage of this kind: one, plus Twin Treasure on elites, plus every relicPicks effect that
+ *  counts on this kind of stage (normal stage, elite or boss). */
+export function stagePicks(run: RunState, kind: string): number {
+  const fx = runEffects(run);
+  const extra = fx.reduce((a, e) => a + (e.key === 'relicPicks' && (kind === 'elite' ? e.elite : kind === 'boss' ? e.boss : e.stage) ? e.n ?? 0 : 0), 0);
+  return Math.max(1, 1 + (kind === 'elite' ? fxOf(fx).n('elitePicks') : 0) + extra);
+}
 /** The name of the first skill or relic of a run with this effect (for the lines after a stage). */
 export function fxName(run: RunState, key: string, fallback: string) {
   const has = (l?: RelicEffect[]) => !!l?.some((e) => e.key === key);

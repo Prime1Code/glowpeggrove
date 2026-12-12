@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
-  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
+  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, stagePicks, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode, type StageRecord,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -621,7 +621,7 @@ export function createExtraModes(c: Ctx) {
       if (fx.n('encore') > 0 && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += fx.n('encore'); lines.push(`${fxName(R, 'encore', 'Encore')}: every green peg lit, +${fx.n('encore')} balls`); }
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
-      let picks = elite ? 1 + fx.n('elitePicks') : 1;
+      let picks = stagePicks(R, n.kind);
       const need = fx.n('purplePrize'), prize = fxName(R, 'purplePrize', 'Purple Prize');
       if (need > 0 && r.stats.purple && !boss) {
         R.shards = (R.shards ?? 0) + 1;
