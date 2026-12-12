@@ -1480,7 +1480,7 @@
   {
    "id": "comettail",
    "name": "Comet Tail I",
-   "glyph": "☄",
+   "glyph": "☄️",
    "rarity": 2,
    "desc": "Starfall: 1 more star, each on an orange peg.",
    "family": "comettail",
@@ -1507,7 +1507,7 @@
   {
    "id": "comettail2",
    "name": "Comet Tail II",
-   "glyph": "☄",
+   "glyph": "☄️",
    "rarity": 3,
    "desc": "Starfall: 2 more stars, each on an orange peg.",
    "family": "comettail",
@@ -1534,7 +1534,7 @@
   {
    "id": "comettail3",
    "name": "Comet Tail III",
-   "glyph": "☄",
+   "glyph": "☄️",
    "rarity": 4,
    "desc": "Starfall: 4 more stars, each on an orange peg.",
    "family": "comettail",
