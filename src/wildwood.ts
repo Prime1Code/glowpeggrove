@@ -333,8 +333,8 @@ export interface RunState {
   elites: number;
   /** a stage is being played (resuming from the menu restarts it) */
   playing?: boolean;
-  /** a reward still to be chosen */
-  pending?: { kind: 'relic'; choices: string[]; rare: boolean; picks?: number } | { kind: 'keepsake'; choices: string[]; picks?: number };
+  /** a reward still to be chosen (co-op `hold`: the choice is drawn once the partner's is known, so the two differ) */
+  pending?: { kind: 'relic'; choices: string[]; rare: boolean; picks?: number; hold?: boolean } | { kind: 'keepsake'; choices: string[]; picks?: number };
   /** the shop the player stands in */
   shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
   /** the results of the last stage, shown once */
@@ -373,7 +373,27 @@ export interface WildBook { seeds: number; tree: string[]; runs: number; wins: n
   /** the mastery level chosen for new runs (-1 none) and the highest one a run was won on */
   mastery?: number; masteryWon?: number;
   /** every relic once owned in a run (the Relic Collection); optional, so older saves without it simply start empty */
-  found?: string[] }
+  found?: string[];
+  /** a Wildwood co-op run with a friend (since build 144; optional, older builds keep it untouched) */
+  coopRun?: CoopRun }
+/** A co-op run: this player's own run, shared map and seed with the partner's. */
+export interface CoopRun {
+  /** the run's id, the same on both devices (a new room with the same friend continues it) */
+  id: string;
+  /** the partner's name (shown only) */
+  partner: string;
+  /** this player's own run */
+  run: RunState;
+  /** this player's outcome of every Progress step so far (true: won, a shop or shrine, or saved) */
+  ok: boolean[];
+  /** the relics this player was offered after the last joint stage (the partner's must differ) */
+  ch?: { f: number; choices: string[] };
+}
+/** The co-op run's own run, when the book holds a readable one. */
+export const coopRunOf = (b: WildBook): RunState | null => {
+  const c = b.coopRun as CoopRun | undefined;
+  return c && typeof c === 'object' && typeof c.id === 'string' && Array.isArray(c.ok) && c.run && typeof c.run === 'object' && Array.isArray(c.run.relics) && Array.isArray(c.run.map) ? c.run : null;
+};
 // each profile keeps its book in its own save
 /** Seeds of Light a new grower starts with: enough for two first skills (3 + 4), never more. */
 export const START_SEEDS = 7;
@@ -383,12 +403,12 @@ export function loadWild(p: SaveSlot): WildBook {
 /** Relics the grower has owned so far: the ones noted in the book plus those of the run under way. */
 export function foundRelics(b: WildBook): string[] {
   const out = Array.isArray(b.found) ? b.found.filter((x) => typeof x === 'string') : [];
-  for (const id of b.run?.relics ?? []) if (!out.includes(id)) out.push(id);
+  for (const id of [...(b.run?.relics ?? []), ...(coopRunOf(b)?.relics ?? [])]) if (typeof id === 'string' && !out.includes(id)) out.push(id);
   return out;
 }
 /** Notes the run's relics in the book; only adds, never removes (ids this build doesn't know stay too). */
 export function noteFound(b: WildBook) {
-  if (!b.run?.relics.length) return;
+  if (!b.run?.relics.length && !coopRunOf(b)?.relics.length) return;
   const all = foundRelics(b);
   if (all.length !== (b.found?.length ?? -1)) b.found = all;
 }
@@ -486,14 +506,14 @@ const WEIGHT = RELIC_SETTINGS.weights.normal, RARE_WEIGHT = RELIC_SETTINGS.weigh
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
  *  `legend`: the chance that one of them is Legendary (a cleared stage's choice 2.5 %, a shrine's 5 %, else 0). That
  *  roll depends on the stop alone, so a reroll keeps it. */
-export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0) {
+export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0, exclude: readonly string[] = []) {
   const rnd = rngOf(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
   // a family's next tiers only; the relic's own modes (normal, Mastery levels) and its chance to be in the draw
   const owned = new Map<string, number>();
   for (const r of activeRelics(run)) if (r.family) owned.set(r.family, r.tier ?? 1);
   const level = run.mastery ?? -1;
-  const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && (!r.fits || r.fits(power))
+  const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && !exclude.includes(r.id) && (!r.fits || r.fits(power))
     && (!r.family || (r.tier ?? 1) > (owned.get(r.family) ?? 0))
     && (!r.avail || (level < 0 ? r.avail.normal : r.avail.mastery.includes(level + 1)))
     && (!r.avail || r.avail.chance >= 100 || rnd() * 100 < r.avail.chance));

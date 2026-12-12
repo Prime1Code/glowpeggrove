@@ -1,7 +1,7 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type StageExtras } from './GameView';
-import { createExtraModes, type StageMode } from './extramodes';
+import { createExtraModes, type StageMode, type CoopLink } from './extramodes';
 import { coopStage, stageById, masteryEvery, COOP_STAGES, MASTERY_MAX, MASTERY_NAMES } from './bosses';
 import { takeReplayHash, setReplayOwner, initReplays, type ReplayRecorder } from './replay';
 import type { StageDef } from './stages';
@@ -300,6 +300,7 @@ function multiplayerScreen() {
           ${item('b-lcoop', 'Local Co-op', 'Two players, one device: fight a boss together.')}
           ${item('b-oduel', 'Online Duel', 'Duel a friend on their own phone or computer.')}
           ${item('b-ocoop', 'Online Co-op', 'Fight a boss together, each on your own device.')}
+          ${item('b-owild', 'Wildwood Co-op', 'A Wildwood Run with a friend, each on your own device.')}
         </div>
       </div></div>`);
   on('#b-back', modesScreen);
@@ -307,6 +308,7 @@ function multiplayerScreen() {
   on('#b-lcoop', () => coopSelect());
   on('#b-oduel', () => onlineMenu('duel'));
   on('#b-ocoop', () => onlineMenu('coop'));
+  on('#b-owild', () => onlineMenu('wild'));
 }
 
 function stageSelect(m: 'herotrail' | 'quick' | 'duel') {
@@ -491,7 +493,7 @@ function startStage(i: number, heroId: string, m: Mode, snap?: StageSnapshot, ch
       const coop = !!duel.coop;
       recording = more.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
         sub: coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
-        ...(coop ? { balls: duel.coop!.balls, ...(mastery ? { mastery } : {}) } : { balls: DUEL_BALLS }),
+        ...(coop ? { balls: typeof duel.coop!.balls === 'number' ? duel.coop!.balls : duel.coop!.balls[0], ...(mastery ? { mastery } : {}) } : { balls: DUEL_BALLS }),
       });
     } else if (m === 'endless' && run) {
       recording = more.recorder('endless', L, extra, L.name, { sub: `Endless · Wave ${run.wave}`, balls: run.balls, score: run.score, carry: true });
@@ -560,7 +562,7 @@ function pause(again = false) {
   // the stage is over: its results screen stays (leaving the app must not swap it for the pause menu)
   if (view.ended) return;
   view.paused = true;
-  if (mode === 'online') { onlinePause(); return; }
+  if (mode === 'online' || view.online) { onlinePause(); return; }
   if (stageHooks) { stagePause(); return; }
   const canSave = !!profile() && mode !== 'challenge' && mode !== 'endless' && mode !== 'duel';
   h(`<div class="screen">
@@ -1105,7 +1107,7 @@ type OnlinePhase = 'wait' | 'stage' | 'heroes' | 'play' | 'between' | 'final';
 interface LobbyState {
   phase: OnlinePhase;
   /** a duel (two rounds, against each other) or co-op (one game, together against a boss) */
-  kind: 'duel' | 'coop';
+  kind: 'duel' | 'coop' | 'wild';
   /** co-op: how the fight ended */
   coop?: { won: boolean; hp: number; max: number; name: string };
   stage: number;
@@ -1146,6 +1148,9 @@ let net: {
   result?: { rid: string; r: GameResult };
   /** co-op: the other player's connection dropped after the boss fell, so this device finished the fight alone */
   alone?: string;
+  /** Wildwood co-op: the run has been handed to the Wildwood screens / the friend has left (the room takes no one new) */
+  wild?: boolean;
+  wildGone?: boolean;
 } | null = null;
 
 const JOIN_KEY = 'gg-join';
@@ -1169,7 +1174,7 @@ function takePendingJoin() {
 
 const myName = () => profile()?.name ?? 'Player';
 const inviteUrl = (key: string) => `${location.origin}${location.pathname}#join=${key}`;
-const newLobby = (kind: 'duel' | 'coop' = 'duel'): LobbyState => ({
+const newLobby = (kind: 'duel' | 'coop' | 'wild' = 'duel'): LobbyState => ({
   phase: 'wait', kind, stage: kind === 'coop' ? 200 : 0, picks: [null, null], heroes: ['thistle', 'thistle'], names: [myName(), ''], round: 1, seed: 0, rid: '', rounds: [],
   pool: HEROES.filter((hr) => heroUnlocked(profile(), hr.id)).map((hr) => hr.id),
 });
@@ -1179,13 +1184,26 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 /** co-op: each player's balls against the boss */
 const COOP_BALLS = 9;
 
+/** Wildwood co-op: what the Wildwood screens get of the room. */
+function coopLink(n: NonNullable<typeof net>): CoopLink {
+  return {
+    host: n.host,
+    partner: n.host ? n.room.peerList.find(([id]) => id === n.peer)?.[1].name ?? n.L.names[1] : n.L.names[0],
+    send: (m) => { if (net === n && n.peer && !n.wildGone) n.room.send(m, n.peer); },
+    duel: (rid) => (n.link = new OnlineDuel(n.room, n.host ? 0 : 1, rid)),
+    away: () => net !== n || peerGone(n),
+    leave: (msg) => { if (net === n) exitOnline(msg); else { more.coopEnd(); multiplayerScreen(); } },
+    live: () => net === n,
+  };
+}
+
 /** Online Duel / Online Co-op: open a room of that kind, or join a friend's (an invite link joins whatever the host opened). */
-function onlineMenu(kind?: 'duel' | 'coop') {
+function onlineMenu(kind?: 'duel' | 'coop' | 'wild') {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel online-panel" style="max-width:520px">
-        <h2>${kind === 'coop' ? 'Online Co-op' : kind === 'duel' ? 'Online Duel' : 'Play Online'}</h2>
-        <p class="foot" style="margin:-6px 0 14px">${kind === 'coop' ? 'Team up against a boss, each on your own phone or computer' : 'Duel a friend on their own phone or computer'}: open a room and send them the invite link.</p>
+        <h2>${kind === 'coop' ? 'Online Co-op' : kind === 'wild' ? 'Wildwood Co-op' : kind === 'duel' ? 'Online Duel' : 'Play Online'}</h2>
+        <p class="foot" style="margin:-6px 0 14px">${kind === 'coop' ? 'Team up against a boss, each on your own phone or computer' : kind === 'wild' ? 'Walk a Wildwood Run with a friend, each on your own phone or computer' : 'Duel a friend on their own phone or computer'}: open a room and send them the invite link.${kind === 'wild' ? ' To carry on a saved co-op run, open a room with the same friend again.' : ''}</p>
         <div class="menu" style="margin:auto">
           <button class="btn primary" id="b-create">Open a Room</button>
         </div>
@@ -1207,7 +1225,7 @@ function onlineMenu(kind?: 'duel' | 'coop') {
   });
 }
 
-async function openRoom(key: string, host: boolean, kind: 'duel' | 'coop' = 'duel') {
+async function openRoom(key: string, host: boolean, kind: 'duel' | 'coop' | 'wild' = 'duel') {
   leaveRoom();
   const room = new Room(key, () => ({ name: myName(), host, ver: VERSION }));
   const n = (net = {
@@ -1241,6 +1259,7 @@ function leaveRoom() {
 
 /** Leave the room and go back to the Multiplayer menu (with a word on why, if the other side ended it). */
 function exitOnline(msg?: string) {
+  more.coopEnd();
   leaveRoom();
   view?.destroy();
   view = null;
@@ -1261,6 +1280,7 @@ function onPeers() {
     if (n.peer && !n.room.hasPeer(n.peer)) {
       // the guest left: back to waiting for a player (a co-op fight already won is finished first)
       const name = n.L.names[1];
+      if (n.L.kind === 'wild') { n.peer = null; n.wildGone = true; more.coopGone(); return; }
       if (coopWonAlone()) { n.peer = null; toast(`${name || 'Your friend'} left the room`); return; }
       n.peer = null;
       n.L = { ...newLobby(n.L.kind) };
@@ -1272,18 +1292,20 @@ function onPeers() {
     for (const [id, info] of peers) {
       if (id === n.peer || info.host) continue;
       if (info.ver !== VERSION) { n.verClash = info.ver; n.room.send({ t: 'version', ver: VERSION }, id); n.room.ignore(id); continue; }
-      if (n.peer) { n.room.send({ t: 'full' }, id); n.room.ignore(id); continue; }
+      if (n.peer || n.wildGone) { n.room.send({ t: 'full' }, id); n.room.ignore(id); continue; }
       n.peer = id;
       n.verClash = '';
       n.L.names = [myName(), info.name];
       n.L.phase = 'stage';
       sendLobby();
       audio.play('gem', { volume: 0.5 });
+      if (n.L.kind === 'wild') { n.wild = true; more.coopStart(coopLink(n)); continue; }
       lobby();
     }
   } else {
     const hostPeer = peers.find(([, info]) => info.host);
     if (n.peer && !n.room.hasPeer(n.peer)) {
+      if (n.wild) { if (!n.wildGone) { n.wildGone = true; more.coopGone(); } return; }
       if (coopWonAlone()) { toast(`${n.L.names[0]} left the room`); return; }
       exitOnline('The host closed the room');
       return;
@@ -1316,7 +1338,7 @@ function awayCheck() {
   if (info?.away && coopWonAlone()) return;
   if (!view || view.ended) return;
   if (info?.away) {
-    view.notice(`<b>Waiting for ${esc(info.name)}…</b><small>Their connection dropped. The duel goes on as soon as they are back.</small>`,
+    view.notice(`<b>Waiting for ${esc(info.name)}…</b><small>Their connection dropped. The ${n.wild ? 'stage' : 'duel'} goes on as soon as they are back.</small>`,
       [{ id: 'b-nleave', label: 'Leave Room', on: () => exitOnline() }]);
   } else view.notice(null);
 }
@@ -1324,6 +1346,8 @@ function awayCheck() {
 function onNetMsg(from: string, m: NetMsg) {
   const n = net!;
   if (m.t === 'g' || m.t === 'tk') { if (from === n.peer) n.link?.receive(m); return; }
+  // Wildwood co-op: its own messages (they all start with 'w') go to the Wildwood screens
+  if (typeof m.t === 'string' && m.t[0] === 'w') { if (n.wild && from === n.peer && !n.wildGone) more.coopMsg(m); return; }
   if (n.host) {
     if (from !== n.peer) return;
     if (m.t === 'pick') {
@@ -1342,6 +1366,8 @@ function onNetMsg(from: string, m: NetMsg) {
   n.peer = from; // only a host sends the lobby
   const prev = n.L;
   const L = m.L as LobbyState;
+  if (n.wild) return;
+  if (L.kind === 'wild') { n.L = L; n.wild = true; more.coopStart(coopLink(n)); return; }
   n.L = L;
   if (L.phase === 'play') {
     if (L.rid !== prev.rid || !view) startOnlineRound();
@@ -1578,7 +1604,7 @@ function lobby() {
   h(`<div class="screen">
       ${backBtn()}
       <div class="panel lobby stages" style="max-width:900px">
-        <h2>${L.kind === 'coop' ? 'Online Co-op' : 'Online Duel'}</h2>
+        <h2>${L.kind === 'coop' ? 'Online Co-op' : L.kind === 'wild' ? 'Wildwood Co-op' : 'Online Duel'}</h2>
         <div class="net-status" id="l-status"></div>
         <div class="duel-slots">${lobbySlots()}</div>
         ${body}
