@@ -461,6 +461,7 @@ export function createExtraModes(c: Ctx) {
   // a relic's or curse's name and text show in a tooltip over the chip: on a tap, and with a mouse on hover
   const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" aria-label="${esc(`${r.name}: ${r.desc}`)}" data-tip="r${r.rarity}" data-name="${esc(r.name)}" data-label="${RARITY[r.rarity]}" data-desc="${esc(r.desc)}">${r.glyph}</button>` : ''; };
   const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" aria-label="${esc(`${k.name}: ${k.desc}`)}" data-tip="curse" data-name="${esc(k.name)}" data-label="Curse" data-desc="${esc(k.desc)}">${k.glyph}</button>` : ''; };
+  const relicChips = (R: RunState) => R.relics.map(relicChip).join('') + R.curses.map(curseChip).join('') || undefined;
   const COINS_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
@@ -694,7 +695,7 @@ export function createExtraModes(c: Ctx) {
     const boss = n.kind === 'boss';
     const bark = n.kind === 'elite' ? runFx(R).n('eliteBalls') : 0;
     const extra: StageExtras = {
-      seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true,
+      seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true, relics: relicChips(R),
       label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(stageTarget(R, n))} points`],
     };
@@ -1308,7 +1309,7 @@ export function createExtraModes(c: Ctx) {
     const seed = (R.seed + R.progress * 7919 + R.node * 104729) % 1e9;
     const names: [string, string] = me === 0 ? ['You', C.link.partner || 'Friend'] : [C.link.partner || 'Friend', 'You'];
     const extra: StageExtras = {
-      seed, mods: g.field, carry: true,
+      seed, mods: g.field, carry: true, relics: relicChips(R),
       label: boss ? 'Wildwood Co-op · Boss' : `Wildwood Co-op · Progress ${g.f + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)} together!`] : [n.kind === 'elite' ? 'Elite Stage · Together' : 'Together', `Reach ${fmt(g.target)} points as a team`],
     };

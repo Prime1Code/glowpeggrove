@@ -47,6 +47,8 @@ export interface StageExtras {
   record?: ReplayRecorder;
   /** plays a replay back */
   replay?: ReplayPlayer;
+  /** Wildwood: the run's relic and curse chips (`.relic` buttons with their tooltip data), shown beside the field */
+  relics?: string;
 }
 
 /** Duel: one round on one field, two players taking turns. */
@@ -309,6 +311,7 @@ export class GameView {
         <div class="hero-badge" id="h-hero" role="button" aria-label="Hero info" title="Hero info"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
         <div class="power-chip" id="h-power">${h.powerName}</div>
         <div class="ball-count" id="h-bcount">10</div>
+        ${this.extra.relics ? `<div class="hud-relics" id="h-relics">${this.extra.relics}</div>` : ''}
         <div class="ball-tube" id="h-tube"></div>
       </div>
       <div class="hud-panel" id="h-right">
@@ -327,6 +330,7 @@ export class GameView {
       sp.onclick = (e) => { e.stopPropagation(); rp.speed = rp.speed >= 4 ? 1 : rp.speed * 2; sp.textContent = `${rp.speed}×`; };
       this.els['h-rpexit'].onclick = (e) => { e.stopPropagation(); this.cb.onReplayExit?.(); };
     }
+    this.wireRelics();
     const fire = this.els['h-fire'];
     fire.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -494,7 +498,24 @@ export class GameView {
     // the ball tube keeps its length as balls are used. Portrait: it runs along to FIRE; landscape: down to the
     // frame's bottom rail. It holds as many balls as fit.
     const bs = Math.max(8, 0.36 * s);
+    // the run's relics (Wildwood): landscape between the ball count and the tube (the tube keeps at least its
+    // minimum length), portrait under the tube; the chips get smaller where many of them would not fit
+    const rl = E['h-relics'];
+    const fitChips = (w: number, h: number) => {
+      if (!rl) return;
+      const n = rl.children.length, g = 4;
+      let z = Math.round(Math.max(22, Math.min(34, 0.8 * s)));
+      for (; z > 16; z--) if (Math.ceil(n / Math.max(1, Math.floor((w + g) / (z + g)))) * (z + g) - g <= h) break;
+      rl.style.setProperty('--z', px(z));
+      set(rl, { width: px(w) });
+    };
+    if (rl && !port) {
+      set(rl, { position: '', left: '', top: '' });
+      const end = Math.min(window.innerHeight - 4, f.y + f.h + 0.38 * s);
+      fitChips(4.0 * s, end - rl.getBoundingClientRect().top - 0.25 * s - (GameView.TUBE_LAND_MIN * (bs + 3) - 3 + 60));
+    }
     if (port) {
+      if (rl) set(rl, { position: 'absolute' }); // out of the row before the tube is measured
       // the tube runs along the row up to FIRE and holds as many balls as fit (at least TUBE_PORT)
       set(E['h-tube'], { width: '0px', minWidth: '0px', height: px(bs), minHeight: '' });
       const t = E['h-tube'].getBoundingClientRect().left, chrome = E['h-tube'].offsetWidth;
@@ -502,6 +523,11 @@ export class GameView {
       const run = Math.max(GameView.TUBE_PORT * (bs + 3) - 3, end - t - chrome);
       this.tubeCap = Math.floor((run + 3) / (bs + 3));
       set(E['h-tube'], { width: px(run) });
+      if (rl) {
+        const tr = E['h-tube'].getBoundingClientRect(), lr = E['h-left'].getBoundingClientRect();
+        set(rl, { position: 'absolute', left: px(tr.left - lr.left), top: px(tr.bottom + 6 - lr.top) });
+        fitChips(tr.width, window.innerHeight - 4 - (tr.bottom + 6));
+      }
     } else {
       set(E['h-tube'], { width: px(bs), minWidth: '', height: '0px', minHeight: '0px' });
       const t = E['h-tube'].getBoundingClientRect().top;
@@ -514,6 +540,38 @@ export class GameView {
     E['h-meter'].dataset.ticks = '';
     this.updateHud();
     this.placeWatch();
+  }
+  /** The relic chips' tooltips: on a tap, and with a mouse on hover (as on the Wildwood screens). The chips never
+   *  take the focus, so the keys still aim and shoot. */
+  private tip: HTMLElement | null = null;
+  private tipFor: HTMLElement | null = null;
+  private hideTip = () => { this.tip?.remove(); this.tip = this.tipFor = null; };
+  private wireRelics() {
+    const rl = this.els['h-relics'];
+    if (!rl) return;
+    const hover = matchMedia('(hover: hover) and (pointer: fine)');
+    const show = (el: HTMLElement) => {
+      this.hideTip();
+      const t = document.createElement('div');
+      t.className = `chip-tip ${el.dataset.tip ?? ''}`;
+      t.setAttribute('role', 'tooltip');
+      t.innerHTML = `<div class="ct-head"><span class="ct-glyph">${esc(el.textContent ?? '')}</span><b>${esc(el.dataset.name ?? '')}</b><span class="ware-rar">${esc(el.dataset.label ?? '')}</span></div><p>${esc(el.dataset.desc ?? '')}</p>`;
+      this.hud.appendChild(t);
+      const r = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
+      const left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
+      const below = r.top - th - 12 < 8;
+      t.classList.toggle('below', below);
+      Object.assign(t.style, { left: `${Math.round(left)}px`, top: `${Math.round(below ? r.bottom + 12 : r.top - th - 12)}px` });
+      t.style.setProperty('--ax', `${Math.round(r.left + r.width / 2 - left)}px`);
+      this.tip = t; this.tipFor = el;
+    };
+    rl.querySelectorAll<HTMLElement>('.relic').forEach((el) => {
+      el.tabIndex = -1;
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); if (this.tipFor === el && !hover.matches) this.hideTip(); else show(el); });
+      el.addEventListener('mouseenter', () => { if (hover.matches) show(el); });
+      el.addEventListener('mouseleave', () => { if (hover.matches && this.tipFor === el) this.hideTip(); });
+    });
   }
   /** The duel bar (the players' badges) stays off the field, where it would hide the aim line: one row above the
    *  score plate, stacked when the row does not fit, and clamped to the screen. */
@@ -663,6 +721,7 @@ export class GameView {
     this.game.aimAt(w.x, w.y);
   };
   private onDown = (e: PointerEvent) => {
+    this.hideTip();
     if (this.paused || this.watching || (e.target as HTMLElement).closest('button')) return;
     if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; return; }
     this.pointerDown = true;
@@ -704,6 +763,7 @@ export class GameView {
     return (g.state === 'shot' || g.state === 'fever') && g.flippersOn && g.flipperBodies.length > 0;
   }
   private onResize = () => {
+    this.hideTip();
     this.r.resize();
     this.relayout();
     // a folding phone can report its new size in steps: lay out once more when it has settled
@@ -1474,6 +1534,7 @@ export class GameView {
 
   destroy() {
     this.running = false;
+    this.hideTip();
     this.r.topExtra = { port: 0, land: 0 };
     const c = this.r.renderer.domElement;
     c.removeEventListener('pointermove', this.onMove);
