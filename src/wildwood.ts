@@ -362,14 +362,29 @@ export interface StageRecord {
 
 export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestProgress: number; bestScore: number; run: RunState | null;
   /** the mastery level chosen for new runs (-1 none) and the highest one a run was won on */
-  mastery?: number; masteryWon?: number }
+  mastery?: number; masteryWon?: number;
+  /** every relic once owned in a run (the Relic Collection); optional, so older saves without it simply start empty */
+  found?: string[] }
 // each profile keeps its book in its own save
 /** Seeds of Light a new grower starts with: enough for two first skills (3 + 4), never more. */
 export const START_SEEDS = 7;
 export function loadWild(p: SaveSlot): WildBook {
   return { seeds: START_SEEDS, tree: [], runs: 0, wins: 0, bestProgress: 0, bestScore: 0, run: null, ...(p.wild as Partial<WildBook>) };
 }
+/** Relics the grower has owned so far: the ones noted in the book plus those of the run under way. */
+export function foundRelics(b: WildBook): string[] {
+  const out = Array.isArray(b.found) ? b.found.filter((x) => typeof x === 'string') : [];
+  for (const id of b.run?.relics ?? []) if (!out.includes(id)) out.push(id);
+  return out;
+}
+/** Notes the run's relics in the book; only adds, never removes (ids this build doesn't know stay too). */
+export function noteFound(b: WildBook) {
+  if (!b.run?.relics.length) return;
+  const all = foundRelics(b);
+  if (all.length !== (b.found?.length ?? -1)) b.found = all;
+}
 export function saveWild(p: SaveSlot, b: WildBook) {
+  noteFound(b);
   p.wild = b as unknown as Record<string, unknown>;
   saveProfile();
 }

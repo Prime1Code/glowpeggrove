@@ -19,7 +19,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
-  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
+  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
   type WildBook, type MapNode, type StageRecord,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -306,16 +306,44 @@ export function createExtraModes(c: Ctx) {
           <div class="menu" style="margin:14px auto 0">
             ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.progress + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
             <button class="btn ${R ? 'secondary' : 'primary'}" id="b-wnew">${R ? 'Abandon &amp; Start New' : 'New Run'}</button>
+            <button class="btn secondary" id="b-wcoll">Relic Collection</button>
           </div>
         </div></div>`);
     on('#b-back', c.modes);
     on('#b-wcont', () => resumeRun());
+    on('#b-wcoll', relicCollection);
     on('#b-wnew', () => {
       const b = $('#b-wnew');
       if (book.run && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Sure? The run is lost'; return; }
       if (book.run) { endRun(false, true); }
       startRun();
     });
+  }
+
+  /** Every relic owned so far: the tiers of one relic share a row (tiers not found yet stay dim), single relics get a row each. */
+  function relicCollection() {
+    const found = new Set(foundRelics(book));
+    const known = RELICS.filter((r) => found.has(r.id) || !r.retired);
+    const rows: Relic[][] = [];
+    for (const r of known) {
+      if (r.family) {
+        if (rows.some((row) => row[0].family === r.family)) continue;
+        const fam = known.filter((o) => o.family === r.family).sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1));
+        if (fam.some((o) => found.has(o.id))) rows.push(fam);
+      } else if (found.has(r.id)) rows.push([r]);
+    }
+    rows.sort((a, b) => a[0].rarity - b[0].rarity || a[0].name.localeCompare(b[0].name));
+    const total = RELICS.filter((r) => !r.retired).length, have = RELICS.filter((r) => !r.retired && found.has(r.id)).length;
+    const card = (r: Relic) => `<div class="ware r${r.rarity} ${found.has(r.id) ? '' : 'unfound'}" ${found.has(r.id) ? '' : 'title="Not found yet"'}>${wareInner(r.id)}</div>`;
+    h(`<div class="screen">
+        ${c.backBtn()}
+        <div class="panel wild-panel" style="max-width:900px">
+          <h2>Relic Collection</h2>
+          <p class="foot" style="text-align:center;margin:-4px 0 12px">${have} of ${total} relics found. A relic counts once you have carried it on a run.</p>
+          ${rows.length ? `<div class="coll-rows">${rows.map((row) => `<div class="coll-row${row.length > 1 ? ' fam' : ''}">${row.map(card).join('')}</div>`).join('')}</div>`
+            : '<p class="foot" style="text-align:center">No relics yet. Pick one on a run and it shows up here.</p>'}
+        </div></div>`);
+    on('#b-back', wildMenu);
   }
 
   /** A new run starts in the Skill Tree: skills (and the mastery level) are chosen before the hero sets out. */
@@ -820,6 +848,7 @@ export function createExtraModes(c: Ctx) {
     if (won && (R.mastery ?? -1) >= 0) book.masteryWon = Math.max(book.masteryWon ?? -1, R.mastery!);
     book.bestProgress = Math.max(book.bestProgress, R.progress + 1);
     book.bestScore = Math.max(book.bestScore, R.score);
+    noteFound(book);
     book.run = null;
     save();
     if (abandoned) return;

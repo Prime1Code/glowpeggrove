@@ -1545,8 +1545,15 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wconfirm-box > :is(.ware, .svc), .wconfirm-box > :is(.ware, .svc):hover { cursor: default; transform: none; }
 .wconfirm-box > .svc:hover { background: rgba(60, 24, 2, 0.35); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.22); }
 .wconfirm-box .row { margin-top: 16px; justify-content: center; }
+.coll-rows { display: flex; flex-direction: column; gap: 14px; }
+.coll-row { display: flex; gap: 16px; overflow-x: auto; padding: 4px 6px 14px; scroll-snap-type: x proximity; }
+.coll-row > .ware { flex: 0 0 210px; cursor: default; scroll-snap-align: start; }
+.coll-row > .ware:hover { transform: none; }
+.ware.unfound > * { opacity: 0.4; filter: grayscale(0.85) brightness(0.7); }
+.ware.unfound { border-color: #8a7a6a; box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 11px 16px rgba(0, 0, 0, 0.35); }
 @media (max-width: 560px) {
   .shop-wares { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .coll-row > .ware { flex-basis: 82%; }
   .ware { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'm r p' 'm b p' 'm d d'; align-items: center; text-align: left; gap: 2px 12px; padding: 12px; }
   .ware-medal { grid-area: m; width: 56px; height: 56px; align-self: start; }
   .ware-medal i { font-size: 27px; }
