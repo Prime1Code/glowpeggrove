@@ -1,7 +1,7 @@
 {
  "format": "glowpeg-relics",
  "version": 2,
- "basedOnBuild": 142,
+ "basedOnBuild": 143,
  "settings": {
   "weights": {
    "normal": [
@@ -780,7 +780,7 @@
    "name": "Deep Basket I",
    "glyph": "🧺",
    "rarity": 2,
-   "desc": "A bucket catch adds a power charge (instant powers: 2,500 points).",
+   "desc": "A bucket catch gives your hero a power charge. Heroes whose power goes off at once get 2,500 points instead.",
    "family": "deepbasket",
    "tier": 1,
    "avail": {
@@ -806,7 +806,7 @@
    "name": "Deep Basket II",
    "glyph": "🧺",
    "rarity": 3,
-   "desc": "A bucket catch adds 2 power charges (instant powers: 5,000 points).",
+   "desc": "A bucket catch gives your hero two power charges. Heroes whose power goes off at once get 5,000 points instead.",
    "family": "deepbasket",
    "tier": 2,
    "avail": {
@@ -832,7 +832,7 @@
    "name": "Deep Basket III",
    "glyph": "🧺",
    "rarity": 4,
-   "desc": "A bucket catch adds 3 power charges (instant powers: 7,500 points).",
+   "desc": "A bucket catch gives your hero three power charges. Heroes whose power goes off at once get 7,500 points instead.",
    "family": "deepbasket",
    "tier": 3,
    "avail": {
@@ -1221,6 +1221,474 @@
     {
      "key": "stagePegs",
      "color": "green",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "lasting",
+   "name": "Lasting Spell I",
+   "glyph": "⏳",
+   "rarity": 2,
+   "desc": "Every time your hero's power goes off it lasts one more shot.",
+   "family": "lasting",
+   "tier": 1,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "chargeOnHit",
+     "color": "green",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "lasting2",
+   "name": "Lasting Spell II",
+   "glyph": "⏳",
+   "rarity": 3,
+   "desc": "Every time your hero's power goes off it lasts 2 more shots.",
+   "family": "lasting",
+   "tier": 2,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "chargeOnHit",
+     "color": "green",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "lasting3",
+   "name": "Lasting Spell III",
+   "glyph": "⏳",
+   "rarity": 4,
+   "desc": "Every time your hero's power goes off it lasts 3 more shots.",
+   "family": "lasting",
+   "tier": 3,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "chargeOnHit",
+     "color": "green",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "powercrystal",
+   "name": "Power Crystal I",
+   "glyph": "🔷",
+   "rarity": 2,
+   "desc": "Every purple bonus peg you light gives your hero a power charge.",
+   "family": "powercrystal",
+   "tier": 1,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "chargeOnHit",
+     "color": "purple",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "powercrystal2",
+   "name": "Power Crystal II",
+   "glyph": "🔷",
+   "rarity": 3,
+   "desc": "Every purple bonus peg you light gives your hero 2 power charges.",
+   "family": "powercrystal",
+   "tier": 2,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "chargeOnHit",
+     "color": "purple",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "powercrystal3",
+   "name": "Power Crystal III",
+   "glyph": "🔷",
+   "rarity": 4,
+   "desc": "Every purple bonus peg you light gives your hero 3 power charges.",
+   "family": "powercrystal",
+   "tier": 3,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "chargeOnHit",
+     "color": "purple",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "twinflame",
+   "name": "Twin Flame I",
+   "glyph": "💫",
+   "rarity": 2,
+   "desc": "Twin Spark: every green peg sends one ball more off in a random direction.",
+   "family": "twinflame",
+   "tier": 1,
+   "fits": "twinspark",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "twinBalls",
+     "color": "green",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "twinflame2",
+   "name": "Twin Flame II",
+   "glyph": "💫",
+   "rarity": 3,
+   "desc": "Twin Spark: every green peg sends 2 balls more off in a random direction.",
+   "family": "twinflame",
+   "tier": 2,
+   "fits": "twinspark",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "twinBalls",
+     "color": "green",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "twinflame3",
+   "name": "Twin Flame III",
+   "glyph": "💫",
+   "rarity": 4,
+   "desc": "Twin Spark: every green peg sends 3 balls more off in a random direction.",
+   "family": "twinflame",
+   "tier": 3,
+   "fits": "twinspark",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "twinBalls",
+     "color": "green",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "comettail",
+   "name": "Comet Tail I",
+   "glyph": "☄",
+   "rarity": 2,
+   "desc": "Starfall: 1 more star, each on an orange peg.",
+   "family": "comettail",
+   "tier": 1,
+   "fits": "starfall",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "starfallOrange",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "comettail2",
+   "name": "Comet Tail II",
+   "glyph": "☄",
+   "rarity": 3,
+   "desc": "Starfall: 2 more stars, each on an orange peg.",
+   "family": "comettail",
+   "tier": 2,
+   "fits": "starfall",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "starfallOrange",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "comettail3",
+   "name": "Comet Tail III",
+   "glyph": "☄",
+   "rarity": 4,
+   "desc": "Starfall: 4 more stars, each on an orange peg.",
+   "family": "comettail",
+   "tier": 3,
+   "fits": "starfall",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "starfallOrange",
+     "n": 4
+    }
+   ]
+  },
+  {
+   "id": "quiver",
+   "name": "Quiver I",
+   "glyph": "🏹",
+   "rarity": 2,
+   "desc": "Piercing Arrow: a second arrow flies the opposite way.",
+   "family": "quiver",
+   "tier": 1,
+   "fits": "arrow",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "arrowDirs",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "quiver2",
+   "name": "Quiver II",
+   "glyph": "🏹",
+   "rarity": 3,
+   "desc": "Piercing Arrow: three arrows, evenly round the circle.",
+   "family": "quiver",
+   "tier": 2,
+   "fits": "arrow",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "arrowDirs",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "quiver3",
+   "name": "Quiver III",
+   "glyph": "🏹",
+   "rarity": 4,
+   "desc": "Piercing Arrow: four arrows, one each way.",
+   "family": "quiver",
+   "tier": 3,
+   "fits": "arrow",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "arrowDirs",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "nightveil",
+   "name": "Night Veil I",
+   "glyph": "🌑",
+   "rarity": 3,
+   "desc": "Shadow Step: a charge brings the ball back once more in the same shot.",
+   "family": "nightveil",
+   "tier": 1,
+   "fits": "shadowstep",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shadowRepeat",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "nightveil2",
+   "name": "Night Veil II",
+   "glyph": "🌑",
+   "rarity": 4,
+   "desc": "Shadow Step: a charge brings the ball back twice more in the same shot.",
+   "family": "nightveil",
+   "tier": 2,
+   "fits": "shadowstep",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "shadowRepeat",
      "n": 2
     }
    ]

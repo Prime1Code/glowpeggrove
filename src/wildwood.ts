@@ -7,7 +7,7 @@ import { STAGES } from './stages';
 import { BOSS_STAGES } from './bosses';
 import { HEROES, heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS } from './game/Game';
-import { mods as fullMods, type Mods } from './game/mods';
+import { mods as fullMods, type Mods, type PegColor } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import RELIC_DATA from './data/relics.json';
 
@@ -57,7 +57,9 @@ export interface Relic {
   mod?: (m: Mods) => void;
 }
 const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
-const FITS: Record<string, (p: PowerId) => boolean> = { charged, vine: (p) => p === 'vinechain' };
+/** who a relic is for: heroes with charges ('charged'), or one power by its id ('vine' is the old name of Vine Chain) */
+const fitsOf = (f: string) => (f === 'charged' ? charged : (p: PowerId) => p === (f === 'vine' ? 'vinechain' : f));
+const PEG_KINDS = ['blue', 'orange', 'green', 'purple', 'gold', 'bomb', 'ice', 'portal', 'red'];
 
 /** Peg kinds that a relic adds on every stage, and the mod that counts them. */
 const STAGE_PEGS: Record<string, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' | 'ice' | 'portal'> =
@@ -66,17 +68,25 @@ const STAGE_PEGS: Record<string, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' 
 export function applyEffect(m: Mods, e: RelicEffect) {
   const n = e.n ?? 0, mult = e.mult ?? 1, pct = e.pct ?? 0, c = e.color ?? 'any';
   switch (e.key) {
-    case 'stagePegs': if (STAGE_PEGS[c]) m[STAGE_PEGS[c]] += n; break;
+    case 'stagePegs':
+      if (STAGE_PEGS[c]) m[STAGE_PEGS[c]] += n;
+      else if (PEG_KINDS.includes(c)) { const k = c as PegColor; m.stagePegs[k] = (m.stagePegs[k] ?? 0) + n; }
+      break;
     case 'shotPegs':
       if (c === 'purple') m.extraPurple += n;
-      else if (['orange', 'green', 'gold', 'bomb', 'ice'].includes(c)) { const k = c as keyof Mods['shotPegs']; m.shotPegs[k] = (m.shotPegs[k] ?? 0) + n; }
+      else if (PEG_KINDS.includes(c)) { const k = c as PegColor; m.shotPegs[k] = (m.shotPegs[k] ?? 0) + n; }
       break;
     case 'colorMult': { const k = c as keyof Mods['colorMult']; m.colorMult[k] = (m.colorMult[k] ?? 1) * mult; break; }
     case 'respawn':
-      if (['blue', 'orange', 'green', 'gold', 'bomb', 'ice'].includes(c))
-        m.respawn.push({ color: c as Mods['respawn'][number]['color'], chance: pct / 100, every: Math.max(1, e.every ?? 1), same: !!e.same });
+      if (PEG_KINDS.includes(c))
+        m.respawn.push({ color: c as PegColor, chance: pct / 100, every: Math.max(1, e.every ?? 1), same: !!e.same });
       break;
     case 'split': m.split.push({ color: c as Mods['split'][number]['color'], at: Math.max(1, e.at ?? 1), balls: e.balls ?? 1 }); break;
+    case 'chargeOnHit': m.chargeOnHit.push({ color: c as PegColor | 'any', n }); break;
+    case 'twinBalls': m.twinBalls.push({ color: c as PegColor | 'any', n }); break;
+    case 'starfallOrange': m.starfallOrange += n; break;
+    case 'arrowDirs': m.arrowDirs += n; break;
+    case 'shadowRepeat': m.shadowRepeat += n; break;
     case 'redRemoveBad': m.redRemoveBad += n; break;
     case 'chargePoints': m.chargePoints = e.points ?? m.chargePoints; break;
     case 'bucketCharge': m.bucketCharge += n; break;
@@ -98,7 +108,7 @@ type RelicJson = Omit<Relic, 'fits' | 'rarity'> & { rarity: number; fits?: strin
 export const RELIC_SETTINGS = RELIC_DATA.settings as { weights: { normal: number[]; rare: number[] }; prices: number[]; legend: { stage: number; shrine: number } };
 export const RELICS: Relic[] = [
   ...(RELIC_DATA.relics as RelicJson[]).map((r): Relic => ({
-    ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? FITS[r.fits] : undefined,
+    ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? fitsOf(r.fits) : undefined,
   })),
   // retired: runs that carry them keep them
   { id: 'frostbite', name: 'Frostbite Charm', desc: 'Three ice pegs on every stage (two hits, 300 points).', rarity: 1, glyph: '❄', mod: (m) => { m.ice += 3; }, retired: true },
