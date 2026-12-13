@@ -1,7 +1,8 @@
 // Online duel, in the game: the device whose turn it is plays and reports; the other replays it a moment
 // later, step for step (see NetLink in Game.ts).
 
-import type { Game, NetEvent, NetLink } from '../game/Game';
+import type { Game } from '../game/Game';
+import type { NetEvent, NetLink } from '../game/rules';
 import type { Room, NetMsg } from './room';
 
 /** How far (ms) the watcher stays behind the shooter: enough to ride out a little network jitter. */

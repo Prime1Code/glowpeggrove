@@ -6,7 +6,7 @@
 import { LEVELS } from './levels';
 import { BOSS_LEVELS } from './bosses';
 import { HEROES, heroById, type PowerId } from './heroes';
-import { CHARGED_POWERS } from './game/Game';
+import { CHARGED_POWERS } from './game/rules';
 import { mods as fullMods, type Mods, type PegColor } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import RELIC_DATA from './data/relics.json';

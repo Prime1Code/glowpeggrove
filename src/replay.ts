@@ -6,7 +6,9 @@
 // in Game.ts), paced by the recorded clock. Sparse ball checkpoints keep a replay on track on another browser, whose
 // maths may differ in the last digits.
 
-import { DT, Game, type Digest, type GameState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/Game';
+import { Game } from './game/Game';
+import { pegPose } from './game/field';
+import { DT, type Digest, type GameState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/rules';
 import { HEROES, type PowerId } from './heroes';
 import type { Mods } from './game/mods';
 import { BUILD } from './version';
@@ -127,7 +129,7 @@ function decDigestV1(g: Game, a: unknown[]): Digest {
  *  counted in steps of 2^-56 (normally 0, ±1, ±2 …), or in full where that would not give the very same number. */
 const ULP = 2 ** 56;
 const pathOf = (g: Game, id: number, time: number) => {
-  const peg = g.pegs[id], P = Game.pegPose(peg.def, time + DT), P0 = Game.pegPose(peg.def, time);
+  const peg = g.pegs[id], P = pegPose(peg.def, time + DT), P0 = pegPose(peg.def, time);
   return [P.x, P.y, P.a, (P.x - P0.x) / DT, (P.y - P0.y) / DT, (P.a - P0.a) / DT];
 };
 function encKin(g: Game, w: WireKin): unknown[] {

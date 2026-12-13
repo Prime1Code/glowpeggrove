@@ -8,7 +8,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { HERO_ANIM, type HeroAnim } from './heroAnim';
 import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
-import { ARROW_SPEED, BALL_R, FIRE_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
+import { type Game } from '../game/Game';
+import { ARROW_SPEED, BALL_R, FIRE_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, PEG_R, type Peg } from '../game/rules';
 import type { Settings } from '../storage';
 
 

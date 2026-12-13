@@ -11,8 +11,9 @@ import type { LevelDef } from './levels';
 import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/room';
 import { OnlineDuel } from './net/online';
 import qrcode from 'qrcode-generator';
-import type { DuelSide } from './game/Game';
-import { Game, ACED_BONUS } from './game/Game';
+import type { DuelSide } from './game/rules';
+import { playablePegs } from './game/field';
+import { ACED_BONUS } from './game/rules';
 import { LEVELS } from './levels';
 import { PEG_ART } from './wildview';
 import { loadWild, PROGRESS_STEPS } from './wildwood';
@@ -21,11 +22,13 @@ import { audio } from './audio';
 import { ICONS } from './icons';
 import { BUILD, VERSION } from './version';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
-import { starsFor, totalStars, recordRun, syncAchievements, addStats, countGame, MODE_NAMES, type PlayMode, type RunStats, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
-  loadSettings, saveSettings, loadSaves, writeSaves, newSlot,
-  exportSlot, importSlotFile, SLOT_COUNT, defaultSettings, totalScore, setSaver, backupSaves, unreadSlot, releaseSlot,
-  type SaveSlot, type Settings, type LevelSnapshot,
+  starsFor, totalStars, recordRun, syncAchievements, addStats, countGame, MODE_NAMES, type PlayMode, type RunStats, ACHIEVEMENTS, CHALLENGES,
+  challengeById, type Challenge, type Achievement,
+} from './progress';
+import {
+  loadSettings, saveSettings, loadSaves, writeSaves, newSlot, exportSlot, importSlotFile, SLOT_COUNT, defaultSettings, totalScore, setSaver,
+  backupSaves, unreadSlot, releaseSlot, type SaveSlot, type Settings, type LevelSnapshot,
 } from './storage';
 import { findRestorable, type Restorable } from './restore';
 
@@ -229,7 +232,7 @@ function title() {
   if (p && join) { onlineMenu(); void openRoom(join, false); return; }
   if (p && pendingReplay) { const d = pendingReplay; pendingReplay = null; void replays.openReplayLink(d); return; }
   // drop a mid-level save made with an older version of the level layout
-  if (p?.herotrail.inProgress && p.herotrail.inProgress.pegCount !== Game.playablePegs(LEVELS[p.herotrail.inProgress.stageId]).length) { p.herotrail.inProgress = null; persist(); }
+  if (p?.herotrail.inProgress && p.herotrail.inProgress.pegCount !== playablePegs(LEVELS[p.herotrail.inProgress.stageId]).length) { p.herotrail.inProgress = null; persist(); }
   if (p && syncAchievements(p).length) persist();
   const resume = p?.herotrail.inProgress;
   h(`<div class="screen">

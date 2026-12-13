@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { Game, CANNON, LUCKY_WHEEL, MAX_FLIPS, RED_MODS, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/Game';
+import { Game } from './game/Game';
+import { multiplierSteps, multiplierFor } from './game/field';
+import { CANNON, LUCKY_WHEEL, MAX_FLIPS, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/rules';
 import { Renderer, PEG_COLORS } from './render/Renderer';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { heroById, heroImg, powerName } from './heroes';
@@ -626,7 +628,7 @@ export class GameView {
     const port = this.r.portrait;
     fill.style.height = port ? '100%' : `${frac * 100}%`;
     fill.style.width = port ? `${frac * 100}%` : '100%';
-    const steps = Game.multiplierSteps(g.multTotal);
+    const steps = multiplierSteps(g.multTotal);
     if (meter.dataset.ticks !== String(port)) {
       meter.dataset.ticks = String(port);
       meter.querySelectorAll('.gem').forEach((t) => t.remove());
@@ -680,7 +682,7 @@ export class GameView {
       E['h-score'].classList.add('duel');
       E['h-score'].style.setProperty('--pc', DUEL_COLORS[turn]);
       const html = g.duelSides.map((d, i) => {
-        const m = Game.multiplierFor(d.stats.orange ?? 0, g.multTotal);
+        const m = multiplierFor(d.stats.orange ?? 0, g.multTotal);
         return `<span class="dp${i === turn ? ' on' : ''}" style="--pc:${DUEL_COLORS[i]}"><i class="av" style="background-image:url(${heroImg(heroById(this.duel!.heroes[i]))})"></i>`
           + `<b>${esc(this.duel!.names[i])}</b><span class="sc">${d.score.toLocaleString()}</span><em class="m${m}">x${m}</em><i class="bl">${d.balls}</i></span>`;
       }).join('');
