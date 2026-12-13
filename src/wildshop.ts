@@ -1,0 +1,265 @@
+// Wildwood Run: the screens of a run's stops besides levels: the relic to choose, the shop, the shrine, and the run's end.
+// Made by createWildwoodScreens (wildscreens.ts), which hands over what they share as `w`.
+
+import { HEROES, heroById, heroImg } from './heroes';
+import { audio } from './audio';
+import {
+  relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
+  curseById, NODE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, choiceCount, masteryOpen, coopRunOf,
+  type MapNode,
+} from './wildwood';
+import { PEG_ART } from './wildview';
+import { confetti, fmt } from './screenctx';
+import type { WildCore } from './wildscreens';
+
+/** what these screens use of Wildwood Co-op (made after them, so called through `w`) */
+interface CoopLate {
+  pn(): string;
+  coopNote(title: string, body: string, buttons?: string): void;
+  coopLeaveNow(msg?: string): void;
+  coopSt(st: string): void;
+}
+
+export function createWildShop(w: WildCore & CoopLate) {
+  const { $, c, curseChip, esc, h, mapScreen, on, relicChip, run, runBar, save, startRun, toast, wildMenu, wireChips } = w;
+  // made after these screens, so called through `w`
+  const pn = () => w.pn();
+  const coopNote = (title: string, body: string, buttons?: string) => w.coopNote(title, body, buttons);
+  const coopLeaveNow = (msg?: string) => w.coopLeaveNow(msg);
+  const coopSt = (st: string) => w.coopSt(st);
+  const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
+  /** a relic as a card, the same in the shop and among the relics to choose from */
+  const wareInner = (id: string) => { const r = relicById(id); return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
+  const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
+  /** The info button (map info, skill tree help): a gold-rimmed glass gem with a drawn “i”, in the corner of a view. */
+  const infoBtn = (id: string, label: string) => `<button class="info-btn" id="${id}" aria-label="${label}"><svg viewBox="0 0 40 40" aria-hidden="true">
+    <defs><linearGradient id="ib-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f0c45a"/><stop offset="1" stop-color="#9a6418"/></linearGradient>
+    <radialGradient id="ib-glass" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#7b5cf0"/><stop offset=".55" stop-color="#34208a"/><stop offset="1" stop-color="#160a3e"/></radialGradient></defs>
+    <circle cx="20" cy="20" r="19" fill="#2a1404" opacity=".55"/><circle cx="20" cy="19.4" r="18" fill="url(#ib-gold)"/><circle cx="20" cy="19.4" r="15" fill="url(#ib-glass)"/>
+    <path d="M9.5 15.5a11 9 0 0 1 21 0a14 9 0 0 0-21 0z" fill="#fff" opacity=".22"/>
+    <circle cx="20" cy="12.4" r="2.3" fill="url(#ib-gold)"/><path d="M16.6 17h4.9v9.6h2.1V29h-7.2v-2.4h2.1v-7.2h-1.9z" fill="url(#ib-gold)"/></svg></button>`;
+  /** A dialog over the screen with a title, some content and Close. */
+  function infoDialog(title: string, body: string, cls = '') {
+    const box = document.createElement('div');
+    box.className = 'screen wconfirm';
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box infobox ${cls}"><h2>${title}</h2>${body}<div class="row"><button class="btn primary wc-no">Close</button></div></div>`;
+    c.ui.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  }
+  /** nothing is bought or taken on the first tap: the picked card is shown again, and only its button does it */
+  function confirmPick(el: HTMLElement, ok: string, act: () => void) {
+    const box = document.createElement('div');
+    box.className = 'screen wconfirm';
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><div class="${el.className} still">${el.innerHTML}</div>
+      <div class="row"><button class="btn primary wc-ok">${esc(ok)}</button><button class="btn secondary wc-no">Cancel</button></div></div>`;
+    c.ui.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    box.querySelector<HTMLElement>('.wc-ok')!.addEventListener('click', () => { close(); act(); });
+    box.querySelector<HTMLElement>('.wc-ok')!.focus();
+  }
+
+  function rewardScreen() {
+    const R = run(), P = R.pending!;
+    if (w.co) {
+      coopSt('reward');
+      // co-op: the friend's relics come first, so the two choices differ
+      if (P.kind === 'relic' && P.hold) {
+        const C = w.co;
+        coopNote('Choose a Relic', `<p class="foot" style="text-align:center">Waiting for ${pn()}'s relics, so the two of you get different ones to choose from…</p>`);
+        C.onP = null;
+        return;
+      }
+    }
+    const picks = P.picks ?? 1;
+    const card = (id: string) => `<button class="ware r${relicById(id).rarity}" data-id="${id}">${wareInner(id)}</button>`;
+    const keepsake = P.kind === 'keepsake';
+    const rare = P.kind === 'relic' && P.rare;
+    h(`<div class="screen">
+        <div class="panel wild-panel" style="max-width:820px">
+          <h2>${keepsake ? 'Keepsake' : picks > 1 ? `Choose ${picks} Relics` : 'Choose a Relic'}</h2>
+          ${runBar()}
+          <p class="foot" style="text-align:center">${!keepsake && P.choices.some((id) => relicById(id)?.rarity === 5) ? '<b class="legend-note">A Legendary relic glows among them!</b> ' : ''}${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
+          <div class="shop-wares">${P.choices.map(card).join('')}</div>
+          <div class="row" style="margin-top:12px">
+            ${R.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${R.rerolls} left)</button>` : ''}
+            ${!keepsake && runFx(R).n('ballBag') > 0 ? `<button class="btn secondary" id="b-bag">${esc(fxName(R, 'ballBag', 'Ball Bag'))} · +${runFx(R).n('ballBag')} balls</button>` : ''}
+            ${keepsake ? '' : '<button class="btn secondary" id="b-skip">Skip · +15 coins</button>'}
+          </div>
+        </div></div>`);
+    wireChips();
+    const done = () => { R.pending = undefined; save(); mapScreen(); };
+    c.ui.querySelectorAll<HTMLElement>('.ware').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Take it', () => {
+      gainRelic(R, el.dataset.id!);
+      audio.play('gem', { volume: 0.6, rate: 1.2 });
+      if (picks > 1) { P.picks = picks - 1; P.choices = P.choices.filter((x) => x !== el.dataset.id); save(); rewardScreen(); return; }
+      done();
+    })));
+    on('#b-reroll', () => {
+      R.rerolls--;
+      // co-op: not the relics the friend may choose from after the same level
+      const other = w.co?.p?.ch && w.co.p.ch.f === R.progress && w.book.coopRun?.ch?.f === R.progress ? w.co.p.ch.choices : [];
+      P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined ? LEGEND_CHANCE : SHRINE_LEGEND_CHANCE, other);
+      if (w.co && w.book.coopRun?.ch?.f === R.progress) w.book.coopRun.ch = { f: R.progress, choices: [...P.choices] };
+      save(); rewardScreen();
+    });
+    on('#b-bag', () => { const k = runFx(R).n('ballBag'); R.balls += k; R.log.push(`${fxName(R, 'ballBag', 'Ball Bag')}: +${k} balls instead of a relic`); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
+    on('#b-skip', () => { R.coins += 15; done(); });
+  }
+
+  function shopScreen() {
+    const R = run(), S = R.shop!;
+    if (w.co) coopSt('shop');
+    // every ware at the run's shop price (Merchant's Coin): the relics and the supplies alike
+    const pBalls = supplyPrice(R, BALLS_PRICE), pSeed = supplyPrice(R, SEED_PRICE), pCleanse = supplyPrice(R, CLEANSE_PRICE);
+    const items = S.relics.map((id) => {
+      const r = relicById(id), p = relicPrice(R, w.book, r), sold = S.sold.includes(id);
+      return `<button class="ware r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.coins < p ? 'disabled' : ''}>
+        ${wareInner(id)}
+        ${sold ? '<span class="ware-sold">Sold</span>' : price(p, R.coins >= p)}</button>`;
+    }).join('');
+    const pawn = runFx(R).n('pawn') > 0 && R.relics.length;
+    const sellPrice = (id: string) => Math.round(relicPrice(R, w.book, relicById(id)) * runFx(R).n('pawn') / 100);
+    const curse = R.curses.length ? curseById(R.curses[0]) : null;
+    h(`<div class="screen wild-screen">
+        <div class="panel wild-panel shop-panel">
+          <h2>The Wandering Shop</h2>
+          ${runBar()}
+          <p class="shop-intro">A lantern-lit cart between the roots. Coins only count in this run, so spend them.</p>
+          <h3 class="shop-h"><span>Relics</span></h3>
+          <div class="shop-wares">${items}</div>
+          <h3 class="shop-h"><span>Supplies</span></h3>
+          <div class="shop-svcs">
+            <button class="svc" id="b-balls" ${R.coins < pBalls ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(pBalls, R.coins >= pBalls)}</button>
+            <button class="svc" id="b-seed" ${S.seed || R.coins < pSeed ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(pSeed, R.coins >= pSeed)}</button>
+            ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < pCleanse ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(pCleanse, R.coins >= pCleanse)}</button>` : ''}
+          </div>
+          ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${R.relics.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id).glyph}</span><span class="svc-t"><b>${esc(relicById(id).name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
+          <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
+        </div></div>`);
+    wireChips();
+    c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Buy', () => {
+      const r = relicById(el.dataset.id!), price = relicPrice(R, w.book, r);
+      if (R.coins < price || S.sold.includes(r.id)) return;
+      R.coins -= price; gainRelic(R, r.id); S.sold.push(r.id);
+      audio.play('gem', { volume: 0.6 });
+      save(); shopScreen();
+    })));
+    c.ui.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Sell', () => {
+      const id = el.dataset.sell!;
+      if (!R.relics.includes(id)) return;
+      R.coins += sellPrice(id); R.relics = R.relics.filter((x) => x !== id);
+      toast(`${relicById(id).name} sold`);
+      save(); shopScreen();
+    })));
+    const buy = (sel: string, act: () => void) => on(sel, () => confirmPick($(sel), 'Buy', act));
+    buy('#b-balls', () => { if (R.coins >= pBalls) { R.coins -= pBalls; R.balls += 3; S.balls++; save(); shopScreen(); } });
+    buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; w.book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
+    buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
+    on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
+  }
+
+  /** The map info: what each peg on the map stands for, in a dialog of its own (the info button on the map). */
+  function mapInfo(art: (k: MapNode['kind']) => string) {
+    const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => `<div class="info-row"><img src="${art(k)}" alt=""/><div><b>${NODE_INFO[k].name}</b><small>${esc(NODE_INFO[k].desc)}</small></div></div>`).join('');
+    infoDialog('Map Info', `<div class="info-rows">${rows}</div>`);
+  }
+
+  /** a new curse, unless Ash Charm burns the first one */
+  function addCurse(id: string) {
+    const R = run();
+    if (R.ash) { R.ash = false; toast(`Ash Charm: ${curseById(id).name} fizzles`); return; }
+    R.curses.push(id);
+  }
+
+  /** The shrine: one thing per visit, rest, wash away a curse, offer balls
+   *  or make a pact. Shrine Rite (lift a curse) and Kindred (swap the hero) come on top and do not use up the visit. */
+  function shrineScreen(riteDone = false) {
+    const R = run(), n = shrineRestBalls(R);
+    if (w.co) coopSt('shop');
+    const curse = randomCurse(R, 3);
+    const fx = runFx(R), warm = fx.has('warmHands'), kindred = fx.has('heroSwap');
+    const rite = !riteDone && fx.has('shrineCleanse') && R.curses.length;
+    const balls = '<span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span>';
+    h(`<div class="screen">
+        <div class="panel wild-panel" style="max-width:640px">
+          <h2>The Mossy Shrine</h2>
+          ${runBar()}
+          <p class="foot" style="text-align:center">Clear water and old stones. Choose one thing, then walk on.</p>
+          <div class="shop-svcs shrine-opts">
+            <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? 'Warm Hands: your next level starts powered up' : 'Drink and catch your breath'}</small></span></button>
+            ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}</b><small>${esc(curseById(R.curses[0]).desc)}</small></span></button>` : ''}
+            <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare relic</small></span></button>
+            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare relic and 30 coins</small></span></button>` : ''}
+          </div>
+          ${rite ? `<h3 class="shop-h"><span>Shrine Rite · free</span></h3><div class="shop-svcs shrine-opts"><button class="svc" id="b-rite"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Lift ${esc(curseById(R.curses[0]).name)}</b><small>Does not use up your visit</small></span></button></div>` : ''}
+          ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.filter((x) => c.heroUnlocked(x.id)).map((hr) => `<div class="hero-card ${hr.id === R.hero ? 'picked' : ''}" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>` : ''}
+          <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>
+        </div></div>`);
+    wireChips();
+    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt, SHRINE_LEGEND_CHANCE), rare: true }; save(); rewardScreen(); };
+    on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
+    on('#b-wash', () => { const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
+    on('#b-blood', () => { R.balls -= 4; relic(9); });
+    on('#b-pact', () => { if (curse) addCurse(curse); R.coins += 30; relic(11); });
+    on('#b-rite', () => { const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); toast(`${curseById(k).name} lifted`); save(); shrineScreen(true); });
+    on('#b-pass', () => mapScreen());
+    c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
+      const id = el.dataset.id!;
+      if (id === R.hero) return;
+      if (id === R.hero2) R.hero2 = R.hero;
+      R.hero = id; save(); toast(`${heroById(id).name} joins the trek`); shrineScreen(riteDone);
+    }));
+  }
+
+
+  /** `why`: the run ends because a co-op player has no balls left for a level (shown in a dialog); `out`: it was this player */
+  function endRun(won: boolean, abandoned = false, why = '', out = false) {
+    // co-op: the co-op run (its last state keeps going to the friend, so they can settle the step too)
+    const coop = !!w.co, R = coop ? coopRunOf(w.book) : w.book.run;
+    if (!R) return;
+    if (coop && w.co && !abandoned && w.co.id && w.book.coopRun?.id === w.co.id) { w.co.final = { f: R.progress, i: R.node, ok: [...w.book.coopRun.ok], out: out || undefined }; w.co.st = 'over'; w.co.onP = null; }
+    const seeds = seedsFor(R, won), masteryTier = R.mastery ?? -1;
+    const nextMasteryTier = masteryTier + 1, wasOpen = nextMasteryTier > 4 || masteryOpen(w.book, nextMasteryTier);
+    w.book.seeds += seeds;
+    w.book.runs++;
+    if (won) w.book.wins++;
+    if (won && (R.mastery ?? -1) >= 0) w.book.masteryWon = Math.max(w.book.masteryWon ?? -1, R.mastery!);
+    w.book.bestProgress = Math.max(w.book.bestProgress, R.progress + 1);
+    w.book.bestScore = Math.max(w.book.bestScore, R.score);
+    noteFound(w.book);
+    if (coop) w.book.coopRun = undefined;
+    else w.book.run = null;
+    save();
+    if (abandoned) return;
+    const opened = !wasOpen && masteryOpen(w.book, nextMasteryTier);
+    h(`<div class="screen results ${won ? 'win' : 'lose'}">
+        ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
+        <div class="res-card">
+          <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
+          <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
+          <div class="level-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${masteryTier >= 0 ? ` · ${MASTERY_TIERS[masteryTier].name}` : ''}</div>
+          <div class="score-label">Run score</div>
+          <div class="big-score done">${fmt(R.score)}</div>
+          <div class="daily-stats"><div><b>${R.stages}</b><small>Levels cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${masteryTier >= 0 ? ` (+${Math.round(MASTERY_TIERS[masteryTier].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
+          ${opened ? `<div class="run-log">${MASTERY_TIERS[nextMasteryTier].name} · ${MASTERY_TIERS[nextMasteryTier].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
+          <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
+          ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button></div>`
+            : '<div class="row"><button class="btn primary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>'}
+        </div></div>`);
+    wireChips();
+    if (won) audio.play('win', { volume: 0.4 });
+    on('#b-wagain', startRun);
+    on('#b-wmenu', wildMenu);
+    on('#b-wcleave', () => coopLeaveNow());
+    if (why) infoDialog('Out of Balls', `<p class="foot" style="text-align:center">${why}</p>`);
+  }
+
+  // ======================= Wildwood co-op =======================
+
+  return { RARITY, wareInner, price, infoBtn, infoDialog, rewardScreen, shopScreen, mapInfo, shrineScreen, endRun };
+}
+export type WildShop = ReturnType<typeof createWildShop>;
