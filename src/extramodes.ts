@@ -1,4 +1,4 @@
-// The screens of the extra modes: ghost replays, the daily challenge and the Wildwood Run.
+// The screens of the extra modes: replays, the daily challenge and the Wildwood Run.
 // main.ts hands in its helpers (Ctx); these screens start stages through it.
 
 import type { Renderer } from './render/Renderer';
@@ -227,7 +227,7 @@ export function createExtraModes(c: Ctx) {
     h(`<div class="screen">
         ${c.backBtn()}
         <div class="panel" style="max-width:720px">
-          <h2>Ghost Replays</h2>
+          <h2>Replays</h2>
           <div class="tabs"><button class="tab ${tab === 'saved' ? 'on' : ''}" id="t-saved">Saved (${all.filter((r) => r.saved).length})</button><button class="tab ${tab === 'recent' ? 'on' : ''}" id="t-recent">Recent (${all.filter((r) => !r.saved).length})</button></div>
           <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a stage, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few games show up here.'}</p>`}</div>
         </div></div>`);

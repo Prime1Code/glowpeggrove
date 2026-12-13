@@ -221,7 +221,7 @@ function title() {
       <div class="menu">
         ${resume ? `<button class="btn primary" id="b-resume">Continue: ${esc(STAGES[resume.stageId].name)}</button>` : ''}
         <button class="btn ${resume ? '' : 'primary'}" id="b-play">Play</button>
-        <button class="btn secondary" id="b-replays">Ghost Replays</button>
+        <button class="btn secondary" id="b-replays">Replays</button>
         <button class="btn secondary" id="b-ach">Achievements</button>
         <button class="btn secondary" id="b-stats">Statistics</button>
         <button class="btn secondary" id="b-heroes">Heroes</button>

@@ -1,4 +1,4 @@
-// Ghost replays: a finished stage played back exactly as it happened.
+// Replays: a finished stage played back exactly as it happened.
 //
 // The game is deterministic (same stage, seed and rule changes give the same flight for the same shot), so a replay
 // only keeps what the player did and when: each shot's aim and moment, flipper presses, the lucky wheel, and a check
