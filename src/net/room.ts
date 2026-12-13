@@ -10,25 +10,21 @@
 // connection drop loses nothing.
 
 import { MqttConn, type MqttState, type Bytes } from './mqtt';
+import { b64url, unb64url } from '../base64url';
 
 /** Public MQTT brokers with secure WebSockets (the browser only needs one of them to work on both sides). */
-export const BROKERS = [
+const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081/mqtt',
 ];
 
 /** The brokers to use: the public ones, or (only on a local dev machine) test brokers from ?brokers=a,b. */
-export function brokerList() {
+function brokerList() {
   const q = new URLSearchParams(location.search).get('brokers');
   return q && location.hostname === 'localhost' ? q.split(',') : BROKERS;
 }
 
-const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64url = (s: string) => {
-  const t = s.replace(/-/g, '+').replace(/_/g, '/');
-  return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) => c.charCodeAt(0));
-};
 
 /** A random UUID (v4), also where crypto.randomUUID is missing (older Safari). */
 function uuid() {
@@ -64,11 +60,11 @@ async function derive(code: string) {
 export type NetMsg = { t: string; [k: string]: unknown };
 type Envelope = { p: string; q: number; m: NetMsg; to?: string };
 
-export interface PeerInfo { name: string; host: boolean; ver: string; joined: number }
+interface PeerInfo { name: string; host: boolean; ver: string; joined: number }
 
 const HELLO_EVERY = 2000;
 /** a peer that has not been heard of for this long counts as away (the game shows "waiting for …") */
-export const PEER_TIMEOUT = 6000;
+const PEER_TIMEOUT = 6000;
 /** after this long its state is forgotten (until then, a returning peer resumes without losing a message) */
 const PEER_FORGET = 5 * 60000;
 

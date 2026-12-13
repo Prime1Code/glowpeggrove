@@ -12,6 +12,7 @@ import { DT, type Digest, type GameState, type GameStats, type NetEvent, type Ne
 import { HEROES, type PowerId } from './heroes';
 import type { Mods } from './game/mods';
 import { BUILD } from './version';
+import { b64url, unb64url } from './base64url';
 import { readKey, writeKey } from './storage';
 import type { PlayMode } from './progress';
 
@@ -283,28 +284,19 @@ export class ReplayPlayer implements NetLink {
 }
 
 // ---------------- packing, storage, links ----------------
-const b64u = (b: Uint8Array) => {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-const unb64u = (s: string) => {
-  const t = s.replace(/-/g, '+').replace(/_/g, '/');
-  return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) => c.charCodeAt(0));
-};
 async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionStream) {
   const out = new Response(new Blob([data as BlobPart]).stream().pipeThrough(stream));
   return new Uint8Array(await out.arrayBuffer());
 }
 /** A replay as a short text: deflated JSON in base64url ("z…"), or plain where the browser cannot deflate ("j…"). */
-export async function packReplay(r: Replay) {
+async function packReplay(r: Replay) {
   const raw = new TextEncoder().encode(JSON.stringify(r));
-  if (typeof CompressionStream === 'function') return 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
-  return 'j' + b64u(raw);
+  if (typeof CompressionStream === 'function') return 'z' + b64url(await pipe(raw, new CompressionStream('deflate-raw')));
+  return 'j' + b64url(raw);
 }
 export async function unpackReplay(s: string): Promise<Replay | null> {
   try {
-    const raw = s[0] === 'z' ? await pipe(unb64u(s.slice(1)), new DecompressionStream('deflate-raw')) : unb64u(s.slice(1));
+    const raw = s[0] === 'z' ? await pipe(unb64url(s.slice(1)), new DecompressionStream('deflate-raw')) : unb64url(s.slice(1));
     const r = JSON.parse(new TextDecoder().decode(raw)) as { h: ReplayHeader | ReplayHeaderV1; m: Entry[] };
     return (r?.h?.v === 1 || r?.h?.v === 2) && Array.isArray(r.m) ? { h: upgradeHeader(r.h), m: r.m } : null;
   } catch {

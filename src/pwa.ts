@@ -9,19 +9,19 @@ let waitedForNative = !('onbeforeinstallprompt' in window);
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
 
-export function isStandalone() {
+function isStandalone() {
   return matchMedia('(display-mode: standalone)').matches
     || matchMedia('(display-mode: fullscreen)').matches
     || (navigator as any).standalone === true;
 }
 
 /** iPhone/iPad Safari has no install prompt; the game is added via Share → Add to Home Screen. */
-export function isIOS() {
+function isIOS() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
 /** Opened inside another app's built-in browser (WhatsApp, Instagram, Facebook, ...): it cannot install apps. */
-export function isInAppBrowser() {
+function isInAppBrowser() {
   const ua = navigator.userAgent;
   return /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|TikTok|musical_ly|; wv\)/i.test(ua);
 }
@@ -36,7 +36,7 @@ let installed = false;
  * null – none (the browser shows its own install bar, the game runs as the app, is installed, or this is
  * an embedded preview copy that cannot be installed).
  */
-export type InstallMode = 'ios' | 'inapp' | 'menu' | null;
+type InstallMode = 'ios' | 'inapp' | 'menu' | null;
 export function installMode(): InstallMode {
   if (isStandalone() || installed || nativeInstall || !window.isSecureContext) return null;
   if (!document.querySelector('link[rel="manifest"]')) return null; // e.g. an embedded preview copy

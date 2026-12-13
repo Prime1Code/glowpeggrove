@@ -3,15 +3,16 @@
 
 import { type GameResult } from './GameView';
 import { LEVELS } from './levels';
-import { heroById, heroImg } from './heroes';
+import { heroById } from './heroes';
+import { heroMedal, tile } from './screenctx';
 import { audio } from './audio';
 import { recordRun, type Achievement } from './progress';
 import type { App } from './main';
 import type { MenuScreens } from './menuscreens';
 
 export function createEndlessScreens(app: App & MenuScreens) {
-  const { ENDLESS_BALLS, ENDLESS_REFILL, endRecording, esc, h, heroPick, on, persist, profile, renderer, replays, startLevel, title } = app;
-  const { achBadge } = app;
+  const { ENDLESS_BALLS, ENDLESS_REFILL, closeView, endRecording, esc, h, heroPick, on, persist, profile, renderer, replays, startLevel, title } = app;
+  const { achUnlocked } = app;
   function endlessScreen() {
     heroPick(0, true);
   }
@@ -44,15 +45,14 @@ export function createEndlessScreens(app: App & MenuScreens) {
         endless: { waves: cleared, score: r.score }, mode: 'endless' });
       persist();
     }
-    const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
+    const achHtml = achUnlocked(fresh);
     const hero = heroById(app.currentHero);
-    const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
     if (r.won) {
       const balls = r.balls + ENDLESS_REFILL;
       h(`<div class="screen results win">
         <div class="rays"></div>
         <div class="res-card">
-          <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
+          ${heroMedal(hero)}
           <div class="ribbon"><span>Wave ${app.run.wave} Cleared!</span></div>
           <div class="level-name">${esc(LEVELS[app.currentLevel].name)}</div>
           <div class="score-label">Run score</div>
@@ -71,7 +71,7 @@ export function createEndlessScreens(app: App & MenuScreens) {
           </div>
         </div></div>`);
       if (fresh.length) setTimeout(() => audio.play('gem', { volume: 0.6, rate: 1.2 }), 900);
-      const end = () => { app.view?.destroy(); app.view = null; audio.playMenu(); };
+      const end = () => closeView();
       replays.wireReplayRow(idP, () => {});
       on('#b-next', () => { end(); app.run = { ...app.run!, wave: app.run!.wave + 1, score: r.score, balls }; nextWave(); });
       on('#b-menu', () => { end(); endlessOver(r.score, app.run!.wave, []); });
@@ -84,11 +84,10 @@ export function createEndlessScreens(app: App & MenuScreens) {
     const p = profile();
     const best = p?.endless?.best ?? score;
     const hero = heroById(app.run?.heroId ?? app.currentHero);
-    const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
-    const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
+    const achHtml = achUnlocked(fresh);
     h(`<div class="screen results ${waves ? 'win' : 'lose'}">
       <div class="res-card">
-        <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
+        ${heroMedal(hero)}
         <div class="ribbon"><span>Run Over</span></div>
         <div class="level-name">Endless</div>
         <div class="score-label">Final score</div>
@@ -108,7 +107,7 @@ export function createEndlessScreens(app: App & MenuScreens) {
       </div></div>`);
     const hid = app.run?.heroId ?? app.currentHero;
     app.run = null;
-    const end = () => { app.view?.destroy(); app.view = null; audio.playMenu(); };
+    const end = () => closeView();
     replays.wireReplayRow(app.lastReplay, () => {});
     on('#b-retry', () => { end(); app.run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: hid, last: -1 }; nextWave(); });
     on('#b-menu', () => { end(); renderer.showMenu(); title(); });

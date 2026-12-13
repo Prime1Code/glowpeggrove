@@ -9,7 +9,7 @@ import {
   type MapNode,
 } from './wildwood';
 import { PEG_ART } from './wildview';
-import { confetti, fmt } from './screenctx';
+import { closeOn, confetti, fmt, heroMedal } from './screenctx';
 import type { WildCore } from './wildscreens';
 
 /** what these screens use of Wildwood Co-op (made after them, so called through `w`) */
@@ -45,8 +45,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     box.innerHTML = `<div class="panel wild-panel wconfirm-box infobox ${cls}"><h2>${title}</h2>${body}<div class="row"><button class="btn primary wc-no">Close</button></div></div>`;
     c.ui.appendChild(box);
     const close = () => box.remove();
-    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
-    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    closeOn(box, close);
   }
   /** nothing is bought or taken on the first tap: the picked card is shown again, and only its button does it */
   function confirmPick(el: HTMLElement, ok: string, act: () => void) {
@@ -56,8 +55,7 @@ export function createWildShop(w: WildCore & CoopLate) {
       <div class="row"><button class="btn primary wc-ok">${esc(ok)}</button><button class="btn secondary wc-no">Cancel</button></div></div>`;
     c.ui.appendChild(box);
     const close = () => box.remove();
-    box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
-    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    closeOn(box, close);
     box.querySelector<HTMLElement>('.wc-ok')!.addEventListener('click', () => { close(); act(); });
     box.querySelector<HTMLElement>('.wc-ok')!.focus();
   }
@@ -249,7 +247,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
+          ${heroMedal(heroById(R.hero))}
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
           <div class="level-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${masteryTier >= 0 ? ` · ${MASTERY_TIERS[masteryTier].name}` : ''}</div>
           <div class="score-label">Run score</div>

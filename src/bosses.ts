@@ -6,14 +6,14 @@ import { ALL_LEVELS, LEVELS, type LevelDef } from './levels';
 import { LevelFile } from './levelfile';
 
 /** boss hit points added per mastery tier */
-export const MASTERY_HP = 6;
+const MASTERY_HP = 6;
 /** hit points of the first co-op map's boss, and how many more each further map brings */
-export const COOP_HP = 60, COOP_HP_STEP = 4;
+const COOP_HP = 60, COOP_HP_STEP = 4;
 /** each of two bosses on one map gets this many more per mastery tier */
-export const MASTERY_HP_TWIN = 5;
+const MASTERY_HP_TWIN = 5;
 /** A co-op boss's hit points: 60 on the first map, +4 on each further map, +6 per mastery tier; two bosses share the
  *  map's Normal hit points and each gets +5 per mastery tier. */
-export function coopHp(map: number, masteryTier: number, bosses = 1) {
+function coopHp(map: number, masteryTier: number, bosses = 1) {
   const base = COOP_HP + COOP_HP_STEP * map;
   return bosses > 1 ? Math.round(base / bosses) + MASTERY_HP_TWIN * masteryTier : base + MASTERY_HP * masteryTier;
 }
@@ -22,11 +22,6 @@ export function coopHp(map: number, masteryTier: number, bosses = 1) {
 export const BOSS_LEVELS: LevelDef[] = LevelFile.range(ALL_LEVELS, 100);
 /** Co-op maps: tougher bosses; each player brings their own balls (twice as many against two bosses). */
 export const COOP_LEVELS: LevelDef[] = LevelFile.range(ALL_LEVELS, 200);
-
-/** Whether a level has a boss. */
-export function isBossLevel(l: LevelDef) {
-  return l.pegs.some((p) => p.boss);
-}
 
 /** Any level by id: Hero Trail levels (0…), Wildwood bosses (100…), co-op maps (200…). */
 export function levelById(id: number): LevelDef {

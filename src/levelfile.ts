@@ -6,7 +6,7 @@
 import type { BossDef, LevelDef, Motion, PegDef } from './levels';
 
 /** the version of the level file layout */
-export const LEVEL_FORMAT = 1;
+const LEVEL_FORMAT = 1;
 
 const THEMES = ['meadow', 'fairy', 'ember', 'quarry', 'lagoon', 'cavern', 'falls', 'peaks', 'grotto', 'frost', 'pines', 'isles', 'colosseum', 'canyon', 'summit', 'reef', 'windmill', 'warden', 'manor', 'frostmill'] as const;
 
@@ -19,7 +19,7 @@ const SLIDE_KEYS = ['type', 'dx', 'dy', 'period', 'phase'] as const;
 const BOSS_KEYS = ['name', 'hp', 'r', 'color', 'every'] as const;
 
 /** A level file could not be read: `where` names the file and the field. */
-export class LevelFileError extends Error {
+class LevelFileError extends Error {
   constructor(readonly where: string, msg: string) {
     super(`${where}: ${msg}`);
   }

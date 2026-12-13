@@ -75,7 +75,7 @@ export interface EndlessRun {
   balls: number;
 }
 
-export interface GameViewCallbacks {
+interface GameViewCallbacks {
   onEnd(result: GameResult): void;
   onPause(): void;
   /** the hero badge was tapped: explain the active hero's power */
@@ -106,7 +106,6 @@ export class GameView {
   private duelTurn = 0;
   private keys = new Set<string>();
   private pointerDown = false;
-  private downPos = { x: 0, y: 0 };
   private bowlLabels: HTMLElement[] = [];
   private winTimer = 0;
   private fireworksLeft = 0;
@@ -299,7 +298,6 @@ export class GameView {
     if (this.paused || this.watching || (e.target as HTMLElement).closest('button')) return;
     if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; return; }
     this.pointerDown = true;
-    this.downPos = { x: e.clientX, y: e.clientY };
     audio.unlock();
     const w = this.r.screenToWorld(e.clientX, e.clientY);
     if (e.pointerType !== 'mouse') this.game.aimAt(w.x, w.y);

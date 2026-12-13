@@ -103,7 +103,7 @@ export interface SaveSlot {
   seen: { powers: Record<string, number> };
 }
 
-export interface Totals {
+interface Totals {
   pegs: number; longShots: number; bucket: number; coinWins: number; purple: number; powers: number;
   bankShots: number; freeBalls: number; wins: number; jackpotStages: number[]; heroWins: string[];
   /** games played (won or lost), balls shot, best single shot and combo, shields broken, Aced bonus points (`perfect`, the saved name: 50,000 per Aced game) */
@@ -115,7 +115,7 @@ export interface Totals {
   /** games played and won per mode (counted since version 98) */
   modes: Record<string, { played: number; won: number }>;
 }
-export const emptyTotals = (): Totals => ({ pegs: 0, longShots: 0, bucket: 0, coinWins: 0, purple: 0, powers: 0, bankShots: 0, freeBalls: 0, wins: 0, jackpotStages: [], heroWins: [],
+const emptyTotals = (): Totals => ({ pegs: 0, longShots: 0, bucket: 0, coinWins: 0, purple: 0, powers: 0, bankShots: 0, freeBalls: 0, wins: 0, jackpotStages: [], heroWins: [],
   runs: 0, shots: 0, bestShot: 0, bestCombo: 0, shields: 0, perfect: 0, rushes: 0, whirls: 0, heroRuns: {}, modes: {} });
 
 export function newSlot(name: string): SaveSlot {
@@ -160,7 +160,7 @@ function dropQuickCopies(s: SaveSlot): SaveSlot {
 
 /** Fill in parts a save of the current structure may lack (e.g. a hand-edited file), so the game can rely on them.
  *  It only adds what is missing: it never takes anything out (it runs on every load, import and Restore). */
-export function normalizeSlot(s: SaveSlot): SaveSlot {
+function normalizeSlot(s: SaveSlot): SaveSlot {
   const d = newSlot(s.name);
   s.created ??= d.created;
   s.updated ??= d.updated;

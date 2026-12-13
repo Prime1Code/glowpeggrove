@@ -5,9 +5,9 @@ import { HEROES } from './heroes';
 import type { Mods } from './game/mods';
 import { saveProfile, type SaveSlot, type DayRec } from './storage';
 
-export interface DailyRule { id: string; name: string; desc: string; mods: Partial<Mods>; balls?: number }
+interface DailyRule { id: string; name: string; desc: string; mods: Partial<Mods>; balls?: number }
 
-export const DAILY_RULES: DailyRule[] = [
+const DAILY_RULES: DailyRule[] = [
   { id: 'feather', name: 'Featherfall', desc: 'Low gravity: long, floaty shots.', mods: { gravity: 0.72 } },
   { id: 'heavy', name: 'Stone Rain', desc: 'Heavy gravity: the ball drops like a rock.', mods: { gravity: 1.3 } },
   { id: 'goldrush', name: 'Gold Rush', desc: 'Six gold pegs worth 250 each.', mods: { gold: 6 } },
@@ -34,7 +34,7 @@ function hash(s: string) {
 export const todayUTC = () => new Date().toISOString().slice(0, 10);
 export const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-export interface DailySetup { date: string; seed: number; level: number; hero: string; rule: DailyRule; balls: number }
+interface DailySetup { date: string; seed: number; level: number; hero: string; rule: DailyRule; balls: number }
 
 export function dailyFor(date = todayUTC()): DailySetup {
   const h = hash(`glowpeg-daily-${date}`);

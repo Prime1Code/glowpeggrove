@@ -9,7 +9,7 @@ const SFX = [
 ] as const;
 export type SfxName = (typeof SFX)[number];
 
-export const MUSIC = {
+const MUSIC = {
   menu: 'menu',
   meadow: 'meadow',
   fairy: 'fairy',
@@ -27,9 +27,9 @@ export const MUSIC = {
   galway: 'galway',
   ode: 'ode',
 } as const;
-export type MusicName = keyof typeof MUSIC;
+type MusicName = keyof typeof MUSIC;
 /** Tracks shuffled during levels (and after the menu theme ends). */
-export const PLAYLIST: MusicName[] = ['meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck', 'snitch', 'weasel', 'galway'];
+const PLAYLIST: MusicName[] = ['meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck', 'snitch', 'weasel', 'galway'];
 
 
 class AudioManager {

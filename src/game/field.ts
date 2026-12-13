@@ -78,7 +78,7 @@ export function withMorePegs(level: LevelDef, share: number): LevelDef {
 }
 
 /** Radius around the cannon pivot that no peg may ever enter (barrel + ball + margin). */
-export const CANNON_CLEAR = 2.3;
+const CANNON_CLEAR = 2.3;
 
 /** Level pegs minus those whose (possibly moving) path enters the cannon zone. */
 export function playablePegs(level: LevelDef): PegDef[] {

@@ -6,11 +6,14 @@ import type { DuelSetup, GameResult, LevelExtras } from './GameView';
 import type { LevelDef } from './levels';
 import type { SaveSlot } from './storage';
 import type { Challenge } from './progress';
+import { heroImg, type Hero } from './heroes';
 
 /** The modes whose levels are started through `Ctx.startExtraLevel`. */
 export type LevelMode = 'daily' | 'wild' | 'replay';
 export interface Ctx {
   ui: HTMLElement;
+  /** the first element of the screen that matches `sel` */
+  $: <T extends HTMLElement = HTMLElement>(sel: string) => T;
   h(html: string): void;
   on(sel: string, fn: () => void): void;
   toast(msg: string): void;
@@ -35,4 +38,14 @@ export interface Ctx {
 
 export const fmt = (n: number) => Math.round(n).toLocaleString();
 const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
-export const confetti = () => Array.from({ length: 40 }, (_, k) => `<i class="cf ${['round', 'strip', 'star'][k % 3]}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`).join('');
+/** the confetti of a won results screen: `n` pieces */
+export const confetti = (n = 40) => Array.from({ length: n }, (_, k) => `<i class="cf ${['round', 'strip', 'star'][k % 3]}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`).join('');
+/** one number of a results screen, with its label */
+export const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
+/** the hero's portrait at the top of a results card */
+export const heroMedal = (hero: Hero) => `<div class="medal"><img src="${heroImg(hero)}" alt=""/></div>`;
+/** a dialog `box` closes with its Close (.wc-no) button and with a tap beside it */
+export const closeOn = (box: HTMLElement, close: () => void) => {
+  box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
+  box.addEventListener('click', (e) => { if (e.target === box) close(); });
+};

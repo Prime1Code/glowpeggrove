@@ -24,7 +24,9 @@ export function createMenuScreens(app: App & CoopScreens) {
   function achBadge(a: Achievement, got: boolean, prog?: [number, number], k = 0) {
     const pr = !got && prog ? `<div class="ach-prog"><i style="width:${(prog[0] / prog[1]) * 100}%"></i><span>${prog[0].toLocaleString()} / ${prog[1].toLocaleString()}</span></div>` : '';
     return `<div class="ach ${got ? 'got' : ''}" style="--k:${k}" title="${esc(a.desc)}"><div class="ach-medal ${a.level === undefined ? 'grove' : `lv${a.level}`}"><i>${got ? '✦' : '?'}</i></div><div class="ach-txt"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span>${pr}</div></div>`;
-  }
+  }  /** the achievements a game unlocked, for its results screen ('' when none) */
+  const achUnlocked = (fresh: Achievement[]) => fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
+
 
   function achievementsScreen() {
     const p = profile()!;
@@ -406,6 +408,6 @@ export function createMenuScreens(app: App & CoopScreens) {
     on('#b-back', back);
   }
 
-  return { achBadge, achievementsScreen, challengesScreen, profilesScreen, settingsScreen, statsScreen, heroesScreen, howTo, credits, installHelp };
+  return { achBadge, achUnlocked, achievementsScreen, challengesScreen, profilesScreen, settingsScreen, statsScreen, heroesScreen, howTo, credits, installHelp };
 }
 export type MenuScreens = ReturnType<typeof createMenuScreens>;

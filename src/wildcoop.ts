@@ -6,12 +6,12 @@ import type { GameResult, LevelExtras } from './GameView';
 import type { NetMsg } from './net/room';
 import type { Mods } from './game/mods';
 import { levelById } from './bosses';
-import { HEROES, heroById, heroImg } from './heroes';
+import { HEROES, heroById } from './heroes';
 import {
   loadWild, runMods, levelTarget, relicChoices, LEGEND_CHANCE, supplyPrice, relicById, runFx, MASTERY_TIERS, BALLS_PRICE, choiceCount, masteryOpen,
   coopRunOf, runSeed, type MapNode, type RunState,
 } from './wildwood';
-import { fmt } from './screenctx';
+import { fmt, heroMedal } from './screenctx';
 
 import type { CoopLink, WildCore } from './wildscreens';
 import type { WildShop } from './wildshop';
@@ -19,9 +19,9 @@ import type { WildShop } from './wildshop';
 // Wildwood co-op: what the two devices tell each other
 /** waiting at a stop to play it together: `inv` names the invitation (a friend who declined it answers with that
  *  name), `help`: this player is already through the step and only lends the friend a hand */
-export interface CoopReady { f: number; i: number; hero: string; balls: number; mods: Partial<Mods>; target: number; inv?: string; help?: boolean }
-export interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number }
-export interface CoopPartner { f: number; i: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null; out: boolean }
+interface CoopReady { f: number; i: number; hero: string; balls: number; mods: Partial<Mods>; target: number; inv?: string; help?: boolean }
+interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number }
+interface CoopPartner { f: number; i: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null; out: boolean }
 export interface CoopState {
   link: CoopLink;
   /** the run's id (null until the host has said which run is played) */
@@ -475,7 +475,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     save();
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
+          ${heroMedal(heroById(R.hero))}
           <div class="ribbon"><span>${r.won ? 'Level Cleared!' : 'Target Missed'}</span></div>
           <div class="level-name">${esc(levelById(n.stage).name)} · Progress ${g.f + 1}/${R.map.length}</div>
           <div class="score-label">Your score</div>

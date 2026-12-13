@@ -6,7 +6,7 @@ import type { Game } from './game/Game';
 
 export type RunStats = Game['stats'];
 
-export interface RunResult {
+interface RunResult {
   level: number;
   hero: string;
   won: boolean;
@@ -43,12 +43,6 @@ export function countGame(p: SaveSlot, mode: PlayMode, won: boolean) {
   m.played++; t.runs++;
   if (won) { m.won++; t.wins++; }
 }
-/** Any mode outside the solo levels: fold one player's result in; returns the achievements it unlocked. */
-export function recordPlay(p: SaveSlot, mode: PlayMode, hero: string, won: boolean, s: RunStats): Achievement[] {
-  addStats(p, s, hero, won);
-  countGame(p, mode, won);
-  return syncAchievements(p);
-}
 
 // ---------------- stars ----------------
 /** Stars come from the score alone (the level has to be cleared). */
@@ -59,7 +53,7 @@ export function starsFor(L: LevelDef, score: number, won: boolean, shots = 0) {
 export const totalStars = (p: SaveSlot) => Object.values(p.herotrail.stars).reduce((a, b) => a + b, 0);
 
 // ---------------- challenges ----------------
-export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'aced' | 'freeBalls' | 'shields';
+type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'aced' | 'freeBalls' | 'shields';
 
 export interface Challenge {
   id: string;

@@ -6,12 +6,13 @@ import { DUEL_COLORS } from './viewshared';
 import { levelById, MASTERY_NAMES } from './bosses';
 import type { DuelSide } from './game/rules';
 import { LEVELS } from './levels';
-import { HEROES, heroById, heroImg } from './heroes';
+import { heroById, heroImg } from './heroes';
+import { heroMedal } from './screenctx';
 import { audio } from './audio';
 import type { App } from './main';
 
 export function createDuelScreens(app: App & { coopSelect(): void; localCoopEnd(r: GameResult, idP: Promise<string | null>): void }) {
-  const { $, RANDOM, RANDOM_LEVEL, backBtn, endRecording, esc, h, heroUnlocked, joinsText, levelSelect, on, persist, profile, randomCard, renderer, replays, resolveHero, resolveLevel, revealPicks, startLevel, title, toast, track, ui } = app;
+  const { $, RANDOM, RANDOM_LEVEL, backBtn, closeView, endRecording, esc, fireworks, h, heroCards, heroUnlocked, joinsText, levelSelect, on, persist, profile, renderer, replays, resolveHero, resolveLevel, revealPicks, startLevel, title, toast, track, ui } = app;
   // made after these screens, so called through `app`
   const coopSelect = () => app.coopSelect();
   const localCoopEnd = (r: GameResult, idP: Promise<string | null>) => app.localCoopEnd(r, idP);
@@ -39,11 +40,7 @@ export function createDuelScreens(app: App & { coopSelect(): void; localCoopEnd(
         <h2>${coop ? 'Local Co-op' : 'Local Duel'} · Choose Heroes</h2>
         <p class="foot" style="margin:-8px 0 12px">${levelIdx === RANDOM_LEVEL ? 'Random level' : esc(levelById(levelIdx).name)}${coop && masteryTier ? ` · <b>${MASTERY_NAMES[masteryTier]}</b>` : ''} · tap a player above to switch between them. Both may pick the same hero.</p>
         <div class="duel-slots">${[0, 1].map((k) => `<button class="duel-slot${k === slot ? ' sel' : ''}" data-k="${k}" style="--pc:${DUEL_COLORS[k]}">${slotInner(k)}</button>`).join(`<span class="vs">${coop ? '&amp;' : 'VS'}</span>`)}</div>
-        <div class="heroes">${randomCard(pick[slot] === RANDOM)}${HEROES.map((hr) => {
-            const locked = !heroUnlocked(p, hr.id);
-            return `<div class="hero-card ${hr.id === pick[slot] ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
-            <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
-          }).join('')}</div>
+        <div class="heroes">${heroCards(p, pick[slot])}</div>
         <div class="row" style="margin-top:16px"><button class="btn primary" id="b-go">${goLabel()}</button></div>
       </div></div>`);
     on('#b-back', () => (coop ? coopSelect() : levelSelect('duel')));
@@ -120,7 +117,7 @@ export function createDuelScreens(app: App & { coopSelect(): void; localCoopEnd(
     h(`<div class="screen results ${final ? 'win' : 'lose'}">
       ${happy ? '<div class="rays"></div>' : ''}
       <div class="res-card duel-card">
-        <div class="medal"><img src="${heroImg(heroById(d.heroes[winner === 1 ? 1 : 0]))}" alt=""/></div>
+        ${heroMedal(heroById(d.heroes[winner === 1 ? 1 : 0]))}
         <div class="ribbon"><span>${esc(heading)}</span></div>
         <div class="level-name">${esc(LEVELS[d.level].name)}${r.won ? ' · cleared' : ''}</div>
         <table class="duel-table">
@@ -136,12 +133,9 @@ export function createDuelScreens(app: App & { coopSelect(): void; localCoopEnd(
       </div></div>`);
     if (happy) {
       audio.play('win', { volume: 0.4 });
-      const fw = setInterval(() => {
-        if (!document.querySelector('.results.win')) { clearInterval(fw); return; }
-        renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
-      }, 650);
+      fireworks('.results.win');
     }
-    const leave = () => { app.view?.destroy(); app.view = null; audio.playMenu(); };
+    const leave = () => closeView();
     replays.wireReplayRow(idP, () => { app.duelRun = null; replays.replaysScreen('recent'); });
     on('#b-next', () => { leave(); d.round = 2; startDuelRound(); });
     on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; d.level = resolveLevel(d.levelPick); startDuelRound(); });

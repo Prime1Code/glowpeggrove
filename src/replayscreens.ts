@@ -11,13 +11,13 @@ import {
   ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplay, replayLink, isTwoPlayer,
   type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
 } from './replay';
-import { fmt, type Ctx } from './screenctx';
+import { fmt, heroMedal, type Ctx } from './screenctx';
 
 const MODE_NAMES: Record<ReplayMode, string> = { herotrail: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
 
 export function createReplayScreens(c: Ctx) {
   const { h, on, toast, esc } = c;
-  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => c.ui.querySelector(sel) as T;
+  const { $ } = c;
   /** the active profile (the menus are only reached with one) */
   const me = () => c.profile()!;
   const myName = () => me().name;
@@ -104,7 +104,7 @@ export function createReplayScreens(c: Ctx) {
       ? `<div class="daily-stats">${r.duel.map((sd, i) => `<div><b>${fmt(sd.score)}</b><small>${esc(P[i].name)}</small></div>`).join('')}</div>` : '';
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(P[0].hero))}" alt=""/></div>
+          ${heroMedal(heroById(P[0].hero))}
           <div class="ribbon"><span>Replay Over</span></div>
           <div class="level-name">${esc(hd.title)}${hd.sub ? ` · ${esc(hd.sub)}` : ''}</div>
           <div class="score-label">${P.length > 1 ? (hd.mode === 'coop' ? 'Team score' : 'Both scores') : `${esc(P[0].name)}'s score`}</div>

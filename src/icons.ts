@@ -12,5 +12,3 @@ export const ICONS = {
   pause: img('pause'),
   lock: '',
 };
-
-export const toRoman = (n: number) => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n - 1] ?? String(n);

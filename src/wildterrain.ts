@@ -3,7 +3,7 @@
 // worn grass along the trails, and trees, pines, rocks, flowers and ponds that keep clear of every path.
 // Everything is drawn from the run's seed, so a run keeps its map; the trails themselves are SVG on top.
 
-export interface TerrainInput {
+interface TerrainInput {
   w: number;
   h: number;
   seed: number;
@@ -16,7 +16,8 @@ export interface TerrainInput {
 }
 
 type P = { x: number; y: number };
-const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+/** a small seeded random source (for drawing: the same seed paints the same picture) */
+export const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 // ground, ground light, tree dark / mid / light, pine, accent
 const BIOME = [
@@ -146,7 +147,7 @@ export function paintTerrain(o: TerrainInput, scale = 2): Promise<string | null>
 }
 
 /** points along SVG path data (M, Q and C segments, absolute) */
-export function samplePath(d: string, step: number): P[] {
+function samplePath(d: string, step: number): P[] {
   const n = d.match(/-?\d+(\.\d+)?/g)!.map(Number), cmds = d.match(/[MQC]/g)!;
   const out: P[] = [];
   let k = 0, x = 0, y = 0;

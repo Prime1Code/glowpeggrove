@@ -121,6 +121,12 @@ export const powerMethods = {
     this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
   },
 
+  /** a second ball from where `ball` is, mirrored to its heading and going up: Twin Spark (the power) and Last Light */
+  mirrorBall(this: Game, ball: Ball) {
+    const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
+    this.spawnTwin(pos.x, pos.y, -v.x || 2, Math.max(v.y, 3));
+  },
+
   triggerPower(this: Game, peg: Peg, ball: Ball | null) {
     this.stats.powers++;
     // Echo (Wildwood skill): the level's first green peg gives one charge more (instant powers: echoPoints)
@@ -151,8 +157,7 @@ export const powerMethods = {
       case 'twinspark':
         // one twin, mirrored to the ball's heading
         if (ball) {
-          const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
-          this.spawnTwin(pos.x, pos.y, -v.x || 2, Math.max(v.y, 3));
+          this.mirrorBall(ball);
           this.twinPopup(peg);
         }
         break;

@@ -5,7 +5,7 @@ import { levelById } from './bosses';
 import { heroById, heroImg } from './heroes';
 import { saveReplay, deleteReplay, getReplay, dailyBestReplay } from './replay';
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
-import { confetti, fmt, type Ctx } from './screenctx';
+import { confetti, fmt, heroMedal, type Ctx } from './screenctx';
 import type { ReplayScreens } from './replayscreens';
 
 export function createDailyScreen(c: Ctx, rp: ReplayScreens) {
@@ -67,7 +67,7 @@ export function createDailyScreen(c: Ctx, rp: ReplayScreens) {
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         ${best ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(dailyFor(date).hero))}" alt=""/></div>
+          ${heroMedal(heroById(dailyFor(date).hero))}
           <div class="ribbon"><span>${best ? 'New Daily Best!' : r.won ? 'Level Cleared!' : 'Daily Done'}</span></div>
           <div class="level-name">Daily · ${esc(dayLabel(date))} · ${esc(dailyFor(date).rule.name)}</div>
           <div class="score-label">Score</div>

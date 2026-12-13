@@ -100,10 +100,10 @@ export interface Mods {
   rumbleRadius: number;
 }
 export type PegColor = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'red';
-export interface Respawn { color: PegColor; chance: number; every: number; same: boolean }
+interface Respawn { color: PegColor; chance: number; every: number; same: boolean }
 export interface Split { color: PegColor | 'any'; at: number; balls: number }
 
-export const NO_MODS: Mods = {
+const NO_MODS: Mods = {
   emberEvery: 0, vineExtra: 0, brittle: false, bucketCharge: 0, leakyBucket: false,
   orangeMult: 1, purpleMult: 1, blueMult: 1, startCharges: 0, bucketSpeed: 1, gravity: 1,
   shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,

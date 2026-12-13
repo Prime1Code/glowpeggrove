@@ -5,7 +5,7 @@ import { World, type Body } from 'planck';
 import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type PegDef } from '../levels';
 import { type PowerId } from '../heroes';
 import { type Mods } from './mods';
-export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
+type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
 
 /** Co-op red peg: its wheel picks a mod for the next shot (the partner's, as the players take turns). */
 export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket' | 'spark' | 'clover' | 'breaker' | 'buddy' | 'magnet' | 'surge'
@@ -39,11 +39,6 @@ export const CURSE_TEXT: Partial<Record<BossAbility, string>> = {
 /** every boss's skills: one per skill call (at each third of its health; with mastery also every few shots), in an
  *  order shuffled for each fight, none twice before all have come */
 export const BOSS_SKILLS: BossAbility[] = ['shields', 'regrow', 'armor', 'shuffle', 'heal', 'fog', 'shrink', 'racing', 'leaky', 'crystals'];
-/** names of the boss abilities (mastery sheet, README) */
-export const ABILITY_NAMES: Record<BossAbility, string> = {
-  shields: 'crystal shields', regrow: 'regrowing pegs', armor: 'crystal armor', shuffle: 'orange shuffle',
-  heal: 'healing (when it rages)', fog: 'fog on the next shot', shrink: 'a shrunken bucket', racing: 'a racing bucket', leaky: 'a leaky bucket', crystals: 'crystals all over the field',
-};
 /** red wheel mods that only touch a boss: left off the wheel on levels without one (a relic's red pegs) */
 export const BOSS_ONLY: RedMod[] = ['stun', 'heal', 'armor', 'spark'];
 /** chance that the red wheel lands on a good mod (mastery: two in three, see Game.redGood) */

@@ -76,7 +76,7 @@ export const redWheelMethods = {
     } else if (m === 'bloom') {
       const list = this.shuffle(this.pegs.filter((p) => !p.removed && !p.lit && p.kind === 'blue' && !p.def.boss)).slice(0, 3);
       for (const p of list) p.kind = 'orange';
-      this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+      this.recountOrange();
     } else if (m === 'gift') {
       this.ballsLeft++;
       this.stats.freeBalls++;

@@ -101,7 +101,7 @@ export const netSyncMethods = {
     if (d.orange) {
       const o = new Set(d.orange);
       for (const p of this.pegs) if (!p.def.boss && (p.kind === 'orange' || p.kind === 'blue')) p.kind = o.has(p.id) ? 'orange' : 'blue';
-      this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+      this.recountOrange();
     }
     if (d.bosses) d.bosses.forEach((hp, i) => { if (this.bosses[i]) this.bosses[i].hp = hp; });
     else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;

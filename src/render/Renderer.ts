@@ -32,7 +32,6 @@ export class Renderer {
   private paintAspect = 1.6;
   private paintExposure = 0.7;
   private paintExposureTarget = 0.7;
-  private inMenu = true;
   private bgMat: THREE.ShaderMaterial; // overlay effects (fireflies, rays, fever)
   private bgMesh: THREE.Mesh;
   private panelMat: THREE.ShaderMaterial;

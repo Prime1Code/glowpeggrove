@@ -34,9 +34,7 @@ export const hitMethods = {
     // Last Light (Wildwood skill): the level's last ball splits in two on the first peg it hits
     if (M.lastSplit && !this.lastSplitUsed && ball && !ball.wisp && !chained && this.ballsLeft === 0) {
       this.lastSplitUsed = true;
-      const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
-      const sx = pos.x, sy = pos.y, svx = -v.x || 2, svy = Math.max(v.y, 3);
-      this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
+      this.mirrorBall(ball);
       this.ev.popup('Last Light!', peg.x, peg.y + 0.7, '#fff3b0', true);
     }
     // Hydra (Wildwood relic): the shot's first lit peg sends a second ball off in a random direction (from the
@@ -310,7 +308,7 @@ export const hitMethods = {
     if (this.shotIndex === 0) turn(M.stagePegs);
     turn(M.shotPegs);
     if (changed) {
-      this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+      this.recountOrange();
       this.stats.greenTotal += greens;
     }
   },

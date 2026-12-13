@@ -5,8 +5,8 @@
 
 import { LEVELS } from './levels';
 import { BOSS_LEVELS } from './bosses';
-import { HEROES, heroById, type PowerId } from './heroes';
-import { CHARGED_POWERS } from './game/rules';
+import { heroById, type PowerId } from './heroes';
+import { CHARGED_POWERS, mulberry32 } from './game/rules';
 import { mods as fullMods, type Mods, type PegColor } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import RELIC_DATA from './data/relics.json';
@@ -16,7 +16,7 @@ import SKILL_DATA from './data/skills.json';
 // The relics live in src/data/relics.json (the relic editor's format, version 2): each one a list of effects. A
 // family's tiers (I to V) replace each other: a run counts only its highest tier of a family and is offered only higher
 // ones. A save can still name a relic that is no longer in the data: its id stays in the save, but it no longer counts.
-export interface RelicEffect {
+interface RelicEffect {
   key: string;
   /** a peg kind ('any': every peg) */
   color?: string;
@@ -32,7 +32,7 @@ export interface RelicEffect {
   stage?: boolean; elite?: boolean; boss?: boolean;
   points?: number;
 }
-export interface RelicAvail {
+interface RelicAvail {
   /** offered in runs without a Mastery Tier */
   normal: boolean;
   /** offered in runs on these Mastery Tiers (1 to 5) */
@@ -64,7 +64,7 @@ const PEG_KINDS = ['blue', 'orange', 'green', 'purple', 'gold', 'bomb', 'ice', '
 const LEVEL_PEGS: Record<string, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' | 'ice' | 'portal'> =
   { orange: 'extraOrange', green: 'extraGreen', gold: 'gold', bomb: 'bomb', ice: 'ice', portal: 'portal' };
 /** One effect's rule change. Run-wide effects (shopMult, targetMult, ballsPerStage) are read by the run itself. */
-export function applyEffect(m: Mods, e: RelicEffect) {
+function applyEffect(m: Mods, e: RelicEffect) {
   const n = e.n ?? 0, mult = e.mult ?? 1, pct = e.pct ?? 0, c = e.color ?? 'any';
   switch (e.key) {
     case 'stagePegs':
@@ -108,7 +108,7 @@ export function applyEffect(m: Mods, e: RelicEffect) {
 }
 
 type RelicJson = Omit<Relic, 'fits' | 'rarity'> & { rarity: number; fits?: string };
-export const RELIC_SETTINGS = RELIC_DATA.settings as { weights: { normal: number[]; rare: number[] }; prices: number[]; legend: { stage: number; shrine: number } };
+const RELIC_SETTINGS = RELIC_DATA.settings as { weights: { normal: number[]; rare: number[] }; prices: number[]; legend: { stage: number; shrine: number } };
 export const RELICS: Relic[] = [
   ...(RELIC_DATA.relics as RelicJson[]).map((r): Relic => ({
     ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? fitsOf(r.fits) : undefined,
@@ -116,7 +116,7 @@ export const RELICS: Relic[] = [
 ];
 
 export interface Curse { id: string; name: string; desc: string; glyph: string; mod?: (m: Mods) => void }
-export const CURSES: Curse[] = [
+const CURSES: Curse[] = [
   { id: 'heavyair', name: 'Heavy Air', desc: 'Gravity 20% higher.', glyph: '⬇', mod: (m) => { m.gravity *= 1.2; } },
   { id: 'iron', name: 'Iron Crystals', desc: 'Six more pegs wear crystal shields.', glyph: '🛡', mod: (m) => { m.shieldExtra += 6; } },
   { id: 'leaky', name: 'Leaky Basket', desc: 'A bucket catch gives no free ball.', glyph: '🕳', mod: (m) => { m.leakyBucket = true; } },
@@ -128,7 +128,7 @@ export const CURSES: Curse[] = [
 /** A relic by id; undefined for an id no longer in the data (a save can still name one: it is kept there, but no longer counts). */
 export const relicById = (id: string): Relic | undefined => RELICS.find((r) => r.id === id);
 /** The relics that count in a run: of each family only the highest tier (unknown ids are left out). */
-export function activeRelics(run: RunState): Relic[] {
+function activeRelics(run: RunState): Relic[] {
   const out: Relic[] = [];
   for (const id of run.relics) {
     const r = relicById(id);
@@ -142,7 +142,7 @@ export function activeRelics(run: RunState): Relic[] {
   return out;
 }
 /** A run's run-wide effects (relics, skills, Mastery): shop prices and score targets times these, balls after every cleared level. */
-export function relicRun(run: RunState) {
+function relicRun(run: RunState) {
   const fx = runFx(run);
   return { shop: fx.mult('shopMult'), target: fx.mult('targetMult'), balls: fx.n('ballsPerStage') };
 }
@@ -175,16 +175,16 @@ export interface Skill {
   now?: boolean;
   effects: RelicEffect[];
 }
-export interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 'gold' | 'green'; hex: string; icon: string }
+interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 'gold' | 'green'; hex: string; icon: string }
 export const BRANCHES = SKILL_DATA.branches as Branch[];
 export const SKILLS = SKILL_DATA.skills as Skill[];
 export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
 
-export interface MasteryTier { name: string; title: string; desc: string; bonus: number; effects: RelicEffect[] }
+interface MasteryTier { name: string; title: string; desc: string; bonus: number; effects: RelicEffect[] }
 export const MASTERY_TIERS = SKILL_DATA.mastery as MasteryTier[];
 
 /** A list of effects read as numbers: n sums counts (or percents), mult multiplies factors, has: any of the key. */
-export function fxOf(effects: RelicEffect[]) {
+function fxOf(effects: RelicEffect[]) {
   return {
     n: (k: string) => effects.reduce((a, e) => a + (e.key === k ? e.n ?? e.pct ?? 0 : 0), 0),
     mult: (k: string) => effects.reduce((a, e) => a * (e.key === k ? e.mult ?? 1 : 1), 1),
@@ -195,7 +195,7 @@ const skillEffects = (ids: string[]) => ids.flatMap((id) => skillById(id)?.effec
 /** The book's skills (what a new run starts with). */
 export const bookFx = (b: WildBook) => fxOf(skillEffects(b.tree));
 /** Everything a run carries: its skills, its relics (the highest tier of each) and its Mastery Tiers. */
-export function runEffects(run: RunState): RelicEffect[] {
+function runEffects(run: RunState): RelicEffect[] {
   return [...skillEffects(run.skills ?? []), ...activeRelics(run).flatMap((r) => r.effects ?? []),
     ...MASTERY_TIERS.slice(0, (run.mastery ?? -1) + 1).flatMap((m) => m.effects ?? [])];
 }
@@ -227,21 +227,16 @@ export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: st
   boss: { name: 'Boss', glyph: '♛', desc: 'Defeat the boss to win the run.' },
 };
 
-function rngOf(seed: number) {
-  let a = seed | 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 /** Score target of a level at a Progress step (before relics and curses). */
 const baseTarget = (progress: number, elite: boolean) => Math.round(((35000 + progress * 6000) * (elite ? 1.3 : 1)) / 500) * 500;
 
 /** The steps of the three seasons with levels; the last step of each is its elite level, the only stop there, so
  * every trail leads through it. The fourth season (the Hollow Grove) is a rest (a shrine and a shop) and the boss. */
-export const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7]];
-export const GATES = SEASON_STEPS.map((steps) => steps[steps.length - 1]);
+const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7]];
+const GATES = SEASON_STEPS.map((steps) => steps[steps.length - 1]);
 
-export function makeMap(seed: number): MapNode[][] {
-  const rnd = rngOf(seed);
+function makeMap(seed: number): MapNode[][] {
+  const rnd = mulberry32(seed);
   const steps: MapNode[][] = [];
   const used: number[] = [];
   const pickLevel = (progress: number) => {
@@ -369,7 +364,7 @@ export interface WildBook { seeds: number; tree: string[]; runs: number; wins: n
   /** a Wildwood co-op run with a friend (since build 144; optional, older builds keep it untouched) */
   coopRun?: CoopRun }
 /** A co-op run: this player's own run, shared map and seed with the partner's. */
-export interface CoopRun {
+interface CoopRun {
   /** the run's id, the same on both devices (a new room with the same friend continues it) */
   id: string;
   /** the partner's name (shown only) */
@@ -388,7 +383,7 @@ export const coopRunOf = (b: WildBook): RunState | null => {
 };
 // each profile keeps its book in its own save
 /** Seeds of Light a new grower starts with: enough for two first skills (3 + 4), never more. */
-export const START_SEEDS = 7;
+const START_SEEDS = 7;
 export function loadWild(p: SaveSlot): WildBook {
   return { seeds: START_SEEDS, tree: [], runs: 0, wins: 0, bestProgress: 0, bestScore: 0, run: null, ...(p.wild as Partial<WildBook>) };
 }
@@ -417,7 +412,7 @@ export function canBuySkill(b: WildBook, s: Skill) {
   return !hasSkill(b, s.id) && skillOpen(b, s) && b.seeds >= s.cost;
 }
 /** A skill the run has (runs keep the skills they started with). */
-export const runHas = (run: RunState, id: string) => (run.skills ?? []).includes(id);
+const runHas = (run: RunState, id: string) => (run.skills ?? []).includes(id);
 /** Skills that work during a run (in levels, shops, shrines and rewards): lit on the map, they join the run
  *  at once. The others give something when a run starts (balls, coins, rerolls, a relic, Twin Souls' second hero, a
  *  once-per-run effect), so lit on the way they count from the next run on. Before a run starts every skill counts. */
@@ -426,14 +421,12 @@ export const skillNow = (id: string) => !!skillById(id)?.now;
 export function litOnTheWay(run: RunState, id: string) {
   if (skillNow(id) && !runHas(run, id)) (run.skills ??= []).push(id);
 }
-/** Mastery Tier i is part of this run (each tier includes those below it). */
-export const runMastery = (run: RunState, i: number) => (run.mastery ?? -1) >= i;
 /** Balls resting at a shrine gives. */
 export const shrineRestBalls = (run: RunState) => Math.max(1, 5 + runFx(run).n('restBalls'));
 /** Relics a reward shows. */
 export const choiceCount = (run: RunState) => 3 + runFx(run).n('choiceExtra');
 
-export const START_BALLS = 15;
+const START_BALLS = 15;
 /** A fresh run's seed: the browser's own random source (where it has one), mixed with Math.random and the clock, so two
  *  runs never share a map or relic draws by chance of one weak source. Still a number below 1e9, as stored before. */
 export function runSeed() {
@@ -498,7 +491,7 @@ const WEIGHT = RELIC_SETTINGS.weights.normal, RARE_WEIGHT = RELIC_SETTINGS.weigh
  *  `legend`: the chance that one of them is Legendary (a cleared level's choice 2.5 %, a shrine's 5 %, else 0). That
  *  roll depends on the stop alone, so a reroll keeps it. */
 export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0, exclude: readonly string[] = []) {
-  const rnd = rngOf(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
+  const rnd = mulberry32(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
   // a family's next tiers only; the relic's own modes (normal, Mastery Tiers) and its chance to be in the draw
   const owned = new Map<string, number>();
@@ -512,7 +505,7 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   const taken = (id: string) => { const f = relicById(id)?.family; return f ? open.filter((r) => r.family === f) : []; };
   const out: string[] = [];
   if (legend > 0) {
-    const lr = rngOf(run.seed + run.progress * 977 + run.node * 131 + 4243);
+    const lr = mulberry32(run.seed + run.progress * 977 + run.node * 131 + 4243);
     const legends = open.filter((r) => r.rarity === 5);
     if (lr() < legend && legends.length) out.push(legends[Math.floor(lr() * legends.length)].id);
   }
@@ -533,7 +526,7 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   return out;
 }
 export function randomCurse(run: RunState, salt: number) {
-  const rnd = rngOf(run.seed + salt * 4241 + run.progress * 17);
+  const rnd = mulberry32(run.seed + salt * 4241 + run.progress * 17);
   const pool = CURSES.filter((c) => !run.curses.includes(c.id));
   return pool.length ? pool[Math.floor(rnd() * pool.length)].id : null;
 }
@@ -556,5 +549,3 @@ export function seedsFor(run: RunState, won: boolean) {
   const h = run.mastery ?? -1;
   return Math.round(base * (1 + (h >= 0 ? MASTERY_TIERS[h].bonus : 0)));
 }
-
-export const heroesFor = (unlocked: (id: string) => boolean) => HEROES.filter((h) => unlocked(h.id));

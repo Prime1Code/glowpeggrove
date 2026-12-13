@@ -3,7 +3,7 @@
 // travelling along) and the skill tree
 // (a glowing tree in the night grove whose pegs you light with Seeds of Light). Only static art: no tinting.
 
-import { paintTerrain } from './wildterrain';
+import { paintTerrain, rng } from './wildterrain';
 import { BRANCHES, SKILLS, type RunState, type MapNode, type NodeKind } from './wildwood';
 
 const BASE = import.meta.env.BASE_URL;
@@ -15,7 +15,6 @@ const el = (tag: string, a: Attrs = {}, parent?: Element) => {
   parent?.appendChild(e);
   return e;
 };
-const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const OUT = '#2a1204';
 
 /** the game's pegs and coin, as images */
@@ -23,7 +22,7 @@ export const PEG_ART = {
   blue: `${BASE}ui/peg_blue.webp`, orange: `${BASE}ui/peg_orange.webp`, green: `${BASE}ui/peg_green.webp`, purple: `${BASE}ui/peg_purple.webp`,
   gold: `${BASE}ui/peg_gold.webp`, red: `${BASE}ui/peg_red.webp`, coin: `${BASE}hud/coin_win.webp`,
 };
-export type PegArt = keyof typeof PEG_ART;
+type PegArt = keyof typeof PEG_ART;
 const ART = {
   ring: `${BASE}hud/hero_ring.webp`,
   lock: `${BASE}ui/lock.webp`, star: `${BASE}ui/star.webp`,
@@ -83,8 +82,8 @@ const stepY = (f: number) => 1600 - f * 150;
 /** where the stops of a row stand across the map */
 const ROW_X: Record<number, number[]> = { 1: [320], 2: [200, 440], 3: [130, 320, 510], 4: [104, 248, 392, 536] };
 
-export interface MapPick { f: number; i: number }
-export interface MapOpts {
+interface MapPick { f: number; i: number }
+interface MapOpts {
   /** the node the player looks at (null: the one they stand on) */
   sel: MapPick | null;
   bossName: string;
@@ -94,7 +93,7 @@ export interface MapOpts {
   onSelect(p: MapPick | null): void;
 }
 /** a played level's score on the map: 43,210 → 43.2K */
-export const scoreK = (v: number) => `${(Math.floor(v / 100) / 10).toFixed(1)}K`;
+const scoreK = (v: number) => `${(Math.floor(v / 100) / 10).toFixed(1)}K`;
 
 export class WildMap {
   readonly svg: SVGSVGElement;
@@ -356,7 +355,7 @@ export class WildMap {
 /* ================================ THE SKILL TREE ================================ */
 
 export type TreeState = 'own' | 'avail' | 'locked';
-export interface TreeNode { id: string; x: number; y: number; r: number; art: PegArt; hex: string; icon: string; label: string; root?: boolean }
+interface TreeNode { id: string; x: number; y: number; r: number; art: PegArt; hex: string; icon: string; label: string; root?: boolean }
 const LY = [758, 660, 562, 462, 360, 255], TRUNK = 600;
 // four limbs fan out from one short trunk like a crown: close together low, evenly spread at the top
 const FAN = [[400, 168], [530, 452], [670, 748], [800, 1032]];
@@ -368,7 +367,7 @@ for (const s of SKILLS) {
   TREE[s.id] = { id: s.id, x, y, r: r ?? 27, art: b.peg, hex: b.hex, icon: b.icon, label: s.name };
 }
 
-export interface TreeOpts { state(id: string): TreeState; sel: string; onSelect(id: string): void }
+interface TreeOpts { state(id: string): TreeState; sel: string; onSelect(id: string): void }
 
 export function drawTree(svg: SVGSVGElement, o: TreeOpts, lit: string | null) {
   svg.innerHTML = '';

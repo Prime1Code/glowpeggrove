@@ -13,7 +13,8 @@ import {
   type WildBook, type MapNode, type LevelRecord, type RunState,
 } from './wildwood';
 import { WildMap, SEASONS, seasonOf, NODE_ART, PEG_ART } from './wildview';
-import { confetti, fmt, type Ctx } from './screenctx';
+import { closeOn, confetti, fmt, heroMedal, type Ctx } from './screenctx';
+import { chipTip } from './viewshared';
 import type { ReplayScreens } from './replayscreens';
 import type { SaveSlot } from './storage';
 import { createWildShop, type WildShop } from './wildshop';
@@ -74,7 +75,7 @@ export type Wild = WildCore & WildShop & WildCoop & WildTree;
 
 export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   const { h, on, toast, esc } = c;
-  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => c.ui.querySelector(sel) as T;
+  const { $ } = c;
   /** the active profile (the menus are only reached with one) */
   const me = () => c.profile()!;
   const { recorder, finishRecording, replayRowHTML, wireReplayRow } = rp;
@@ -243,19 +244,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   const hideTip = () => { tip?.remove(); tip = tipFor = null; };
   const showTip = (el: HTMLElement) => {
     hideTip();
-    const t = document.createElement('div');
-    t.className = `chip-tip ${el.dataset.tip ?? ''}`;
-    t.setAttribute('role', 'tooltip');
-    t.innerHTML = `<div class="ct-head"><span class="ct-glyph">${esc(el.textContent ?? '')}</span><b>${esc(el.dataset.name ?? '')}</b><span class="ware-rar">${esc(el.dataset.label ?? '')}</span></div><p>${esc(el.dataset.desc ?? '')}</p>`;
-    c.ui.appendChild(t);
-    // over the chip, or under it where there is no room above; never off the screen's sides
-    const r = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
-    const left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
-    const below = r.top - th - 12 < 8;
-    t.classList.toggle('below', below);
-    Object.assign(t.style, { left: `${Math.round(left)}px`, top: `${Math.round(below ? r.bottom + 12 : r.top - th - 12)}px` });
-    t.style.setProperty('--ax', `${Math.round(r.left + r.width / 2 - left)}px`);
-    tip = t; tipFor = el;
+    tip = chipTip(el, c.ui); tipFor = el;
   };
   const hover = matchMedia('(hover: hover) and (pointer: fine)');
   document.addEventListener('pointerdown', (e) => { if (tip && !(e.target as HTMLElement).closest?.('.relic')) hideTip(); }, true);
@@ -393,8 +382,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       box.innerHTML = `<div class="panel wild-panel wconfirm-box infobox">${body}<div class="row">${act ? `<button class="btn primary wc-ok">${act.label}</button>` : ''}<button class="btn ${act ? 'secondary' : 'primary'} wc-no">Close</button></div></div>`;
       c.ui.appendChild(box);
       const close = () => { box.remove(); quick.hidden = wasHidden; };
-      box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);
-      box.addEventListener('click', (e) => { if (e.target === box) close(); });
+      closeOn(box, close);
       box.querySelector<HTMLElement>('.wc-ok')?.addEventListener('click', () => { box.remove(); act!.act(); });
       box.querySelector<HTMLElement>('.wc-ok, .wc-no')!.focus();
     };
@@ -537,7 +525,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         ${r.won && boss ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
+          ${heroMedal(heroById(R.hero))}
           <div class="ribbon"><span>${boss ? (r.won ? 'Boss Defeated!' : 'The Boss Prevails') : r.won ? 'Level Cleared!' : retry ? 'Target Missed' : wind ? 'Saved by Second Wind' : 'Out of Balls'}</span></div>
           <div class="level-name">${esc(levelById(n.stage).name)} · Progress ${R.progress + 1}/${R.map.length}</div>
           <div class="score-label">${joint ? 'Your score' : 'Level score'}</div>

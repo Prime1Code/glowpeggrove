@@ -1003,18 +1003,14 @@ select {
 .boss-hp.below { transform: translate(-50%, 0); }
 .boss-hp.bump span { display: inline-block; animation: hpBump .3s ease; }
 @keyframes hpBump { 40% { transform: scale(1.25); color: #ffd0a0; } }
-.boss-bar, .target-bar {
+.target-bar {
   position: absolute; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5em;
   padding: 0.25em 0.7em; border-radius: 999px; background: rgba(24, 8, 30, 0.62); box-shadow: 0 0 0 2px rgba(255, 140, 110, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
   font-family: var(--display); color: #ffe2d6; text-shadow: var(--stroke-sm); white-space: nowrap; pointer-events: none;
 }
-.boss-bar b, .target-bar b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; max-width: 11em; }
-.boss-bar span, .target-bar span { font-variant-numeric: tabular-nums; font-size: 0.85em; }
-.boss-bar .hp, .target-bar .hp { height: 0.62em; border-radius: 999px; background: rgba(0, 0, 0, 0.55); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
-.boss-bar .hp i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff4a3a, #ffb04a); transition: width 0.35s ease; box-shadow: 0 0 10px rgba(255, 110, 60, 0.8); }
-.boss-bar.hit { animation: bossHit 0.3s ease; }
-.boss-bar.down { opacity: 0.45; filter: grayscale(0.8); }
-@keyframes bossHit { 40% { transform: translateY(2px) scale(1.03); box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(255, 120, 80, 0.9); } }
+.target-bar b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; max-width: 11em; }
+.target-bar span { font-variant-numeric: tabular-nums; font-size: 0.85em; }
+.target-bar .hp { height: 0.62em; border-radius: 999px; background: rgba(0, 0, 0, 0.55); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
 /* the score target: dressed like the score plate beside it (deep indigo enamel in a gold bevel), gold lettering,
    and a gold fill in a dark groove; once the target is reached the fill turns to a bright glowing gold */
 .target-bar {
@@ -1143,41 +1139,6 @@ select {
 @keyframes tipIn { from { opacity: 0; translate: 0 4px; } }
 .run-log { margin: 6px 0 10px; padding: 6px 10px; border-radius: 12px; background: rgba(79, 224, 74, 0.14); color: #d8ffcc; font-size: 15px; text-align: center; }
 
-.map { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; padding: 4px 2px; }
-.map-row { display: flex; align-items: center; gap: 8px; }
-.map-progress { width: 34px; flex: none; font-family: var(--display); color: var(--muted); text-align: center; font-size: 15px; }
-.map-cells { flex: 1; display: flex; justify-content: space-around; gap: 6px; min-width: 0; }
-.map-node { flex: 0 1 96px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 14px; border: 0; cursor: pointer;
-  background: rgba(60, 24, 2, 0.45); color: var(--muted); font: 700 12px var(--body); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.22); opacity: 0.55; }
-.map-node i { font-style: normal; font-size: 22px; line-height: 1.1; }
-.map-node span { font-family: var(--display); font-weight: 400; font-size: 13px; color: #fff; white-space: nowrap; }
-.map-node small { color: var(--yellow); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.map-node:disabled { cursor: default; }
-.map-node.past { opacity: 0.3; filter: grayscale(0.7); }
-.map-node.here { opacity: 1; box-shadow: inset 0 0 0 3px #9fe8ff; }
-.map-node.can { opacity: 1; background: rgba(110, 90, 230, 0.4); box-shadow: inset 0 0 0 3px #f0c45a, 0 0 14px rgba(240, 196, 90, 0.55); animation: nodePulse 1.4s ease-in-out infinite; }
-.map-node.can:hover { transform: scale(1.05); }
-.map-node.k-elite span { color: #ff9a8a; }
-.map-node.k-boss span { color: #ffd45a; }
-@keyframes nodePulse { 50% { box-shadow: inset 0 0 0 3px #fff2b0, 0 0 22px rgba(240, 196, 90, 0.85); } }
-
-
-.skill-tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.skill-col { display: flex; flex-direction: column; align-items: stretch; }
-.skill-link { display: block; width: 4px; height: 12px; margin: 0 auto; background: #b8955a; border-radius: 2px; }
-.skill { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; border-radius: 14px; border: 0; text-align: center; cursor: pointer;
-  background: rgba(60, 24, 2, 0.45); color: var(--text); font: 700 13px var(--body); box-shadow: inset 0 0 0 2px #6a5030; }
-.skill b { font-family: var(--display); font-weight: 400; font-size: 16px; color: #fff; text-shadow: var(--stroke-sm); }
-.skill small { color: var(--yellow); }
-.skill.can { box-shadow: inset 0 0 0 3px #f0c45a, 0 0 12px rgba(240, 196, 90, 0.45); }
-.skill.have { background: rgba(79, 224, 74, 0.22); box-shadow: inset 0 0 0 3px #4fe04a; }
-.skill.locked { opacity: 0.5; }
-.skill:disabled { cursor: default; }
-@media (max-width: 560px) {
-  .skill-tree { gap: 6px; }
-  .skill { padding: 8px 4px; font-size: 12px; }
-  .skill b { font-size: 14px; }
-}
 .coop-hp { margin: 6px auto 4px; max-width: 360px; text-align: center; }
 .coop-hp-bar { height: 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 2px #b8955a; overflow: hidden; }
 .coop-hp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a4a, #ffb04a); }
@@ -1407,7 +1368,6 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wt-svg { display: block; width: 100%; min-width: 880px; height: auto; }
 /* phones: the tree zoomed out a bit, so less of it hides off to the sides */
 @media (max-width: 700px) { .wt-svg { min-width: 600px; } }
-.pawn-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .heroes.swap .hero-card.picked { box-shadow: inset 0 0 0 3px #4fe04a; }
 
 /* co-op mastery: three mini red pegs along the foot of a map card's hero portrait (open / won with three stars),
@@ -1580,4 +1540,3 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .howto-pegs { list-style: none; padding-left: 0 !important; }
 .howto-pegs li { display: flex; align-items: center; gap: 10px; }
 .howto-pegs img { width: 30px; height: 30px; flex: none; }
-.howto-note { margin: 0 0 4px; font-size: 14px; }

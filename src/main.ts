@@ -1,8 +1,8 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, type GameResult, type EndlessRun, type DuelSetup, type LevelExtras } from './GameView';
-import { DUEL_BALLS } from './viewshared';
-import type { Ctx, LevelMode } from './screenctx';
+import { DUEL_BALLS, esc } from './viewshared';
+import { confetti, heroMedal, tile, type Ctx, type LevelMode } from './screenctx';
 import { createReplayScreens } from './replayscreens';
 import { createDailyScreen } from './dailyscreen';
 import { createDuelScreens } from './duelscreens';
@@ -180,7 +180,6 @@ function toast(msg: string) {
   ui.appendChild(t);
   setTimeout(() => t.remove(), 2200);
 }
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const BG = `${import.meta.env.BASE_URL}bg/`;
 const logo = () => `<div class="logo-wrap"><div class="logo-kicker">A Tale of Light &amp; Pegs</div><h1 class="logo">Glowpeg Grove</h1><div class="divider-lg"></div></div>`;
 const backBtn = () => `<button class="ibtn back" id="b-back" title="Back" aria-label="Back">${ICONS.back}</button>`;
@@ -397,6 +396,21 @@ const joinsText = (id: string) => `Joins in level ${heroLevel(id) + 1}`;
 const RANDOM = 'random';
 const randomCard = (sel: boolean) => `<div class="hero-card random ${sel ? 'sel' : ''}" data-id="${RANDOM}" data-locked="false">
   <div class="rnd-face">?</div><div><b>Random</b><small>A surprise from your heroes</small><span class="pw">Revealed when you start</span></div></div>`;
+/** Leaves the level's view: back to the menu music, and with `menu` to the menu's scene too. */
+const closeView = (menu = false) => { view?.destroy(); view = null; if (menu) renderer.showMenu(); audio.playMenu(); };
+/** A won results screen: fireworks behind it, until the screen (found by `sel`) is left. */
+const fireworks = (sel: string) => {
+  const fw = setInterval(() => {
+    if (!document.querySelector(sel)) { clearInterval(fw); return; }
+    renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
+  }, 650);
+};
+/** The cards of a hero pick (Quick Play, Endless, local duel and co-op): Random, then every hero, `sel` highlighted. */
+const heroCards = (p: SaveSlot | null, sel: string) => `${randomCard(sel === RANDOM)}${HEROES.map((hr) => {
+  const locked = !heroUnlocked(p, hr.id);
+  return `<div class="hero-card ${hr.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
+            <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
+}).join('')}`;
 const resolveHero = (id: string) => {
   if (id !== RANDOM) return id;
   const p = profile(), pool = HEROES.filter((hr) => heroUnlocked(p, hr.id));
@@ -422,11 +436,7 @@ function heroPick(levelIdx: number, endless = false) {
       <div class="panel">
         <h2>Choose your Hero</h2>
         ${endless ? `<p class="foot" style="margin:-8px 0 14px">Endless: random levels, wave after wave. Start with ${ENDLESS_BALLS} balls, +${ENDLESS_REFILL} for every cleared wave. Your score and spare balls carry over.${p?.endless.best ? `<br/>Best run: <b>${p.endless.best.toLocaleString()}</b> · ${p.endless.waves} waves` : ''}</p>` : ''}
-        <div class="heroes">${randomCard(sel === RANDOM)}${HEROES.map((hr) => {
-          const locked = !heroUnlocked(p, hr.id);
-          return `<div class="hero-card ${hr.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}">
-            <img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : hr.name}</b><small>${locked ? joinsText(hr.id) : hr.title}</small><span class="pw">${locked ? '???' : hr.powerName}</span></div></div>`;
-        }).join('')}</div>
+        <div class="heroes">${heroCards(p, sel)}</div>
         <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">${endless ? 'Start Endless Run' : `Play ${levelLabel(levelIdx)}`}</button></div>
       </div></div>`);
   on('#b-back', () => (endless ? modesScreen() : levelSelect('quick')));
@@ -781,20 +791,14 @@ function results(r: GameResult) {
   const nextHero = !chal && r.won && i + 1 < LEVELS.length && !LEVELS.slice(0, i + 1).some((l) => l.heroId === LEVELS[i + 1].heroId) ? heroById(LEVELS[i + 1].heroId) : null;
   const finale = !chal && r.won && i === LEVELS.length - 1;
   const hero = heroById(currentHero);
-  const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
-  const confetti = happy ? Array.from({ length: 46 }, (_, k) => {
-    const shape = k % 3 === 0 ? 'round' : k % 3 === 1 ? 'strip' : 'star';
-    return `<i class="cf ${shape}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`;
-  }).join('') : '';
-  const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
   const ribbon = chal ? (chalDone ? 'Challenge Complete!' : 'Challenge Failed') : r.won ? (finale ? 'Grove Saved!' : 'Level Cleared!') : 'So Close!';
   const starsRow = chal ? `<div class="chal-goal ${chalDone ? 'ok' : ''}"><b>${esc(chal.name)}</b><span>${esc(chal.desc)}</span></div>`
     : `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < starCount ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(L.stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>`;
-  const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
+  const achHtml = achUnlocked(fresh);
   h(`<div class="screen results ${happy ? 'win' : 'lose'}">
-      ${happy ? `<div class="rays"></div><div class="confetti">${confetti}</div>` : ''}
+      ${happy ? `<div class="rays"></div><div class="confetti">${confetti(46)}</div>` : ''}
       <div class="res-card">
-        <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
+        ${heroMedal(hero)}
         <div class="ribbon"><span>${ribbon}</span></div>
         <div class="level-name">${esc(L.name)}</div>
         ${starsRow}
@@ -833,26 +837,23 @@ function results(r: GameResult) {
   setTimeout(tick, 350);
   // keep fireworks going behind a win
   if (happy) {
-    const fw = setInterval(() => {
-      if (!document.querySelector('.results.win')) { clearInterval(fw); return; }
-      renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
-    }, 650);
+    fireworks('.results.win');
   }
-  const backToResults = () => { view?.destroy(); view = null; renderer.showMenu(); audio.playMenu(); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail'); };
+  const backToResults = () => { closeView(true); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail'); };
   const resMode = mode;
   replays.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
   // the fever ode belongs to the level just played: leaving the results returns to the menu music
-  on('#b-next', () => { view?.destroy(); view = null; audio.playMenu(); mode === 'herotrail' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
+  on('#b-next', () => { closeView(); mode === 'herotrail' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
   on('#b-menu', () => {
-    view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
+    closeView(true);
     if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail');
   });
 }
 
 // ---------------- Replays, Daily Challenge, Wildwood Run (their screens live in files of their own) ----------------
 const screenCtx: Ctx = {
-  ui, h, on, toast, esc, backBtn, profile, renderer, startExtraLevel, leaveLevel,
+  ui, $, h, on, toast, esc, backBtn, profile, renderer, startExtraLevel, leaveLevel,
   modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),
   joinsText,
@@ -875,7 +876,7 @@ let fpsFrames = 0, fpsSince = performance.now();
 // Duel, Co-op, the menus' own screens and Online get what they share with main.ts as `app`: its state through getters
 // and setters, the rest as it is. Made last, once all of that exists (nothing here is shown before).
 const app = {
-  $, BG, ENDLESS_BALLS, ENDLESS_REFILL, RANDOM, RANDOM_LEVEL, backBtn, endRecording, esc, fpsMeter, h, heroLevel, heroPick, heroUnlocked, joinsText, levelSelect, modesScreen, multiplayerScreen, on, pause, persist, profile, randomCard, renderer, replays, resolveHero, resolveLevel, resume, revealPicks, startLevel, title, toast, track, ui, wildwood,
+  $, BG, ENDLESS_BALLS, ENDLESS_REFILL, RANDOM, RANDOM_LEVEL, backBtn, closeView, endRecording, esc, fireworks, fpsMeter, h, heroLevel, heroPick, heroCards, heroUnlocked, joinsText, levelSelect, modesScreen, multiplayerScreen, on, pause, persist, profile, randomCard, renderer, replays, resolveHero, resolveLevel, resume, revealPicks, startLevel, title, toast, track, ui, wildwood,
   get active() { return active; }, set active(v: typeof active) { active = v; },
   get currentHero() { return currentHero; }, set currentHero(v: typeof currentHero) { currentHero = v; },
   get currentLevel() { return currentLevel; }, set currentLevel(v: typeof currentLevel) { currentLevel = v; },
@@ -892,7 +893,7 @@ export type App = typeof app;
 const shared = app as App & DuelScreens & CoopScreens & MenuScreens & EndlessScreens & OnlineScreens;
 const { duelHeroes, startDuelRound, duelRoundEnd } = Object.assign(shared, createDuelScreens(shared));
 const { coopSelect, coopBalls, coopBossDown } = Object.assign(shared, createCoopScreens(shared));
-const { achBadge, achievementsScreen, challengesScreen, profilesScreen, settingsScreen, statsScreen, heroesScreen, howTo, credits, installHelp } = Object.assign(shared, createMenuScreens(shared));
+const { achUnlocked, achievementsScreen, challengesScreen, profilesScreen, settingsScreen, statsScreen, heroesScreen, howTo, credits, installHelp } = Object.assign(shared, createMenuScreens(shared));
 const { endlessScreen, nextWave, endlessWave } = Object.assign(shared, createEndlessScreens(shared));
 const { onlineMenu, openRoom, onlineRoundEnd, onlinePause } = Object.assign(shared, createOnlineScreens(shared));
 

@@ -1,5 +1,5 @@
 import { World, Vec2, type Body, type Fixture, type Contact } from 'planck';
-import { FIELD_H, FIELD_W, type BossAbility, type LevelDef, type PegDef } from '../levels';
+import { FIELD_W, type BossAbility, type LevelDef, type PegDef } from '../levels';
 import { heroById, type Hero, type PowerId } from '../heroes';
 import type { LevelSnapshot } from '../storage';
 import { mods as fullMods, type Mods } from './mods';
@@ -321,6 +321,11 @@ export class Game {
       time: this.time,
       pegCount: this.pegs.length,
     };
+  }
+
+  /** the level's orange pegs, counted anew once pegs were added, removed or changed kind */
+  recountOrange() {
+    this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
   }
 
   // ---------- queries ----------

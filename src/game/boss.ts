@@ -86,7 +86,7 @@ export const bossMethods = {
         for (const p of list) { p.removed = false; p.removing = 0; p.lit = false; p.touchCount = 0; }
         // a few of them grow back orange (new oranges: the multiplier keeps the orange hits already made)
         for (const p of this.shuffle(list.slice()).slice(0, Math.min(3, Math.ceil(list.length / 3)))) p.kind = 'orange';
-        this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+        this.recountOrange();
         if (list.length) done.push('regrows its pegs');
       } else if (r === 'armor') {
         if (!(B.peg.shielded && B.peg.shield > 0)) { B.peg.shielded = true; B.peg.shield = 1; done.push('grows crystal armor'); }
@@ -131,7 +131,7 @@ export const bossMethods = {
       const blues = list.filter((p) => p.kind === 'blue');
       if (blues.length) blues[Math.floor(this.rng() * blues.length)].kind = 'green';
     }
-    this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+    this.recountOrange();
     this.waves++;
     const B = this.bosses.find((b) => b.hp > 0)!;
     this.ev.bossRage?.('The grove grows back!', B.peg.x, B.peg.y);
@@ -149,7 +149,7 @@ export const bossMethods = {
     }
     if (!list.length) return;
     for (const p of list) p.kind = 'orange';
-    this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
+    this.recountOrange();
     this.ev.bossRage?.(`${B.def.name} sheds new orange pegs!`, B.peg.x, B.peg.y);
   },
 };

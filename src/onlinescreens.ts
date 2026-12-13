@@ -11,6 +11,7 @@ import qrcode from 'qrcode-generator';
 import type { DuelSide } from './game/rules';
 import { LEVELS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
+import { heroMedal } from './screenctx';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { VERSION } from './version';
@@ -19,7 +20,7 @@ import type { CoopScreens } from './coopscreens';
 import type { MenuScreens } from './menuscreens';
 
 export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
-  const { $, BG, RANDOM, RANDOM_LEVEL, backBtn, endRecording, esc, h, heroUnlocked, joinsText, multiplayerScreen, on, pause, profile, randomCard, renderer, replays, resolveLevel, resume, revealPicks, startLevel, toast, track, ui, wildwood } = app;
+  const { $, BG, RANDOM, RANDOM_LEVEL, backBtn, closeView, endRecording, esc, fireworks, h, heroUnlocked, joinsText, multiplayerScreen, on, pause, profile, randomCard, renderer, replays, resolveLevel, resume, revealPicks, startLevel, toast, track, ui, wildwood } = app;
   const { coopBalls, coopIsOpen, lockedCoopText, unlockCoop, recordCoop, masteryOpen, pickMastery, coopCards, coopCardHTML, coopFireworks, settingsScreen } = app;
   const myName = () => profile()?.name ?? 'Player';
   const inviteUrl = (key: string) => `${location.origin}${location.pathname}#join=${key}`;
@@ -305,7 +306,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
     h(`<div class="screen results online-res ${happy ? 'win' : 'lose'}">
       ${happy ? '<div class="rays"></div>' : ''}
       <div class="res-card duel-card">
-        <div class="medal"><img src="${heroImg(heroById(L.heroes[winner === 1 ? 1 : winner === 0 ? 0 : me]))}" alt=""/></div>
+        ${heroMedal(heroById(L.heroes[winner === 1 ? 1 : winner === 0 ? 0 : me]))}
         <div class="ribbon"><span>${esc(heading)}</span></div>
         <div class="level-name">${esc(levelById(L.stage).name)} · Online Duel</div>
         <table class="duel-table">
@@ -322,10 +323,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
     replays.wireReplayRow(app.lastReplay, () => {});
     if (happy) {
       audio.play('win', { volume: 0.4 });
-      const fw = setInterval(() => {
-        if (!document.querySelector('.online-res.win')) { clearInterval(fw); return; }
-        renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
-      }, 650);
+      fireworks('.online-res.win');
     }
     on('#b-next', () => {
       if (!app.net?.peer) return;
@@ -334,7 +332,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
       startOnlineRound();
     });
     on('#b-nextlevel', () => {
-      app.view?.destroy(); app.view = null; renderer.showMenu(); audio.playMenu();
+      closeView(true);
       n.L = { ...newLobby(L.kind), names: L.names, phase: n.peer ? 'stage' : 'wait', stage: L.stage };
       n.choice = RANDOM;
       sendLobby();
@@ -373,7 +371,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
     coopFireworks(won);
     replays.wireReplayRow(app.lastReplay, () => {});
     on('#b-nextlevel', () => {
-      app.view?.destroy(); app.view = null; renderer.showMenu(); audio.playMenu();
+      closeView(true);
       const next = won && L.stage - 200 + 1 < COOP_LEVELS.length && coopIsOpen(L.stage - 200 + 1) ? L.stage + 1 : L.stage;
       n.L = { ...newLobby('coop'), names: L.names, phase: n.peer ? 'stage' : 'wait', stage: next };
       n.choice = RANDOM;

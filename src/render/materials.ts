@@ -17,7 +17,6 @@ export const PEG_COLORS: Record<string, THREE.Color> = {
 };
 
 export const MAX_PARTICLES = 6000;
-export const WHITE = new THREE.Color(1, 1, 1);
 export const BASE = import.meta.env.BASE_URL;
 
 export interface Particle {

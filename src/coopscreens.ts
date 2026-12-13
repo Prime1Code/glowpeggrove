@@ -8,6 +8,7 @@ import type { LevelDef } from './levels';
 import type { DuelSide } from './game/rules';
 import { PEG_ART } from './wildview';
 import { heroById, heroImg } from './heroes';
+import { heroMedal } from './screenctx';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { starsFor } from './progress';
@@ -16,7 +17,7 @@ import type { DuelScreens } from './duelscreens';
 
 
 export function createCoopScreens(app: App & DuelScreens) {
-  const { BG, backBtn, esc, h, multiplayerScreen, on, persist, profile, renderer, replays, resolveHero, title, toast, track, ui } = app;
+  const { BG, backBtn, closeView, esc, fireworks, h, multiplayerScreen, on, persist, profile, renderer, replays, resolveHero, title, toast, track, ui } = app;
   const { duelHeroes, startDuelRound } = app;
   // ---------------- local co-op ----------------
   /** Co-op on one device: choose one of the boss maps (the same as online). */
@@ -164,7 +165,7 @@ export function createCoopScreens(app: App & DuelScreens) {
     return `<div class="screen results online-res ${o.won ? 'win' : 'lose'}">
       ${o.won ? '<div class="rays"></div>' : ''}
       <div class="res-card duel-card">
-        <div class="medal"><img src="${heroImg(heroById(o.heroes[o.me ?? 0]))}" alt=""/></div>
+        ${heroMedal(heroById(o.heroes[o.me ?? 0]))}
         <div class="ribbon"><span>${o.won ? 'Victory Together!' : 'The Boss Prevails'}</span></div>
         <div class="level-name">${esc(levelById(o.level).name)} · ${o.masteryTier ? MASTERY_NAMES[o.masteryTier] : 'Co-op'}</div>
         <div class="coop-hp"><div class="coop-hp-bar"><i style="width:${hpPct}%"></i></div><small>${o.won ? `${esc(boss)} ${boss.includes(' & ') ? 'are' : 'is'} defeated` : `${esc(boss)} ${boss.includes(' & ') ? 'have' : 'has'} ${o.hp ?? '?'} of ${o.max ?? '?'} health left`}</small></div>
@@ -186,10 +187,7 @@ export function createCoopScreens(app: App & DuelScreens) {
   function coopFireworks(won: boolean) {
     if (!won) return;
     audio.play('win', { volume: 0.4 });
-    const fw = setInterval(() => {
-      if (!document.querySelector('.online-res.win')) { clearInterval(fw); return; }
-      renderer.firework(2 + Math.random() * 16, 7 + Math.random() * 6);
-    }, 650);
+    fireworks('.online-res.win');
   }
   /** Local co-op: the map a defeated boss opened (unlocked the moment the boss fell, shown on the results). */
   let localOpened: { level: number; def: LevelDef } | null = null;
@@ -216,7 +214,7 @@ export function createCoopScreens(app: App & DuelScreens) {
       <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
     }));
     coopFireworks(won);
-    const leave = () => { app.view?.destroy(); app.view = null; audio.playMenu(); };
+    const leave = () => closeView();
     replays.wireReplayRow(idP, () => { app.duelRun = null; replays.replaysScreen('recent'); });
     on('#b-cagain', () => { leave(); d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
     on('#b-cnext', () => {

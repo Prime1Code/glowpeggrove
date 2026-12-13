@@ -1,6 +1,6 @@
 // GLSL shaders (three.js ShaderMaterial / RawShader-compatible snippets)
 
-export const noiseGLSL = /* glsl */ `
+const noiseGLSL = /* glsl */ `
 float hash11(float p){ p = fract(p*.1031); p *= p+33.33; p *= p+p; return fract(p); }
 float hash21(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 vec2 hash22(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3 += dot(p3, p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
@@ -8,6 +8,11 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
   return mix(mix(hash21(i),hash21(i+vec2(1,0)),u.x), mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),u.x), u.y); }
 float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*vnoise(p); p=p*2.03+vec2(11.7,3.1); a*=.5; } return v; }
 `;
+
+/** a rainbow colour, cycling with `t` */
+const rainbowGLSL = /* glsl */ `vec3 rainbow(float t){ return 0.5+0.5*cos(6.28318*(t+vec3(0.,.33,.67))); }`;
+/** signed distance to a box of half size `b` with corners rounded by `r` */
+const sdRoundBoxGLSL = /* glsl */ `float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }`;
 
 // ---------------- Background ----------------
 export const bgVert = /* glsl */ `
@@ -155,7 +160,7 @@ precision highp float;
 uniform sampler2D tDiffuse; varying vec2 vUv;
 uniform float uTime; uniform vec4 uShock; // xy center (uv), z age, w strength
 uniform float uAberr; uniform float uVignette; uniform float uFever; uniform float uSlow; uniform vec2 uAspect;
-vec3 rainbow(float t){ return 0.5+0.5*cos(6.28318*(t+vec3(0.,.33,.67))); }
+${rainbowGLSL}
 void main(){
   vec2 uv = vUv;
   // shockwave ring distortion
@@ -188,7 +193,7 @@ precision highp float;
 varying vec2 vUv; varying vec2 vWorld;
 uniform float uTime; uniform vec3 uAccent; uniform float uVariant; uniform float uFever; uniform vec4 uBounds;
 ${noiseGLSL}
-vec3 rainbow(float t){ return 0.5+0.5*cos(6.28318*(t+vec3(0.,.33,.67))); }
+${rainbowGLSL}
 void main(){
   vec2 w = vWorld; float t = uTime;
   vec3 col = vec3(0.);
@@ -237,7 +242,7 @@ uniform vec4 uField;    // field world rect x0,y0,x1,y1 (0 size = none)
 uniform vec3 uTint;
 uniform float uExposure; uniform float uFieldDim; uniform float uTime; uniform float uFever;
 ${noiseGLSL}
-float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+${sdRoundBoxGLSL}
 vec3 grade(vec3 c){
   float l = dot(c, vec3(.2126,.7152,.0722));
   c = mix(vec3(l), c, 1.05);                // keep the painting's colour
@@ -275,7 +280,7 @@ export const panelFrag = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
 uniform vec2 uSize; uniform vec2 uPad; uniform float uTime; uniform float uFever;
-float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+${sdRoundBoxGLSL}
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 // Enamel-and-gold frame matching the launcher: violet enamel band between two
 // gold rails, small glowing runes, cyan crystals in gold settings.
