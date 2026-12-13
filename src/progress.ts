@@ -190,8 +190,6 @@ const groveAch: Achievement[] = [
   { id: 'fellowship', name: 'Fellowship', desc: `Clear a stage with each of the ${HEROES.length} heroes.`, ...count(HEROES.length, (p) => p.stats.heroWins.length) },
   { id: 'challenger', name: 'Challenger', desc: 'Complete a challenge.', ...count(1, (p) => Object.keys(p.challenges).length) },
   { id: 'champion', name: 'Challenge Champion', desc: 'Complete every challenge.', ...count(CHALLENGES.length, (p) => Object.keys(p.challenges).length) },
-  { id: 'endless-3', name: 'Wanderer', desc: 'Clear 3 waves in one Endless run.', ...count(3, (p) => p.endless.waves) },
-  { id: 'endless-400k', name: 'Evergreen', desc: 'Score 400,000 in one Endless run.', ...count(400000, (p) => p.endless.best) },
   { id: 'one-ball', name: 'One-Ball Wonder', desc: 'Clear a stage with a single ball.', check: (_, r) => r.won && r.stats.shots === 1 },
   { id: 'thrifty', name: 'Sharpshooter', desc: 'Clear a stage with 3 balls or fewer.', check: (_, r) => r.won && r.stats.shots > 0 && r.stats.shots <= 3 },
 ];

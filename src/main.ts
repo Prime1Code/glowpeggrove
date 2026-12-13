@@ -1796,7 +1796,7 @@ function achBadge(a: Achievement, got: boolean, prog?: [number, number], k = 0) 
 
 function achievementsScreen() {
   const p = profile()!;
-  const got = Object.keys(p.achievements).length;
+  const got = ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length;
   const sec = (title: string, list: Achievement[]) => `<h3 class="ach-sec">${title} <small>${list.filter((a) => p.achievements[a.id]).length} / ${list.length}</small></h3>
     <div class="ach-grid">${list.map((a) => achBadge(a, !!p.achievements[a.id], a.progress?.(p))).join('')}</div>`;
   const grove = ACHIEVEMENTS.filter((a) => a.stage === undefined);
@@ -2021,11 +2021,11 @@ function settingsScreen(back: () => void, _inGame = false) {
 }
 
 /** The best scores the playable modes keep in the save, read afresh each time: Hero Trail and Quick Play (per stage),
- *  Endless (best run), Wildwood (best run), duels and co-op (per stage or map). */
+ *  Wildwood (best run), duels and co-op (per stage or map). */
 function bestScores(p: SaveSlot): [string, number][] {
   const sum = (o: Record<string | number, number> | undefined) => Object.values(o ?? {}).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
   const w = loadWild(p), num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-  return [['Hero Trail', sum(p.herotrail.best)], ['Quick Play', sum(p.quick?.best)], ['Endless', num(p.endless?.best)],
+  return [['Hero Trail', sum(p.herotrail.best)], ['Quick Play', sum(p.quick?.best)],
     ['Wildwood Runs', num(w.bestScore)],
     ['Duels', sum(p.duel?.best)], ['Co-op', sum(p.coop?.best)]];
 }
@@ -2040,25 +2040,27 @@ function statsScreen() {
   const group = (name: string, rows: string) => `<section class="st-group"><h3>${name}</h3>${rows}</section>`;
   const fav = t ? Object.entries(t.heroRuns).sort((a, b) => b[1] - a[1])[0] : undefined;
   const cleared = p ? Object.values(p.herotrail.cleared).filter(Boolean).length : 0;
-  const winRate = t?.runs ? `${Math.round((t.wins / t.runs) * 100)}%` : '–';
+  // games of the modes left out (Endless, the Daily Challenge) are taken off the totals, as far as they were counted per mode
+  const gone = (['endless', 'daily'] as const).map((k) => t?.modes[k] ?? { played: 0, won: 0 });
+  const played = Math.max(0, (t?.runs ?? 0) - gone.reduce((a, m) => a + m.played, 0)), wonN = Math.max(0, (t?.wins ?? 0) - gone.reduce((a, m) => a + m.won, 0));
+  const winRate = played ? `${Math.round((wonN / played) * 100)}%` : '–';
   const body = !p || !t ? '<p class="foot">Create a profile to keep statistics.</p>' : `<div class="stats-grid">
       ${group('Best scores', bestScores(p).map(([k, v]) => row(k, n(v))).join('') + row('<b>Total score</b>', n(bestScores(p).reduce((a, [, v]) => a + v, 0))))}
       ${group('Hero Trail', row('Stars', `${totalStars(p)} / ${STAGES.length * 3}`) + row('Stages cleared', `${cleared} / ${STAGES.length}`)
-        + row('Every peg hit', `${Object.keys(p.herotrail.aced).length} stages`) + row('Achievements', `${Object.keys(p.achievements).length} / ${ACHIEVEMENTS.length}`))}
-      ${group('Play', row('Games played', n(t.runs)) + row('Games won', n(t.wins)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
+        + row('Every peg hit', `${Object.keys(p.herotrail.aced).length} stages`) + row('Achievements', `${ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${CHALLENGES.filter((c) => p.challenges[c.id]).length} / ${CHALLENGES.length}`))}
+      ${group('Play', row('Games played', n(played)) + row('Games won', n(wonN)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
         + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
       ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Orange rushes', n(t.rushes)) + row('Whirlwinds', n(t.whirls)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))
         + row('Lucky coins won', n(t.coinWins)) + row('Purple pegs', n(t.purple)) + row('Powers used', n(t.powers)) + row('Shields shattered', n(t.shields))
         + row('Perfect clears', n(t.perfect)) + row('100K bowl stages', n(t.jackpotStages.length)))}
-      ${group('Modes', MODE_NAMES.filter(([k]) => k !== 'daily' && k !== 'challenge').map(([k, name]) => { const m = t.modes[k]; return row(name, m ? `${n(m.played)} · ${n(m.won)} won` : '–'); }).join('')
+      ${group('Modes', MODE_NAMES.filter(([k]) => k !== 'daily' && k !== 'endless').map(([k, name]) => { const m = t.modes[k]; return row(name, m ? `${n(m.played)} · ${n(m.won)} won` : '–'); }).join('')
         + '<p class="foot st-note">Counted per mode since version 98.</p>')}
       ${group('Co-op', row('Maps won', `${coopWonSet().size} / ${COOP_STAGES.length}`) + row('Stars', `${Object.values(p.coop.stars).reduce((a, b) => a + b, 0)} / ${COOP_STAGES.length * 3}`)
         + row('Mastery with 3 stars', `${Object.values(p.coop.mastery).reduce((a, b) => a + b, 0)} / ${COOP_STAGES.length * MASTERY_MAX}`)
         + row('Best team score', n(Math.max(0, ...Object.values(p.coop.best)))))}
       ${(() => { const w = loadWild(p); return group('Wildwood', row('Runs', n(w.runs)) + row('Runs won', n(w.wins))
         + row('Best progress', `${w.wins > 0 ? PROGRESS_STEPS : Math.max(0, Math.min(PROGRESS_STEPS - 1, w.bestProgress - 1))} / ${PROGRESS_STEPS}`) + row('Seeds of Light', n(w.seeds))); })()}
-      ${group('Endless &amp; Heroes', row('Best Endless run', n(p.endless?.best)) + row('Most waves', n(p.endless?.waves))
-        + row('Favourite hero', fav ? `${esc(heroById(fav[0]).name)} (${fav[1]})` : '–') + row('Heroes with a win', `${t.heroWins.length} / ${HEROES.length}`))}
+      ${group('Heroes', row('Favourite hero', fav ? `${esc(heroById(fav[0]).name)} (${fav[1]})` : '–') + row('Heroes with a win', `${t.heroWins.length} / ${HEROES.length}`))}
     </div>`;
   h(`<div class="screen">
       ${backBtn()}
