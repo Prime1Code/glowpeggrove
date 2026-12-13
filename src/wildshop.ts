@@ -208,11 +208,13 @@ export function createWildShop(w: WildCore & CoopLate) {
         </div></div>`);
     wireChips();
     const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt, SHRINE_LEGEND_CHANCE), rare: true }; save(); rewardScreen(); };
-    on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
-    on('#b-wash', () => { const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
-    on('#b-blood', () => { R.balls -= 4; relic(9); });
-    on('#b-pact', () => { if (curse) addCurse(curse); R.coins += 30; relic(11); });
-    on('#b-rite', () => { const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); toast(`${curseById(k).name} lifted`); save(); shrineScreen(true); });
+    // like the shop: nothing happens on the first tap, the picked option is shown again and only its button does it
+    const pick = (sel: string, ok: string, act: () => void) => on(sel, () => confirmPick($(sel), ok, act));
+    pick('#b-rest', 'Rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
+    pick('#b-wash', 'Wash away', () => { if (!R.curses.length) return; const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
+    pick('#b-blood', 'Offer', () => { if (R.balls <= 4) return; R.balls -= 4; relic(9); });
+    pick('#b-pact', 'Accept', () => { if (curse) addCurse(curse); R.coins += 30; relic(11); });
+    pick('#b-rite', 'Lift', () => { if (!R.curses.length) return; const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); toast(`${curseById(k).name} lifted`); save(); shrineScreen(true); });
     on('#b-pass', () => mapScreen());
     c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.id!;
