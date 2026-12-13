@@ -1,6 +1,7 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
-import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type LevelExtras } from './GameView';
+import { GameView, type GameResult, type EndlessRun, type DuelSetup, type LevelExtras } from './GameView';
+import { DUEL_COLORS, DUEL_BALLS } from './viewshared';
 import type { Ctx, LevelMode } from './screenctx';
 import { createReplayScreens } from './replayscreens';
 import { createDailyScreen } from './dailyscreen';
