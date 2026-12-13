@@ -58,19 +58,19 @@ There are **20 hand-built levels**, from Mossy Meadow to Frostmill Ruins:
 
 There are **11 heroes**. A green peg triggers the hero's power: a glowing spark flies from the peg to the hero's portrait, which flares up. The first time a hero's power goes off on the Hero Trail, the game pauses once and a card explains it (green peg → hero → power); this happens once per profile and hero. On the Hero Trail, new heroes join as you progress; until then they show only as ??? with the level that unlocks them.
 
-| Hero | Power | Effect |
-| --- | --- | --- |
-| Thistlewick the Stargazer | Far Sight | The next 3 shots show their path up to the third bounce as a glowing rainbow line |
-| Lumi the Frost Elf | Twin Spark | Splits the ball in two |
-| Ember the Flame Sprite | Emberball | A molten meteor, more than twice the ball's size, that burns through every peg it touches |
-| Grumble the Mountain Troll | Rumble Burst | A shockwave that lights nearby pegs |
-| Bartleby the Tide Mage | Lily Leap | A lily pad that bounces the ball back once |
-| Mossbeard the Old Ent | Vine Chain | Charges the next shot: each peg that ball hits sends 2 to 4 vines (at random) to its nearest neighbours; vines never spread further |
-| Starmane the Moon Unicorn | Starfall | Eight shooting stars light unlit pegs, four or five of them orange |
-| Fennick the Elf Ranger | Piercing Arrow | Charges the next shot: at its first peg contact a glowing arrow flies on and lights every peg it passes |
-| Nyx the Night Elf | Shadow Step | A lost ball sinks into a shadow rift and drops out of another one at the top |
-| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot, always above the bucket (which then sweeps back and forth between their tips); flip up to 5 times with click/tap, Space or the FLIP button, and a gauge on the bottom rail shows the flips left |
-| Roxy the Lucky Corsair | Lucky Spin | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot |
+| Hero | Power | Effect | Hero theme |
+| --- | --- | --- | --- |
+| Thistlewick the Stargazer | Far Sight | The next 3 shots show their path up to the third bounce as a glowing rainbow line | "Enchanted Valley" |
+| Lumi the Frost Elf | Twin Spark | Splits the ball in two | "Frost Waltz (Alternate)" |
+| Ember the Flame Sprite | Emberball | A molten meteor, more than twice the ball's size, that burns through every peg it touches | "Sergio's Magic Dustbin" |
+| Grumble the Mountain Troll | Rumble Burst | A shockwave that lights nearby pegs | "Hall of the Mountain King" |
+| Bartleby the Tide Mage | Lily Leap | A lily pad that bounces the ball back once | "Aquarium" |
+| Mossbeard the Old Ent | Vine Chain | Charges the next shot: each peg that ball hits sends 2 to 4 vines (at random) to its nearest neighbours; vines never spread further | "Industrious Ferret" |
+| Starmane the Moon Unicorn | Starfall | Eight shooting stars light unlit pegs, four or five of them orange | "Dreamy Flashback" |
+| Fennick the Elf Ranger | Piercing Arrow | Charges the next shot: at its first peg contact a glowing arrow flies on and lights every peg it passes | "Call to Adventure" |
+| Nyx the Night Elf | Shadow Step | A lost ball sinks into a shadow rift and drops out of another one at the top | "Marty Gots a Plan" |
+| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot, always above the bucket (which then sweeps back and forth between their tips); flip up to 5 times with click/tap, Space or the FLIP button, and a gauge on the bottom rail shows the flips left | "Galway" |
+| Roxy the Lucky Corsair | Lucky Spin | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot | "Run Amok" |
 
 ### Rules and scoring
 
@@ -211,7 +211,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 
 ### Audio
 
-- **Music**: 24 tracks by Kevin MacLeod (CC-BY 4.0), all playful acoustic or orchestral pieces. The **title music** in the menu is "Adventures in Adventureland" and "Glitter Blast" in turn (`TITLE_MUSIC` in src/music.ts); when one ends, the other follows. Since build 173 every hero has a **hero theme** (`HERO_THEMES` in src/music.ts): a level starts with the hero's theme, unless that track played last (then a random one, so levels with the same hero alternate). After that the tracks are shuffled, and the same track never plays twice in a row.
+- **Music**: 24 tracks by Kevin MacLeod (CC-BY 4.0), all playful acoustic or orchestral pieces. The **title music** in the menu is "Adventures in Adventureland" and "Glitter Blast" in turn (`TITLE_MUSIC` in src/music.ts); when one ends, the other follows. Since build 173 every hero has a **hero theme** (`HERO_THEMES` in src/music.ts): a level starts with the hero's theme, unless that track played last (then a random one, so levels with the same hero alternate); the themes are listed in the hero table above. After that the tracks are shuffled, and the same track never plays twice in a row.
 - **Extreme Fever**: Beethoven's "Ode to Joy" (public-domain recording).
 - **Sound effects**: CC0 sound effects built from orchestral samples. Peg-hit chimes rise in pitch with every hit. The crystal shields splinter with a quick high xylophone flam over a light tinkle of shards from a glass-break recording of the same library, in the same reverb (`tools/icecrack.py`).
 
@@ -279,6 +279,7 @@ It needs **Settings → Pages → Source** set to **GitHub Actions**. That is al
   main.ts hands them
 - `src/wildview.ts`: the Wildwood map and skill tree, drawn as SVG
 - `src/audio.ts`, `src/storage.ts`: audio manager, settings and save slots
+- `src/music.ts`: the music tracks, the level playlist, the title music and the hero themes
 - `src/pwa.ts`, `pwa/sw.js`: app install prompt and the offline service worker
 
 See [CREDITS.md](CREDITS.md) for asset licences.
