@@ -1,12 +1,12 @@
 // Restore: every save that can still be found on this device, for a profile that was lost.
 // Sources, best first: the backups the game keeps of its saves (see storage.ts), the save keys of versions before
 // 99 (left untouched when they were migrated), and as a last resort a profile rebuilt from its replays (best
-// scores, stars and stages cleared of the games it still has replays of).
+// scores, stars and levels cleared of the games it still has replays of).
 import { listBackups, loadSlot, newSlot, readKey, SLOT_COUNT, type SaveSlot } from './storage';
 import { listReplays } from './replay';
-import { stageById } from './bosses';
+import { levelById } from './bosses';
 import { starsFor } from './progress';
-import { STAGES } from './stages';
+import { LEVELS } from './levels';
 
 export interface Restorable {
   slot: SaveSlot;
@@ -68,8 +68,8 @@ function fromReplays(): Restorable[] {
     s.updated = Math.max(s.updated, h.at);
     s.stats.runs++;
     if (res.won) s.stats.wins++;
-    const L = stageById(h.stage);
-    if ((h.mode === 'herotrail' || h.mode === 'quick') && L && h.stage < STAGES.length) {
+    const L = levelById(h.stage);
+    if ((h.mode === 'herotrail' || h.mode === 'quick') && L && h.stage < LEVELS.length) {
       const rec = h.mode === 'herotrail' ? s.herotrail : s.quick;
       rec.best[h.stage] = Math.max(rec.best[h.stage] ?? 0, res.score);
       rec.stars[h.stage] = Math.max(rec.stars[h.stage] ?? 0, starsFor(L, res.score, res.won, res.shots));

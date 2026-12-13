@@ -54,14 +54,14 @@ let updateReady = false;
 let canReloadNow: () => boolean = () => true;
 
 /**
- * A new version was deployed and its service worker has taken over: reload into it as soon as no stage is
+ * A new version was deployed and its service worker has taken over: reload into it as soon as no level is
  * running (otherwise the open app would keep playing the old code and sounds until it is fully restarted).
  */
 export function reloadIfUpdated() {
   if (updateReady && canReloadNow()) location.reload();
 }
 
-/** `canReload` tells whether reloading now is harmless (no stage in progress). */
+/** `canReload` tells whether reloading now is harmless (no level in progress). */
 export function initPWA(canReload: () => boolean = () => true) {
   canReloadNow = canReload;
   // no preventDefault(): the browser shows its standard install bar / address-bar icon as usual

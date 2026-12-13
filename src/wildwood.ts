@@ -1,10 +1,10 @@
-// Wildwood Run: a roguelike trek through the grove. A map of nodes (stages, elite stages, shops and
-// shrines), a boss at the end. Balls are your life and carry from stage to stage; each stage has a score target.
+// Wildwood Run: a roguelike trek through the grove. A map of nodes (levels, elite levels, shops and
+// shrines), a boss at the end. Balls are your life and carry from level to level; each level has a score target.
 // Relics bend the rules in your favour, curses against you; coins buy things in shops. Seeds of Light, earned on
 // every run, grow a small skill tree that only this mode uses.
 
-import { STAGES } from './stages';
-import { BOSS_STAGES } from './bosses';
+import { LEVELS } from './levels';
+import { BOSS_LEVELS } from './bosses';
 import { HEROES, heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS } from './game/Game';
 import { mods as fullMods, type Mods, type PegColor } from './game/mods';
@@ -28,14 +28,14 @@ export interface RelicEffect {
   balls?: number;
   every?: number;
   same?: boolean;
-  /** relicPicks: which won stages it counts on */
+  /** relicPicks: which won levels it counts on */
   stage?: boolean; elite?: boolean; boss?: boolean;
   points?: number;
 }
 export interface RelicAvail {
-  /** offered in runs without a Mastery level */
+  /** offered in runs without a Mastery Tier */
   normal: boolean;
-  /** offered in runs on these Mastery levels (1 to 5) */
+  /** offered in runs on these Mastery Tiers (1 to 5) */
   mastery: number[];
   /** the chance (percent) that it is in the draw at all, each time relics are offered */
   chance: number;
@@ -64,15 +64,15 @@ const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
 const fitsOf = (f: string) => (f === 'charged' ? charged : (p: PowerId) => p === (f === 'vine' ? 'vinechain' : f));
 const PEG_KINDS = ['blue', 'orange', 'green', 'purple', 'gold', 'bomb', 'ice', 'portal', 'red'];
 
-/** Peg kinds that a relic adds on every stage, and the mod that counts them. */
-const STAGE_PEGS: Record<string, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' | 'ice' | 'portal'> =
+/** Peg kinds that a relic adds on every level, and the mod that counts them. */
+const LEVEL_PEGS: Record<string, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' | 'ice' | 'portal'> =
   { orange: 'extraOrange', green: 'extraGreen', gold: 'gold', bomb: 'bomb', ice: 'ice', portal: 'portal' };
 /** One effect's rule change. Run-wide effects (shopMult, targetMult, ballsPerStage) are read by the run itself. */
 export function applyEffect(m: Mods, e: RelicEffect) {
   const n = e.n ?? 0, mult = e.mult ?? 1, pct = e.pct ?? 0, c = e.color ?? 'any';
   switch (e.key) {
     case 'stagePegs':
-      if (STAGE_PEGS[c]) m[STAGE_PEGS[c]] += n;
+      if (LEVEL_PEGS[c]) m[LEVEL_PEGS[c]] += n;
       else if (PEG_KINDS.includes(c)) { const k = c as PegColor; m.stagePegs[k] = (m.stagePegs[k] ?? 0) + n; }
       break;
     case 'shotPegs':
@@ -117,7 +117,7 @@ export const RELICS: Relic[] = [
     ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? fitsOf(r.fits) : undefined,
   })),
   // retired: runs that carry them keep them
-  { id: 'frostbite', name: 'Frostbite Charm', desc: 'Three ice pegs on every stage (two hits, 300 points).', rarity: 1, glyph: '❄', mod: (m) => { m.ice += 3; }, retired: true },
+  { id: 'frostbite', name: 'Frostbite Charm', desc: 'Three ice pegs on every level (two hits, 300 points).', rarity: 1, glyph: '❄', mod: (m) => { m.ice += 3; }, retired: true },
   { id: 'goldbucket', name: 'Golden Bucket', desc: 'The bucket is 40% wider.', rarity: 4, glyph: '🪣', mod: (m) => { m.bucketScale *= 1.4; }, retired: true },
   { id: 'emberheart', name: 'Ember Heart', desc: 'Every 5th ball is an Emberball.', rarity: 3, glyph: '🔥', mod: (m) => { m.emberEvery = 5; }, retired: true },
 ];
@@ -147,7 +147,7 @@ export function activeRelics(run: RunState): Relic[] {
   }
   return out;
 }
-/** A run's run-wide effects (relics, skills, Mastery): shop prices and score targets times these, balls after every cleared stage. */
+/** A run's run-wide effects (relics, skills, Mastery): shop prices and score targets times these, balls after every cleared level. */
 export function relicRun(run: RunState) {
   const fx = runFx(run);
   return { shop: fx.mult('shopMult'), target: fx.mult('targetMult'), balls: fx.n('ballsPerStage') };
@@ -166,8 +166,8 @@ export const curseById = (id: string) => CURSES.find((c) => c.id === id)!;
 
 // ---------------- meta tree ----------------
 // Four branches of eight skills grow from the Heartwood: two steps, a fork, a joint (either side of the fork
-// leads to it), a second fork and a crown (again either side). Mastery levels I–V sit in their own row above the tree:
-// optional, harder runs for more Seeds. Skills, branches and Mastery levels live in src/data/skills.json (the skill
+// leads to it), a second fork and a crown (again either side). Mastery Tiers I–V sit in their own row above the tree:
+// optional, harder runs for more Seeds. Skills, branches and Mastery Tiers live in src/data/skills.json (the skill
 // editor's format): each a list of effects, the same blocks as the relics' (see runFx).
 export interface Skill {
   id: string; name: string; desc: string;
@@ -186,8 +186,8 @@ export const BRANCHES = SKILL_DATA.branches as Branch[];
 export const SKILLS = SKILL_DATA.skills as Skill[];
 export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
 
-export interface MasteryLevel { name: string; title: string; desc: string; bonus: number; effects: RelicEffect[] }
-export const MASTERY = SKILL_DATA.mastery as MasteryLevel[];
+export interface MasteryTier { name: string; title: string; desc: string; bonus: number; effects: RelicEffect[] }
+export const MASTERY_TIERS = SKILL_DATA.mastery as MasteryTier[];
 
 /** A list of effects read as numbers: n sums counts (or percents), mult multiplies factors, has: any of the key. */
 export function fxOf(effects: RelicEffect[]) {
@@ -200,25 +200,25 @@ export function fxOf(effects: RelicEffect[]) {
 const skillEffects = (ids: string[]) => ids.flatMap((id) => skillById(id)?.effects ?? []);
 /** The book's skills (what a new run starts with). */
 export const bookFx = (b: WildBook) => fxOf(skillEffects(b.tree));
-/** Everything a run carries: its skills, its relics (the highest tier of each) and its Mastery levels. */
+/** Everything a run carries: its skills, its relics (the highest tier of each) and its Mastery Tiers. */
 export function runEffects(run: RunState): RelicEffect[] {
   return [...skillEffects(run.skills ?? []), ...activeRelics(run).flatMap((r) => r.effects ?? []),
-    ...MASTERY.slice(0, (run.mastery ?? -1) + 1).flatMap((m) => m.effects ?? [])];
+    ...MASTERY_TIERS.slice(0, (run.mastery ?? -1) + 1).flatMap((m) => m.effects ?? [])];
 }
 export const runFx = (run: RunState) => fxOf(runEffects(run));
-/** Relics to take after a won stage of this kind: one, plus Twin Treasure on elites, plus every relicPicks effect that
- *  counts on this kind of stage (normal stage, elite or boss). */
-export function stagePicks(run: RunState, kind: string): number {
+/** Relics to take after a won level of this kind: one, plus Twin Treasure on elites, plus every relicPicks effect that
+ *  counts on this kind of level (normal level, elite or boss). */
+export function levelPicks(run: RunState, kind: string): number {
   const fx = runEffects(run);
   const extra = fx.reduce((a, e) => a + (e.key === 'relicPicks' && (kind === 'elite' ? e.elite : kind === 'boss' ? e.boss : e.stage) ? e.n ?? 0 : 0), 0);
   return Math.max(1, 1 + (kind === 'elite' ? fxOf(fx).n('elitePicks') : 0) + extra);
 }
-/** The name of the first skill or relic of a run with this effect (for the lines after a stage). */
+/** The name of the first skill or relic of a run with this effect (for the lines after a level). */
 export function fxName(run: RunState, key: string, fallback: string) {
   const has = (l?: RelicEffect[]) => !!l?.some((e) => e.key === key);
   return (run.skills ?? []).map(skillById).find((x) => has(x?.effects))?.name ?? activeRelics(run).find((x) => has(x.effects))?.name ?? fallback;
 }
-/** Mastery level i can be chosen once the boss has fallen (Mastery I) or a run was won on the level below it. */
+/** Mastery Tier i can be chosen once the boss has fallen (Mastery I) or a run was won on the tier below it. */
 export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? -1) >= i - 1);
 
 // ---------------- the map ----------------
@@ -226,8 +226,8 @@ export type NodeKind = 'stage' | 'elite' | 'shop' | 'shrine' | 'boss';
 export interface MapNode { kind: NodeKind; stage: number; next: number[]; target: number }
 export const PROGRESS_STEPS = 10; // Progress steps: three seasons, a rest and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
-  stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
-  elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and shielded pegs; a rare relic, extra coins and a Seed of Light.' },
+  stage: { name: 'Level', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
+  elite: { name: 'Elite Level', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and shielded pegs; a rare relic, extra coins and a Seed of Light.' },
   shop: { name: 'Shop', glyph: '⚖', desc: 'Spend coins on relics, balls or cleansing.' },
   shrine: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare relic, or accept a curse for a rare relic and 30 coins.' },
   boss: { name: 'Boss', glyph: '♛', desc: 'Defeat the boss to win the run.' },
@@ -238,10 +238,10 @@ function rngOf(seed: number) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-/** Score target of a stage at a Progress step (before relics and curses). */
+/** Score target of a level at a Progress step (before relics and curses). */
 const baseTarget = (progress: number, elite: boolean) => Math.round(((35000 + progress * 6000) * (elite ? 1.3 : 1)) / 500) * 500;
 
-/** The steps of the three seasons with stages; the last step of each is its elite stage, the only stop there, so
+/** The steps of the three seasons with levels; the last step of each is its elite level, the only stop there, so
  * every trail leads through it. The fourth season (the Hollow Grove) is a rest (a shrine and a shop) and the boss. */
 export const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7]];
 export const GATES = SEASON_STEPS.map((fl) => fl[fl.length - 1]);
@@ -250,25 +250,25 @@ export function makeMap(seed: number): MapNode[][] {
   const rnd = rngOf(seed);
   const steps: MapNode[][] = [];
   const used: number[] = [];
-  const pickStage = (progress: number) => {
-    // early steps draw from the gentler stages, later ones from the whole grove
-    const hi = Math.min(STAGES.length, 6 + progress * 2);
+  const pickLevel = (progress: number) => {
+    // early steps draw from the gentler levels, later ones from the whole grove
+    const hi = Math.min(LEVELS.length, 6 + progress * 2);
     let pick = Math.floor(rnd() * hi);
     for (let k = 0; k < 6 && used.includes(pick); k++) pick = Math.floor(rnd() * hi);
     used.push(pick);
     return pick;
   };
-  const stageNode = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', stage: pickStage(f), next: [], target: baseTarget(f, elite) });
-  // each season has one step of stages only, so every trail plays at least one stage before the season's elite:
+  const levelNode = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', stage: pickLevel(f), next: [], target: baseTarget(f, elite) });
+  // each season has one step of levels only, so every trail plays at least one level before the season's elite:
   // the first step, one of the second season's two, and the third season's only one
   const mustAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => !GATES.includes(f)); return fl[0] === 0 ? 0 : ok[Math.floor(rnd() * ok.length)]; });
-  // each season: one shrine between its start and its elite, on a step that is not the season's stage-only one; where
+  // each season: one shrine between its start and its elite, on a step that is not the season's level-only one; where
   // the season has no such step (the third), the shrine waits at the rest before the boss
   const shrineAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f) && !mustAt.includes(f)); return ok.length ? ok[Math.floor(rnd() * ok.length)] : PROGRESS_STEPS - 2; });
   for (let f = 0; f < PROGRESS_STEPS; f++) {
     let row: MapNode[];
-    if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', stage: BOSS_STAGES[Math.floor(rnd() * BOSS_STAGES.length)].id, next: [], target: 0 }];
-    else if (GATES.includes(f)) row = [stageNode(f, true)];
+    if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', stage: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }];
+    else if (GATES.includes(f)) row = [levelNode(f, true)];
     // the rest before the boss: a shop, and the third season's shrine joins it (below)
     else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'shop', stage: -1, next: [], target: 0 }];
     else {
@@ -277,14 +277,14 @@ export function makeMap(seed: number): MapNode[][] {
       row = [];
       for (let i = 0; i < n; i++) {
         const r = rnd();
-        // stages mostly, now and then a shop or a shrine; every row keeps at least one stage
+        // levels mostly, now and then a shop or a shrine; every row keeps at least one level
         // (one shrine per step at most: where the season's shrine stands, or one is there already, a shop instead)
-        // (and one shop per step at most: a second one beside it offers nothing new, a stage instead)
+        // (and one shop per step at most: a second one beside it offers nothing new, a level instead)
         const shrine = r >= 0.82 && !shrineAt.includes(f) && !row.some((x) => x.kind === 'shrine');
         const shop = !shrine && !row.some((x) => x.kind === 'shop');
-        row.push(must || r < 0.62 || (!shrine && !shop) ? stageNode(f) : { kind: shrine ? 'shrine' : 'shop', stage: -1, next: [], target: 0 });
+        row.push(must || r < 0.62 || (!shrine && !shop) ? levelNode(f) : { kind: shrine ? 'shrine' : 'shop', stage: -1, next: [], target: 0 });
       }
-      if (!row.some((x) => x.kind === 'stage')) row[0] = stageNode(f);
+      if (!row.some((x) => x.kind === 'stage')) row[0] = levelNode(f);
     }
     // the season's shrine, unless the step already has one (two of the same side by side offer nothing new)
     if (shrineAt.includes(f) && !row.some((x) => x.kind === 'shrine')) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', stage: -1, next: [], target: 0 });
@@ -325,36 +325,36 @@ export interface RunState {
   curses: string[];
   rerolls: number;
   secondWind: boolean;
-  /** score of every stage played, summed */
+  /** score of every level played, summed */
   score: number;
   stages: number;
   elites: number;
-  /** a stage is being played (resuming from the menu restarts it) */
+  /** a level is being played (resuming from the menu restarts it) */
   playing?: boolean;
   /** a reward still to be chosen (co-op `hold`: the choice is drawn once the partner's is known, so the two differ) */
   pending?: { kind: 'relic'; choices: string[]; rare: boolean; picks?: number; hold?: boolean } | { kind: 'keepsake'; choices: string[]; picks?: number };
   /** the shop the player stands in */
   shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
-  /** the results of the last stage, shown once */
+  /** the results of the last level, shown once */
   log: string[];
-  /** the skills and the mastery level (index, -1 none) the run started with */
+  /** the skills and the mastery tier (index, -1 none) the run started with */
   skills?: string[];
   mastery?: number;
   /** node index walked on each Progress step */
   path?: number[];
   /** Twin Souls: the other hero */
   hero2?: string;
-  /** Purple Prize shards, Ash Charm still unused, Warm Hands waiting for the next stage */
+  /** Purple Prize shards, Ash Charm still unused, Warm Hands waiting for the next level */
   shards?: number;
   ash?: boolean;
   warm?: boolean;
   /** Seeds of Light already gained on the way (elite and boss wins, bought in shops); they are in the book at once */
   found?: number;
-  /** every stage played on this run (since build 136), by Progress step: its score and the game's numbers */
-  results?: Record<string, StageRecord>;
+  /** every level played on this run (since build 136), by Progress step: its score and the game's numbers */
+  results?: Record<string, LevelRecord>;
 }
-/** What a played stage left behind: shown on the map (score) and in the stop's dialog (all of it). */
-export interface StageRecord {
+/** What a played level left behind: shown on the map (score) and in the stop's dialog (all of it). */
+export interface LevelRecord {
   /** the node on that Progress step */
   node: number;
   score: number;
@@ -368,7 +368,7 @@ export interface StageRecord {
 }
 
 export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestProgress: number; bestScore: number; run: RunState | null;
-  /** the mastery level chosen for new runs (-1 none) and the highest one a run was won on */
+  /** the mastery tier chosen for new runs (-1 none) and the highest one a run was won on */
   mastery?: number; masteryWon?: number;
   /** every relic once owned in a run (the Relic Collection); optional, so older saves without it simply start empty */
   found?: string[];
@@ -384,7 +384,7 @@ export interface CoopRun {
   run: RunState;
   /** this player's outcome of every Progress step so far (true: won, a shop or shrine, or saved) */
   ok: boolean[];
-  /** the relics this player was offered after the last joint stage (the partner's must differ) */
+  /** the relics this player was offered after the last joint level (the partner's must differ) */
   ch?: { f: number; choices: string[] };
 }
 /** The co-op run's own run, when the book holds a readable one. */
@@ -424,7 +424,7 @@ export function canBuySkill(b: WildBook, s: Skill) {
 }
 /** A skill the run has (runs keep the skills they started with). */
 export const runHas = (run: RunState, id: string) => (run.skills ?? []).includes(id);
-/** Skills that work during a run (in stages, shops, shrines and rewards): lit on the map, they join the run
+/** Skills that work during a run (in levels, shops, shrines and rewards): lit on the map, they join the run
  *  at once. The others give something when a run starts (balls, coins, rerolls, a relic, Twin Souls' second hero, a
  *  once-per-run effect), so lit on the way they count from the next run on. Before a run starts every skill counts. */
 export const skillNow = (id: string) => !!skillById(id)?.now;
@@ -432,7 +432,7 @@ export const skillNow = (id: string) => !!skillById(id)?.now;
 export function litOnTheWay(run: RunState, id: string) {
   if (skillNow(id) && !runHas(run, id)) (run.skills ??= []).push(id);
 }
-/** Mastery level i is part of this run (each level includes those below it). */
+/** Mastery Tier i is part of this run (each tier includes those below it). */
 export const runMastery = (run: RunState, i: number) => (run.mastery ?? -1) >= i;
 /** Balls resting at a shrine gives. */
 export const shrineRestBalls = (run: RunState) => Math.max(1, 5 + runFx(run).n('restBalls'));
@@ -450,12 +450,12 @@ export function runSeed() {
 export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed()): RunState {
   const fx = bookFx(b);
   const balls = START_BALLS + fx.n('startBalls');
-  const mastery = b.mastery ?? -1;
+  const masteryTier = b.mastery ?? -1;
   const run: RunState = {
     seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: fx.n('startCoins'),
     relics: [], curses: [], rerolls: fx.n('rerolls'), secondWind: fx.has('secondWind'),
     score: 0, stages: 0, elites: 0, log: [],
-    skills: [...b.tree], mastery: mastery >= 0 && masteryOpen(b, mastery) ? mastery : -1, path: [], shards: 0, ash: fx.has('ashCharm'),
+    skills: [...b.tree], mastery: masteryTier >= 0 && masteryOpen(b, masteryTier) ? masteryTier : -1, path: [], shards: 0, ash: fx.has('ashCharm'),
   };
   if (hero2) run.hero2 = hero2;
   if (fx.n('startRelic') > 0) run.pending = { kind: 'keepsake', choices: relicChoices(run, fx.n('startRelic'), false, 1) };
@@ -468,52 +468,52 @@ export function reachable(run: RunState): number[] {
   return run.map[run.progress]?.[run.node]?.next ?? [];
 }
 
-/** The run's rule changes: every relic and curse together (plus a stage kind's own). */
+/** The run's rule changes: every relic and curse together (plus a level kind's own). */
 export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const m = fullMods();
-  // retired relics' own changes, then every effect of the run's relics, skills and Mastery levels
+  // retired relics' own changes, then every effect of the run's relics, skills and Mastery Tiers
   for (const r of activeRelics(run)) r.mod?.(m);
   for (const e of runEffects(run)) applyEffect(m, e);
   for (const id of run.curses) curseById(id)?.mod?.(m);
   const fx = runFx(run);
   const shields = fx.mult('eliteShields');
   if (node?.kind === 'elite') { m.shieldExtra += 5 * shields; m.ice += 2 * shields; }
-  // a power charge on every stage (heroes whose power goes off at once: a green peg more); Warm Hands: the next one
+  // a power charge on every level (heroes whose power goes off at once: a green peg more); Warm Hands: the next one
   const ups = fx.n('powerUp') + (run.warm ? Math.max(1, fx.n('warmHands')) : 0);
   if (charged(heroById(run.hero).power)) m.startCharges += ups; else m.extraGreen += ups;
   // the boss's own (Mastery V)
   if (node?.kind === 'boss') { m.bossHp *= fx.mult('bossHp'); if (fx.n('bossEvery') > 0) m.bossEvery = fx.n('bossEvery'); }
-  if (node && node.target) m.target = stageTarget(run, node);
-  // stages and elites: a quarter more pegs than the Hero Trail stage they use (the boss maps have their own)
+  if (node && node.target) m.target = levelTarget(run, node);
+  // levels and elites: a quarter more pegs than the Hero Trail level they use (the boss maps have their own)
   if (node?.kind === 'stage' || node?.kind === 'elite') m.morePegs = 0.25;
   return m;
 }
-export function stageTarget(run: RunState, node: MapNode) {
+export function levelTarget(run: RunState, node: MapNode) {
   let t = node.target;
   t *= relicRun(run).target;
   if (run.curses.includes('greedy')) t *= 1.2;
   return Math.round(t / 500) * 500;
 }
 
-/** the chance that a relic choice holds a Legendary relic: after a cleared stage, and at a shrine */
+/** the chance that a relic choice holds a Legendary relic: after a cleared level, and at a shrine */
 export const LEGEND_CHANCE = RELIC_SETTINGS.legend.stage / 100, SHRINE_LEGEND_CHANCE = RELIC_SETTINGS.legend.shrine / 100;
 /** how often a rarity is drawn: a normal choice (and shops) leans to the common ones, a rare one (elites, the shrine)
  *  draws Rare and Epic only (and the others only once those run out); Legendary only from the 5 % roll */
 const WEIGHT = RELIC_SETTINGS.weights.normal, RARE_WEIGHT = RELIC_SETTINGS.weights.rare;
 
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
- *  `legend`: the chance that one of them is Legendary (a cleared stage's choice 2.5 %, a shrine's 5 %, else 0). That
+ *  `legend`: the chance that one of them is Legendary (a cleared level's choice 2.5 %, a shrine's 5 %, else 0). That
  *  roll depends on the stop alone, so a reroll keeps it. */
 export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0, exclude: readonly string[] = []) {
   const rnd = rngOf(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
-  // a family's next tiers only; the relic's own modes (normal, Mastery levels) and its chance to be in the draw
+  // a family's next tiers only; the relic's own modes (normal, Mastery Tiers) and its chance to be in the draw
   const owned = new Map<string, number>();
   for (const r of activeRelics(run)) if (r.family) owned.set(r.family, r.tier ?? 1);
-  const level = run.mastery ?? -1;
+  const masteryTier = run.mastery ?? -1;
   const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && !exclude.includes(r.id) && (!r.fits || r.fits(power))
     && (!r.family || (r.tier ?? 1) > (owned.get(r.family) ?? 0))
-    && (!r.avail || (level < 0 ? r.avail.normal : r.avail.mastery.includes(level + 1)))
+    && (!r.avail || (masteryTier < 0 ? r.avail.normal : r.avail.mastery.includes(masteryTier + 1)))
     && (!r.avail || r.avail.chance >= 100 || rnd() * 100 < r.avail.chance));
   // one tier of a family per choice
   const taken = (id: string) => { const f = relicById(id)?.family; return f ? open.filter((r) => r.family === f) : []; };
@@ -561,7 +561,7 @@ export const SEED_PRICE = 50;
 export function seedsFor(run: RunState, won: boolean) {
   const base = Math.max(1, run.stages + run.elites * 2 + Math.max(0, run.progress) + (won ? 10 : 0));
   const h = run.mastery ?? -1;
-  return Math.round(base * (1 + (h >= 0 ? MASTERY[h].bonus : 0)));
+  return Math.round(base * (1 + (h >= 0 ? MASTERY_TIERS[h].bonus : 0)));
 }
 
 export const heroesFor = (unlocked: (id: string) => boolean) => HEROES.filter((h) => unlocked(h.id));

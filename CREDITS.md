@@ -37,7 +37,7 @@ no redistribution of the source files on their own. Files were cropped, recolour
 
 All level and menu music by Kevin MacLeod (incompetech.com), licensed under Creative Commons:
 By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised,
-given a short fade-out and re-encoded. During stages the tracks are shuffled (never the same track twice in a row).
+given a short fade-out and re-encoded. During levels the tracks are shuffled (never the same track twice in a row).
 
 | File | Track |
 | --- | --- |

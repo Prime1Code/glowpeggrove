@@ -1,4 +1,4 @@
-// Rule changes for a stage: relics and curses (Wildwood Run), the daily challenge's rule of the day and the boss
+// Rule changes for a level: relics and curses (Wildwood Run), the daily challenge's rule of the day and the boss
 // fights all speak through this one set of numbers. Every value's neutral default leaves the game as it always was.
 
 export interface Mods {
@@ -16,7 +16,7 @@ export interface Mods {
   orangeMult: number;
   purpleMult: number;
   blueMult: number;
-  /** power charges at the start of the stage (charged powers only) */
+  /** power charges at the start of the level (charged powers only) */
   startCharges: number;
   /** bucket sweep speed factor */
   bucketSpeed: number;
@@ -31,7 +31,7 @@ export interface Mods {
   bomb: number;
   ice: number;
   portal: number;
-  /** the stage is cleared as soon as a shot ends with the score at or above this (0 = clear the orange pegs) */
+  /** the level is cleared as soon as a shot ends with the score at or above this (0 = clear the orange pegs) */
   target: number;
   /** boss damage per ball contact, added to the base of 1 */
   bossDmg: number;
@@ -41,11 +41,11 @@ export interface Mods {
   guide: number;
   /** bucket width factor */
   bucketScale: number;
-  /** once per stage the last ball splits in two on the first peg it hits */
+  /** once per level the last ball splits in two on the first peg it hits */
   lastSplit: boolean;
   /** this many more green pegs */
   extraGreen: number;
-  /** once per stage a green peg gives one more power charge (instant powers: 2,500 points) */
+  /** once per level a green peg gives one more power charge (instant powers: 2,500 points) */
   echo: boolean;
   /** Echo's points for heroes whose power goes off at once (old replays keep 2,500; runs since build 148: 5,000) */
   echoPoints: number;
@@ -55,7 +55,7 @@ export interface Mods {
   bossHp: number;
   /** the boss also uses a skill every this many shots (0: only when it rages) */
   bossEvery: number;
-  /** this share of the stage's pegs more (0.25 = 25 %), as blue pegs set in the free gaps, mirrored (Wildwood Run) */
+  /** this share of the level's pegs more (0.25 = 25 %), as blue pegs set in the free gaps, mirrored (Wildwood Run) */
   morePegs: number;
   /** every peg's points (all kinds) times this (Heartwood Crown) */
   pegMult: number;
@@ -71,7 +71,7 @@ export interface Mods {
   colorMult: Partial<Record<PegColor | 'any', number>>;
   /** on every turn this many blue pegs become this kind (for good) */
   shotPegs: Partial<Record<PegColor, number>>;
-  /** on every stage this many more pegs of these kinds (the kinds without a field of their own above: purple stays
+  /** on every level this many more pegs of these kinds (the kinds without a field of their own above: purple stays
    *  purple, red adds a red peg with its wheel, blue changes nothing) */
   stagePegs: Partial<Record<PegColor, number>>;
   /** pegs of a kind coming back after they are gone: every `every` shots with this chance one of them returns, on

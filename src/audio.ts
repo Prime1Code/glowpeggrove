@@ -28,7 +28,7 @@ export const MUSIC = {
   ode: 'ode',
 } as const;
 export type MusicName = keyof typeof MUSIC;
-/** Tracks shuffled during stages (and after the menu theme ends). */
+/** Tracks shuffled during levels (and after the menu theme ends). */
 export const PLAYLIST: MusicName[] = ['meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck', 'snitch', 'weasel', 'galway'];
 
 
@@ -48,14 +48,14 @@ class AudioManager {
   private odeSrc: AudioBufferSourceNode | null = null;
   private odeGain: GainNode | null = null;
   // Music runs through Web Audio too: mobile browsers often ignore <audio>.volume, so the slider
-  // drives a gain node. `rel` is each element's own level (fades, ducking) on top of musicVolume.
+  // drives a gain node. `rel` is each element's own gain (fades, ducking) on top of musicVolume.
   private musicGain: GainNode | null = null;
   private elGain = new WeakMap<HTMLAudioElement, GainNode>();
   private rel = new WeakMap<HTMLAudioElement, number>();
   private lastPlay = new Map<string, number>();
-  /** last stage / menu track started (the fever ode does not count), so a shuffle never repeats it */
+  /** last level / menu track started (the fever ode does not count), so a shuffle never repeats it */
   private lastTrack: MusicName | null = null;
-  private context: 'menu' | 'stage' = 'menu';
+  private context: 'menu' | 'level' = 'menu';
   private base = import.meta.env.BASE_URL;
 
   /** Must be called from a user gesture (browsers block autoplay). */
@@ -97,7 +97,7 @@ class AudioManager {
     this.sfxVolume = sfx;
     if (this.sfxGain) this.sfxGain.gain.value = sfx;
     if (this.musicGain) this.musicGain.gain.value = music;
-    if (this.musicEl) this.setLevel(this.musicEl, this.rel.get(this.musicEl) ?? 1);
+    if (this.musicEl) this.setGain(this.musicEl, this.rel.get(this.musicEl) ?? 1);
   }
 
   /** Route a music element through the music gain node (once the AudioContext exists). */
@@ -111,8 +111,8 @@ class AudioManager {
       g.gain.value = this.rel.get(el) ?? 0;
     } catch (e) { console.warn('music routing failed', e); }
   }
-  /** Set an element's own level (0..1, before the music volume). */
-  private setLevel(el: HTMLAudioElement, v: number) {
+  /** Set an element's own gain (0..1, before the music volume). */
+  private setGain(el: HTMLAudioElement, v: number) {
     this.rel.set(el, v);
     const g = this.elGain.get(el);
     if (g) g.gain.value = v;
@@ -159,7 +159,7 @@ class AudioManager {
     const v0 = this.rel.get(el) ?? 1, start = performance.now();
     const tick = () => {
       const t = Math.min(1, (performance.now() - start) / fadeMs);
-      this.setLevel(el, v0 * (1 - t));
+      this.setGain(el, v0 * (1 - t));
       if (t < 1) requestAnimationFrame(tick); else { el.pause(); el.src = ''; }
     };
     tick();
@@ -194,7 +194,7 @@ class AudioManager {
     // tracks do not loop: when one ends the next is shuffled in (never the same one twice in a row)
     el.addEventListener('ended', () => { if (this.musicEl === el) this.shuffle(400); });
     if (name !== 'ode') this.lastTrack = name;
-    this.setLevel(el, 0);
+    this.setGain(el, 0);
     this.attach(el);
     this.musicEl = el;
     this.musicName = name;
@@ -204,8 +204,8 @@ class AudioManager {
     const oldVol = old ? this.rel.get(old) ?? 1 : 0;
     const tick = () => {
       const t = Math.min(1, (performance.now() - start) / fadeMs);
-      this.setLevel(el, this.duck * t);
-      if (old) this.setLevel(old, oldVol * (1 - t));
+      this.setGain(el, this.duck * t);
+      if (old) this.setGain(old, oldVol * (1 - t));
       if (t < 1) this.fadeTimer = requestAnimationFrame(tick);
       else if (old) { old.pause(); old.src = ''; }
     };
@@ -217,8 +217,8 @@ class AudioManager {
     const pool = PLAYLIST.filter((n) => n !== this.lastTrack && n !== this.musicName);
     this.playMusic(pool[Math.floor(Math.random() * pool.length)], fadeMs);
   }
-  /** Music for a new stage: always a fresh pick. */
-  playStage() { this.context = 'stage'; this.shuffle(); }
+  /** Music for a new level: always a fresh pick. */
+  playLevel() { this.context = 'level'; this.shuffle(); }
   /** Menu music: the menu theme, unless menu music is already playing (e.g. the shuffle after it). */
   playMenu() {
     if (this.context === 'menu' && this.musicEl && this.musicName !== 'ode') { if (this.musicEl.paused) void this.musicEl.play().catch(() => {}); return; }
@@ -235,7 +235,7 @@ class AudioManager {
   setDuck(v: number) {
     if (this.musicName === 'ode') v = 1;
     this.duck = v;
-    if (this.musicEl) this.setLevel(this.musicEl, v);
+    if (this.musicEl) this.setGain(this.musicEl, v);
   }
 
   /** Slow-motion also slows music down a bit for drama. */

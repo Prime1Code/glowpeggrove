@@ -7,7 +7,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 
 | Begriff (im Spiel) | Bedeutung | Im Code |
 |---|---|---|
-| Stage | Ein Spielfeld mit Pegs, das man räumt | `StageDef`, `STAGES`, `stage` |
+| Level | Ein Spielfeld mit Pegs, das man räumt (bis Build 160 „Stage“). Gespeichert heißt es weiter `stage` / `stageId` | `LevelDef`, `LEVELS`, `level` |
 | Peg | Ein Stein auf dem Spielfeld | `Peg`, `PegKind` |
 | Orange / Blue / Purple / Green Peg | Die vier Haupt-Pegfarben: Orange räumen zum Sieg, Blau gibt Punkte, Lila ist der Bonus-Peg (wandert jede Runde), Grün löst die Kraft des Helden aus | `'orange'`, `'blue'`, `'purple'`, `'green'` |
 | Gold / Red Peg | Zusatzfarben: Gold gibt Punkte und in Wildwood Münzen; Rot (Co-op) dreht das Rad für den nächsten Schuss | `'gold'`, `'red'` |
@@ -19,9 +19,9 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Extreme Fever | Startet mit dem letzten orangen Peg; der Ball fällt in eine Bowl | `feverActive` |
 | Bowl | Die Bonusschalen unten während Extreme Fever (bis 100K) | `bowl` |
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
-| Target (Score Target) | Punkteziel einer Stage | `target`, `stageTarget` |
-| Stars | Sterne einer Stage nach Punkten | `stars`, `starsFor` |
-| Aced | Jeden Peg einer Stage getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect` (Punkte, nicht Anzahl) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
+| Target (Score Target) | Punkteziel eines Levels | `target`, `levelTarget` |
+| Stars | Sterne eines Levels nach Punkten | `stars`, `starsFor` |
+| Aced | Jeden Peg eines Levels getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect` (Punkte, nicht Anzahl) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
 | Light (a peg) | Ein getroffener Peg leuchtet und wird nach dem Schuss entfernt | `lit` |
 | Power charge | Eine Ladung der Hero-Kraft, gilt für den nächsten Schuss | `powerCharges` |
 
@@ -29,13 +29,13 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 
 | Begriff | Bedeutung | Im Code |
 |---|---|---|
-| Hero Trail | Die Kampagne über alle Stages (früher „Adventure“, nur noch in alten Spielständen als `'adventure'`) | `herotrail` |
-| Quick Play | Freies Spielen einer offenen Stage | `quick` |
+| Hero Trail | Die Kampagne über alle Levels (früher „Adventure“, nur noch in alten Spielständen als `'adventure'`) | `herotrail` |
+| Quick Play | Freies Spielen eines offenen Levels | `quick` |
 | Challenges | Aufgaben mit festem Held und Ziel | `challenge`, `CHALLENGES` |
 | Wildwood Run | Der Roguelike-Modus | `wild`, `RunState`, `WildBook` |
 | Wildwood Co-op | Wildwood Run zu zweit online | `co`, `CoopState`, `coopRun` |
 | Duel | Zwei Spieler gegeneinander | `duel` |
-| Co-op (Bosskarten) | Zwei Spieler gegen einen Boss | `coop`, `COOP_STAGES` |
+| Co-op (Bosskarten) | Zwei Spieler gegen einen Boss | `coop`, `COOP_LEVELS` |
 | Replays | Aufzeichnung eines Spiels zum Ansehen und Teilen | `replay`, `glowpeg.replays` |
 | Endless, Daily Challenge | Ausgeblendet (nicht spielbar), Daten bleiben erhalten | `endless`, `daily`, `HIDDEN_MODES` |
 
@@ -46,8 +46,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Run | Ein Wildwood-Lauf vom Lager bis zum Boss | `RunState`, `book.run` |
 | Progress | Der Schritt auf der Karte (1 bis 10), nicht „Floor“ | `progress`, `PROGRESS_STEPS` |
 | Season | Ein Waldabschnitt mit eigener Farbe | `SEASONS`, `seasonOf` |
-| Stop | Ein Punkt auf der Karte (Stage, Elite, Shop, Shrine, Boss). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |
-| Elite Stage | Das Tor einer Season, alle Wege führen hindurch | `'elite'` |
+| Stop | Ein Punkt auf der Karte (Level, Elite Level, Shop, Shrine, Boss). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |
+| Elite Level | Das Tor einer Season, alle Wege führen hindurch | `'elite'` |
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
@@ -57,18 +57,18 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Coins | Geld des Laufs | `coins` |
 | Seeds of Light | Bleibende Währung für den Skill Tree | `seeds` |
 | Skill Tree / Skill | Dauerhafte Verbesserungen (z. B. Shrine Blessing: Rast am Shrine gibt 3 Bälle mehr) | `tree`, `SKILLS` |
-| Mastery | Schwierigere Stufen eines Laufs (I–V, z. B. IV Barren Shrines) | `mastery`, `MASTERY` |
-| Try Again | Alle Orangen weg, Ziel verfehlt: Stage noch einmal mit den übrigen Bällen | `retry` |
+| Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines). Gespeichert heißt sie weiter `mastery` | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
+| Try Again | Alle Orangen weg, Ziel verfehlt: Level noch einmal mit den übrigen Bällen | `retry` |
 
 ## Wildwood Co-op
 
 | Begriff | Bedeutung | Im Code |
 |---|---|---|
-| Invite / Join / Decline | Einladung zu einer Stage, annehmen, ablehnen | `jointWait(…, invite)`, `invited` |
-| Together (gemeinsam) | Eine Stage abwechselnd auf einem Feld, gegen ein Team-Ziel | `joint`, `jointGo`, `jointEnd` |
+| Invite / Join / Decline | Einladung zu einem Level, annehmen, ablehnen | `jointWait(…, invite)`, `invited` |
+| Together (gemeinsam) | Ein Level abwechselnd auf einem Feld, gegen ein Team-Ziel | `joint`, `jointGo`, `jointEnd` |
 | Help (helfen) | Mitspielen bei einem Schritt, den man schon hinter sich hat. Kein eigener UI-Text: der Helfer sieht „Join“ | `help`, `helpEnd` |
 | Out of Balls (Dialog) | Schritt geschafft, aber 0 Bälle: 3 Bälle kaufen, gegen ein Relic tauschen oder den Lauf beenden | `outOfBalls` |
-| Run ends for both | Ohne Ball in eine Stage: Lauf endet für beide | `meOut`, `friendOut` |
+| Run ends for both | Ohne Ball in ein Level: Lauf endet für beide | `meOut`, `friendOut` |
 
 ## Spielstand und Speicher (Namen hier nie ändern ohne Zustimmung, siehe CLAUDE.md)
 
@@ -93,3 +93,9 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 
 Alte gespeicherte Werte, die der Code beim Lesen umsetzt: `'adventure'` → `'herotrail'`, `floor` → `progress`, `bestFloor` → `bestProgress`, `levelId` → `stageId`, `level` → `stage`,
 `'lv'` → `stage`, `'bin'` → `bowl`, `heat` → `mastery`, `motes` → `coins`; ab Version 6: Skill `springsong` → `shrineblessing`, Stop `'spring'` → `'shrine'`.
+
+Gespeicherte und übertragene Namen, die bei der Umbenennung Stage → Level (Build 161) und Mastery → Mastery Tier bewusst
+unverändert blieben, damit alte Spielstände, Replays und Online-Spiele mit älteren Builds lesbar bleiben: `MapNode.stage`,
+Stop-Art `'stage'`, `stageId` (Level mitten im Spiel), `run.stages`, `stats.jackpotStages`, Replay-Kopf `stage` und `mastery`,
+Lobby `stage` und `mastery`, Online-Phase `'stage'`, Mod `stagePegs`, Relic-Daten `stagePegs`, `ballsPerStage`, `stage`,
+`wild.mastery`, `run.mastery`, `coop.mastery`.

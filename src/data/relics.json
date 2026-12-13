@@ -329,7 +329,7 @@
    "name": "Fox Gate I",
    "glyph": "🌀",
    "rarity": 1,
-   "desc": "A pair of portal pegs on every stage.",
+   "desc": "A pair of portal pegs on every level.",
    "family": "foxgate",
    "tier": 1,
    "avail": {
@@ -356,7 +356,7 @@
    "name": "Fox Gate II",
    "glyph": "🌀",
    "rarity": 2,
-   "desc": "Two pairs of portal pegs on every stage.",
+   "desc": "Two pairs of portal pegs on every level.",
    "family": "foxgate",
    "tier": 2,
    "avail": {
@@ -383,7 +383,7 @@
    "name": "Fox Gate III",
    "glyph": "🌀",
    "rarity": 3,
-   "desc": "Three pairs of portal pegs on every stage.",
+   "desc": "Three pairs of portal pegs on every level.",
    "family": "foxgate",
    "tier": 3,
    "avail": {
@@ -514,7 +514,7 @@
    "name": "Powder Burr I",
    "glyph": "💣",
    "rarity": 2,
-   "desc": "One bomb peg on every stage.",
+   "desc": "One bomb peg on every level.",
    "family": "powder",
    "tier": 1,
    "avail": {
@@ -541,7 +541,7 @@
    "name": "Powder Burr II",
    "glyph": "💣",
    "rarity": 3,
-   "desc": "Two bomb pegs on every stage.",
+   "desc": "Two bomb pegs on every level.",
    "family": "powder",
    "tier": 2,
    "avail": {
@@ -568,7 +568,7 @@
    "name": "Powder Burr III",
    "glyph": "💣",
    "rarity": 4,
-   "desc": "Three bomb pegs on every stage.",
+   "desc": "Three bomb pegs on every level.",
    "family": "powder",
    "tier": 3,
    "avail": {
@@ -595,7 +595,7 @@
    "name": "Midas Moth I",
    "glyph": "🦋",
    "rarity": 2,
-   "desc": "Two gold pegs on every stage (points and coins).",
+   "desc": "Two gold pegs on every level (points and coins).",
    "family": "midas",
    "tier": 1,
    "avail": {
@@ -622,7 +622,7 @@
    "name": "Midas Moth II",
    "glyph": "🦋",
    "rarity": 3,
-   "desc": "Three gold pegs on every stage (points and coins).",
+   "desc": "Three gold pegs on every level (points and coins).",
    "family": "midas",
    "tier": 2,
    "avail": {
@@ -649,7 +649,7 @@
    "name": "Midas Moth III",
    "glyph": "🦋",
    "rarity": 4,
-   "desc": "Five gold pegs on every stage (points and coins).",
+   "desc": "Five gold pegs on every level (points and coins).",
    "family": "midas",
    "tier": 3,
    "avail": {
@@ -858,7 +858,7 @@
    "name": "Spark Pouch I",
    "glyph": "✨",
    "rarity": 2,
-   "desc": "Start every stage with a power charge.",
+   "desc": "Start every level with a power charge.",
    "family": "sparkpouch",
    "tier": 1,
    "fits": "charged",
@@ -885,7 +885,7 @@
    "name": "Spark Pouch II",
    "glyph": "✨",
    "rarity": 3,
-   "desc": "Start every stage with two power charges.",
+   "desc": "Start every level with two power charges.",
    "family": "sparkpouch",
    "tier": 2,
    "fits": "charged",
@@ -912,7 +912,7 @@
    "name": "Acorn Cache I",
    "glyph": "🌰",
    "rarity": 3,
-   "desc": "+1 ball after every cleared stage.",
+   "desc": "+1 ball after every cleared level.",
    "family": "acorns",
    "tier": 1,
    "avail": {
@@ -938,7 +938,7 @@
    "name": "Acorn Cache II",
    "glyph": "🌰",
    "rarity": 4,
-   "desc": "+2 balls after every cleared stage.",
+   "desc": "+2 balls after every cleared level.",
    "family": "acorns",
    "tier": 2,
    "avail": {
@@ -1176,7 +1176,7 @@
    "name": "Thick Moss I",
    "glyph": "🍃",
    "rarity": 4,
-   "desc": "One more green peg on every stage.",
+   "desc": "One more green peg on every level.",
    "family": "thickmoss",
    "tier": 1,
    "avail": {
@@ -1203,7 +1203,7 @@
    "name": "Thick Moss II",
    "glyph": "🍃",
    "rarity": 5,
-   "desc": "Two more green pegs on every stage.",
+   "desc": "Two more green pegs on every level.",
    "family": "thickmoss",
    "tier": 2,
    "avail": {

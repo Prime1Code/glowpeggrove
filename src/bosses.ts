@@ -1,10 +1,10 @@
-// Boss stages: a big peg with hit points in the middle of the field. Every ball contact hurts it once (an Emberball
+// Boss levels: a big peg with hit points in the middle of the field. Every ball contact hurts it once (an Emberball
 // too), every orange peg lit sends a spark for two more, and each third of its health lost makes it rage.
 // They end a Wildwood Run and are the maps of the online co-op.
 
-import { arc, clean, lift, line, mirror, ring, STAGES, STAR_GOALS, type BossDef, type StageDef, type Motion, type PegDef } from './stages';
+import { arc, clean, lift, line, mirror, ring, LEVELS, STAR_GOALS, type BossDef, type LevelDef, type Motion, type PegDef } from './levels';
 
-type Theme = StageDef['theme'];
+type Theme = LevelDef['theme'];
 
 interface BossMap {
   key: string;
@@ -275,20 +275,20 @@ const COOP_MAPS: BossMap[] = [
   },
 ];
 
-/** boss hit points added per mastery level */
+/** boss hit points added per mastery tier */
 export const MASTERY_HP = 6;
 /** hit points of the first co-op map's boss, and how many more each further map brings */
 export const COOP_HP = 60, COOP_HP_STEP = 4;
-/** each of two bosses on one map gets this many more per mastery level */
+/** each of two bosses on one map gets this many more per mastery tier */
 export const MASTERY_HP_TWIN = 5;
-/** A co-op boss's hit points: 60 on the first map, +4 on each further map, +6 per mastery level; two bosses share the
- *  map's Normal hit points and each gets +5 per mastery level. */
-export function coopHp(map: number, mastery: number, bosses = 1) {
+/** A co-op boss's hit points: 60 on the first map, +4 on each further map, +6 per mastery tier; two bosses share the
+ *  map's Normal hit points and each gets +5 per mastery tier. */
+export function coopHp(map: number, masteryTier: number, bosses = 1) {
   const base = COOP_HP + COOP_HP_STEP * map;
-  return bosses > 1 ? Math.round(base / bosses) + MASTERY_HP_TWIN * mastery : base + MASTERY_HP * mastery;
+  return bosses > 1 ? Math.round(base / bosses) + MASTERY_HP_TWIN * masteryTier : base + MASTERY_HP * masteryTier;
 }
 
-function build(m: BossMap, id: number, hpScale: number, balls: number): StageDef {
+function build(m: BossMap, id: number, hpScale: number, balls: number): LevelDef {
   const boss = (b: BossDef, at: BossMap['at'], hp?: number): PegDef => ({ x: at.x, y: at.y, shape: 'round', motion: at.motion, boss: { ...b, hp: hp ?? Math.round(b.hp * hpScale) } });
   // co-op by the rule; a Wildwood finale (one player) half of it: 30 on the first map, +2 on each further one
   const hp = id >= 200 ? coopHp(id - 200, 0, m.twin ? 2 : 1) : id >= 100 ? coopHp(id - 100, 0) / 2 : undefined;
@@ -297,7 +297,7 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): StageDef
     id, name: m.name, subtitle: m.subtitle, heroId: m.heroId, theme: m.theme,
     orangeCount: id >= 200 ? m.coopOrange ?? m.orangeCount : m.orangeCount, balls,
     ...(id >= 200 && m.coopStars ? { masteryStars: m.coopStars.slice(1) } : {}),
-    // co-op: the team's score, set per map and mastery level from simulated fights
+    // co-op: the team's score, set per map and mastery tier from simulated fights
     stars: id >= 200 ? m.coopStars?.[0] ?? (m.twin ? [100000, 200000, 300000] : [60000, 120000, 180000]) : STAR_GOALS,
     // co-op from the sixth map on: two red pegs
     ...(id >= 205 && id < 300 ? { red: 2 } : {}),
@@ -308,35 +308,35 @@ function build(m: BossMap, id: number, hpScale: number, balls: number): StageDef
 }
 
 /** Wildwood Run finales (the run's own balls are used). */
-export const BOSS_STAGES: StageDef[] = MAPS.map((m, i) => build(m, 100 + i, 1, 12));
+export const BOSS_LEVELS: LevelDef[] = MAPS.map((m, i) => build(m, 100 + i, 1, 12));
 /** Co-op maps: tougher bosses; each player brings their own balls (twice as many against two bosses). */
-export const COOP_STAGES: StageDef[] = [...MAPS, ...COOP_MAPS].map((m, i) => build(m, 200 + i, 1.5, m.balls ?? 9));
+export const COOP_LEVELS: LevelDef[] = [...MAPS, ...COOP_MAPS].map((m, i) => build(m, 200 + i, 1.5, m.balls ?? 9));
 
-/** Whether a stage has a boss. */
-export function isBossStage(l: StageDef) {
+/** Whether a level has a boss. */
+export function isBossLevel(l: LevelDef) {
   return l.pegs.some((p) => p.boss);
 }
 
-/** Any stage by id: Hero Trail stages (0…), Wildwood bosses (100…), co-op maps (200…). */
-export function stageById(id: number): StageDef {
-  if (id >= 200) return COOP_STAGES[id - 200] ?? COOP_STAGES[0];
-  if (id >= 100) return BOSS_STAGES[id - 100] ?? BOSS_STAGES[0];
-  return STAGES[id] ?? STAGES[0];
+/** Any level by id: Hero Trail levels (0…), Wildwood bosses (100…), co-op maps (200…). */
+export function levelById(id: number): LevelDef {
+  if (id >= 200) return COOP_LEVELS[id - 200] ?? COOP_LEVELS[0];
+  if (id >= 100) return BOSS_LEVELS[id - 100] ?? BOSS_LEVELS[0];
+  return LEVELS[id] ?? LEVELS[0];
 }
 
 // ---------------- co-op mastery ----------------
-// Three stars on a co-op map open its mastery levels, one after the other (three stars on a level open the next).
-// Each level: more hit points, and every boss also uses a skill on its own every few shots (every 4th at level I, then
-// one shot sooner per mastery level, at most every 2nd shot), one red peg more per fight (on every map, its wheel
-// fairer: two good mods in three), and from level II one green peg more.
+// Three stars on a co-op map open its mastery tiers, one after the other (three stars on a tier open the next).
+// Each tier: more hit points, and every boss also uses a skill on its own every few shots (every 4th at tier I, then
+// one shot sooner per mastery tier, at most every 2nd shot), one red peg more per fight (on every map, its wheel
+// fairer: two good mods in three), and from tier II one green peg more.
 export const MASTERY_MAX = 3;
 export const MASTERY_NAMES = ['Normal', 'Mastery I', 'Mastery II', 'Mastery III'];
 /** a mastery boss acts on its own every this many shots */
 export const masteryEvery = (m: number) => Math.max(2, 5 - m);
-const mastered = new Map<string, StageDef>();
-/** A co-op map at a mastery level (the same object each time, so per-level caches keep working). */
-export function coopStage(id: number, m = 0): StageDef {
-  const L = stageById(id);
+const mastered = new Map<string, LevelDef>();
+/** A co-op map at a mastery tier (the same object each time, so per-tier caches keep working). */
+export function coopLevel(id: number, m = 0): LevelDef {
+  const L = levelById(id);
   if (id < 200 || m <= 0) return L;
   m = Math.min(MASTERY_MAX, m);
   const key = `${id}:${m}`;
@@ -346,7 +346,7 @@ export function coopStage(id: number, m = 0): StageDef {
       if (!p.boss) return p;
       return { ...p, boss: { ...p.boss, hp: coopHp(id - 200, m, L.pegs.filter((q) => q.boss).length), every: masteryEvery(m) } };
     });
-    out = { ...L, pegs, stars: L.masteryStars?.[m - 1] ?? L.stars, red: (L.red ?? 0) + m, green: m >= 2 ? 1 : 0, mastery: m };
+    out = { ...L, pegs, stars: L.masteryStars?.[m - 1] ?? L.stars, red: (L.red ?? 0) + m, green: m >= 2 ? 1 : 0, masteryTier: m };
     mastered.set(key, out);
   }
   return out;

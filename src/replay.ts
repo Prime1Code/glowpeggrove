@@ -1,6 +1,6 @@
-// Replays: a finished stage played back exactly as it happened.
+// Replays: a finished level played back exactly as it happened.
 //
-// The game is deterministic (same stage, seed and rule changes give the same flight for the same shot), so a replay
+// The game is deterministic (same level, seed and rule changes give the same flight for the same shot), so a replay
 // only keeps what the player did and when: each shot's aim and moment, flipper presses, the lucky wheel, and a check
 // of the results at every shot's end. It plays back through the same path as the online duel's watcher (see NetLink
 // in Game.ts), paced by the recorded clock. Sparse ball checkpoints keep a replay on track on another browser, whose
@@ -23,9 +23,9 @@ export interface ReplayHeader {
   /** build it was recorded with (another build may play out differently) */
   b: number;
   mode: ReplayMode;
-  /** stage id (Hero Trail stages 0+, boss stages 100+, co-op maps 200+) */
+  /** level id (Hero Trail levels 0+, boss levels 100+, co-op maps 200+) */
   stage: number;
-  /** co-op: the mastery level of the map */
+  /** co-op: the mastery tier of the map */
   mastery?: number;
   /** Daily Challenge: its date (YYYY-MM-DD) */
   day?: string;
@@ -34,7 +34,7 @@ export interface ReplayHeader {
   first?: number;
   seed: number;
   mods: Partial<Mods>;
-  /** the stage's starting balls (Duel and Co-op: each player's) and score when they differ from the stage's own */
+  /** the level's starting balls (Duel and Co-op: each player's) and score when they differ from the level's own */
   balls?: number;
   score?: number;
   carry?: boolean;
@@ -44,7 +44,7 @@ export interface ReplayHeader {
   /** the title and a line under it (e.g. "Daily · 5 Dec 2026") */
   title: string;
   sub?: string;
-  /** the result: the score (Co-op and Duel: both players' together), whether the stage was won, balls shot */
+  /** the result: the score (Co-op and Duel: both players' together), whether the level was won, balls shot */
   res: { score: number; won: boolean; shots: number };
   at: number;
   /** length in ms */
@@ -53,7 +53,7 @@ export interface ReplayHeader {
 /** Replays recorded before version 99 had one player (`name`, `hero`) and are read as such. */
 type ReplayHeaderV1 = Omit<ReplayHeader, 'v' | 'players'> & { v: 1; name: string; hero: string };
 function upgradeHeader(h: ReplayHeader | ReplayHeaderV1): ReplayHeader {
-  // older names: the Adventure is the Hero Trail since version 124; the stage was 'lv' and a fever bowl 'bin' before 126
+  // older names: the Adventure is the Hero Trail since version 124; the level was 'lv' and a fever bowl 'bin' before 126
   if ((h.mode as string) === 'adventure') h = { ...h, mode: 'herotrail' };
   const old = h as unknown as Rec;
   if ('lv' in old) { const { lv, ...rest } = old; h = { ...rest, stage: lv } as unknown as typeof h; }
@@ -159,10 +159,10 @@ const TICK_MS = 250;
 /** a ball checkpoint every this many reported ones (they come every 12 steps) */
 const CK_EVERY = 5;
 
-/** What a recording knows before the stage starts (the rest comes from the game and the result). */
+/** What a recording knows before the level starts (the rest comes from the game and the result). */
 export type ReplayStart = Omit<ReplayHeader, 'v' | 'b' | 'res' | 'at' | 'dur' | 'seed' | 'players'>;
 
-/** Records a stage while it is played: every shot of every player, as the game reports it (see Game.tap). */
+/** Records a level while it is played: every shot of every player, as the game reports it (see Game.tap). */
 export class ReplayRecorder {
   game!: Game;
   private m: Entry[] = [];
@@ -201,7 +201,7 @@ export class ReplayRecorder {
       else this.push('t', g.step);
     }
   }
-  /** The finished replay (at the end of the stage), with its players and result. */
+  /** The finished replay (at the end of the level), with its players and result. */
   finish(players: ReplaySide[], res: ReplayHeader['res']): Replay {
     this.push('t', this.game.step);
     return { h: { v: 2, b: BUILD, ...this.head, seed: this.game.seed, players, res, at: Date.now(), dur: Math.round(this.t) }, m: this.m };

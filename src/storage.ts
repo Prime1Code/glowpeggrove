@@ -1,5 +1,5 @@
 // Settings and save slots, persisted in localStorage (with safe fallbacks).
-import { STAR_GOALS } from './stages';
+import { STAR_GOALS } from './levels';
 
 export interface Settings {
   musicVolume: number;
@@ -35,8 +35,8 @@ export const defaultSettings: Settings = {
   fpsLimit: 60,
 };
 
-/** Snapshot of a stage in progress, so a player can save & quit mid-stage. */
-export interface StageSnapshot {
+/** Snapshot of a level in progress, so a player can save & quit mid-level. */
+export interface LevelSnapshot {
   stageId: number;
   heroId: string;
   seed: number;
@@ -52,13 +52,13 @@ export interface StageSnapshot {
   brokenShields?: number[];
   shotIndex: number;
   time: number;
-  /** Number of pegs in the layout when saved; a mismatch means the stage changed and the save is dropped. */
+  /** Number of pegs in the layout when saved; a mismatch means the level changed and the save is dropped. */
   pegCount?: number;
-  /** the mode the stage was played in (older saves: Adventure) */
+  /** the mode the level was played in (older saves: Adventure) */
   mode?: 'herotrail' | 'quick';
 }
 
-/** Best score and stars per stage (or co-op map) index. */
+/** Best score and stars per level (or co-op map) index. */
 export interface Records {
   best: Record<number, number>;
   stars: Record<number, number>;
@@ -78,18 +78,18 @@ export interface SaveSlot {
   name: string;
   created: number;
   updated: number;
-  /** Hero Trail: best score and stars per stage, the highest stage open (index), stages cleared, stages Aced (`aced`), a stage saved mid-play */
-  herotrail: Records & { unlocked: number; cleared: Record<number, boolean>; aced: Record<number, boolean>; inProgress: StageSnapshot | null };
+  /** Hero Trail: best score and stars per level, the highest level open (index), levels cleared, levels Aced (`aced`), a level saved mid-play */
+  herotrail: Records & { unlocked: number; cleared: Record<number, boolean>; aced: Record<number, boolean>; inProgress: LevelSnapshot | null };
   /** Quick Play: its own best scores and stars (they never count for the Hero Trail) */
   quick: Records;
   /** challenge id -> time completed */
   challenges: Record<string, number>;
   /** Endless: best score and most waves cleared in one run */
   endless: { best: number; waves: number };
-  /** Duel: best single-round score per stage (either player) */
+  /** Duel: best single-round score per level (either player) */
   duel: { best: Record<number, number> };
   /** Co-op: best team score and stars per map; the last map open (index); maps won (also with a friend further along);
-   *  per map the highest mastery level won with three stars (0 = the map as it is) */
+   *  per map the highest mastery tier won with three stars (0 = the map as it is) */
   coop: Records & { open: number; won: number[]; mastery: Record<number, number> };
   /** Daily Challenge: date (YYYY-MM-DD) -> that day's record */
   daily: Record<string, DayRec>;
@@ -136,12 +136,12 @@ export function newSlot(name: string): SaveSlot {
   };
 }
 
-/** Hero Trail total: the best scores of all stages added up. */
+/** Hero Trail total: the best scores of all levels added up. */
 export const totalScore = (s: SaveSlot) => Object.values(s.herotrail.best).reduce((a, b) => a + b, 0);
 
 /** Saves migrated from before version 98 without Quick Play records of their own got a copy of the Hero Trail's best
  *  scores and stars as their Quick Play records (until build 160). Such copies are taken out again: a Quick Play entry
- *  whose score and stars are exactly the Hero Trail's for the same stage. Every other Quick Play record stays. */
+ *  whose score and stars are exactly the Hero Trail's for the same level. Every other Quick Play record stays. */
 function dropQuickCopies(s: SaveSlot) {
   const q = s.quick, t = s.herotrail;
   if (!q || typeof q.best !== 'object' || !q.best || typeof q.stars !== 'object' || !q.stars) return;
@@ -188,7 +188,8 @@ export function loadSlot(raw: unknown): SaveSlot | null {
 // ---------------- migration of saves from before version 126 ----------------
 // The code uses the game's own names: the Adventure became the Hero Trail (version 124, save structure 3), the
 // Wildwood's heat became mastery (124), a floor became a Progress step and motes became coins (125, structure 4),
-// a level became a stage (126, structure 5: the stage saved mid-play and the stages on a Wildwood map).
+// a level became a stage (126, structure 5: the stage saved mid-play and the stages on a Wildwood map; the game says
+// Level again since build 161, but these saved names stay `stage` / `stageId`).
 // Every rename is safe to run on a save that already has the new name.
 type Obj = Record<string, unknown>;
 const rename = (o: Obj | undefined | null, from: string, to: string) => {
@@ -235,7 +236,7 @@ function migrateShrine(o: Obj): SaveSlot {
 }
 
 // ---------------- migration of saves from before version 98 ----------------
-// Saves then had no version and kept every mode's records side by side at the top level; the Daily Challenge
+// Saves then had no version and kept every mode's records side by side at the top of the save; the Daily Challenge
 // and Wildwood Run were kept apart in their own storage. This runs only when such a save is found.
 
 /** bump when STAR_GOALS changed so saved stars were recounted (the old structure's own versioning) */
@@ -243,7 +244,7 @@ const LEGACY_STARS_VERSION = 2;
 interface LegacySlot {
   name: string; created: number; updated: number; unlocked: number;
   highscores?: Record<number, number>; cleared?: Record<number, boolean>; aced?: Record<number, boolean>; stars?: Record<number, number>; starsV?: number;
-  ach?: Record<string, number>; challenges?: Record<string, number>; totals?: Partial<Totals>; totalScore?: number; inProgress?: StageSnapshot | null;
+  ach?: Record<string, number>; challenges?: Record<string, number>; totals?: Partial<Totals>; totalScore?: number; inProgress?: LevelSnapshot | null;
   endless?: { best: number; waves: number }; quick?: { highscores: Record<number, number>; stars: Record<number, number> };
   powerTips?: Record<string, number>; duel?: { highscores: Record<number, number> };
   coopUnlocked?: number; coopWon?: number[]; coop?: { highscores: Record<number, number>; stars: Record<number, number> }; coopMastery?: Record<number, number>;
@@ -258,12 +259,12 @@ function migrateLegacy(o: LegacySlot): SaveSlot {
   // saves from before stars: the old 'every peg' flag was set on every win, so it is reset
   let stars = o.stars, aced = o.stars ? (o.aced ?? {}) : {};
   if (!stars || (o.starsV ?? 0) < LEGACY_STARS_VERSION) {
-    // star goals changed: stars from the best score of each cleared stage
+    // star goals changed: stars from the best score of each cleared level
     stars = {};
     for (const k of Object.keys(cleared)) if (cleared[Number(k)]) stars[Number(k)] = STAR_GOALS.filter((t) => (best[Number(k)] ?? 0) >= t).length;
   }
   let unlocked = o.unlocked ?? 0;
-  // stages added later: clearing a stage always unlocks the one after it
+  // levels added later: clearing a level always unlocks the one after it
   for (const k of Object.keys(cleared)) if (cleared[Number(k)]) unlocked = Math.max(unlocked, Number(k) + 1);
   s.herotrail = { best: { ...best }, stars, unlocked, cleared: { ...cleared }, aced: { ...aced }, inProgress: o.inProgress ?? null };
   // Quick Play scores were once mixed into the Adventure's: they stay there (Hero Trail), Quick Play starts empty

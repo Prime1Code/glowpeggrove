@@ -1,7 +1,7 @@
 import { World, Vec2, Circle, Box, Edge, Polygon, type Body, type Fixture, type Contact } from 'planck';
-import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type StageDef, type PegDef } from '../stages';
+import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type LevelDef, type PegDef } from '../levels';
 import { heroById, type Hero, type PowerId } from '../heroes';
-import type { StageSnapshot } from '../storage';
+import type { LevelSnapshot } from '../storage';
 import { GOLD_COINS, SPECIAL_POINTS, mods as fullMods, type Mods, type PegColor } from './mods';
 
 export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
@@ -43,7 +43,7 @@ export const ABILITY_NAMES: Record<BossAbility, string> = {
   shields: 'crystal shields', regrow: 'regrowing pegs', armor: 'crystal armor', shuffle: 'orange shuffle',
   heal: 'healing (when it rages)', fog: 'fog on the next shot', shrink: 'a shrunken bucket', racing: 'a racing bucket', leaky: 'a leaky bucket', crystals: 'crystals all over the field',
 };
-/** red wheel mods that only touch a boss: left off the wheel on stages without one (a relic's red pegs) */
+/** red wheel mods that only touch a boss: left off the wheel on levels without one (a relic's red pegs) */
 const BOSS_ONLY: RedMod[] = ['stun', 'heal', 'armor', 'spark'];
 /** chance that the red wheel lands on a good mod (mastery: two in three, see Game.redGood) */
 export const RED_GOOD = 3 / 4;
@@ -75,7 +75,7 @@ export interface Peg {
   touchCount: number;
   /** 1 while the crystal shield is intact (shield pegs only) */
   shield: number;
-  /** wears a crystal shield (from the stage, a curse, an ice peg or a boss's rage) */
+  /** wears a crystal shield (from the level, a curse, an ice peg or a boss's rage) */
   shielded: boolean;
   /** portal: the id of the other end */
   partner?: number;
@@ -148,7 +148,7 @@ export interface GameEvents {
   modStart?(mod: RedMod): void;
   /** Every peg was hit before the fever celebration: bonus points. */
   acedBonus(points: number): void;
-  /** stage cleared with only a few balls: the Sharpshooter bonus */
+  /** level cleared with only a few balls: the Sharpshooter bonus */
   sharpshooter(points: number, shots: number): void;
   flipper(): void;
   /** online duel: the watcher's replay differed from the shooter's game and was corrected */
@@ -185,7 +185,7 @@ export const LAUNCHER_SCALE = 1.15;
 export const FEVER_BOWLS = [10000, 25000, 100000, 25000, 10000];
 /** Captain Brine's flippers: tapering paddles in the bottom corners, pivot right on the side wall (so no ball can
  *  rest in a pocket next to it); angles of the left one (the right is mirrored). Height and length are worked out per
- *  stage (see flipperGeom) so the paddles never cover a peg, not even at the top of their swing. */
+ *  level (see flipperGeom) so the paddles never cover a peg, not even at the top of their swing. */
 export const FLIPPER = { px: 0, r0: 0.3, r1: 0.14, rest: -0.12, up: 0.36 };
 export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bucket keeps its centre this far from the walls */ bucketMin: number };
 /** Lucky Spin wheel, clockwise from the top. */
@@ -215,7 +215,7 @@ export const GUIDE_LEN = 5;
 export const ACED_BONUS = 50000;
 /** Vine Chain: each peg the ball hits sprouts 2 to 4 vines (at random) */
 export const VINE_PER_HIT: [number, number] = [2, 4];
-/** Sharpshooter bonus by balls shot to clear a stage (1 ball, 2 balls, ...) */
+/** Sharpshooter bonus by balls shot to clear a level (1 ball, 2 balls, ...) */
 export const SHARPSHOOTER = [120000, 60000, 30000, 15000, 5000];
 /** physics step (game seconds) */
 export const DT = 1 / 120;
@@ -252,7 +252,7 @@ export type Digest = {
   solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; coins: number };
   /** boss hit points, pegs that wear a shield */
   boss?: number; shielded?: number[];
-  /** each boss's hit points (a stage with more than one boss) */
+  /** each boss's hit points (a level with more than one boss) */
   bosses?: number[];
   /** red pegs: still to come, the mod won, the mod in force, the bosses' lag (ms) */
   red?: [number, string, string, number, number, number?];
@@ -284,7 +284,7 @@ type Tag = { type: 'peg'; peg: Peg } | { type: 'ball'; ball: Ball } | { type: 'w
 const newStats = () => ({
   pegsHit: 0, longShots: 0, freeBalls: 0, biggestShot: 0, powers: 0, ballBonus: 0,
   shots: 0, bucket: 0, coinWins: 0, purple: 0, maxCombo: 0, bankShots: 0, bowl: 0,
-  /** green pegs lit, and how many the stage had */
+  /** green pegs lit, and how many the level had */
   greens: 0, greenTotal: 0,
   shields: 0, perfect: 0, sharpshooter: 0, rushes: 0, whirls: 0,
   /** orange pegs this player lit (Duel: drives their own multiplier) */
@@ -312,7 +312,7 @@ const FIELD_MODS: (keyof Mods)[] = ['target', 'morePegs', 'shieldExtra', 'extraO
 
 export class Game {
   world!: World;
-  stage: StageDef;
+  level: LevelDef;
   hero: Hero;
   pegs: Peg[] = [];
   balls: Ball[] = [];
@@ -324,7 +324,7 @@ export class Game {
   shotHits = 0;
   /** this shot: oranges lit, ball hits in the last blink, style steps already paid */
   private shotOrange = 0;
-  /** a boss stage: an orange peg sent its spark this shot, so a purple peg hit later in the shot hurts the boss too */
+  /** a boss level: an orange peg sent its spark this shot, so a purple peg hit later in the shot hurts the boss too */
   private shotSpark = false;
   private rapid: number[] = [];
   private rushStep = 0;
@@ -355,7 +355,7 @@ export class Game {
   /** flippers are up for the current shot */
   flippersOn = false;
   flipperBodies: Body[] = [];
-  /** this stage's flipper size and position */
+  /** this level's flipper size and position */
   readonly flip: FlipperGeom;
   /** player holds the flip button */
   flipHeld = false;
@@ -364,7 +364,7 @@ export class Game {
   /** Lucky Spin: real seconds the wheel still turns (the game nearly stands still meanwhile) */
   spinHold = 0;
   private spinPending: { outcome: LuckyOutcome; peg: Peg; ball: Ball | null } | null = null;
-  /** Endless mode: balls left after a cleared stage carry over instead of being cashed in */
+  /** Endless mode: balls left after a cleared level carry over instead of being cashed in */
   carryBalls = false;
   activePowerShot: PowerId | null = null;
   slowMoActive = false;
@@ -372,7 +372,7 @@ export class Game {
   freeBallThresholdsHit = 0;
   feverActive = false;
   feverBowlHit = -1;
-  /** Wildwood skills that work once per stage */
+  /** Wildwood skills that work once per level */
   private lastSplitUsed = false;
   /** Hydra has sent its second ball this shot */
   private hydraUsed = false;
@@ -386,14 +386,14 @@ export class Game {
   duel: { sides: DuelSide[]; turn: number } | null = null;
   /** every peg was hit before the fever celebration lit the rest */
   aced = false;
-  /** Balls still to be cashed in after a won stage (GameView animates the tally). */
+  /** Balls still to be cashed in after a won level (GameView animates the tally). */
   ballBonusLeft = 0;
   static readonly BALL_BONUS = 10000;
   private shotTouches = 0;
   private coinHold = 0;
   private coinWin = false;
   private rng: () => number;
-  /** the stage's random seed (orange pegs, coin tosses ...): a replay starts from the same one */
+  /** the level's random seed (orange pegs, coin tosses ...): a replay starts from the same one */
   readonly seed: number;
   private acc = 0;
   private toDestroy: Body[] = [];
@@ -402,7 +402,7 @@ export class Game {
   private pendingFreeBalls: { reason: string; x: number; y: number }[] = [];
   private shotEndTimer = 0;
   settingsSlowMo = true;
-  /** physics steps since the stage began (the online duel's clock) */
+  /** physics steps since the level began (the online duel's clock) */
   step = 0;
   /** online duel link (null offline) */
   net: NetLink | null = null;
@@ -419,9 +419,9 @@ export class Game {
   mods: Mods;
   /** Wildwood co-op: each player's own rule changes (their relics, skills and curses), in force on their own turns */
   sideMods: Mods[] | null = null;
-  /** Wildwood Run currency picked up in this stage (gold pegs) */
+  /** Wildwood Run currency picked up in this level (gold pegs) */
   coins = 0;
-  /** the bosses of a boss stage (their pegs are in `pegs` as kind 'boss'); most have one, a twin map two */
+  /** the bosses of a boss level (their pegs are in `pegs` as kind 'boss'); most have one, a twin map two */
   bosses: Boss[] = [];
   /** the boss: the first one still standing (once all have fallen, the last one) */
   get boss(): Boss | null {
@@ -467,7 +467,7 @@ export class Game {
   nextCurses: BossAbility[] = [];
   curses: BossAbility[] = [];
   /** chance that a red wheel lands on a good mod (fairer odds against a mastery boss) */
-  get redGood() { return this.stage.mastery ? 2 / 3 : RED_GOOD; }
+  get redGood() { return this.level.masteryTier ? 2 / 3 : RED_GOOD; }
   /** how far in from the walls the bucket's centre swings (0 = the usual) */
   private bucketMin(flippers: boolean) {
     const extra = this.bucketHalf - BUCKET_HALF;
@@ -479,30 +479,30 @@ export class Game {
   get bucketSpeed() { return this.bucketSpeedFor(this.mod, this.curses); }
   /** the aim line is hidden (Fog) */
   get fogged() { return this.mod === 'fog' || this.curses.includes('fog'); }
-  /** a Wildwood Run stage ended because the score target was reached */
+  /** a Wildwood Run level ended because the score target was reached */
   targetMet = false;
 
-  constructor(stage: StageDef, heroId: string, private ev: GameEvents, snapshot?: StageSnapshot, seed?: number, mods?: Partial<Mods>) {
+  constructor(level: LevelDef, heroId: string, private ev: GameEvents, snapshot?: LevelSnapshot, seed?: number, mods?: Partial<Mods>) {
     this.mods = fullMods(mods);
-    // Wildwood Run: more pegs, set into the stage's free gaps before anything else looks at its pegs
-    if (this.mods.morePegs > 0) stage = Game.withMorePegs(stage, this.mods.morePegs);
-    this.stage = stage;
+    // Wildwood Run: more pegs, set into the level's free gaps before anything else looks at its pegs
+    if (this.mods.morePegs > 0) level = Game.withMorePegs(level, this.mods.morePegs);
+    this.level = level;
     this.hero = heroById(heroId);
-    this.flip = Game.flipperGeom(stage);
+    this.flip = Game.flipperGeom(level);
     this.seed = snapshot?.seed ?? seed ?? Math.floor(Math.random() * 1e9);
     this.rng = mulberry32(this.seed);
-    this.ballsLeft = stage.balls;
-    this.redLeft = stage.red ?? 0;
+    this.ballsLeft = level.balls;
+    this.redLeft = level.red ?? 0;
 
     // Pegs (anything that could ever touch the launcher's swing area is excluded)
-    Game.playablePegs(stage).forEach((def, id) => {
+    Game.playablePegs(level).forEach((def, id) => {
       const shielded = !!def.shield && def.shape === 'round' && !def.boss;
       const peg: Peg = { id, def, kind: def.boss ? 'boss' : 'blue', body: null, x: def.x, y: def.y, angle: def.angle ?? 0, lit: false, litAt: 0, removed: false, removing: 0, touchCount: 0, shield: shielded ? 1 : 0, shielded };
       this.pegs.push(peg);
       if (def.boss) { const hp = Math.round(def.boss.hp * this.mods.bossHp); this.bosses.push({ peg, def: def.boss, hp, max: hp, phase: 0, flash: -9, rage: 0, turn: 0, abilities: [] }); }
     });
     this.bosses.forEach((B, i) => { B.abilities = Game.bossSkills(this.seed, i); });
-    this.redPool = stage.red ? this.makeRedPool() : [];
+    this.redPool = level.red ? this.makeRedPool() : [];
 
     // Assign colours (or restore them from a snapshot)
     if (snapshot) {
@@ -519,7 +519,7 @@ export class Game {
       this.rng = mulberry32(this.seed + this.shotIndex * 7919);
     } else {
       const idx = this.shuffle(this.pegs.filter((p) => !p.def.boss).map((p) => p.id));
-      const nGreen = 2 + this.mods.extraGreen + (stage.green ?? 0), nOrange = Math.min(idx.length - nGreen, stage.orangeCount + this.mods.extraOrange);
+      const nGreen = 2 + this.mods.extraGreen + (level.green ?? 0), nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange);
       idx.slice(0, nOrange).forEach((i) => (this.pegs[i].kind = 'orange'));
       idx.slice(nOrange, nOrange + nGreen).forEach((i) => (this.pegs[i].kind = 'green'));
       this.assignSpecials();
@@ -539,19 +539,19 @@ export class Game {
     this.pickRed();
   }
 
-  private static moreMemo = new Map<StageDef, Map<number, StageDef>>();
-  /** The stage with `share` of its pegs more: blue round pegs in the widest free gaps, in mirrored pairs (one on
+  private static moreMemo = new Map<LevelDef, Map<number, LevelDef>>();
+  /** The level with `share` of its pegs more: blue round pegs in the widest free gaps, in mirrored pairs (one on
    *  the middle line counts alone), each with room for a ball to pass on every side, clear of moving pegs' whole
-   *  path, the cannon, the bucket's lane and the top rail. The same stage and share always give the same pegs
+   *  path, the cannon, the bucket's lane and the top rail. The same level and share always give the same pegs
    *  (replays and online games agree). */
-  static withMorePegs(stage: StageDef, share: number): StageDef {
-    let byShare = Game.moreMemo.get(stage);
-    if (!byShare) Game.moreMemo.set(stage, (byShare = new Map()));
+  static withMorePegs(level: LevelDef, share: number): LevelDef {
+    let byShare = Game.moreMemo.get(level);
+    if (!byShare) Game.moreMemo.set(level, (byShare = new Map()));
     const hit = byShare.get(share);
     if (hit) return hit;
-    // every point a peg of the stage ever covers, with its radius
+    // every point a peg of the level ever covers, with its radius
     const pts: number[][] = [];
-    for (const def of Game.playablePegs(stage)) {
+    for (const def of Game.playablePegs(level)) {
       const m = def.motion, samples = m ? 36 : 1;
       for (let k = 0; k < samples; k++) {
         let cx = def.x, cy = def.y, rot = def.angle ?? 0;
@@ -590,7 +590,7 @@ export class Game {
         cand.push({ x, y, d: Math.min(near(x, y), near(W - x, y)) });
       }
     }
-    const want = Math.round(stage.pegs.length * share), added: PegDef[] = [];
+    const want = Math.round(level.pegs.length * share), added: PegDef[] = [];
     const need = PEG_R + ROOM;
     while (added.length < want) {
       let best: (typeof cand)[number] | null = null;
@@ -603,7 +603,7 @@ export class Game {
         for (const q of cand) q.d = Math.min(q.d, Math.hypot(q.x - x, q.y - best.y) - PEG_R, Math.hypot(W - q.x - x, q.y - best.y) - PEG_R);
       }
     }
-    const out: StageDef = { ...stage, pegs: [...stage.pegs, ...added] };
+    const out: LevelDef = { ...level, pegs: [...level.pegs, ...added] };
     byShare.set(share, out);
     return out;
   }
@@ -611,9 +611,9 @@ export class Game {
   /** Radius around the cannon pivot that no peg may ever enter (barrel + ball + margin). */
   static readonly CANNON_CLEAR = 2.3;
 
-  /** Stage pegs minus those whose (possibly moving) path enters the cannon zone. */
-  static playablePegs(stage: StageDef): PegDef[] {
-    return stage.pegs.filter((def) => {
+  /** Level pegs minus those whose (possibly moving) path enters the cannon zone. */
+  static playablePegs(level: LevelDef): PegDef[] {
+    return level.pegs.filter((def) => {
       const ext = def.shape === 'brick' ? (def.len ?? 0.8) / 2 + BRICK_T / 2 : def.boss ? def.boss.r : PEG_R;
       const samples = def.motion ? 96 : 1;
       for (let i = 0; i < samples; i++) {
@@ -643,13 +643,13 @@ export class Game {
     return arr;
   }
 
-  /** Flipper height and length for a stage: as long and as high as possible in the bottom corners while
+  /** Flipper height and length for a level: as long and as high as possible in the bottom corners while
    *  staying clear of every peg (moving ones over their whole path) through the full swing. */
-  static flipperGeom(stage: StageDef): FlipperGeom {
-    const memo = Game.flipMemo.get(stage);
+  static flipperGeom(level: LevelDef): FlipperGeom {
+    const memo = Game.flipMemo.get(level);
     if (memo) return memo;
     const F = FLIPPER, pts: [number, number, number][] = [];
-    for (const def of Game.playablePegs(stage)) {
+    for (const def of Game.playablePegs(level)) {
       const m = def.motion, n = m ? 64 : 1;
       for (let i = 0; i < n; i++) {
         const t = !m ? 0 : m.type === 'orbit' ? ((i / n) * Math.PI * 2) / Math.max(1e-3, Math.abs(m.speed)) : (i / n) * m.period;
@@ -687,10 +687,10 @@ export class Game {
     const tipX = F.px + best.len * Math.max(Math.cos(F.rest), Math.cos(F.up)) + F.r1;
     // the bucket sweeps in until its rim is right under the paddle's tip
     const g: FlipperGeom = { ...F, ...best, bucketMin: tipX + BUCKET_HALF + 0.12 };
-    Game.flipMemo.set(stage, g);
+    Game.flipMemo.set(level, g);
     return g;
   }
-  private static flipMemo = new WeakMap<StageDef, FlipperGeom>();
+  private static flipMemo = new WeakMap<LevelDef, FlipperGeom>();
 
   /** Bucket x position at game time t (it sweeps side to side). */
   static bucketTargetX(t: number, min = BUCKET_HALF + 0.15) {
@@ -820,9 +820,9 @@ export class Game {
     if (this.flipperBodies.length && !(this.chargePower === 'flippers' && this.powerCharges > 0)) this.removeFlippers();
   }
 
-  snapshot(): StageSnapshot {
+  snapshot(): LevelSnapshot {
     return {
-      stageId: this.stage.id,
+      stageId: this.level.id,
       heroId: this.hero.id,
       seed: this.seed,
       score: this.score,
@@ -1119,7 +1119,7 @@ export class Game {
     if (peg.kind === 'orange') this.stats.orange++;
     this.ev.pegHit(peg, pts, this.shotHits);
     this.styleShots(peg, ball, chained);
-    // Last Light (Wildwood skill): the stage's last ball splits in two on the first peg it hits
+    // Last Light (Wildwood skill): the level's last ball splits in two on the first peg it hits
     if (M.lastSplit && !this.lastSplitUsed && ball && !ball.wisp && !chained && this.ballsLeft === 0) {
       this.lastSplitUsed = true;
       const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
@@ -1203,7 +1203,7 @@ export class Game {
     // Orange Buddy: an orange peg the ball touches lights a random other orange peg (that one sets off no further buddy)
     if (this.mod === 'buddy' && ball && !chained && peg.kind === 'orange') this.buddyFrom(peg);
 
-    // a boss stage: every orange peg sends a spark into the boss
+    // a boss level: every orange peg sends a spark into the boss
     const near = this.bosses.length ? this.nearBoss(peg.x, peg.y) : null;
     if (near && peg.kind === 'orange') {
       const B = near.peg;
@@ -1218,11 +1218,11 @@ export class Game {
       this.ev.popup('Combo spark!', peg.x, peg.y + 1.1, '#e7a6ff', true);
       this.damageBoss(near, 1, B.x, B.y);
     }
-    // Last orange lit → Extreme Fever finale (a boss stage: the bosses going down do that)
+    // Last orange lit → Extreme Fever finale (a boss level: the bosses going down do that)
     if (!this.bosses.length && peg.kind === 'orange' && this.orangeLeft === 0) this.startFever(peg);
   }
 
-  /** Extreme Fever: the stage is won as soon as this shot is over. */
+  /** Extreme Fever: the level is won as soon as this shot is over. */
   private startFever(peg: Peg) {
     if (this.feverActive) return;
     {
@@ -1489,7 +1489,7 @@ export class Game {
 
   private triggerPower(peg: Peg, ball: Ball | null) {
     this.stats.powers++;
-    // Echo (Wildwood skill): the stage's first green peg gives one charge more (instant powers: echoPoints)
+    // Echo (Wildwood skill): the level's first green peg gives one charge more (instant powers: echoPoints)
     if (this.mods.echo && !this.echoUsed) {
       this.echoUsed = true;
       if (CHARGED_POWERS.includes(this.chargePower)) { this.powerCharges += 1; this.ev.popup('Echo: +1 charge', peg.x, peg.y + 1.5, '#9fe8ff', true); }
@@ -1748,7 +1748,7 @@ export class Game {
   }
 
   /** The turn starts: pegs from the relics come back (respawn), blue pegs turn into other kinds (shotPegs), and on
-   *  the first turn also the stage's own (stagePegs). With random numbers of their own, so the game's own draws
+   *  the first turn also the level's own (stagePegs). With random numbers of their own, so the game's own draws
    *  (purple, red) stay exactly as without these relics. */
   private turnPegs() {
     const M = this.mods;
@@ -2055,7 +2055,7 @@ export class Game {
     this.shotEnded = false;
   }
 
-  /** The peg whose hit would win the stage (slow motion as a ball comes close), if there is one. */
+  /** The peg whose hit would win the level (slow motion as a ball comes close), if there is one. */
   private finisher() {
     if (this.bosses.length) {
       const alive = this.bosses.filter((b) => b.hp > 0);
@@ -2137,7 +2137,7 @@ export class Game {
     }
   }
 
-  /** Cash in one remaining ball after a won stage; returns the points (0 when none are left). */
+  /** Cash in one remaining ball after a won level; returns the points (0 when none are left). */
   takeBallBonus() {
     if (this.ballBonusLeft <= 0) return 0;
     // co-op: once this player's balls are in, the partner's follow (each scores their own)
@@ -2156,7 +2156,7 @@ export class Game {
 
   private endTurn() {
     if (this.state !== 'clearing') return;
-    // Wildwood Run: the score target reached clears the stage (co-op: the team's score)
+    // Wildwood Run: the score target reached clears the level (co-op: the team's score)
     if ((!this.duel || this.coop) && this.mods.target > 0 && this.teamScore >= this.mods.target) {
       this.targetMet = true;
       this.ballBonusLeft = 0;
@@ -2452,8 +2452,8 @@ export class Game {
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       shielded: this.pegs.filter((p) => p.shielded).map((p) => p.id),
       ...(this.waves ? { gr: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id), wv: this.waves } : {}),
-      ...(this.stage.mastery || this.waves ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
-      ...(this.stage.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
+      ...(this.level.masteryTier || this.waves ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
+      ...(this.level.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
     };
   }
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */

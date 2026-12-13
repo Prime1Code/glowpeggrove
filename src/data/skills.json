@@ -110,7 +110,7 @@
   {
    "id": "bark",
    "name": "Thick Bark",
-   "desc": "Start every elite stage with 2 extra balls.",
+   "desc": "Start every elite level with 2 extra balls.",
    "cost": 10,
    "branch": 0,
    "slot": 4,
@@ -149,7 +149,7 @@
   {
    "id": "secondwind",
    "name": "Second Wind",
-   "desc": "Once per run, failing a stage leaves you 3 balls and moves you on.",
+   "desc": "Once per run, failing a level leaves you 3 balls and moves you on.",
    "cost": 15,
    "branch": 0,
    "slot": 6,
@@ -168,7 +168,7 @@
   {
    "id": "lastlight",
    "name": "Last Light",
-   "desc": "Once per stage your last ball splits in two on the first peg it hits, blue pegs too.",
+   "desc": "Once per level your last ball splits in two on the first peg it hits, blue pegs too.",
    "cost": 22,
    "branch": 0,
    "slot": 7,
@@ -260,7 +260,7 @@
   {
    "id": "purpleprize",
    "name": "Purple Prize",
-   "desc": "Each stage you light the purple bonus peg gives a relic shard. Three shards: one more relic.",
+   "desc": "Each level you light the purple bonus peg gives a relic shard. Three shards: one more relic.",
    "cost": 11,
    "branch": 1,
    "slot": 4,
@@ -317,7 +317,7 @@
   {
    "id": "twintreasure",
    "name": "Twin Treasure",
-   "desc": "Elite stages let you take 2 relics.",
+   "desc": "Elite levels let you take 2 relics.",
    "cost": 22,
    "branch": 1,
    "slot": 7,
@@ -450,7 +450,7 @@
   {
    "id": "goldvein",
    "name": "Gold Vein",
-   "desc": "Two more gold pegs on every stage (points and coins).",
+   "desc": "Two more gold pegs on every level (points and coins).",
    "cost": 10,
    "branch": 2,
    "slot": 6,
@@ -470,7 +470,7 @@
   {
    "id": "hoard",
    "name": "Golden Hoard",
-   "desc": "After every cleared stage, gain 10% of the coins you hold.",
+   "desc": "After every cleared level, gain 10% of the coins you hold.",
    "cost": 20,
    "branch": 2,
    "slot": 7,
@@ -506,7 +506,7 @@
   {
    "id": "warmhands",
    "name": "Warm Hands",
-   "desc": "Resting at a shrine powers up your next stage: a power charge (heroes whose power goes off at once: one more green peg).",
+   "desc": "Resting at a shrine powers up your next level: a power charge (heroes whose power goes off at once: one more green peg).",
    "cost": 10,
    "branch": 3,
    "slot": 1,
@@ -525,7 +525,7 @@
   {
    "id": "echo",
    "name": "Echo",
-   "desc": "Once per stage a green peg gives your hero one charge more (heroes whose power goes off at once: 5,000 points).",
+   "desc": "Once per level a green peg gives your hero one charge more (heroes whose power goes off at once: 5,000 points).",
    "cost": 14,
    "branch": 3,
    "slot": 2,
@@ -543,7 +543,7 @@
   {
    "id": "encore",
    "name": "Encore",
-   "desc": "Light every green peg of a stage: +2 balls.",
+   "desc": "Light every green peg of a level: +2 balls.",
    "cost": 12,
    "branch": 3,
    "slot": 3,
@@ -562,7 +562,7 @@
   {
    "id": "bloom",
    "name": "Green Bloom",
-   "desc": "One more green peg on every stage.",
+   "desc": "One more green peg on every level.",
    "cost": 18,
    "branch": 3,
    "slot": 4,
@@ -583,7 +583,7 @@
   {
    "id": "spark",
    "name": "First Spark",
-   "desc": "Start every stage with a power charge (heroes whose power goes off at once: one more green peg).",
+   "desc": "Start every level with a power charge (heroes whose power goes off at once: one more green peg).",
    "cost": 24,
    "branch": 3,
    "slot": 5,
@@ -665,7 +665,7 @@
   {
    "name": "Mastery III",
    "title": "Iron Bark",
-   "desc": "Elite stages carry twice the crystal shields.",
+   "desc": "Elite levels carry twice the crystal shields.",
    "bonus": 0.8,
    "effects": [
     {

@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as S from './shaders';
 import { HERO_ANIM, type HeroAnim } from './heroAnim';
-import { FIELD_H, FIELD_W, type StageDef } from '../stages';
+import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
 import { ARROW_SPEED, BALL_R, FIRE_R, BRICK_T, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, PEG_R, type Game, type Peg } from '../game/Game';
 import type { Settings } from '../storage';
 
@@ -218,7 +218,7 @@ export class Renderer {
   private shieldMat = new THREE.MeshBasicMaterial({ map: shieldTexture(), transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
   private flippers: THREE.Group[] = [];
   private flipGeom: FlipperGeom | null = null;
-  /** The paddles' size and place differ per stage: (re)build them for this one. */
+  /** The paddles' size and place differ per level: (re)build them for this one. */
   private buildFlippers(F: FlipperGeom) {
     for (const g of this.flippers) {
       this.scene.remove(g);
@@ -667,20 +667,20 @@ export class Renderer {
     }
   }
 
-  /** Set up stage visuals (theme + peg meshes). */
-  setStage(stage: StageDef, game: Game) {
-    this.setTheme(stage);
+  /** Set up level visuals (theme + peg meshes). */
+  setLevel(level: LevelDef, game: Game) {
+    this.setTheme(level);
     this.game = game;
     this.paintExposureTarget = 0.92;
     this.buildPegMeshes(game);
   }
 
-  /** Apply a stage's backdrop/theme only (used for menus); clears gameplay objects. */
-  setTheme(stage: StageDef) {
+  /** Apply a level's backdrop/theme only (used for menus); clears gameplay objects. */
+  setTheme(level: LevelDef) {
     this.game = null;
     for (const m of [this.roundMesh, this.shadowMesh, this.haloMesh, this.roundBezel, this.shieldMesh, ...this.brickGroups.flatMap((b) => [b.gem, b.bezel])]) if (m) m.count = 0;
     for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = b.shield.visible = false;
-    const t = stage.theme;
+    const t = level.theme;
     this.setBackdrop(t.bg, t.accent);
     const u = this.bgMat.uniforms;
     (u.uAccent.value as THREE.Color).setRGB(...t.accent);
@@ -698,7 +698,7 @@ export class Renderer {
     this.focusTarget.copy(this.baseCenter);
   }
 
-  /** Show a painting full-screen (menus use the title painting, stages their own). */
+  /** Show a painting full-screen (menus use the title painting, levels their own). */
   setBackdrop(name: string, accent: [number, number, number] = [1, 0.85, 0.6], exposure = 0.66) {
     const map = this.tex(`${BASE}bg/${name}.webp`);
     this.paintMat.uniforms.uMap.value = map;
@@ -707,7 +707,7 @@ export class Renderer {
     tint.setRGB(0.625 * (0.5 + 0.5 * accent[0] / m), 0.625 * (0.5 + 0.5 * accent[1] / m), 0.625 * (0.5 + 0.5 * accent[2] / m));
     this.paintExposureTarget = exposure;
   }
-  /** Menu backdrop with no stage loaded. */
+  /** Menu backdrop with no level loaded. */
   showMenu() {
     this.game = null;
     for (const b of this.bossViews) b.mesh.visible = b.shadow.visible = b.shield.visible = false;
@@ -782,7 +782,7 @@ export class Renderer {
     game.pegs.forEach((_, i) => this.haloMesh!.setColorAt(i, new THREE.Color()));
   }
 
-  /** Extra room (field units) the view keeps above the field, for HUD rows a stage adds there (boss bars). */
+  /** Extra room (field units) the view keeps above the field, for HUD rows a level adds there (boss bars). */
   topExtra = { port: 0, land: 0 };
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth;

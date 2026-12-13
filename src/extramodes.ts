@@ -1,16 +1,16 @@
 // The screens of the extra modes: replays, the daily challenge and the Wildwood Run.
-// main.ts hands in its helpers (Ctx); these screens start stages through it.
+// main.ts hands in its helpers (Ctx); these screens start levels through it.
 
 import type { Renderer } from './render/Renderer';
-import type { DuelSetup, GameResult, StageExtras } from './GameView';
+import type { DuelSetup, GameResult, LevelExtras } from './GameView';
 import type { OnlineDuel } from './net/online';
 import type { NetMsg } from './net/room';
 import type { Mods } from './game/mods';
-import type { StageDef } from './stages';
+import type { LevelDef } from './levels';
 import type { SaveSlot } from './storage';
 import type { Challenge } from './progress';
 import { challengeById } from './progress';
-import { coopStage, stageById } from './bosses';
+import { coopLevel, levelById } from './bosses';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { modDiff, mods } from './game/mods';
@@ -21,20 +21,20 @@ import {
 } from './replay';
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
-  loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
-  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, stagePicks, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, shrineRestBalls, choiceCount, masteryOpen,
-  coopRunOf, runSeed, type WildBook, type MapNode, type StageRecord, type RunState,
+  loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
+  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, levelPicks, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY_TIERS, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, shrineRestBalls, choiceCount, masteryOpen,
+  coopRunOf, runSeed, type WildBook, type MapNode, type LevelRecord, type RunState,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
 
-export type StageMode = 'daily' | 'wild' | 'replay';
+export type LevelMode = 'daily' | 'wild' | 'replay';
 /** Wildwood co-op: the room with the friend, as main.ts hands it over. */
 export interface CoopLink {
   host: boolean;
   /** the friend's name */
   partner: string;
   send(m: NetMsg): void;
-  /** the game link of a stage played together */
+  /** the game link of a level played together */
   duel(rid: string): OnlineDuel;
   /** the friend's connection is gone for now */
   away(): boolean;
@@ -52,15 +52,15 @@ export interface Ctx {
   backBtn(): string;
   profile(): SaveSlot | null;
   renderer: Renderer;
-  /** play a stage; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
-  startExtraStage(L: StageDef, hero: string, mode: StageMode, extra: StageExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
-  /** leave the stage view for the menus */
-  leaveStage(): void;
+  /** play a level; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
+  startExtraLevel(L: LevelDef, hero: string, mode: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
+  /** leave the level view for the menus */
+  leaveLevel(): void;
   modes(): void;
   /** the main menu */
   home(): void;
   heroUnlocked(id: string): boolean;
-  /** count a finished Daily or Wildwood stage in the statistics */
+  /** count a finished Daily or Wildwood level in the statistics */
   record(mode: 'daily' | 'wild', hero: string, r: GameResult): void;
   bg: string;
 }
@@ -75,7 +75,7 @@ interface CoopState {
   link: CoopLink;
   /** the run's id (null until the host has said which run is played) */
   id: string | null;
-  /** the friend's hello: their saved co-op run's id and their highest open mastery level */
+  /** the friend's hello: their saved co-op run's id and their highest open mastery tier */
   hi: { has: string | null; mo: number } | null;
   /** host: the run message sent (sent again when the friend says hello again) */
   wrun: NetMsg | null;
@@ -86,7 +86,7 @@ interface CoopState {
   /** where this player is: hi, setup, map, choose, wait, play, joint, shop, reward, over */
   st: string;
   ready: CoopReady | null;
-  /** a new run being set up: its seed and mastery level */
+  /** a new run being set up: its seed and mastery tier */
   nr: { seed: number; mastery: number } | null;
   joint: CoopGo | null;
   gone: boolean;
@@ -111,8 +111,8 @@ export function createExtraModes(c: Ctx) {
   const myName = () => me().name;
 
   // ======================= replays =======================
-  /** A recorder for a stage about to start (its seed is set: a replay starts from the same one). */
-  function recorder(mode: ReplayMode, L: StageDef, extra: StageExtras, title: string, more: Partial<ReplayStart> = {}) {
+  /** A recorder for a level about to start (its seed is set: a replay starts from the same one). */
+  function recorder(mode: ReplayMode, L: LevelDef, extra: LevelExtras, title: string, more: Partial<ReplayStart> = {}) {
     return new ReplayRecorder({
       mode, stage: L.id, mods: modDiff(mods(extra.mods ?? {})),
       ...(extra.balls !== undefined ? { balls: extra.balls } : {}), ...(extra.score !== undefined ? { score: extra.score } : {}),
@@ -120,7 +120,7 @@ export function createExtraModes(c: Ctx) {
     });
   }
   /** Finish a recording and keep it among the recent replays. `names`: the players as the game showed them
-   *  (a solo stage: this profile's player). */
+   *  (a solo level: this profile's player). */
   function finishRecording(rec: ReplayRecorder | null | undefined, r: GameResult, names: readonly string[] = [myName()]): Promise<string | null> {
     if (!rec || !rec.game) return Promise.resolve(null);
     const played = (st: GameResult['stats']) => Object.fromEntries(Object.entries(st).filter(([, v]) => v)) as Partial<GameResult['stats']>;
@@ -132,10 +132,10 @@ export function createExtraModes(c: Ctx) {
     return keepReplay(rep).catch(() => null);
   }
 
-  /** "Watch / Save / Share" for the replay of the stage just played (on a results screen). */
+  /** "Watch / Save / Share" for the replay of the level just played (on a results screen). */
   const replayRowHTML = (watch = true) => `<div class="row replay-row">${watch ? '<button class="btn secondary small" id="b-rwatch">▶ Watch Replay</button>' : ''}<button class="btn secondary small" id="b-rsave">Save Replay</button><button class="btn secondary small" id="b-rshare">Share</button></div>`;
   function wireReplayRow(idP: Promise<string | null>, back: () => void) {
-    on('#b-rwatch', () => void idP.then((id) => { const r = id && getReplay(id); if (r) watch(r, back); else toast('No replay for this stage'); }));
+    on('#b-rwatch', () => void idP.then((id) => { const r = id && getReplay(id); if (r) watch(r, back); else toast('No replay for this level'); }));
     on('#b-rsave', () => void idP.then((id) => {
       if (id && saveReplay(id)) { toast('Replay saved'); const b = $('#b-rsave') as HTMLButtonElement | null; if (b) { b.disabled = true; b.textContent = 'Saved'; } }
       else toast('Could not save (storage full?)');
@@ -171,7 +171,7 @@ export function createExtraModes(c: Ctx) {
     if (!rep) { toast('This replay cannot be read'); return; }
     const hd = rep.h, two = isTwoPlayer(hd);
     if (hd.b !== BUILD) toast(`Recorded with v${hd.b}: it may play out a little differently`);
-    const L0 = hd.mode === 'coop' ? coopStage(hd.stage, hd.mastery ?? 0) : stageById(hd.stage);
+    const L0 = hd.mode === 'coop' ? coopLevel(hd.stage, hd.mastery ?? 0) : levelById(hd.stage);
     const chal = hd.chal ? challengeById(hd.chal) : undefined;
     const L = chal?.balls ? { ...L0, balls: chal.balls } : L0;
     const player = new ReplayPlayer(rep);
@@ -182,10 +182,10 @@ export function createExtraModes(c: Ctx) {
       heroes: [P[0].hero, P[1].hero], names: [P[0].name, P[1].name], first, round: hd.round ?? 1,
       ...(hd.mode === 'coop' ? { coop: { balls: hd.balls ?? L.balls } } : {}),
     } : undefined;
-    c.startExtraStage(L, P[two ? first : 0].hero, 'replay', {
+    c.startExtraLevel(L, P[two ? first : 0].hero, 'replay', {
       seed: hd.seed, mods: hd.mods, ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,
       label: `Replay · ${whoPlayed(hd)}`, intro: [two ? `${whoPlayed(hd)}` : `${P[0].name}'s replay`, `${hd.title}${hd.sub ? ` · ${hd.sub}` : ''}`],
-    }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveStage(); back(); }, restart: again, challenge: chal, duel });
+    }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveLevel(); back(); }, restart: again, challenge: chal, duel });
   }
   function replayEnd(s: StoredReplay, r: GameResult, again: () => void, back: () => void) {
     const hd = s.h, P = hd.players;
@@ -195,7 +195,7 @@ export function createExtraModes(c: Ctx) {
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(P[0].hero))}" alt=""/></div>
           <div class="ribbon"><span>Replay Over</span></div>
-          <div class="stage-name">${esc(hd.title)}${hd.sub ? ` · ${esc(hd.sub)}` : ''}</div>
+          <div class="level-name">${esc(hd.title)}${hd.sub ? ` · ${esc(hd.sub)}` : ''}</div>
           <div class="score-label">${P.length > 1 ? (hd.mode === 'coop' ? 'Team score' : 'Both scores') : `${esc(P[0].name)}'s score`}</div>
           <div class="big-score done">${fmt(r.duel ? r.duel.reduce((a, sd) => a + sd.score, 0) : r.score)}</div>
           ${scores}
@@ -209,7 +209,7 @@ export function createExtraModes(c: Ctx) {
     on('#b-again', again);
     on('#b-rsave', () => { if (saveReplay(s.id)) { toast('Replay saved'); s.saved = true; ($('#b-rsave') as HTMLButtonElement).disabled = true; } });
     on('#b-rshare', () => void share(s));
-    on('#b-back2', () => { c.leaveStage(); back(); });
+    on('#b-back2', () => { c.leaveLevel(); back(); });
   }
 
   function replaysScreen(tab: 'saved' | 'recent' = 'saved') {
@@ -229,7 +229,7 @@ export function createExtraModes(c: Ctx) {
         <div class="panel" style="max-width:720px">
           <h2>Replays</h2>
           <div class="tabs"><button class="tab ${tab === 'saved' ? 'on' : ''}" id="t-saved">Saved (${all.filter((r) => r.saved).length})</button><button class="tab ${tab === 'recent' ? 'on' : ''}" id="t-recent">Recent (${all.filter((r) => !r.saved).length})</button></div>
-          <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a stage, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few games show up here.'}</p>`}</div>
+          <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a level, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few games show up here.'}</p>`}</div>
         </div></div>`);
     on('#b-back', c.home);
     on('#t-saved', () => replaysScreen('saved'));
@@ -259,7 +259,7 @@ export function createExtraModes(c: Ctx) {
 
   // ======================= daily challenge =======================
   function dailyScreen() {
-    const p = me(), d = dailyFor(), L = stageById(d.stage), hr = heroById(d.hero);
+    const p = me(), d = dailyFor(), L = levelById(d.level), hr = heroById(d.hero);
     const rec = dailyRecord(p), streak = dailyStreak(p);
     h(`<div class="screen">
         ${c.backBtn()}
@@ -267,7 +267,7 @@ export function createExtraModes(c: Ctx) {
           <h2>Daily Challenge</h2>
           <div class="daily-date">${esc(dayLabel(d.date))}</div>
           <div class="daily-card" style="--bgimg:url(${c.bg}${L.theme.bg}_thumb.webp)">
-            <div class="dc-stage"><b>${esc(L.name)}</b><small>${esc(L.subtitle)}</small></div>
+            <div class="dc-level"><b>${esc(L.name)}</b><small>${esc(L.subtitle)}</small></div>
             <div class="dc-hero"><img src="${heroImg(hr)}" alt=""/><span><b>${esc(hr.name)}</b><small>${esc(hr.powerName)}</small></span></div>
           </div>
           <div class="daily-rule"><b>Rule of the day: ${esc(d.rule.name)}</b><span>${esc(d.rule.desc)}</span></div>
@@ -277,7 +277,7 @@ export function createExtraModes(c: Ctx) {
             <div><b>${streak}🔥</b><small>Day streak</small></div>
           </div>
           <div class="row"><button class="btn primary" id="b-dplay">${rec ? 'Try Again' : 'Play'}</button>${rec?.best ? '<button class="btn secondary" id="b-dshare">Share Best</button>' : ''}</div>
-          <div class="foot">Everyone gets the same stage, hero, peg layout and rule today. A new challenge starts at midnight UTC. Your best try is kept as a replay.</div>
+          <div class="foot">Everyone gets the same level, hero, peg layout and rule today. A new challenge starts at midnight UTC. Your best try is kept as a replay.</div>
         </div></div>`);
     on('#b-back', c.modes);
     on('#b-dplay', () => playDaily());
@@ -291,10 +291,10 @@ export function createExtraModes(c: Ctx) {
     else navigator.clipboard?.writeText(text).then(() => toast('Copied'), () => shareBox(text));
   }
   function playDaily() {
-    const d = dailyFor(), L = stageById(d.stage);
-    const extra: StageExtras = { seed: d.seed, mods: d.rule.mods, balls: d.balls, label: `Daily · ${d.rule.name}`, intro: [`Daily · ${d.rule.name}`, d.rule.desc] };
+    const d = dailyFor(), L = levelById(d.level);
+    const extra: LevelExtras = { seed: d.seed, mods: d.rule.mods, balls: d.balls, label: `Daily · ${d.rule.name}`, intro: [`Daily · ${d.rule.name}`, d.rule.desc] };
     const rec = extra.record = recorder('daily', L, extra, L.name, { sub: `Daily ${dayLabel(d.date)}`, day: d.date });
-    c.startExtraStage(L, d.hero, 'daily', extra, (r) => { c.record('daily', d.hero, r); dailyResults(r, finishRecording(rec, r), d.date); }, { restart: playDaily, exit: () => { c.leaveStage(); dailyScreen(); } });
+    c.startExtraLevel(L, d.hero, 'daily', extra, (r) => { c.record('daily', d.hero, r); dailyResults(r, finishRecording(rec, r), d.date); }, { restart: playDaily, exit: () => { c.leaveLevel(); dailyScreen(); } });
   }
   function dailyResults(r: GameResult, idP: Promise<string | null>, date: string) {
     const p = me();
@@ -312,8 +312,8 @@ export function createExtraModes(c: Ctx) {
         ${best ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(dailyFor(date).hero))}" alt=""/></div>
-          <div class="ribbon"><span>${best ? 'New Daily Best!' : r.won ? 'Stage Cleared!' : 'Daily Done'}</span></div>
-          <div class="stage-name">Daily · ${esc(dayLabel(date))} · ${esc(dailyFor(date).rule.name)}</div>
+          <div class="ribbon"><span>${best ? 'New Daily Best!' : r.won ? 'Level Cleared!' : 'Daily Done'}</span></div>
+          <div class="level-name">Daily · ${esc(dayLabel(date))} · ${esc(dailyFor(date).rule.name)}</div>
           <div class="score-label">Score</div>
           <div class="big-score done">${fmt(r.score)}</div>
           <div class="daily-stats"><div><b>${fmt(rec?.best ?? r.score)}</b><small>Best today</small></div><div><b>${rec?.tries ?? 1}</b><small>Tries</small></div><div><b>${streak}🔥</b><small>Day streak</small></div></div>
@@ -331,7 +331,7 @@ export function createExtraModes(c: Ctx) {
       const text = `Glowpeg Grove · Daily ${dayLabel(date)} · ${dailyFor(date).rule.name}\n${fmt(r.score)} points · ${streak}🔥 day streak`;
       if (s) void share(s, text); else shareDaily(r.score);
     }));
-    on('#b-dmenu', () => { c.leaveStage(); dailyScreen(); });
+    on('#b-dmenu', () => { c.leaveLevel(); dailyScreen(); });
   }
 
   // ======================= Wildwood Run =======================
@@ -357,7 +357,7 @@ export function createExtraModes(c: Ctx) {
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
             <div><b>${bestDone ? `${bestDone}/${PROGRESS_STEPS}` : '–'}</b><small>Best progress</small></div>
-            ${(book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY[book.mastery!].name}</b><small>${MASTERY[book.mastery!].title} · new runs</small></div>` : ''}
+            ${(book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY_TIERS[book.mastery!].name}</b><small>${MASTERY_TIERS[book.mastery!].title} · new runs</small></div>` : ''}
           </div>
           <div class="menu" style="margin:14px auto 0">
             ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.progress + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
@@ -402,7 +402,7 @@ export function createExtraModes(c: Ctx) {
     on('#b-back', wildMenu);
   }
 
-  /** A new run starts in the Skill Tree: skills (and the mastery level) are chosen before the hero sets out. */
+  /** A new run starts in the Skill Tree: skills (and the mastery tier) are chosen before the hero sets out. */
   function startRun() {
     treeFrom = 'start';
     wildTree();
@@ -415,7 +415,7 @@ export function createExtraModes(c: Ctx) {
     const heroes = HEROES.filter((x) => c.heroUnlocked(x.id) && x.id !== first);
     h(`<div class="screen">
         ${c.backBtn()}
-        <div class="panel stages" style="max-width:900px">
+        <div class="panel levels" style="max-width:900px">
           <h2>${first ? 'Your second soul' : 'Choose your hero'}</h2>
           ${twin ? `<p class="foot" style="margin:-4px 0 10px">Twin Souls: ${first ? `${esc(heroById(first).name)} travels with a second hero. Switch between them on the map.` : 'pick two heroes for this run.'}</p>` : ''}
           <div class="heroes">${heroes.map((hr) => `<div class="hero-card" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><small>${esc(hr.title)}</small><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>
@@ -426,7 +426,7 @@ export function createExtraModes(c: Ctx) {
       const id = el.dataset.id!;
       if (twin && !first && heroes.length > 1) { wildHeroPick(id); return; }
       if (co) {
-        // a co-op run: the room's seed (the friend's map is the same) and the mastery level the host chose
+        // a co-op run: the room's seed (the friend's map is the same) and the mastery tier the host chose
         if (!co.nr || !co.id || co.gone) return;
         const keep = book.mastery;
         book.mastery = co.nr.mastery;
@@ -463,16 +463,16 @@ export function createExtraModes(c: Ctx) {
   const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" aria-label="${esc(`${r.name}: ${r.desc}`)}" data-tip="r${r.rarity}" data-name="${esc(r.name)}" data-label="${RARITY[r.rarity]}" data-desc="${esc(r.desc)}">${r.glyph}</button>` : ''; };
   const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" aria-label="${esc(`${k.name}: ${k.desc}`)}" data-tip="curse" data-name="${esc(k.name)}" data-label="Curse" data-desc="${esc(k.desc)}">${k.glyph}</button>` : ''; };
   const relicChips = (R: RunState) => R.relics.map(relicChip).join('') + R.curses.map(curseChip).join('') || undefined;
-  const COINS_HELP = 'Coins are the run\'s money. Every cleared stage pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
+  const COINS_HELP = 'Coins are the run\'s money. Every cleared level pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
-    const N = R.map.length, mastery = R.mastery ?? -1, fl = Math.max(1, Math.min(N, R.progress + 1));
+    const N = R.map.length, masteryTier = R.mastery ?? -1, fl = Math.max(1, Math.min(N, R.progress + 1));
     const pips = Array.from({ length: N }, (_, k) => `<i class="${k < fl ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
-      ${mastery >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY.slice(0, mastery + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY[mastery].name}</span>` : ''}
+      ${masteryTier >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY_TIERS.slice(0, masteryTier + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY_TIERS[masteryTier].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="${esc(fxName(R, 'purplePrize', 'Purple Prize'))}: ${runFx(R).n('purplePrize') || 3} shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/${runFx(R).n('purplePrize') || 3} shards</small></span>` : ''}
       <span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
@@ -524,14 +524,14 @@ export function createExtraModes(c: Ctx) {
 
   let wmap: WildMap | null = null;
   const nodeName = (n: MapNode) => (n.kind === 'boss' ? bossName(n) : NODE_INFO[n.kind].name);
-  const bossName = (n: MapNode) => stageById(n.stage).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
+  const bossName = (n: MapNode) => levelById(n.stage).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
   const NODE_TEXT: Record<string, { reward: string; risk: number }> = {
     stage: { reward: 'Coins + a relic', risk: 1 }, elite: { reward: 'A rarer relic + 30 more coins', risk: 3 }, shop: { reward: 'Shopping', risk: 0 },
     shrine: { reward: '', risk: 1 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
   };
 
-  /** A played stage's numbers, two to a row (the ones that only count now and then only where they did). */
-  function stageStats(rec: StageRecord) {
+  /** A played level's numbers, two to a row (the ones that only count now and then only where they did). */
+  function levelStats(rec: LevelRecord) {
     const S = rec.stats ?? {}, v = (k: string) => (typeof S[k] === 'number' ? S[k] : 0);
     const rows: [string, string][] = [
       ['Shots', fmt(v('shots'))], ['Pegs lit', fmt(v('pegsHit'))], ['Orange pegs', fmt(v('orange'))], ['Biggest shot', fmt(v('biggestShot'))],
@@ -542,7 +542,7 @@ export function createExtraModes(c: Ctx) {
     const extra: [string, number][] = [['Fever bowl', v('bowl')], ['Ball bonus', v('ballBonus')], ['Aced', v('perfect')], ['Sharpshooter', v('sharpshooter')],
       ['Shields broken', v('shields')], ['Gold pegs', v('gold')], ['Bombs', v('bombs')], ['Boss damage', v('boss')], ['Orange rushes', v('rushes')], ['Whirlwinds', v('whirls')]];
     for (const [k, x] of extra) if (x) rows.push([k, fmt(x)]);
-    return `<h4 class="wm-sh">Stage stats</h4><div class="wm-stats">${rows.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>`;
+    return `<h4 class="wm-sh">Level stats</h4><div class="wm-stats">${rows.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>`;
   }
 
   function mapScreen(sel: { f: number; i: number } | null = null) {
@@ -550,7 +550,7 @@ export function createExtraModes(c: Ctx) {
     // co-op: a step both have finished is settled first (lost by both: the run is over)
     if (co) {
       if (co.p?.out) { friendOut(); return; }
-      // a stage reached but not played yet (the room closed while waiting there): back to it
+      // a level reached but not played yet (the room closed while waiting there): back to it
       const here = R.progress >= 0 ? R.map[R.progress][R.node] : null;
       if (here && ['stage', 'elite', 'boss'].includes(here.kind) && book.coopRun!.ok.length - 1 < R.progress) { coopEnter(here); return; }
       coopSt('map');
@@ -582,7 +582,7 @@ export function createExtraModes(c: Ctx) {
     const boss = R.map[R.map.length - 1][0];
     // a stop's kept result (only where the run walked: the record names its node)
     const resultAt = (f: number, i: number) => { const x = R.results?.[String(f)]; return x && typeof x === 'object' && typeof x.score === 'number' && x.node === i && (R.path ?? [])[f] === i ? x : null; };
-    const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => stageTarget(R, n), result: (f, i) => resultAt(f, i)?.score ?? null, onSelect: (p) => info(p, true) }, heroImg(heroById(R.hero)));
+    const M = new WildMap(R, { sel, bossName: bossName(boss), target: (n) => levelTarget(R, n), result: (f, i) => resultAt(f, i)?.score ?? null, onSelect: (p) => info(p, true) }, heroImg(heroById(R.hero)));
     wmap = M;
     box.appendChild(M.svg);
     const reachable = () => new Set(R.progress < 0 ? R.map[0].map((_, i) => i) : R.map[R.progress][R.node].next);
@@ -597,7 +597,7 @@ export function createExtraModes(c: Ctx) {
       const season = SEASONS[seasonOf(f)];
       if (f < 0) {
         quick.hidden = true;
-        if (open) nodeDialog(`<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${season.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Stages ask for a score target; your balls carry on from stage to stage.</p>`, null);
+        if (open) nodeDialog(`<div class="wm-head"><img src="${heroImg(heroById(R.hero))}" alt="" class="round"/><div><div class="kick">${season.name} · The camp</div><h3>Ready to set out</h3></div></div><p>Choose one of the glowing pegs above to start your trek. Levels ask for a score target; your balls carry on from level to level.</p>`, null);
         return;
       }
       const block = f === R.progress + 1 && reachable().has(i) ? coopBlock() : null;
@@ -606,7 +606,7 @@ export function createExtraModes(c: Ctx) {
       const known = n.kind === 'boss' || seasonOf(f) <= seasonOf(R.progress) || can || walked;
       const rec = walked ? resultAt(f, i) : null;
       const where = here ? 'You are here' : walked ? (rec && !rec.won ? 'Missed' : 'Cleared') : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
-      const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? stageById(n.stage) : null;
+      const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? levelById(n.stage) : null;
       const shrine = n.kind === 'shrine';
       const reward = shrine ? `+${shrineRestBalls(R)} balls, −1 curse, or a rare relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
@@ -616,17 +616,17 @@ export function createExtraModes(c: Ctx) {
         if (S && n.kind !== 'boss') hh += `<div><span>Map</span><span>${esc(S.name)}</span></div>`;
         if (rec) hh += `<div><span>Your score</span><b>${fmt(rec.score)}</b></div>`;
         if (rec && rec.target) hh += `<div><span>Score target then</span><span>${fmt(rec.target)} · ${rec.won ? 'reached ✦' : 'missed'}</span></div>`;
-        else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(stageTarget(R, n))}</b></div>`;
+        else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(levelTarget(R, n))}</b></div>`;
         if (n.kind === 'elite' && runFx(R).n('eliteBalls') > 0) hh += `<div><span>${esc(fxName(R, 'eliteBalls', 'Thick Bark'))}</span><span>+${runFx(R).n('eliteBalls')} balls</span></div>`;
         hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only what you pay: 4 balls or a curse' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
       }
-      if (rec) hh += stageStats(rec);
+      if (rec) hh += levelStats(rec);
       if (co?.p && co.p.f === f && co.p.i === i) hh += `<p class="wm-hint">${pn()} is here.</p>`;
       if (block) hh += `<p class="wm-hint">${block}</p>`;
       if (here) hh += '<p class="wm-hint">Tap a glowing peg above you to choose the next stop.</p>';
       const label = ['stage', 'elite', 'boss'].includes(n.kind) ? 'Play' : 'Visit';
       if (can) {
-        quick.innerHTML = `<img src="${art(n.kind)}" alt=""/><div class="q"><b>${esc(nodeName(n))}</b><small>${n.target ? `Target ${fmt(stageTarget(R, n))}` : reward}</small></div>`;
+        quick.innerHTML = `<img src="${art(n.kind)}" alt=""/><div class="q"><b>${esc(nodeName(n))}</b><small>${n.target ? `Target ${fmt(levelTarget(R, n))}` : reward}</small></div>`;
         const q = document.createElement('button'); q.className = 'btn'; q.textContent = label; q.onclick = () => go(f, i); quick.appendChild(q);
       }
       quick.hidden = !(can && p);
@@ -678,8 +678,8 @@ export function createExtraModes(c: Ctx) {
     if (import.meta.env.DEV) Object.assign(window, { __wgo: go, __wrun: run, __wco: () => co, __wbook: () => book, __wmap: mapScreen });
     if (co) {
       const C = co;
-      // through this step, but no ball left for the next stage: new balls, or the run ends
-      // (also after helping the friend to a won stage, whatever this player's own step brought)
+      // through this step, but no ball left for the next level: new balls, or the run ends
+      // (also after helping the friend to a won level, whatever this player's own step brought)
       if (R.balls < 1 && (book.coopRun!.ok[R.progress] === true || helpedOut === book.coopRun!.id)) { outOfBalls(); return; }
       // the friend's token where they stand on the shared map (their hero; gone when they leave)
       const mate = () => {
@@ -698,29 +698,29 @@ export function createExtraModes(c: Ctx) {
   }
 
   function playNode(n: MapNode) {
-    const R = run(), L = stageById(n.stage);
+    const R = run(), L = levelById(n.stage);
     if (co) { co.ready = null; coopSt('play'); }
     R.playing = true;
     save();
     const boss = n.kind === 'boss';
     const bark = n.kind === 'elite' && again !== `${R.progress}:${R.node}` ? runFx(R).n('eliteBalls') : 0;
-    const extra: StageExtras = {
+    const extra: LevelExtras = {
       seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true, relics: relicChips(R),
       label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
-      intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Stage' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(stageTarget(R, n))} points`],
+      intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Level' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(levelTarget(R, n))} points`],
     };
     const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Progress ${R.progress + 1}/${R.map.length}` });
-    c.startExtraStage(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); stageEnd(n, r, finishRecording(rec, r)); }, { exit: () => { if (co) { coopLeaveNow(); return; } c.leaveStage(); wildMenu(); } });
+    c.startExtraLevel(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); levelEnd(n, r, finishRecording(rec, r)); }, { exit: () => { if (co) { coopLeaveNow(); return; } c.leaveLevel(); wildMenu(); } });
   }
 
   /** the stop being tried again ("progress:node"), in this session */
   let again: string | null = null;
-  /** `joint`: a co-op stage played together (its team target and the team's score). */
-  function stageEnd(n: MapNode, r: GameResult, idP: Promise<string | null>, joint?: { target: number; team: number }) {
+  /** `joint`: a co-op level played together (its team target and the team's score). */
+  function levelEnd(n: MapNode, r: GameResult, idP: Promise<string | null>, joint?: { target: number; team: number }) {
     const R = run();
     R.playing = false;
     R.warm = false;
-    // every orange peg gone, but the score target missed: the stage is played again, with the balls left
+    // every orange peg gone, but the score target missed: the level is played again, with the balls left
     const retry = !r.won && n.kind !== 'boss' && r.balls > 0;
     if (!retry) R.score += Math.max(0, r.score);
     R.balls = r.balls;
@@ -741,7 +741,7 @@ export function createExtraModes(c: Ctx) {
       if (fx.n('encore') > 0 && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += fx.n('encore'); lines.push(`${fxName(R, 'encore', 'Encore')}: every green peg lit, +${fx.n('encore')} balls`); }
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
-      let picks = stagePicks(R, n.kind);
+      let picks = levelPicks(R, n.kind);
       const need = fx.n('purplePrize'), prize = fxName(R, 'purplePrize', 'Purple Prize');
       if (need > 0 && r.stats.purple && !boss) {
         R.shards = (R.shards ?? 0) + 1;
@@ -761,7 +761,7 @@ export function createExtraModes(c: Ctx) {
       wind = true;
       lines.push(`${fxName(R, 'secondWind', 'Second Wind')}: you carry on with ${R.balls} balls`);
     }
-    // the stage's score and numbers stay with the run (the map shows them); an unexpected value there is kept aside
+    // the level's score and numbers stay with the run (the map shows them); an unexpected value there is kept aside
     // under another key rather than overwritten
     const stats: Record<string, number> = {};
     for (const [k, v] of Object.entries(r.stats)) if (typeof v === 'number') stats[k] = v;
@@ -769,27 +769,27 @@ export function createExtraModes(c: Ctx) {
       (R as unknown as Record<string, unknown>).resultsOld = R.results;
       R.results = undefined;
     }
-    if (!retry) (R.results ??= {})[String(R.progress)] = { node: R.node, score: Math.max(0, r.score), target: boss ? 0 : joint ? joint.target : stageTarget(R, n), won: r.won, coins: r.coins ?? 0, stats };
+    if (!retry) (R.results ??= {})[String(R.progress)] = { node: R.node, score: Math.max(0, r.score), target: boss ? 0 : joint ? joint.target : levelTarget(R, n), won: r.won, coins: r.coins ?? 0, stats };
     const over = !r.won && !wind && !retry;
-    // a stage to try again: a reload goes back into it
+    // a level to try again: a reload goes back into it
     if (retry) R.playing = true;
     // an elite's extra balls come with the first try only
     again = retry ? `${R.progress}:${R.node}` : null;
     // co-op: the step is done for this player; whether a loss ends the run waits for the friend's result
     if (co && !retry) {
       markStep(!over);
-      if (over && !boss && !joint) lines.push(`If ${co.link.partner || 'your friend'} reaches their target, the run goes on, but your next stage needs at least 1 ball.`);
+      if (over && !boss && !joint) lines.push(`If ${co.link.partner || 'your friend'} reaches their target, the run goes on, but your next level needs at least 1 ball.`);
     }
     save();
     const target = r.boss ? '' : joint ? `<div class="result-line">Team ${fmt(joint.team)} of ${fmt(joint.target)} · ${r.won ? 'reached ✦' : 'missed'}</div>`
-      : `<div class="result-line">Target ${fmt(stageTarget(R, n))} · ${r.targetMet || r.won ? 'reached ✦' : 'missed'}</div>`;
+      : `<div class="result-line">Target ${fmt(levelTarget(R, n))} · ${r.targetMet || r.won ? 'reached ✦' : 'missed'}</div>`;
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         ${r.won && boss ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
-          <div class="ribbon"><span>${boss ? (r.won ? 'Boss Defeated!' : 'The Boss Prevails') : r.won ? 'Stage Cleared!' : retry ? 'Target Missed' : wind ? 'Saved by Second Wind' : 'Out of Balls'}</span></div>
-          <div class="stage-name">${esc(stageById(n.stage).name)} · Progress ${R.progress + 1}/${R.map.length}</div>
-          <div class="score-label">${joint ? 'Your score' : 'Stage score'}</div>
+          <div class="ribbon"><span>${boss ? (r.won ? 'Boss Defeated!' : 'The Boss Prevails') : r.won ? 'Level Cleared!' : retry ? 'Target Missed' : wind ? 'Saved by Second Wind' : 'Out of Balls'}</span></div>
+          <div class="level-name">${esc(levelById(n.stage).name)} · Progress ${R.progress + 1}/${R.map.length}</div>
+          <div class="score-label">${joint ? 'Your score' : 'Level score'}</div>
           <div class="big-score done">${fmt(r.score)}</div>
           ${target}
           <div class="daily-stats"><div><b>${R.balls}</b><small>Balls left</small></div><div><b>${R.coins}</b><small>Coins</small></div><div><b>${(r.coins ?? 0)}</b><small>From gold</small></div></div>
@@ -797,10 +797,10 @@ export function createExtraModes(c: Ctx) {
           ${joint ? '' : replayRowHTML()}
           <div class="row"><button class="btn primary" id="b-wnext">${boss && r.won ? 'Finish the Run' : retry ? 'Try Again' : over && !co ? 'End of the Run' : 'Continue'}</button></div>
         </div></div>`);
-    if (!joint) wireReplayRow(idP, () => { c.leaveStage(); resumeRun(); });
+    if (!joint) wireReplayRow(idP, () => { c.leaveLevel(); resumeRun(); });
     if (co) coopSt('result');
     on('#b-wnext', () => {
-      c.leaveStage();
+      c.leaveLevel();
       if (boss && r.won) endRun(true);
       else if (retry) { if (co) coopEnter(n); else playNode(n); }
       else if (over && !co) endRun(false);
@@ -881,7 +881,7 @@ export function createExtraModes(c: Ctx) {
     })));
     on('#b-reroll', () => {
       R.rerolls--;
-      // co-op: not the relics the friend may choose from after the same stage
+      // co-op: not the relics the friend may choose from after the same level
       const other = co?.p?.ch && co.p.ch.f === R.progress && book.coopRun?.ch?.f === R.progress ? co.p.ch.choices : [];
       P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined ? LEGEND_CHANCE : SHRINE_LEGEND_CHANCE, other);
       if (co && book.coopRun?.ch?.f === R.progress) book.coopRun.ch = { f: R.progress, choices: [...P.choices] };
@@ -971,7 +971,7 @@ export function createExtraModes(c: Ctx) {
           ${runBar()}
           <p class="foot" style="text-align:center">Clear water and old stones. Choose one thing, then walk on.</p>
           <div class="shop-svcs shrine-opts">
-            <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? 'Warm Hands: your next stage starts powered up' : 'Drink and catch your breath'}</small></span></button>
+            <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? 'Warm Hands: your next level starts powered up' : 'Drink and catch your breath'}</small></span></button>
             ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}</b><small>${esc(curseById(R.curses[0]).desc)}</small></span></button>` : ''}
             <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare relic</small></span></button>
             ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare relic and 30 coins</small></span></button>` : ''}
@@ -982,7 +982,7 @@ export function createExtraModes(c: Ctx) {
         </div></div>`);
     wireChips();
     const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt, SHRINE_LEGEND_CHANCE), rare: true }; save(); rewardScreen(); };
-    on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next stage starts powered up' : ''}`); save(); mapScreen(); });
+    on('#b-rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
     on('#b-wash', () => { const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
     on('#b-blood', () => { R.balls -= 4; relic(9); });
     on('#b-pact', () => { if (curse) addCurse(curse); R.coins += 30; relic(11); });
@@ -997,14 +997,14 @@ export function createExtraModes(c: Ctx) {
   }
 
 
-  /** `why`: the run ends because a co-op player has no balls left for a stage (shown in a dialog); `out`: it was this player */
+  /** `why`: the run ends because a co-op player has no balls left for a level (shown in a dialog); `out`: it was this player */
   function endRun(won: boolean, abandoned = false, why = '', out = false) {
     // co-op: the co-op run (its last state keeps going to the friend, so they can settle the step too)
     const coop = !!co, R = coop ? coopRunOf(book) : book.run;
     if (!R) return;
     if (coop && co && !abandoned && co.id && book.coopRun?.id === co.id) { co.final = { f: R.progress, i: R.node, ok: [...book.coopRun.ok], out: out || undefined }; co.st = 'over'; co.onP = null; }
-    const seeds = seedsFor(R, won), mastery = R.mastery ?? -1;
-    const nextMastery = mastery + 1, wasOpen = nextMastery > 4 || masteryOpen(book, nextMastery);
+    const seeds = seedsFor(R, won), masteryTier = R.mastery ?? -1;
+    const nextMasteryTier = masteryTier + 1, wasOpen = nextMasteryTier > 4 || masteryOpen(book, nextMasteryTier);
     book.seeds += seeds;
     book.runs++;
     if (won) book.wins++;
@@ -1016,17 +1016,17 @@ export function createExtraModes(c: Ctx) {
     else book.run = null;
     save();
     if (abandoned) return;
-    const opened = !wasOpen && masteryOpen(book, nextMastery);
+    const opened = !wasOpen && masteryOpen(book, nextMasteryTier);
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
-          <div class="stage-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${mastery >= 0 ? ` · ${MASTERY[mastery].name}` : ''}</div>
+          <div class="level-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${masteryTier >= 0 ? ` · ${MASTERY_TIERS[masteryTier].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
-          <div class="daily-stats"><div><b>${R.stages}</b><small>Stages cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${mastery >= 0 ? ` (+${Math.round(MASTERY[mastery].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
-          ${opened ? `<div class="run-log">${MASTERY[nextMastery].name} · ${MASTERY[nextMastery].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
+          <div class="daily-stats"><div><b>${R.stages}</b><small>Levels cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${masteryTier >= 0 ? ` (+${Math.round(MASTERY_TIERS[masteryTier].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
+          ${opened ? `<div class="run-log">${MASTERY_TIERS[nextMasteryTier].name} · ${MASTERY_TIERS[nextMasteryTier].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button></div>`
             : '<div class="row"><button class="btn primary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>'}
@@ -1042,10 +1042,10 @@ export function createExtraModes(c: Ctx) {
   // ======================= Wildwood co-op =======================
   // Two players, each with their own run on one map (the same seed). A Progress step goes on once both have finished
   // it (a shop or shrine counts as won). Lost by both, the run ends for both; so it does when a player has no ball
-  // left to start a stage. A stage both choose (elites and the boss always) is played together: turns on one field, the team's
+  // left to start a level. A level both choose (elites and the boss always) is played together: turns on one field, the team's
   // score against a higher target, each with their own balls, and their own relics and skills on their own shots only.
 
-  const masteryTop = () => { let m = -1; for (let i = 0; i < MASTERY.length; i++) if (masteryOpen(book, i)) m = i; return m; };
+  const masteryTop = () => { let m = -1; for (let i = 0; i < MASTERY_TIERS.length; i++) if (masteryOpen(book, i)) m = i; return m; };
   const pn = () => esc(co?.link.partner || 'Your friend');
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
   const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
@@ -1130,11 +1130,11 @@ export function createExtraModes(c: Ctx) {
     if (mine && C.hi?.has === mine) { const m = { t: 'wrun', id: mine, cont: true }; C.wrun = m; C.link.send(m); enterRun(m); return; }
     coopSetup(-1);
   }
-  /** Host: a new co-op run, at a mastery level both players have opened. */
-  function coopSetup(mastery: number) {
+  /** Host: a new co-op run, at a mastery tier both players have opened. */
+  function coopSetup(masteryTier: number) {
     const C = co!, top = Math.min(masteryTop(), C.hi?.mo ?? -1), old = coopRunOf(book);
-    const levels = [-1, ...MASTERY.map((_, i) => i).filter((i) => i <= top)];
-    coopNote('Wildwood Co-op', `${levels.length > 1 ? `<h3 class="shop-h"><span>Mastery</span></h3><div class="row coop-mastery">${levels.map((i) => `<button class="btn small ${i === mastery ? 'primary' : 'secondary'}" data-m="${i}">${i < 0 ? 'Off' : `${MASTERY[i].name} · ${esc(MASTERY[i].title)}`}</button>`).join('')}</div>` : ''}
+    const masteryTiers = [-1, ...MASTERY_TIERS.map((_, i) => i).filter((i) => i <= top)];
+    coopNote('Wildwood Co-op', `${masteryTiers.length > 1 ? `<h3 class="shop-h"><span>Mastery</span></h3><div class="row coop-mastery">${masteryTiers.map((i) => `<button class="btn small ${i === masteryTier ? 'primary' : 'secondary'}" data-m="${i}">${i < 0 ? 'Off' : `${MASTERY_TIERS[i].name} · ${esc(MASTERY_TIERS[i].title)}`}</button>`).join('')}</div>` : ''}
       ${old ? `<div class="run-log">Your saved co-op run${book.coopRun!.partner ? ` with ${esc(book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends when this one starts. Its Seeds of Light are yours.</div>` : ''}
       ${C.hi?.has ? `<div class="run-log">${pn()} has another saved co-op run; it ends for them when they join this one.</div>` : ''}`,
       '<button class="btn primary" id="b-wcgo">Start the Run</button>');
@@ -1143,7 +1143,7 @@ export function createExtraModes(c: Ctx) {
       const b = $('#b-wcgo');
       if (old && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Sure? Your old co-op run ends'; return; }
       if (!co || co.gone) return;
-      const m = { t: 'wrun', id: Math.random().toString(36).slice(2, 12), cont: false, seed: runSeed(), mastery };
+      const m = { t: 'wrun', id: Math.random().toString(36).slice(2, 12), cont: false, seed: runSeed(), mastery: masteryTier };
       co.wrun = m;
       co.link.send(m);
       enterRun(m);
@@ -1178,7 +1178,7 @@ export function createExtraModes(c: Ctx) {
     wildTree();
   }
 
-  /** The friend's state: their step, their results so far, and whether they wait at a stage to play it together. */
+  /** The friend's state: their step, their results so far, and whether they wait at a level to play it together. */
   function coopStatus(m: NetMsg) {
     const C = co!;
     if (!C.id || m.id !== C.id) return;
@@ -1195,7 +1195,7 @@ export function createExtraModes(c: Ctx) {
   function coopTick() {
     const C = co, R = coopHere();
     if (!C || !C.p || !R) return;
-    // the friend's relics after a stage played together are known: this player's choice is drawn without them
+    // the friend's relics after a level played together are known: this player's choice is drawn without them
     const P = R.pending;
     if (P?.kind === 'relic' && P.hold && C.p.ch && C.p.ch.f === R.progress) {
       P.choices = relicChoices(R, choiceCount(R) + (P.picks ?? 1) - 1, P.rare, 1, LEGEND_CHANCE, C.p.ch.choices);
@@ -1204,7 +1204,7 @@ export function createExtraModes(c: Ctx) {
       save();
       if (C.st === 'reward') { rewardScreen(); return; }
     }
-    // the friend had no balls left for a stage: the run is over for both (in a stage, shop or shrine: once back on the map)
+    // the friend had no balls left for a level: the run is over for both (in a level, shop or shrine: once back on the map)
     if (C.p.out && ['map', 'choose', 'invited', 'wait', 'balls'].includes(C.st)) { document.querySelector('.wconfirm')?.remove(); friendOut(); return; }
     if (C.st === 'map' && coopResolve()) return;
     hostJoint();
@@ -1214,7 +1214,7 @@ export function createExtraModes(c: Ctx) {
     C.onP?.();
   }
   /** A Progress step both have finished: lost by both ends the run (so does the friend having no balls left for a
-   *  stage). True: the run ended. */
+   *  level). True: the run ended. */
   function coopResolve() {
     const C = co!, R = run(), ok = book.coopRun!.ok, f = R.progress;
     if (C.p?.out) { friendOut(); return true; }
@@ -1222,7 +1222,7 @@ export function createExtraModes(c: Ctx) {
     if (!ok[f] && !C.p.ok[f]) { endRun(false); return true; }
     return false;
   }
-  /** the co-op run in which this player helped the friend to a won stage and has no ball left (this session) */
+  /** the co-op run in which this player helped the friend to a won level and has no ball left (this session) */
   let helpedOut: string | null = null;
   /** Co-op, through a step without a ball left: 3 balls for twice the shop's price, or for a random relic of this
    *  player's; with neither, the run ends for both. */
@@ -1247,9 +1247,9 @@ export function createExtraModes(c: Ctx) {
     });
     on('#b-obend', () => { box.remove(); endRun(false, false, '', true); });
   }
-  /** Every player needs at least 1 ball to start a stage: without one, the co-op run ends for both. */
-  const meOut = () => endRun(false, false, `You have no balls left for this stage. The run ends for you and ${pn()}.`, true);
-  const friendOut = () => endRun(false, false, `${pn()} has no balls left for their next stage. The run ends for both of you.`);
+  /** Every player needs at least 1 ball to start a level: without one, the co-op run ends for both. */
+  const meOut = () => endRun(false, false, `You have no balls left for this level. The run ends for you and ${pn()}.`, true);
+  const friendOut = () => endRun(false, false, `${pn()} has no balls left for their next level. The run ends for both of you.`);
   /** This player's outcome of the Progress step they are on. */
   function markStep(won: boolean) {
     const R = run(), ok = book.coopRun!.ok;
@@ -1266,7 +1266,7 @@ export function createExtraModes(c: Ctx) {
     if (C.p.done < run().progress) return `Waiting for ${pn()} to finish Progress ${run().progress + 1}.`;
     return null;
   };
-  const COOP_ST: Record<string, string> = { map: 'on the map', wait: 'waiting to play together', play: 'playing a stage', joint: 'playing with you', shop: 'at a shop or shrine', reward: 'choosing a relic', over: 'the run is over', setup: 'choosing skills and a hero', result: 'looking at the results', choose: 'choosing how to play a stage', invited: 'answering your invitation', balls: 'out of balls' };
+  const COOP_ST: Record<string, string> = { map: 'on the map', wait: 'waiting to play together', play: 'playing a level', joint: 'playing with you', shop: 'at a shop or shrine', reward: 'choosing a relic', over: 'the run is over', setup: 'choosing skills and a hero', result: 'looking at the results', choose: 'choosing how to play a level', invited: 'answering your invitation', balls: 'out of balls' };
   /** One line on where the friend is. */
   const partnerLine = () => {
     const C = co!, p = C.p, R = run();
@@ -1292,11 +1292,11 @@ export function createExtraModes(c: Ctx) {
     const next = f === 0 ? run().map[0].map((_, k) => k) : run().map[f - 1]?.[a.i]?.next ?? [];
     return next.includes(i) ? 'join' : null;
   }
-  /** the friend is free to answer an invitation: on the map or choosing how to play a stop, not in a stage, shop or shrine */
+  /** the friend is free to answer an invitation: on the map or choosing how to play a stop, not in a level, shop or shrine */
   const partnerFree = () => !!co && !co.gone && !!co.p && ['map', 'choose', 'invited'].includes(co.p.st);
   const sameStop = (rd: CoopReady | null | undefined, f: number, i: number) => !!rd && rd.f === f && rd.i === i;
 
-  /** A stage reached on the map (or tried again): alone, or with the friend after an invitation. Elites and the boss
+  /** A level reached on the map (or tried again): alone, or with the friend after an invitation. Elites and the boss
    *  are played together whenever the friend can. */
   function coopEnter(n: MapNode) {
     const C = co!, R = run(), f = R.progress, i = R.node;
@@ -1317,21 +1317,21 @@ export function createExtraModes(c: Ctx) {
       const btns = `<button class="btn primary" id="b-wcinv" ${free ? '' : 'disabled'}>Invite ${pn()}</button>${must ? '' : '<button class="btn secondary" id="b-wcalone">Play alone</button>'}`;
       if (html + btns === shown && c.ui.querySelector('.coop-note')) return;
       shown = html + btns;
-      coopNote(n.kind === 'boss' ? esc(bossName(n)) : esc(stageById(n.stage).name), html, btns);
+      coopNote(n.kind === 'boss' ? esc(bossName(n)) : esc(levelById(n.stage).name), html, btns);
       on('#b-wcinv', () => jointWait(n, true));
       on('#b-wcalone', () => playNode(n));
     };
     draw();
     C.onP = draw;
   }
-  /** Waiting at a stage to play it together (the host starts it once both wait there). `invite`: this player
+  /** Waiting at a level to play it together (the host starts it once both wait there). `invite`: this player
    *  invited the friend; a decline brings back the choice. `help`: this player answered the friend's invitation
    *  to a step they are through already. */
   function jointWait(n: MapNode, invite = false, help?: CoopReady) {
     const C = co!, R = run(), bark = n.kind === 'elite' && again !== `${R.progress}:${R.node}` ? runFx(R).n('eliteBalls') : 0;
     const f = help ? help.f : R.progress, i = help ? help.i : R.node;
     const inv = invite ? Math.random().toString(36).slice(2, 10) : undefined;
-    C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? stageTarget(R, n) : 0, inv, help: help ? true : undefined };
+    C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? levelTarget(R, n) : 0, inv, help: help ? true : undefined };
     coopSt('wait');
     let shown = '';
     const back = () => { if (co !== C) return; C.ready = null; if (help) mapScreen(); else coopEnter(n); };
@@ -1348,7 +1348,7 @@ export function createExtraModes(c: Ctx) {
       const html = `<div class="run-log coop-line">${partnerLine()}</div>`;
       if (html === shown && c.ui.querySelector('.coop-note')) return;
       shown = html;
-      const title = n.kind === 'boss' ? esc(bossName(n)) : esc(stageById(n.stage).name);
+      const title = n.kind === 'boss' ? esc(bossName(n)) : esc(levelById(n.stage).name);
       coopNote(title, html, C.gone ? '' : `<button class="btn secondary" id="b-wccancel">${help ? 'Back' : 'Cancel'}</button>`);
       on('#b-wccancel', back);
     };
@@ -1366,7 +1366,7 @@ export function createExtraModes(c: Ctx) {
     if (was && how === 'join' && R.progress === inv.f && R.node === inv.i) { jointWait(n); return; }
     coopSt('invited');
     const back = () => { if (co !== C) return; if (was) coopEnter(was); else mapScreen(); };
-    coopNote(n.kind === 'boss' ? esc(bossName(n)) : esc(stageById(n.stage).name), `<div class="run-log">${esc(C.link.partner || 'Your friend')} invites you · Progress ${inv.f + 1}</div>`,
+    coopNote(n.kind === 'boss' ? esc(bossName(n)) : esc(levelById(n.stage).name), `<div class="run-log">${esc(C.link.partner || 'Your friend')} invites you · Progress ${inv.f + 1}</div>`,
       '<button class="btn primary" id="b-wcyes">Join</button><button class="btn secondary" id="b-wcdec">Decline</button>');
     on('#b-wcyes', () => {
       if (co !== C || !C.p || C.p.st !== 'wait' || C.p.ready?.inv !== inv.inv) { back(); return; }
@@ -1381,7 +1381,7 @@ export function createExtraModes(c: Ctx) {
     // the invitation is taken back: back to where this player was
     C.onP = () => { if (co === C && C.st === 'invited' && !(C.p?.st === 'wait' && C.p.ready?.inv === inv.inv)) back(); };
   }
-  /** Host: both wait at the same stage, so it begins: one field (the stage as it is, the run's mastery level), each
+  /** Host: both wait at the same level, so it begins: one field (the level as it is, the run's mastery tier), each
    *  player's own balls and shot rules, and a target 1.6 times their average. */
   function hostJoint() {
     const C = co;
@@ -1398,7 +1398,7 @@ export function createExtraModes(c: Ctx) {
     C.link.send({ t: 'wgo', ...g });
     jointGo(g);
   }
-  /** A stage played together starts (on the host's word). */
+  /** A level played together starts (on the host's word). */
   function jointGo(g: CoopGo) {
     const C = co!, R = run();
     const help = !!C.ready?.help;
@@ -1411,30 +1411,30 @@ export function createExtraModes(c: Ctx) {
     coopSt('joint');
     // lending a hand on a step already done: this player's own stop stays as it is
     if (!help) { R.playing = true; save(); }
-    const n = R.map[g.f][g.i], L = stageById(n.stage), me = C.link.host ? 0 : 1, boss = n.kind === 'boss';
+    const n = R.map[g.f][g.i], L = levelById(n.stage), me = C.link.host ? 0 : 1, boss = n.kind === 'boss';
     const seed = (R.seed + g.f * 7919 + g.i * 104729) % 1e9;
     const names: [string, string] = me === 0 ? ['You', C.link.partner || 'Friend'] : [C.link.partner || 'Friend', 'You'];
-    const extra: StageExtras = {
+    const extra: LevelExtras = {
       seed, mods: g.field, carry: true, relics: relicChips(R),
       label: boss ? 'Wildwood Co-op · Boss' : `Wildwood Co-op · Progress ${g.f + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
-      intro: boss ? [L.name, `Defeat ${bossName(n)} together!`] : [n.kind === 'elite' ? 'Elite Stage · Together' : 'Together', `Reach ${fmt(g.target)} points as a team`],
+      intro: boss ? [L.name, `Defeat ${bossName(n)} together!`] : [n.kind === 'elite' ? 'Elite Level · Together' : 'Together', `Reach ${fmt(g.target)} points as a team`],
     };
-    c.startExtraStage(L, g.heroes[0], 'wild', extra, (r) => (help ? helpEnd(n, g, r) : jointEnd(n, g, r)), {
+    c.startExtraLevel(L, g.heroes[0], 'wild', extra, (r) => (help ? helpEnd(n, g, r) : jointEnd(n, g, r)), {
       exit: () => coopLeaveNow(),
       duel: { heroes: [g.heroes[0], g.heroes[1]], names, first: 0, round: 1, online: { link: C.link.duel(g.rid), me, seed }, coop: { balls: [g.balls[0], g.balls[1]], mods: [g.mods[0], g.mods[1]] } },
     });
   }
-  /** Host: the friend could not start the stage after all (they had just gone alone): back to the stop. */
+  /** Host: the friend could not start the level after all (they had just gone alone): back to the stop. */
   function jointAbort(rid: string) {
     const C = co;
     if (!C || C.joint?.rid !== rid || C.st !== 'joint') return;
-    c.leaveStage();
+    c.leaveLevel();
     C.joint = null;
     const R = run();
     if (R.progress >= 0 && book.coopRun!.ok.length - 1 < R.progress) coopEnter(R.map[R.progress][R.node]);
     else mapScreen();
   }
-  /** A stage played together is over: each player takes their own score, balls, coins and stats from it. */
+  /** A level played together is over: each player takes their own score, balls, coins and stats from it. */
   function jointEnd(n: MapNode, g: CoopGo, r: GameResult) {
     const C = co;
     if (!C) return;
@@ -1443,9 +1443,9 @@ export function createExtraModes(c: Ctx) {
     const own: GameResult = { ...r, score: side?.score ?? 0, balls: side?.balls ?? 0, coins: side?.coins ?? 0, stats: side?.stats ?? r.stats };
     C.joint = null;
     c.record('wild', run().hero, own);
-    stageEnd(n, own, Promise.resolve(null), { target: g.target, team });
+    levelEnd(n, own, Promise.resolve(null), { target: g.target, team });
   }
-  /** A stage this player helped the friend with (a step they were through already): they keep the balls left and
+  /** A level this player helped the friend with (a step they were through already): they keep the balls left and
    *  the coins from gold pegs; nothing else of their run changes. */
   function helpEnd(n: MapNode, g: CoopGo, r: GameResult) {
     const C = co;
@@ -1461,8 +1461,8 @@ export function createExtraModes(c: Ctx) {
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         <div class="res-card">
           <div class="medal"><img src="${heroImg(heroById(R.hero))}" alt=""/></div>
-          <div class="ribbon"><span>${r.won ? 'Stage Cleared!' : 'Target Missed'}</span></div>
-          <div class="stage-name">${esc(stageById(n.stage).name)} · Progress ${g.f + 1}/${R.map.length}</div>
+          <div class="ribbon"><span>${r.won ? 'Level Cleared!' : 'Target Missed'}</span></div>
+          <div class="level-name">${esc(levelById(n.stage).name)} · Progress ${g.f + 1}/${R.map.length}</div>
           <div class="score-label">Your score</div>
           <div class="big-score done">${fmt(side?.score ?? 0)}</div>
           ${g.target ? `<div class="result-line">Team ${fmt(team)} of ${fmt(g.target)} · ${r.won ? 'reached ✦' : 'missed'}</div>` : ''}
@@ -1470,14 +1470,14 @@ export function createExtraModes(c: Ctx) {
           <div class="row"><button class="btn primary" id="b-wnext">Continue</button></div>
         </div></div>`);
     coopSt('result');
-    on('#b-wnext', () => { c.leaveStage(); resumeRun(); });
+    on('#b-wnext', () => { c.leaveLevel(); resumeRun(); });
   }
-  /** The friend has left the room: a stage played together stops; anything else is saved and waits. */
+  /** The friend has left the room: a level played together stops; anything else is saved and waits. */
   function coopGone() {
     const C = co;
     if (!C) return;
     C.gone = true;
-    if (C.st === 'joint') c.leaveStage();
+    if (C.st === 'joint') c.leaveLevel();
     if (['joint', 'wait', 'choose', 'hi', 'setup', 'over'].includes(C.st) || !coopHere()) {
       if (C.st === 'over') { toast(`${C.link.partner || 'Your friend'} left the room`); return; }
       coopNote('Wildwood Co-op', `<p class="foot" style="text-align:center">${pn()} has left the room.${coopHere() ? ` Your co-op run is saved: open a room with ${pn()} again to carry on.` : ''}</p>`);
@@ -1500,7 +1500,7 @@ export function createExtraModes(c: Ctx) {
       const s = skillById(id)!;
       return hasSkill(book, id) ? 'own' : skillOpen(book, s) ? 'avail' : 'locked';
     };
-    const mastery = coopNew ? co!.nr!.mastery : book.mastery ?? -1, msel = sel.startsWith('mastery') ? +sel.slice(7) : -1;
+    const masteryTier = coopNew ? co!.nr!.mastery : book.mastery ?? -1, msel = sel.startsWith('mastery') ? +sel.slice(7) : -1;
     if (msel < 0 && !TREE[sel]) sel = 'heart';
     const lit0 = SKILLS.filter((s) => hasSkill(book, s.id)).length;
     h(`<div class="screen wild-screen">
@@ -1512,12 +1512,12 @@ export function createExtraModes(c: Ctx) {
             <div class="wt-stat"><b>${lit0} / ${SKILLS.length}</b><small>pegs lit</small></div>
             ${fromRun ? '' : '<button class="btn primary" id="b-wgo">Choose your hero</button>'}
           </div>
-          <p class="foot wt-hint">${coopNew ? `A co-op run with ${pn()}: light your skills, then choose your hero. Your skills and relics count on your own shots only.` : fromRun ? 'Skills marked “at once” work in this run straight away; the others count from your next run on.' : 'Light your skills before you set out: they work from the first stage on.'}</p>
+          <p class="foot wt-hint">${coopNew ? `A co-op run with ${pn()}: light your skills, then choose your hero. Your skills and relics count on your own shots only.` : fromRun ? 'Skills marked “at once” work in this run straight away; the others count from your next run on.' : 'Light your skills before you set out: they work from the first level on.'}</p>
           <div class="wt-mastery">
-            <div class="wt-mhead"><b>Mastery</b><small>${mastery >= 0 ? `${MASTERY[mastery].name} · ${esc(MASTERY[mastery].title)}` : 'Off · normal runs'}</small></div>
-            <div class="wt-mrow" style="--fill:${mastery < 0 ? 0 : mastery / 4}">
-              ${MASTERY.map((T, i) => {
-                const open = masteryOpen(book, i), cls = [open ? 'open' : 'locked', mastery >= i ? 'on' : '', mastery === i ? 'cur' : '', msel === i ? 'sel' : ''].join(' ');
+            <div class="wt-mhead"><b>Mastery</b><small>${masteryTier >= 0 ? `${MASTERY_TIERS[masteryTier].name} · ${esc(MASTERY_TIERS[masteryTier].title)}` : 'Off · normal runs'}</small></div>
+            <div class="wt-mrow" style="--fill:${masteryTier < 0 ? 0 : masteryTier / 4}">
+              ${MASTERY_TIERS.map((T, i) => {
+                const open = masteryOpen(book, i), cls = [open ? 'open' : 'locked', masteryTier >= i ? 'on' : '', masteryTier === i ? 'cur' : '', msel === i ? 'sel' : ''].join(' ');
                 return `<button class="wt-m ${cls}" data-m="${i}" aria-label="${T.name} · ${esc(T.title)}${open ? '' : ' (locked)'}"><span class="gem"><img src="${PEG_ART.red}" alt=""/><i>${['I', 'II', 'III', 'IV', 'V'][i]}</i>${open ? '' : `<img class="lk" src="${import.meta.env.BASE_URL}ui/lock.webp" alt=""/>`}</span><small>${esc(T.title)}</small></button>`;
               }).join('')}
             </div>
@@ -1544,14 +1544,14 @@ export function createExtraModes(c: Ctx) {
     // the card for the chosen peg
     const card = $('#wt-info');
     if (msel >= 0) {
-      const T = MASTERY[msel], open = masteryOpen(book, msel);
+      const T = MASTERY_TIERS[msel], open = masteryOpen(book, msel);
       card.innerHTML = `<div class="wm-head"><img src="${PEG_ART.red}" alt="" style="${open ? '' : 'opacity:.55'}"/><div><div class="kick">${T.name}</div><h3>${T.title}</h3></div></div><p>${esc(T.desc)}</p>
-        <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Includes</span><span>Every mastery level below it</span></div><div><span>Opens</span><span>${msel === 0 ? 'Defeat a boss once' : `Win a run on ${MASTERY[msel - 1].name}`}</span></div></div>`;
-      if (coopNew) card.insertAdjacentHTML('beforeend', `<p class="foot" style="text-align:left;margin-top:8px">${pn() === 'Your friend' ? 'The host' : co!.link.host ? 'You' : pn()} chose the mastery level of this co-op run.</p>`);
+        <div class="wm-rows"><div><span>Seeds of Light</span><b>+${Math.round(T.bonus * 100)}%</b></div><div><span>Includes</span><span>Every mastery tier below it</span></div><div><span>Opens</span><span>${msel === 0 ? 'Defeat a boss once' : `Win a run on ${MASTERY_TIERS[msel - 1].name}`}</span></div></div>`;
+      if (coopNew) card.insertAdjacentHTML('beforeend', `<p class="foot" style="text-align:left;margin-top:8px">${pn() === 'Your friend' ? 'The host' : co!.link.host ? 'You' : pn()} chose the mastery tier of this co-op run.</p>`);
       else if (open) {
-        const b = document.createElement('button'); b.className = 'btn'; b.textContent = mastery === msel ? 'Turn mastery off' : `Run on ${T.name}`;
-        b.onclick = () => { book.mastery = mastery === msel ? -1 : msel; save(); wildTree(sel); }; card.appendChild(b);
-        card.insertAdjacentHTML('beforeend', `<p class="foot" style="text-align:left;margin-top:8px">${fromRun ? 'The mastery level counts from your next new run on.' : 'The mastery level counts for the run you are about to start.'}</p>`);
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = masteryTier === msel ? 'Turn mastery off' : `Run on ${T.name}`;
+        b.onclick = () => { book.mastery = masteryTier === msel ? -1 : msel; save(); wildTree(sel); }; card.appendChild(b);
+        card.insertAdjacentHTML('beforeend', `<p class="foot" style="text-align:left;margin-top:8px">${fromRun ? 'The mastery tier counts from your next new run on.' : 'The mastery tier counts for the run you are about to start.'}</p>`);
       }
       return;
     }

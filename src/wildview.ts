@@ -93,7 +93,7 @@ export interface MapOpts {
   result?(f: number, i: number): number | null;
   onSelect(p: MapPick | null): void;
 }
-/** a played stage's score on the map: 43,210 → 43.2K */
+/** a played level's score on the map: 43,210 → 43.2K */
 export const scoreK = (v: number) => `${(Math.floor(v / 100) / 10).toFixed(1)}K`;
 
 export class WildMap {
@@ -298,7 +298,7 @@ export class WildMap {
           el('rect', { x: -26, y: r + 8, width: 52, height: 22, rx: 11, fill: '#2a1650', stroke: '#f0c45a', 'stroke-width': 2.2 }, g);
           txt(g, `${Math.round(this.o.target(n) / 1000)}k`, { y: r + 24.5, 'font-size': 15, fill: '#ffe39a', 'stroke-width': 3, 'letter-spacing': 0.4 });
         }
-        // a played stage: its score where the target stood (green rim: done)
+        // a played level: its score where the target stood (green rim: done)
         const got = done || here ? this.o.result?.(f, i) ?? null : null;
         if (got !== null) {
           const label = scoreK(got), w = 16 + label.length * 8.6;
