@@ -676,9 +676,11 @@ export function createExtraModes(c: Ctx) {
     };
     info(sel);
     requestAnimationFrame(() => M.scrollTo(box));
-    if (import.meta.env.DEV) Object.assign(window, { __wgo: go, __wrun: run, __wco: () => co, __wbook: () => book });
+    if (import.meta.env.DEV) Object.assign(window, { __wgo: go, __wrun: run, __wco: () => co, __wbook: () => book, __wmap: mapScreen });
     if (co) {
       const C = co;
+      // through this step, but no ball left for the next stage: new balls, or the run ends
+      if (R.balls < 1 && book.coopRun!.ok[R.progress] === true) { outOfBalls(); return; }
       // the friend's token where they stand on the shared map (their hero; gone when they leave)
       const mate = () => {
         const P = C.p, ph = P?.hero ? heroById(P.hero) : null;
@@ -1203,7 +1205,7 @@ export function createExtraModes(c: Ctx) {
       if (C.st === 'reward') { rewardScreen(); return; }
     }
     // the friend had no balls left for a stage: the run is over for both (in a stage, shop or shrine: once back on the map)
-    if (C.p.out && ['map', 'choose', 'invited', 'wait'].includes(C.st)) { friendOut(); return; }
+    if (C.p.out && ['map', 'choose', 'invited', 'wait', 'balls'].includes(C.st)) { document.querySelector('.wconfirm')?.remove(); friendOut(); return; }
     if (C.st === 'map' && coopResolve()) return;
     hostJoint();
     // the friend invites this player to their stop (only on the map, or while choosing how to play a stop)
@@ -1219,6 +1221,29 @@ export function createExtraModes(c: Ctx) {
     if (f < 0 || ok.length - 1 < f || !C.p || C.p.done < f) return false;
     if (!ok[f] && !C.p.ok[f]) { endRun(false); return true; }
     return false;
+  }
+  /** Co-op, through a step without a ball left: 3 balls for twice the shop's price, or for a random relic of this
+   *  player's; with neither, the run ends for both. */
+  function outOfBalls() {
+    const C = co!, R = run(), cost = supplyPrice(R, BALLS_PRICE) * 2, buy = R.coins >= cost, trade = R.relics.length > 0;
+    C.st = 'balls';
+    coopSend();
+    const box = document.createElement('div');
+    box.className = 'screen wconfirm';
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><h2>Out of Balls</h2>
+      <div class="row ob-row">${buy ? `<button class="btn primary" id="b-obbuy">+3 balls ${price(cost)}</button>` : ''}
+      ${trade ? `<button class="btn ${buy ? 'secondary' : 'primary'}" id="b-obtrade">+3 balls for a random relic</button>` : ''}
+      ${buy || trade ? '' : '<button class="btn primary" id="b-obend">End the Run</button>'}</div></div>`;
+    c.ui.appendChild(box);
+    const done = (msg: string) => { R.balls += 3; save(); box.remove(); toast(msg); mapScreen(); };
+    on('#b-obbuy', () => { if (co !== C || R.coins < cost) return; R.coins -= cost; done('+3 balls'); });
+    on('#b-obtrade', () => {
+      if (co !== C || !R.relics.length) return;
+      const id = R.relics[Math.floor(Math.random() * R.relics.length)];
+      R.relics = R.relics.filter((x) => x !== id);
+      done(`${relicById(id).name} traded for 3 balls`);
+    });
+    on('#b-obend', () => { box.remove(); endRun(false, false, '', true); });
   }
   /** Every player needs at least 1 ball to start a stage: without one, the co-op run ends for both. */
   const meOut = () => endRun(false, false, `You have no balls left for this stage. The run ends for you and ${pn()}.`, true);
@@ -1239,7 +1264,7 @@ export function createExtraModes(c: Ctx) {
     if (C.p.done < run().progress) return `Waiting for ${pn()} to finish Progress ${run().progress + 1}.`;
     return null;
   };
-  const COOP_ST: Record<string, string> = { map: 'on the map', wait: 'waiting to play together', play: 'playing a stage', joint: 'playing with you', shop: 'at a shop or shrine', reward: 'choosing a relic', over: 'the run is over', setup: 'choosing skills and a hero', result: 'looking at the results', choose: 'choosing how to play a stage', invited: 'answering your invitation' };
+  const COOP_ST: Record<string, string> = { map: 'on the map', wait: 'waiting to play together', play: 'playing a stage', joint: 'playing with you', shop: 'at a shop or shrine', reward: 'choosing a relic', over: 'the run is over', setup: 'choosing skills and a hero', result: 'looking at the results', choose: 'choosing how to play a stage', invited: 'answering your invitation', balls: 'out of balls' };
   /** One line on where the friend is. */
   const partnerLine = () => {
     const C = co!, p = C.p, R = run();
@@ -1258,8 +1283,8 @@ export function createExtraModes(c: Ctx) {
    *  trail leads there on this step); 'help': they are through this step already and lend a hand with their balls;
    *  null: not now. */
   function joinable(a: Spot | null, f: number, i: number): 'join' | 'help' | null {
-    if (!a) return null;
-    if (a.done >= f) return a.balls > 0 ? 'help' : null;
+    if (!a || a.balls < 1) return null;
+    if (a.done >= f) return 'help';
     if (a.f === f) return a.i === i ? 'join' : null;
     if (a.f !== f - 1 || a.done < f - 1) return null;
     const next = f === 0 ? run().map[0].map((_, k) => k) : run().map[f - 1]?.[a.i]?.next ?? [];
@@ -1287,7 +1312,7 @@ export function createExtraModes(c: Ctx) {
       if (C.p?.st === 'wait' && sameStop(C.p.ready, f, i) && !C.p.ready!.help) { jointWait(n); return; }
       const can = joinable(theirs(), f, i), free = !!can && partnerFree();
       const html = `<div class="run-log coop-line">${partnerLine()}</div>`;
-      const btns = `<button class="btn primary" id="b-wcinv" ${free ? '' : 'disabled'}>Invite ${pn()}</button>${must && can ? '' : '<button class="btn secondary" id="b-wcalone">Play alone</button>'}`;
+      const btns = `<button class="btn primary" id="b-wcinv" ${free ? '' : 'disabled'}>Invite ${pn()}</button>${must ? '' : '<button class="btn secondary" id="b-wcalone">Play alone</button>'}`;
       if (html + btns === shown && c.ui.querySelector('.coop-note')) return;
       shown = html + btns;
       coopNote(n.kind === 'boss' ? esc(bossName(n)) : esc(stageById(n.stage).name), html, btns);
