@@ -49,15 +49,15 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Stop | Ein Punkt auf der Karte (Stage, Elite, Shop, Shrine, Boss). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |
 | Elite Stage | Das Tor einer Season, alle Wege führen hindurch | `'elite'` |
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
-| Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` (alte Läufe: `'spring'`) |
+| Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
 | Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
 | Reroll | Eine Relic-Auswahl neu würfeln | `rerolls` |
 | Curse | Fluch mit Nachteil für den Lauf | `curses`, `curseById` |
 | Coins | Geld des Laufs | `coins` |
 | Seeds of Light | Bleibende Währung für den Skill Tree | `seeds` |
-| Skill Tree / Skill | Dauerhafte Verbesserungen | `tree`, `SKILLS` |
-| Mastery | Schwierigere Stufen eines Laufs | `mastery`, `MASTERY` |
+| Skill Tree / Skill | Dauerhafte Verbesserungen (z. B. Shrine Blessing: Rast am Shrine gibt 3 Bälle mehr) | `tree`, `SKILLS` |
+| Mastery | Schwierigere Stufen eines Laufs (I–V, z. B. IV Barren Shrines) | `mastery`, `MASTERY` |
 | Try Again | Alle Orangen weg, Ziel verfehlt: Stage noch einmal mit den übrigen Bällen | `retry` |
 
 ## Wildwood Co-op
@@ -74,7 +74,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 
 | Schlüssel / Feld | Inhalt |
 |---|---|
-| `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 5) |
+| `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 6) |
 | `glowpeg.settings` (localStorage) | Einstellungen (Lautstärke, Grafik, Aim Guide …) |
 | `glowpeg.replays` (localStorage) | Gespeicherte Replays |
 | `glowpeg.backups` (localStorage) | Bis zu 5 Sicherungen von `glowpeg.saves` vor dem Schreiben mit neuem Build |
@@ -92,4 +92,4 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | `SaveSlot.seen` | Einmalige Hinweise (`powers`) |
 
 Alte gespeicherte Werte, die der Code beim Lesen umsetzt: `'adventure'` → `'herotrail'`, `floor` → `progress`, `bestFloor` → `bestProgress`, `levelId` → `stageId`, `level` → `stage`,
-`'lv'` → `stage`, `'bin'` → `bowl`, `heat` → `mastery`, `motes` → `coins`. `'spring'` bleibt in alten Runs gespeichert und öffnet den Shrine.
+`'lv'` → `stage`, `'bin'` → `bowl`, `heat` → `mastery`, `motes` → `coins`; ab Version 6: Skill `springsong` → `shrineblessing`, Stop `'spring'` → `'shrine'`.

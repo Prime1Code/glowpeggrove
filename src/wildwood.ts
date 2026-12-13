@@ -1,4 +1,4 @@
-// Wildwood Run: a roguelike trek through the grove. A map of nodes (stages, elite stages, shops, springs,
+// Wildwood Run: a roguelike trek through the grove. A map of nodes (stages, elite stages, shops and
 // shrines), a boss at the end. Balls are your life and carry from stage to stage; each stage has a score target.
 // Relics bend the rules in your favour, curses against you; coins buy things in shops. Seeds of Light, earned on
 // every run, grow a small skill tree that only this mode uses.
@@ -222,15 +222,13 @@ export function fxName(run: RunState, key: string, fallback: string) {
 export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? -1) >= i - 1);
 
 // ---------------- the map ----------------
-export type NodeKind = 'stage' | 'elite' | 'shop' | 'spring' | 'shrine' | 'boss';
+export type NodeKind = 'stage' | 'elite' | 'shop' | 'shrine' | 'boss';
 export interface MapNode { kind: NodeKind; stage: number; next: number[]; target: number }
 export const PROGRESS_STEPS = 10; // Progress steps: three seasons, a rest and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
   stage: { name: 'Stage', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
   elite: { name: 'Elite Stage', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and shielded pegs; a rare relic, extra coins and a Seed of Light.' },
   shop: { name: 'Shop', glyph: '⚖', desc: 'Spend coins on relics, balls or cleansing.' },
-  // springs and shrines are one stop since build 133: older runs keep 'spring' nodes, which open the same shrine
-  spring: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare relic, or accept a curse for a rare relic and 30 coins.' },
   shrine: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare relic, or accept a curse for a rare relic and 30 coins.' },
   boss: { name: 'Boss', glyph: '♛', desc: 'Defeat the boss to win the run.' },
 };
@@ -426,7 +424,7 @@ export function canBuySkill(b: WildBook, s: Skill) {
 }
 /** A skill the run has (runs keep the skills they started with). */
 export const runHas = (run: RunState, id: string) => (run.skills ?? []).includes(id);
-/** Skills that work during a run (in stages, shops, springs, shrines and rewards): lit on the map, they join the run
+/** Skills that work during a run (in stages, shops, shrines and rewards): lit on the map, they join the run
  *  at once. The others give something when a run starts (balls, coins, rerolls, a relic, Twin Souls' second hero, a
  *  once-per-run effect), so lit on the way they count from the next run on. Before a run starts every skill counts. */
 export const skillNow = (id: string) => !!skillById(id)?.now;
@@ -437,7 +435,7 @@ export function litOnTheWay(run: RunState, id: string) {
 /** Mastery level i is part of this run (each level includes those below it). */
 export const runMastery = (run: RunState, i: number) => (run.mastery ?? -1) >= i;
 /** Balls resting at a shrine gives. */
-export const springBalls = (run: RunState) => Math.max(1, 5 + runFx(run).n('restBalls'));
+export const shrineRestBalls = (run: RunState) => Math.max(1, 5 + runFx(run).n('restBalls'));
 /** Relics a reward shows. */
 export const choiceCount = (run: RunState) => 3 + runFx(run).n('choiceExtra');
 

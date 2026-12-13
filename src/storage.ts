@@ -67,7 +67,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -163,8 +163,9 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
-  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(migrateNames(o));
-  if (isLegacySlot(o)) return normalizeSlot(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj));
+  if (o.v === 5) return normalizeSlot(migrateShrine(o));
+  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(migrateShrine(migrateNames(o) as unknown as Obj));
+  if (isLegacySlot(o)) return normalizeSlot(migrateShrine(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj) as unknown as Obj));
   return null;
 }
 
@@ -191,6 +192,28 @@ function migrateNames(o: Obj): SaveSlot {
   rename(run, 'floor', 'progress');
   rename(run, 'motes', 'coins');
   if (Array.isArray(run?.map)) for (const row of run.map as unknown[]) if (Array.isArray(row)) for (const node of row as Obj[]) rename(node, 'level', 'stage');
+  o.v = SAVE_VERSION;
+  return o as unknown as SaveSlot;
+}
+
+// ---------------- migration of saves from before version 159 (structure 6) ----------------
+// The Wildwood spring is the shrine since build 133; since build 159 (structure 6) the save says so too: the skill
+// 'springsong' (Spring Song) is 'shrineblessing' (Shrine Blessing), and 'spring' stops on a map are 'shrine' stops.
+// Safe to run on a save that already has the new names; anything it does not recognise is left as it is.
+function migrateShrine(o: Obj): SaveSlot {
+  const wild = o.wild as Obj | undefined;
+  const ids = (l: unknown) => { if (Array.isArray(l)) for (let i = 0; i < l.length; i++) if (l[i] === 'springsong') l[i] = 'shrineblessing'; };
+  const runOf = (r: unknown) => {
+    if (!r || typeof r !== 'object') return;
+    const run = r as Obj;
+    ids(run.skills);
+    if (Array.isArray(run.map)) for (const row of run.map as unknown[]) if (Array.isArray(row)) for (const node of row as Obj[]) if (node && node.kind === 'spring') node.kind = 'shrine';
+  };
+  if (wild && typeof wild === 'object') {
+    ids(wild.tree);
+    runOf(wild.run);
+    runOf((wild.coopRun as Obj | undefined)?.run);
+  }
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;
 }

@@ -128,8 +128,8 @@
    ]
   },
   {
-   "id": "springsong",
-   "name": "Spring Song",
+   "id": "shrineblessing",
+   "name": "Shrine Blessing",
    "desc": "Resting at a shrine gives 3 balls more.",
    "cost": 9,
    "branch": 0,
@@ -173,7 +173,7 @@
    "branch": 0,
    "slot": 7,
    "needs": [
-    "springsong",
+    "shrineblessing",
     "secondwind"
    ],
    "any": true,
@@ -676,7 +676,7 @@
   },
   {
    "name": "Mastery IV",
-   "title": "Dry Springs",
+   "title": "Barren Shrines",
    "desc": "Resting at a shrine gives 2 balls less.",
    "bonus": 1.2,
    "effects": [

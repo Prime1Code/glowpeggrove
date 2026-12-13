@@ -22,7 +22,7 @@ import {
 import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
 import {
   loadWild, saveWild, newRun, runMods, stageTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
-  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, stagePicks, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, springBalls, choiceCount, masteryOpen,
+  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, stagePicks, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, shrineRestBalls, choiceCount, masteryOpen,
   coopRunOf, runSeed, type WildBook, type MapNode, type StageRecord, type RunState,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
@@ -527,7 +527,7 @@ export function createExtraModes(c: Ctx) {
   const bossName = (n: MapNode) => stageById(n.stage).pegs.find((p) => p.boss)?.boss?.name ?? 'The Boss';
   const NODE_TEXT: Record<string, { reward: string; risk: number }> = {
     stage: { reward: 'Coins + a relic', risk: 1 }, elite: { reward: 'A rarer relic + 30 more coins', risk: 3 }, shop: { reward: 'Shopping', risk: 0 },
-    spring: { reward: '', risk: 1 }, shrine: { reward: '', risk: 1 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
+    shrine: { reward: '', risk: 1 }, boss: { reward: 'Seeds of Light ✦', risk: 5 },
   };
 
   /** A played stage's numbers, two to a row (the ones that only count now and then only where they did). */
@@ -607,8 +607,8 @@ export function createExtraModes(c: Ctx) {
       const rec = walked ? resultAt(f, i) : null;
       const where = here ? 'You are here' : walked ? (rec && !rec.won ? 'Missed' : 'Cleared') : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? stageById(n.stage) : null;
-      const shrine = n.kind === 'spring' || n.kind === 'shrine';
-      const reward = shrine ? `+${springBalls(R)} balls, −1 curse, or a rare relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)` : T.reward;
+      const shrine = n.kind === 'shrine';
+      const reward = shrine ? `+${shrineRestBalls(R)} balls, −1 curse, or a rare relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
@@ -657,8 +657,7 @@ export function createExtraModes(c: Ctx) {
         const n = R.map[f][i];
         const enter = () => {
           if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, 3 + runFx(R).n('shopSlots'), false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
-          // springs are part of the shrine since build 133 ('spring' nodes in older runs open it too)
-          else if (n.kind === 'spring' || n.kind === 'shrine') { save(); shrineScreen(); }
+          else if (n.kind === 'shrine') { save(); shrineScreen(); }
           else if (co) coopEnter(n);
           else playNode(n);
         };
@@ -957,10 +956,10 @@ export function createExtraModes(c: Ctx) {
     R.curses.push(id);
   }
 
-  /** The shrine (springs are part of it since build 133): one thing per visit, rest, wash away a curse, offer balls
+  /** The shrine: one thing per visit, rest, wash away a curse, offer balls
    *  or make a pact. Shrine Rite (lift a curse) and Kindred (swap the hero) come on top and do not use up the visit. */
   function shrineScreen(riteDone = false) {
-    const R = run(), n = springBalls(R);
+    const R = run(), n = shrineRestBalls(R);
     if (co) coopSt('shop');
     const curse = randomCurse(R, 3);
     const fx = runFx(R), warm = fx.has('warmHands'), kindred = fx.has('heroSwap');
