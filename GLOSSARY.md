@@ -8,6 +8,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Begriff (im Spiel) | Bedeutung | Im Code |
 |---|---|---|
 | Level | Ein Spielfeld mit Pegs, das man räumt (bis Build 160 „Stage“). Gespeichert heißt es weiter `stage` / `stageId` | `LevelDef`, `LEVELS`, `level` |
+| Level-Datei | Ein Level als JSON-Datei in `src/data/levels` (`000-mossy-meadow.json`: id und Name), gelesen und geschrieben von `LevelFile` | `LevelFile`, `ALL_LEVELS`, `LEVEL_FORMAT` |
 | Peg | Ein Stein auf dem Spielfeld | `Peg`, `PegKind` |
 | Orange / Blue / Purple / Green Peg | Die vier Haupt-Pegfarben: Orange räumen zum Sieg, Blau gibt Punkte, Lila ist der Bonus-Peg (wandert jede Runde), Grün löst die Kraft des Helden aus | `'orange'`, `'blue'`, `'purple'`, `'green'` |
 | Gold / Red Peg | Zusatzfarben: Gold gibt Punkte und in Wildwood Münzen; Rot (Co-op) dreht das Rad für den nächsten Schuss | `'gold'`, `'red'` |

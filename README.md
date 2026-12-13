@@ -29,6 +29,7 @@ npm run dev      # development server
 npm run build    # production build in dist/
 npm run preview  # serve the production build
 npm run test:saves  # migration chain: test saves written by the oldest build, opened in every build since (needs the full git history)
+npm run levels      # check the level files (npm run levels -- format: rewrite them in their layout)
 ```
 
 `npm run test:saves` (tools/migration-chain.mjs) takes every published build that changed what is stored from git and starts each one on the same browser storage, oldest first, as a player meets them; after every step it checks the saves (Hero Trail, stars, Quick Play, Wildwood, Daily, achievements, statistics), the active profile, the settings and the replays. Each step is also opened directly in the working tree, and saves of a newer structure, damaged saves and the backups are checked. A build that changes what is stored is added to its list.
@@ -262,10 +263,14 @@ It needs **Settings → Pages → Source** set to **GitHub Actions**. That is al
 - `src/duelscreens.ts`, `src/coopscreens.ts`, `src/onlinescreens.ts`, `src/menuscreens.ts`,
   `src/endlessscreens.ts`: Duel, Co-op, Online, the menus' own screens (achievements, challenges, profiles,
   settings, statistics, heroes, how to play, credits) and Endless; main.ts hands them what they share as `app`
-- `src/levels.ts`, `src/heroes.ts`: levels and heroes
+- `src/data/levels/`: the levels, one JSON file each: Hero Trail `000`–`019`, Wildwood bosses `100`–`103`, Co-op
+  maps `200`–`209` (name, theme, balls, star goals, and one line per peg: position, shape, motion, shield, boss).
+  `src/levelfile.ts` (`LevelFile`) reads a level file (every field checked, errors name the file and the field) and
+  writes one; `tools/levels.mjs` (`npm run levels`) checks them all. A level is changed by editing its file.
+- `src/levels.ts`: what a level is (`LevelDef`), and the levels read from their files; `src/heroes.ts`: heroes
 - `src/progress.ts`: stars, achievements and challenges
 - `src/game/mods.ts`: rule modifiers (relics, curses, daily rules)
-- `src/bosses.ts`: boss maps (Wildwood finales, co-op)
+- `src/bosses.ts`: the boss levels (Wildwood finales, co-op) and their mastery tiers
 - `src/wildwood.ts`, `src/daily.ts`, `src/replay.ts`: Wildwood Run, daily challenge, replay recording and playback
 - `src/replayscreens.ts`, `src/dailyscreen.ts`, `src/wildscreens.ts`: the screens for Replays, the Daily Challenge
   and the Wildwood Run; `src/wildshop.ts` (relic choice, shop, shrine, end of a run), `src/wildcoop.ts` (Wildwood
