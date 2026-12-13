@@ -8,7 +8,7 @@ export const MUSIC = {
   divertimento: 'divertimento', // Divertimento K131 (the menu music until build 173)
   meadow: 'meadow', // Monkeys Spinning Monkeys
   fairy: 'fairy', // Dance of the Sugar Plum Fairy
-  ember: 'ember', // Glitter Blast
+  glitterblast: 'glitterblast', // Glitter Blast (ember.mp3 until build 173)
   glade: 'glade', // March of the Spoons
   lagoon: 'lagoon', // Teddy Bear Waltz
   glimmer: 'glimmer', // Frost Waltz (Alternate)
@@ -28,24 +28,25 @@ export const MUSIC = {
   marty: 'marty', // Marty Gots a Plan
   amok: 'amok', // Run Amok
   calltoadventure: 'calltoadventure', // Call to Adventure
+  sergio: 'sergio', // Sergio's Magic Dustbin
   ode: 'ode', // Extreme Fever: Ode to Joy
 } as const;
 export type MusicName = keyof typeof MUSIC;
 
 /** Title music: the menu plays these in turn (when one ends, the other follows). */
-export const TITLE_MUSIC: MusicName[] = ['adventureland', 'ember'];
+export const TITLE_MUSIC: MusicName[] = ['adventureland', 'glitterblast'];
 
 /** Tracks shuffled during levels. */
 export const PLAYLIST: MusicName[] = [
-  'divertimento', 'meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck',
-  'snitch', 'weasel', 'galway', 'adventureland', 'valley', 'aquarium', 'ferret', 'dreamy', 'marty', 'amok', 'calltoadventure',
+  'divertimento', 'meadow', 'fairy', 'glitterblast', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck',
+  'snitch', 'weasel', 'galway', 'adventureland', 'valley', 'aquarium', 'ferret', 'dreamy', 'marty', 'amok', 'calltoadventure', 'sergio',
 ];
 
 /** Hero theme: the track a level with this hero starts with (hero id -> track). Every theme is also in the playlist. */
 export const HERO_THEMES: Record<string, MusicName> = {
   thistle: 'valley', // Thistlewick the Stargazer: Enchanted Valley
   lumi: 'glimmer', // Lumi the Frost Elf: Frost Waltz (Alternate)
-  ember: 'ember', // Ember the Flame Sprite: Glitter Blast
+  ember: 'sergio', // Ember the Flame Sprite: Sergio's Magic Dustbin
   grumble: 'mountain', // Grumble the Mountain Troll: Hall of the Mountain King
   bog: 'aquarium', // Bartleby the Tide Mage: Aquarium
   mossbeard: 'ferret', // Mossbeard the Old Ent: Industrious Ferret

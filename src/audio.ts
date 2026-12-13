@@ -211,7 +211,7 @@ class AudioManager {
     this.context = 'menu';
     this.playTitle();
   }
-  /** The next title track in turn; one that just played in a level (Glitter Blast is Ember's theme) is skipped. */
+  /** The next title track in turn; one that just played in a level (both are in the level playlist too) is skipped. */
   private playTitle(fadeMs = 800) {
     const next = TITLE_MUSIC.indexOf(this.lastTitle!) + 1;
     const order = TITLE_MUSIC.map((_, i) => TITLE_MUSIC[(next + i) % TITLE_MUSIC.length]);

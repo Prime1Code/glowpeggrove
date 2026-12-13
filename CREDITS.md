@@ -46,7 +46,7 @@ otherwise the tracks are shuffled during levels (never the same track twice in a
 | divertimento.mp3 | "Divertimento K131" (the menu music until build 173) |
 | meadow.mp3 | "Monkeys Spinning Monkeys" |
 | fairy.mp3 | "Dance of the Sugar Plum Fairy" |
-| ember.mp3 | "Glitter Blast" |
+| glitterblast.mp3 | "Glitter Blast" (ember.mp3 until build 173) |
 | glade.mp3 | "March of the Spoons" |
 | lagoon.mp3 | "Teddy Bear Waltz" |
 | glimmer.mp3 | "Frost Waltz (Alternate)" |
@@ -66,6 +66,7 @@ otherwise the tracks are shuffled during levels (never the same track twice in a
 | marty.mp3 | "Marty Gots a Plan" |
 | amok.mp3 | "Run Amok" |
 | calltoadventure.mp3 | "Call to Adventure" |
+| sergio.mp3 | "Sergio's Magic Dustbin" |
 
 ### Extreme Fever: ode.mp3 (Public Domain)
 
