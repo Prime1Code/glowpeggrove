@@ -244,7 +244,7 @@ const baseTarget = (progress: number, elite: boolean) => Math.round(((35000 + pr
 /** The steps of the three seasons with levels; the last step of each is its elite level, the only stop there, so
  * every trail leads through it. The fourth season (the Hollow Grove) is a rest (a shrine and a shop) and the boss. */
 export const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7]];
-export const GATES = SEASON_STEPS.map((fl) => fl[fl.length - 1]);
+export const GATES = SEASON_STEPS.map((steps) => steps[steps.length - 1]);
 
 export function makeMap(seed: number): MapNode[][] {
   const rnd = rngOf(seed);
@@ -261,10 +261,10 @@ export function makeMap(seed: number): MapNode[][] {
   const levelNode = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', stage: pickLevel(f), next: [], target: baseTarget(f, elite) });
   // each season has one step of levels only, so every trail plays at least one level before the season's elite:
   // the first step, one of the second season's two, and the third season's only one
-  const mustAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => !GATES.includes(f)); return fl[0] === 0 ? 0 : ok[Math.floor(rnd() * ok.length)]; });
+  const mustAt = SEASON_STEPS.map((steps) => { const ok = steps.filter((f) => !GATES.includes(f)); return steps[0] === 0 ? 0 : ok[Math.floor(rnd() * ok.length)]; });
   // each season: one shrine between its start and its elite, on a step that is not the season's level-only one; where
   // the season has no such step (the third), the shrine waits at the rest before the boss
-  const shrineAt = SEASON_STEPS.map((fl) => { const ok = fl.filter((f) => f > 0 && !GATES.includes(f) && !mustAt.includes(f)); return ok.length ? ok[Math.floor(rnd() * ok.length)] : PROGRESS_STEPS - 2; });
+  const shrineAt = SEASON_STEPS.map((steps) => { const ok = steps.filter((f) => f > 0 && !GATES.includes(f) && !mustAt.includes(f)); return ok.length ? ok[Math.floor(rnd() * ok.length)] : PROGRESS_STEPS - 2; });
   for (let f = 0; f < PROGRESS_STEPS; f++) {
     let row: MapNode[];
     if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', stage: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }];

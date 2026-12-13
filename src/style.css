@@ -363,13 +363,6 @@ select {
 .banner.rainbow { background: linear-gradient(90deg, #ff6a5a, #ffe75a, #6aff8a, #5ac8ff, #c87aff, #ff6a5a); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; animation: banner 3s ease forwards, rainbowMove 2s linear infinite; }
 @keyframes rainbowMove { to { background-position: 200% 0; } }
 @keyframes banner { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
-.bin-label { position: absolute; transform: translate(-50%, -50%); font-family: var(--display); color: #fff; font-size: 20px; pointer-events: none; letter-spacing: .02em;
-  -webkit-text-stroke: .08em #2a1240; paint-order: stroke fill; animation: bowlPulse 1.1s ease-in-out infinite alternate; }
-.bin-label.teal { color: #dffbff; filter: drop-shadow(0 0 .25em #3fd8ff); }
-.bin-label.violet { color: #f6e6ff; filter: drop-shadow(0 0 .25em #c070ff); }
-.bin-label.gold { background: linear-gradient(#fff6c8, #ffd45a 55%, #f09a20); -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-text-stroke: 0; filter: drop-shadow(0 .06em 0 #5a2a08) drop-shadow(0 0 .35em #ffb020); }
-@keyframes bowlPulse { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.08); } }
 
 /* ---------- results ---------- */
 .results { overflow-x: hidden; justify-content: flex-start; padding-top: calc(max(18px, env(safe-area-inset-top)) + 72px); }
@@ -521,6 +514,8 @@ select {
   font-family: var(--display); font-size: 20px; color: #fff; text-shadow: var(--stroke-sm);
   padding: 10px 26px 12px; border: solid transparent; border-width: 0 18px; border-image: url('/ui/plank.webp') 0 30 fill / 0 18px stretch; animation: pop 0.3s;
 }
+/* the saves could not be stored: stays over every screen until saving works again or it is tapped away */
+.toast.save-fail { position: fixed; z-index: 50; white-space: normal; width: max-content; max-width: min(90vw, 640px); text-align: center; font-size: 17px; cursor: pointer; }
 
 .credits::-webkit-scrollbar, .screen::-webkit-scrollbar { width: 8px; }
 .credits::-webkit-scrollbar-thumb, .screen::-webkit-scrollbar-thumb { background: rgba(255, 220, 160, 0.5); border-radius: 4px; }

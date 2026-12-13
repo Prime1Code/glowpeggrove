@@ -1,33 +1,23 @@
-// The screens of the extra modes: replays, the daily challenge and the Wildwood Run.
-// main.ts hands in its helpers (Ctx); these screens start levels through it.
+// The Wildwood Run screens: menu, map, levels, shop, shrine, relics, the Skill Tree, and Wildwood Co-op (a run
+// played by two friends in an online room, each on their own device).
 
-import type { Renderer } from './render/Renderer';
-import type { DuelSetup, GameResult, LevelExtras } from './GameView';
+import type { GameResult, LevelExtras } from './GameView';
 import type { OnlineDuel } from './net/online';
 import type { NetMsg } from './net/room';
 import type { Mods } from './game/mods';
-import type { LevelDef } from './levels';
-import type { SaveSlot } from './storage';
-import type { Challenge } from './progress';
-import { challengeById } from './progress';
-import { coopLevel, levelById } from './bosses';
+import { levelById } from './bosses';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
-import { modDiff, mods } from './game/mods';
-import { BUILD } from './version';
 import {
-  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplay, replayLink,
-  dailyBestReplay, isTwoPlayer, type Replay, type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
-} from './replay';
-import { dailyFor, dailyRecord, dailyStreak, recordDaily, dayLabel, todayUTC } from './daily';
-import {
-  loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById,
-  relicById, relicRun, activeRelics, gainRelic, runFx, bookFx, fxName, levelPicks, noteFound, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY_TIERS, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, runHas, shrineRestBalls, choiceCount, masteryOpen,
-  coopRunOf, runSeed, type WildBook, type MapNode, type LevelRecord, type RunState,
+  loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice,
+  seedsFor, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById, relicById, gainRelic, runFx, bookFx, fxName, levelPicks, noteFound,
+  foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, BRANCHES, MASTERY_TIERS, PROGRESS_STEPS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE,
+  shrineRestBalls, choiceCount, masteryOpen, coopRunOf, runSeed, type WildBook, type MapNode, type LevelRecord, type RunState,
 } from './wildwood';
 import { WildMap, drawTree, TREE, SEASONS, seasonOf, NODE_ART, PEG_ART, type TreeState } from './wildview';
+import { confetti, fmt, type Ctx } from './screenctx';
+import type { ReplayScreens } from './replayscreens';
 
-export type LevelMode = 'daily' | 'wild' | 'replay';
 /** Wildwood co-op: the room with the friend, as main.ts hands it over. */
 export interface CoopLink {
   host: boolean;
@@ -42,27 +32,6 @@ export interface CoopLink {
   leave(msg?: string): void;
   /** the room is still the one this link was made for */
   live(): boolean;
-}
-export interface Ctx {
-  ui: HTMLElement;
-  h(html: string): void;
-  on(sel: string, fn: () => void): void;
-  toast(msg: string): void;
-  esc(s: string): string;
-  backBtn(): string;
-  profile(): SaveSlot | null;
-  renderer: Renderer;
-  /** play a level; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
-  startExtraLevel(L: LevelDef, hero: string, mode: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
-  /** leave the level view for the menus */
-  leaveLevel(): void;
-  modes(): void;
-  /** the main menu */
-  home(): void;
-  heroUnlocked(id: string): boolean;
-  /** count a finished Daily or Wildwood level in the statistics */
-  record(mode: 'daily' | 'wild', hero: string, r: GameResult): void;
-  bg: string;
 }
 
 // Wildwood co-op: what the two devices tell each other
@@ -99,240 +68,12 @@ interface CoopState {
   dec: string[];
 }
 
-const fmt = (n: number) => Math.round(n).toLocaleString();
-const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
-const confetti = () => Array.from({ length: 40 }, (_, k) => `<i class="cf ${['round', 'strip', 'star'][k % 3]}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`).join('');
-
-export function createExtraModes(c: Ctx) {
+export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   const { h, on, toast, esc } = c;
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => c.ui.querySelector(sel) as T;
   /** the active profile (the menus are only reached with one) */
   const me = () => c.profile()!;
-  const myName = () => me().name;
-
-  // ======================= replays =======================
-  /** A recorder for a level about to start (its seed is set: a replay starts from the same one). */
-  function recorder(mode: ReplayMode, L: LevelDef, extra: LevelExtras, title: string, more: Partial<ReplayStart> = {}) {
-    return new ReplayRecorder({
-      mode, stage: L.id, mods: modDiff(mods(extra.mods ?? {})),
-      ...(extra.balls !== undefined ? { balls: extra.balls } : {}), ...(extra.score !== undefined ? { score: extra.score } : {}),
-      ...(extra.carry ? { carry: true } : {}), title, ...more,
-    });
-  }
-  /** Finish a recording and keep it among the recent replays. `names`: the players as the game showed them
-   *  (a solo level: this profile's player). */
-  function finishRecording(rec: ReplayRecorder | null | undefined, r: GameResult, names: readonly string[] = [myName()]): Promise<string | null> {
-    if (!rec || !rec.game) return Promise.resolve(null);
-    const played = (st: GameResult['stats']) => Object.fromEntries(Object.entries(st).filter(([, v]) => v)) as Partial<GameResult['stats']>;
-    const players: ReplaySide[] = r.duel
-      ? r.duel.map((sd, i) => ({ name: names[i] ?? `Player ${i + 1}`, hero: sd.heroId, score: sd.score, stats: played(sd.stats) }))
-      : [{ name: names[0], hero: r.hero, score: r.score, stats: played(r.stats) }];
-    const sum = (f: (p: ReplaySide) => number) => players.reduce((a, p) => a + f(p), 0);
-    const rep = rec.finish(players, { score: r.duel ? sum((p) => p.score) : r.score, won: r.won, shots: sum((p) => p.stats?.shots ?? 0) });
-    return keepReplay(rep).catch(() => null);
-  }
-
-  /** "Watch / Save / Share" for the replay of the level just played (on a results screen). */
-  const replayRowHTML = (watch = true) => `<div class="row replay-row">${watch ? '<button class="btn secondary small" id="b-rwatch">▶ Watch Replay</button>' : ''}<button class="btn secondary small" id="b-rsave">Save Replay</button><button class="btn secondary small" id="b-rshare">Share</button></div>`;
-  function wireReplayRow(idP: Promise<string | null>, back: () => void) {
-    on('#b-rwatch', () => void idP.then((id) => { const r = id && getReplay(id); if (r) watch(r, back); else toast('No replay for this level'); }));
-    on('#b-rsave', () => void idP.then((id) => {
-      if (id && saveReplay(id)) { toast('Replay saved'); const b = $('#b-rsave') as HTMLButtonElement | null; if (b) { b.disabled = true; b.textContent = 'Saved'; } }
-      else toast('Could not save (storage full?)');
-    }));
-    on('#b-rshare', () => void idP.then((id) => { const r = id && getReplay(id); if (r) share(r); }));
-  }
-
-  async function share(r: StoredReplay, text?: string) {
-    const url = replayLink(r.d);
-    const msg = text ?? (r.h.players.length > 1 ? `Watch ${whoPlayed(r.h)} on ${r.h.title} in Glowpeg Grove: ${fmt(r.h.res.score)} points!` : `Watch my ${r.h.title} run in Glowpeg Grove: ${fmt(r.h.res.score)} points!`);
-    if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: 'Glowpeg Grove replay', text: msg, url }); return; } catch { /* cancelled: copy instead */ }
-    }
-    try { await navigator.clipboard.writeText(`${msg}\n${url}`); toast('Replay link copied'); }
-    catch { shareBox(`${msg}\n${url}`); }
-  }
-  /** Where nothing can be copied for the player: the text to select by hand. */
-  function shareBox(text: string) {
-    const el = document.createElement('div');
-    el.className = 'share-box';
-    el.innerHTML = `<div class="panel"><h3>Share</h3><textarea readonly>${esc(text)}</textarea><div class="row"><button class="btn small" id="b-sbclose">Close</button></div></div>`;
-    c.ui.appendChild(el);
-    el.querySelector('textarea')!.select();
-    el.querySelector<HTMLElement>('#b-sbclose')!.onclick = () => el.remove();
-  }
-
-  /** Who played a replay, for its labels ("Ana", "Ana & Ben"). */
-  const whoPlayed = (hd: ReplayHeader) => hd.players.map((p) => p.name).join(' & ');
-
-  /** Play a stored replay; `back` returns to where it was opened from. */
-  async function watch(s: StoredReplay, back: () => void) {
-    const rep = await unpackReplay(s.d);
-    if (!rep) { toast('This replay cannot be read'); return; }
-    const hd = rep.h, two = isTwoPlayer(hd);
-    if (hd.b !== BUILD) toast(`Recorded with v${hd.b}: it may play out a little differently`);
-    const L0 = hd.mode === 'coop' ? coopLevel(hd.stage, hd.mastery ?? 0) : levelById(hd.stage);
-    const chal = hd.chal ? challengeById(hd.chal) : undefined;
-    const L = chal?.balls ? { ...L0, balls: chal.balls } : L0;
-    const player = new ReplayPlayer(rep);
-    const again = () => void watch(s, back);
-    const P = hd.players, first = hd.first ?? 0;
-    // Duel and Co-op play back as on one device: both players' turns, in the order they were taken
-    const duel: DuelSetup | undefined = two && P.length === 2 ? {
-      heroes: [P[0].hero, P[1].hero], names: [P[0].name, P[1].name], first, round: hd.round ?? 1,
-      ...(hd.mode === 'coop' ? { coop: { balls: hd.balls ?? L.balls } } : {}),
-    } : undefined;
-    c.startExtraLevel(L, P[two ? first : 0].hero, 'replay', {
-      seed: hd.seed, mods: hd.mods, ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,
-      label: `Replay · ${whoPlayed(hd)}`, intro: [two ? `${whoPlayed(hd)}` : `${P[0].name}'s replay`, `${hd.title}${hd.sub ? ` · ${hd.sub}` : ''}`],
-    }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveLevel(); back(); }, restart: again, challenge: chal, duel });
-  }
-  function replayEnd(s: StoredReplay, r: GameResult, again: () => void, back: () => void) {
-    const hd = s.h, P = hd.players;
-    const scores = r.duel && P.length === 2
-      ? `<div class="daily-stats">${r.duel.map((sd, i) => `<div><b>${fmt(sd.score)}</b><small>${esc(P[i].name)}</small></div>`).join('')}</div>` : '';
-    h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
-        <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(P[0].hero))}" alt=""/></div>
-          <div class="ribbon"><span>Replay Over</span></div>
-          <div class="level-name">${esc(hd.title)}${hd.sub ? ` · ${esc(hd.sub)}` : ''}</div>
-          <div class="score-label">${P.length > 1 ? (hd.mode === 'coop' ? 'Team score' : 'Both scores') : `${esc(P[0].name)}'s score`}</div>
-          <div class="big-score done">${fmt(r.duel ? r.duel.reduce((a, sd) => a + sd.score, 0) : r.score)}</div>
-          ${scores}
-          <div class="row">
-            <button class="btn primary" id="b-again">Watch Again</button>
-            ${s.saved ? '' : '<button class="btn secondary" id="b-rsave">Save</button>'}
-            <button class="btn secondary" id="b-rshare">Share</button>
-            <button class="btn secondary" id="b-back2">Back</button>
-          </div>
-        </div></div>`);
-    on('#b-again', again);
-    on('#b-rsave', () => { if (saveReplay(s.id)) { toast('Replay saved'); s.saved = true; ($('#b-rsave') as HTMLButtonElement).disabled = true; } });
-    on('#b-rshare', () => void share(s));
-    on('#b-back2', () => { c.leaveLevel(); back(); });
-  }
-
-  function replaysScreen(tab: 'saved' | 'recent' = 'saved') {
-    const all = listReplays();
-    const list = all.filter((r) => (tab === 'saved' ? r.saved : !r.saved));
-    const row = (r: StoredReplay) => {
-      const hd = r.h, hr = heroById(hd.players[0].hero);
-      const when = new Date(hd.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      return `<div class="replay-item" data-id="${r.id}">
-          <img src="${heroImg(hr)}" alt=""/>
-          <div class="ri-txt"><b>${esc(hd.title)}</b><small>${esc(hd.sub ?? MODE_NAMES[hd.mode])} · ${esc(whoPlayed(hd))} · <span class="nowrap">${when}</span></small><span>${fmt(hd.res.score)} ${hd.res.won ? '✦ cleared' : ''}</span></div>
-          <div class="ri-btns"><button class="btn small" data-act="watch">▶</button>${r.saved ? '' : '<button class="btn small secondary" data-act="save">Save</button>'}<button class="btn small secondary" data-act="share">Share</button><button class="btn small danger" data-act="del">✕</button></div>
-        </div>`;
-    };
-    h(`<div class="screen">
-        ${c.backBtn()}
-        <div class="panel" style="max-width:720px">
-          <h2>Replays</h2>
-          <div class="tabs"><button class="tab ${tab === 'saved' ? 'on' : ''}" id="t-saved">Saved (${all.filter((r) => r.saved).length})</button><button class="tab ${tab === 'recent' ? 'on' : ''}" id="t-recent">Recent (${all.filter((r) => !r.saved).length})</button></div>
-          <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a level, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few games show up here.'}</p>`}</div>
-        </div></div>`);
-    on('#b-back', c.home);
-    on('#t-saved', () => replaysScreen('saved'));
-    on('#t-recent', () => replaysScreen('recent'));
-    c.ui.querySelectorAll<HTMLElement>('.replay-item [data-act]').forEach((b) => b.addEventListener('click', () => {
-      const id = b.closest<HTMLElement>('.replay-item')!.dataset.id!, r = getReplay(id);
-      if (!r) return;
-      const act = b.dataset.act;
-      if (act === 'watch') void watch(r, () => replaysScreen(tab));
-      else if (act === 'save') { if (saveReplay(id)) { toast('Replay saved'); replaysScreen(tab); } else toast('Could not save (storage full?)'); }
-      else if (act === 'share') void share(r);
-      else if (act === 'del') {
-        if (b.dataset.sure) { deleteReplay(id); replaysScreen(tab); }
-        else { b.dataset.sure = '1'; b.textContent = 'Delete?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '✕'; } }, 2500); }
-      }
-    }));
-  }
-
-  /** The page was opened with a replay link: show it (and keep it among the saved ones). */
-  async function openReplayLink(d: string) {
-    const rep = await unpackReplay(d);
-    if (!rep) { toast('This replay link is broken'); c.home(); return; }
-    const id = importReplay(rep, d);
-    const s = getReplay(id);
-    if (s) void watch(s, () => replaysScreen('saved'));
-  }
-
-  // ======================= daily challenge =======================
-  function dailyScreen() {
-    const p = me(), d = dailyFor(), L = levelById(d.level), hr = heroById(d.hero);
-    const rec = dailyRecord(p), streak = dailyStreak(p);
-    h(`<div class="screen">
-        ${c.backBtn()}
-        <div class="panel daily-panel" style="max-width:560px">
-          <h2>Daily Challenge</h2>
-          <div class="daily-date">${esc(dayLabel(d.date))}</div>
-          <div class="daily-card" style="--bgimg:url(${c.bg}${L.theme.bg}_thumb.webp)">
-            <div class="dc-level"><b>${esc(L.name)}</b><small>${esc(L.subtitle)}</small></div>
-            <div class="dc-hero"><img src="${heroImg(hr)}" alt=""/><span><b>${esc(hr.name)}</b><small>${esc(hr.powerName)}</small></span></div>
-          </div>
-          <div class="daily-rule"><b>Rule of the day: ${esc(d.rule.name)}</b><span>${esc(d.rule.desc)}</span></div>
-          <div class="daily-stats">
-            <div><b>${rec ? fmt(rec.best) : '–'}</b><small>Best today</small></div>
-            <div><b>${rec?.tries ?? 0}</b><small>Tries</small></div>
-            <div><b>${streak}🔥</b><small>Day streak</small></div>
-          </div>
-          <div class="row"><button class="btn primary" id="b-dplay">${rec ? 'Try Again' : 'Play'}</button>${rec?.best ? '<button class="btn secondary" id="b-dshare">Share Best</button>' : ''}</div>
-          <div class="foot">Everyone gets the same level, hero, peg layout and rule today. A new challenge starts at midnight UTC. Your best try is kept as a replay.</div>
-        </div></div>`);
-    on('#b-back', c.modes);
-    on('#b-dplay', () => playDaily());
-    on('#b-dshare', () => shareDaily());
-  }
-  function shareDaily(score?: number) {
-    const d = dailyFor(), rec = dailyRecord(me());
-    const r = dailyBestReplay(d.date);
-    const text = `Glowpeg Grove · Daily ${dayLabel(d.date)} · ${d.rule.name}\n${fmt(score ?? rec?.best ?? 0)} points · ${dailyStreak(me())}🔥 day streak`;
-    if (r) void share(r, text);
-    else navigator.clipboard?.writeText(text).then(() => toast('Copied'), () => shareBox(text));
-  }
-  function playDaily() {
-    const d = dailyFor(), L = levelById(d.level);
-    const extra: LevelExtras = { seed: d.seed, mods: d.rule.mods, balls: d.balls, label: `Daily · ${d.rule.name}`, intro: [`Daily · ${d.rule.name}`, d.rule.desc] };
-    const rec = extra.record = recorder('daily', L, extra, L.name, { sub: `Daily ${dayLabel(d.date)}`, day: d.date });
-    c.startExtraLevel(L, d.hero, 'daily', extra, (r) => { c.record('daily', d.hero, r); dailyResults(r, finishRecording(rec, r), d.date); }, { restart: playDaily, exit: () => { c.leaveLevel(); dailyScreen(); } });
-  }
-  function dailyResults(r: GameResult, idP: Promise<string | null>, date: string) {
-    const p = me();
-    const isToday = date === todayUTC();
-    const best = isToday ? recordDaily(p, date, r.score, r.won) : false;
-    // the day's best try stays as a saved replay
-    if (best) void idP.then((id) => {
-      if (!id) return;
-      const old = dailyBestReplay(date);
-      saveReplay(id);
-      if (old && old.id !== id) deleteReplay(old.id);
-    });
-    const rec = dailyRecord(p, date), streak = dailyStreak(p);
-    h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
-        ${best ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
-        <div class="res-card">
-          <div class="medal"><img src="${heroImg(heroById(dailyFor(date).hero))}" alt=""/></div>
-          <div class="ribbon"><span>${best ? 'New Daily Best!' : r.won ? 'Level Cleared!' : 'Daily Done'}</span></div>
-          <div class="level-name">Daily · ${esc(dayLabel(date))} · ${esc(dailyFor(date).rule.name)}</div>
-          <div class="score-label">Score</div>
-          <div class="big-score done">${fmt(r.score)}</div>
-          <div class="daily-stats"><div><b>${fmt(rec?.best ?? r.score)}</b><small>Best today</small></div><div><b>${rec?.tries ?? 1}</b><small>Tries</small></div><div><b>${streak}🔥</b><small>Day streak</small></div></div>
-          ${replayRowHTML()}
-          <div class="row">
-            <button class="btn primary" id="b-dretry">Try Again</button>
-            <button class="btn secondary" id="b-dshare2">Share</button>
-            <button class="btn secondary" id="b-dmenu">Daily</button>
-          </div>
-        </div></div>`);
-    wireReplayRow(idP, dailyScreen);
-    on('#b-dretry', playDaily);
-    on('#b-dshare2', () => void idP.then((id) => {
-      const s = id && getReplay(id);
-      const text = `Glowpeg Grove · Daily ${dayLabel(date)} · ${dailyFor(date).rule.name}\n${fmt(r.score)} points · ${streak}🔥 day streak`;
-      if (s) void share(s, text); else shareDaily(r.score);
-    }));
-    on('#b-dmenu', () => { c.leaveLevel(); dailyScreen(); });
-  }
+  const { recorder, finishRecording, replayRowHTML, wireReplayRow } = rp;
 
   // ======================= Wildwood Run =======================
   // (loaded whenever its menu or tree opens)
@@ -466,15 +207,15 @@ export function createExtraModes(c: Ctx) {
   const COINS_HELP = 'Coins are the run\'s money. Every cleared level pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
-    const N = R.map.length, masteryTier = R.mastery ?? -1, fl = Math.max(1, Math.min(N, R.progress + 1));
-    const pips = Array.from({ length: N }, (_, k) => `<i class="${k < fl ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
+    const N = R.map.length, masteryTier = R.mastery ?? -1, step = Math.max(1, Math.min(N, R.progress + 1));
+    const pips = Array.from({ length: N }, (_, k) => `<i class="${k < step ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
       ${masteryTier >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY_TIERS.slice(0, masteryTier + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY_TIERS[masteryTier].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="${esc(fxName(R, 'purplePrize', 'Purple Prize'))}: ${runFx(R).n('purplePrize') || 3} shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/${runFx(R).n('purplePrize') || 3} shards</small></span>` : ''}
-      <span class="rb-progress" title="Progress ${fl} of ${N}"><span><small class="rb-pw">Progress</small> <b>${fl}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
+      <span class="rb-progress" title="Progress ${step} of ${N}"><span><small class="rb-pw">Progress</small> <b>${step}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
   };
   /** The Skill Tree button, top right in the map's panel: a round frame holding a tree drawn like the Skill Tree (a trunk
@@ -1580,9 +1321,5 @@ export function createExtraModes(c: Ctx) {
   }
   let wtScroll: number | null = null;
 
-  return { replaysScreen, openReplayLink, recorder, finishRecording, replayRowHTML, wireReplayRow, dailyScreen, wildMenu, coopStart, coopMsg, coopGone, coopEnd };
+  return { wildMenu, coopStart, coopMsg, coopGone, coopEnd };
 }
-
-const MODE_NAMES: Record<ReplayMode, string> = { herotrail: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
-export type ExtraModes = ReturnType<typeof createExtraModes>;
-export type { Replay, ReplayHeader };

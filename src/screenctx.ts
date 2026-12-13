@@ -1,0 +1,36 @@
+// What main.ts hands to the screens of the other modes (Replays, the Daily Challenge, the Wildwood Run), and the
+// small helpers those screens share.
+
+import type { Renderer } from './render/Renderer';
+import type { DuelSetup, GameResult, LevelExtras } from './GameView';
+import type { LevelDef } from './levels';
+import type { SaveSlot } from './storage';
+import type { Challenge } from './progress';
+
+/** The modes whose levels are started through `Ctx.startExtraLevel`. */
+export type LevelMode = 'daily' | 'wild' | 'replay';
+export interface Ctx {
+  ui: HTMLElement;
+  h(html: string): void;
+  on(sel: string, fn: () => void): void;
+  toast(msg: string): void;
+  esc(s: string): string;
+  backBtn(): string;
+  profile(): SaveSlot | null;
+  renderer: Renderer;
+  /** play a level; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
+  startExtraLevel(L: LevelDef, hero: string, mode: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
+  /** leave the level view for the menus */
+  leaveLevel(): void;
+  modes(): void;
+  /** the main menu */
+  home(): void;
+  heroUnlocked(id: string): boolean;
+  /** count a finished Daily or Wildwood level in the statistics */
+  record(mode: 'daily' | 'wild', hero: string, r: GameResult): void;
+  bg: string;
+}
+
+export const fmt = (n: number) => Math.round(n).toLocaleString();
+const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
+export const confetti = () => Array.from({ length: 40 }, (_, k) => `<i class="cf ${['round', 'strip', 'star'][k % 3]}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`).join('');

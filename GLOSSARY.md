@@ -18,10 +18,11 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Bucket | Der wandernde Eimer unten; ein Fang gibt einen Freiball | `bucket` |
 | Extreme Fever | Startet mit dem letzten orangen Peg; der Ball fällt in eine Bowl | `feverActive` |
 | Bowl | Die Bonusschalen unten während Extreme Fever (bis 100K) | `bowl` |
+| Sound `'spring'` | Ein Federgeräusch (Bucket-Fang, Seerose, Raketen, Münzwurf). Hat nichts mit dem Shrine zu tun, der bis Build 158 „Spring“ hieß | `audio.play('spring')` |
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
 | Target (Score Target) | Punkteziel eines Levels | `target`, `levelTarget` |
 | Stars | Sterne eines Levels nach Punkten | `stars`, `starsFor` |
-| Aced | Jeden Peg eines Levels getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect` (Punkte, nicht Anzahl) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
+| Aced | Jeden Peg eines Levels getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect`: in der Statistik (`Totals.perfect`) die Summe der Bonuspunkte (Zahl der Aced-Spiele = Summe / `ACED_BONUS`), im Ergebnis eines Spiels und in Replays (`GameResult.stats.perfect`) der Bonus dieses Spiels (0 oder 50.000) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
 | Light (a peg) | Ein getroffener Peg leuchtet und wird nach dem Schuss entfernt | `lit` |
 | Power charge | Eine Ladung der Hero-Kraft, gilt für den nächsten Schuss | `powerCharges` |
 
@@ -44,7 +45,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Begriff | Bedeutung | Im Code |
 |---|---|---|
 | Run | Ein Wildwood-Lauf vom Lager bis zum Boss | `RunState`, `book.run` |
-| Progress | Der Schritt auf der Karte (1 bis 10), nicht „Floor“ | `progress`, `PROGRESS_STEPS` |
+| Progress | Der Schritt auf der Karte (1 bis 10), nicht „Floor“. Im Code und in Co-op-Nachrichten ist `f` der Index des Schritts (0 bis 9; übertragen, daher unverändert) | `progress`, `PROGRESS_STEPS`, `SEASON_STEPS` |
 | Season | Ein Waldabschnitt mit eigener Farbe | `SEASONS`, `seasonOf` |
 | Stop | Ein Punkt auf der Karte (Level, Elite Level, Shop, Shrine, Boss). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |
 | Elite Level | Das Tor einer Season, alle Wege führen hindurch | `'elite'` |
@@ -77,7 +78,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 6) |
 | `glowpeg.settings` (localStorage) | Einstellungen (Lautstärke, Grafik, Aim Guide …) |
 | `glowpeg.replays` (localStorage) | Gespeicherte Replays |
-| `glowpeg.backups` (localStorage) | Bis zu 5 Sicherungen von `glowpeg.saves` vor dem Schreiben mit neuem Build |
+| `glowpeg.backups` (localStorage) | Bis zu 5 Sicherungen von `glowpeg.saves` vor dem Schreiben mit neuem Build (höchstens eine pro Build und Tag); die Sicherung mit dem meisten Fortschritt bleibt immer unter ihnen (`keepBackups`) |
 | `gg-join` (sessionStorage) | Einladungslink zu einem Online-Raum, nur bis er benutzt ist |
 | Alte Schlüssel (nur gelesen, für Migration) | `glowpeg.slots.v1/.v2`, `glowpeg.active.v1`, `glowpeg.settings.v1`, `glowpeg.nc.daily.v1`, `glowpeg.nc.wild.v1`, `glowpeg.nc.replays.v1`, `glowpeg.nc.dailyrep.*` |
 | `SaveSlot.herotrail` | Hero Trail: `best`, `stars`, `unlocked`, `cleared`, `aced` (Aced), `inProgress` |

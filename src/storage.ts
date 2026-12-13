@@ -140,28 +140,32 @@ export function newSlot(name: string): SaveSlot {
 export const totalScore = (s: SaveSlot) => Object.values(s.herotrail.best).reduce((a, b) => a + b, 0);
 
 /** Saves migrated from before version 98 without Quick Play records of their own got a copy of the Hero Trail's best
- *  scores and stars as their Quick Play records (until build 160). Such copies are taken out again: a Quick Play entry
- *  whose score and stars are exactly the Hero Trail's for the same level. Every other Quick Play record stays. */
-function dropQuickCopies(s: SaveSlot) {
+ *  scores and stars as their Quick Play records (until build 160). Such copies are taken out once, when a save of
+ *  structure 2 to 5 is brought to structure 6 (see loadSlot): a Quick Play entry whose score and stars are exactly the
+ *  Hero Trail's for the same level. Every other Quick Play record stays. Never run on a save of the current structure:
+ *  there an equal score is a record of the player's own (builds 160 and 161 ran this on every load and so could take
+ *  out such a record). */
+function dropQuickCopies(s: SaveSlot): SaveSlot {
   const q = s.quick, t = s.herotrail;
-  if (!q || typeof q.best !== 'object' || !q.best || typeof q.stars !== 'object' || !q.stars) return;
-  if (!t || typeof t.best !== 'object' || !t.best || typeof t.stars !== 'object' || !t.stars) return;
+  if (!q || typeof q.best !== 'object' || !q.best || typeof q.stars !== 'object' || !q.stars) return s;
+  if (!t || typeof t.best !== 'object' || !t.best || typeof t.stars !== 'object' || !t.stars) return s;
   for (const k of Object.keys(q.best)) {
     const i = Number(k);
     if (t.best[i] === undefined || q.best[i] !== t.best[i] || (q.stars[i] ?? 0) !== (t.stars[i] ?? 0)) continue;
     delete q.best[i];
     delete q.stars[i];
   }
+  return s;
 }
 
-/** Fill in parts a save of the current structure may lack (e.g. a hand-edited file), so the game can rely on them. */
+/** Fill in parts a save of the current structure may lack (e.g. a hand-edited file), so the game can rely on them.
+ *  It only adds what is missing: it never takes anything out (it runs on every load, import and Restore). */
 export function normalizeSlot(s: SaveSlot): SaveSlot {
   const d = newSlot(s.name);
   s.created ??= d.created;
   s.updated ??= d.updated;
   s.herotrail = { ...d.herotrail, ...(s.herotrail ?? {}) };
   s.quick = { ...d.quick, ...(s.quick ?? {}) };
-  dropQuickCopies(s);
   s.challenges ??= {};
   s.endless = { ...d.endless, ...(s.endless ?? {}) };
   s.duel = { ...d.duel, ...(s.duel ?? {}) };
@@ -179,8 +183,8 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
-  if (o.v === 5) return normalizeSlot(migrateShrine(o));
-  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(migrateShrine(migrateNames(o) as unknown as Obj));
+  if (o.v === 5) return normalizeSlot(dropQuickCopies(migrateShrine(o)));
+  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(dropQuickCopies(migrateShrine(migrateNames(o) as unknown as Obj)));
   if (isLegacySlot(o)) return normalizeSlot(migrateShrine(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj) as unknown as Obj));
   return null;
 }
@@ -287,7 +291,8 @@ function migrateLegacy(o: LegacySlot): SaveSlot {
 }
 
 // ---------------- storage keys ----------------
-// The game keeps three keys: the settings, the saves (which profile is active and every save slot) and the replays.
+// The game keeps four keys: the settings, the saves (which profile is active and every save slot), the replays and
+// the backups of the saves (see below).
 const SETTINGS_KEY = 'glowpeg.settings';
 const SAVES_KEY = 'glowpeg.saves';
 export const SLOT_COUNT = 3;
@@ -330,8 +335,9 @@ export function loadSaves(): Saves {
   if (out.active >= 0 && unread[out.active]) keptActive = out.active;
   return out;
 }
-export function writeSaves(s: Saves) {
-  writeKey(SAVES_KEY, { active: s.active >= 0 ? s.active : keptActive, slots: s.slots.map((x, i) => x ?? unread[i]) });
+/** Store the saves; false if the browser would not keep them (storage full or blocked). */
+export function writeSaves(s: Saves): boolean {
+  return writeKey(SAVES_KEY, { active: s.active >= 0 ? s.active : keptActive, slots: s.slots.map((x, i) => x ?? unread[i]) });
 }
 
 // ---------------- saves this build cannot read ----------------
@@ -362,7 +368,8 @@ export function releaseSlot(i: number) {
 
 // ---------------- backups ----------------
 // Before a new build writes the saves for the first time (and at least once a day), a copy of them as they were
-// is kept; the last few copies stay. Restore (in Save / Load) offers them.
+// is kept; the last few copies stay, and the copy with the most progress always stays among them (so a lost
+// profile is not pushed out by days of copies without it). Restore (in Save / Load) offers them.
 const BACKUP_KEY = 'glowpeg.backups';
 const BACKUP_MAX = 5;
 /** a copy of the saves as stored: when it was taken, the build that took it, the saves (as stored, unparsed) */
@@ -378,8 +385,39 @@ export function backupSaves(build: number) {
   const list = listBackups(), last = list[0];
   if (last && (last.saves === raw || (last.b === build && Date.now() - last.at < 24 * 3600e3))) return;
   list.unshift({ at: Date.now(), b: build, saves: raw });
-  // if storage is full, the oldest copies give way
-  for (let n = Math.min(list.length, BACKUP_MAX); n > 0; n--) if (writeKey(BACKUP_KEY, list.slice(0, n))) return;
+  // if storage is full, the oldest copies give way (the one with the most progress last)
+  for (let n = Math.min(list.length, BACKUP_MAX); n > 0; n--) if (writeKey(BACKUP_KEY, keepBackups(list, n))) return;
+}
+/** The newest `n` copies, newest first; from two copies on, the one with the most progress (the newest of equals) is
+ *  always among them. */
+export function keepBackups(list: Backup[], n: number): Backup[] {
+  if (list.length <= n) return list;
+  // room for one copy only: the newest (the saves just before this build writes them)
+  if (n <= 1) return list.slice(0, 1);
+  let most = list[0], mostP = progressOf(most.saves);
+  for (const b of list) { const p = progressOf(b.saves); if (p > mostP) { most = b; mostP = p; } }
+  const out = list.filter((b) => b !== most).slice(0, n - 1);
+  out.push(most);
+  return out.sort((a, b) => b.at - a.at);
+}
+/** How much progress a stored copy of the saves holds, over all its profiles and in any structure the game ever
+ *  wrote: levels cleared, achievements and games played. Anything it cannot read counts 0. */
+function progressOf(raw: string): number {
+  const size = (v: unknown) => (v && typeof v === 'object' ? Object.values(v).filter(Boolean).length : 0);
+  try {
+    const o = JSON.parse(raw) as { slots?: unknown } | unknown[] | null;
+    const slots = Array.isArray(o) ? o : o && Array.isArray(o.slots) ? o.slots : [];
+    let n = 0;
+    for (const x of slots as (Obj | null)[]) {
+      if (!x || typeof x !== 'object') continue;
+      const trail = (x.herotrail ?? x.adventure ?? x) as Obj;
+      const stats = (x.stats ?? x.totals) as Obj | undefined;
+      n += size(trail.cleared) + size(x.achievements ?? x.ach) + (typeof stats?.runs === 'number' ? stats.runs : 0);
+    }
+    return n;
+  } catch {
+    return 0;
+  }
 }
 
 // ---------------- migration of the storage keys from before version 99 ----------------

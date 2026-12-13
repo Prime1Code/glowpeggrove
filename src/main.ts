@@ -1,7 +1,10 @@
 import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, DUEL_COLORS, DUEL_BALLS, type GameResult, type EndlessRun, type DuelSetup, type LevelExtras } from './GameView';
-import { createExtraModes, type LevelMode, type CoopLink } from './extramodes';
+import type { Ctx, LevelMode } from './screenctx';
+import { createReplayScreens } from './replayscreens';
+import { createDailyScreen } from './dailyscreen';
+import { createWildwoodScreens, type CoopLink } from './wildscreens';
 import { coopLevel, levelById, masteryEvery, COOP_LEVELS, MASTERY_MAX, MASTERY_NAMES } from './bosses';
 import { takeReplayHash, setReplayOwner, initReplays, type ReplayRecorder } from './replay';
 import type { LevelDef } from './levels';
@@ -37,7 +40,21 @@ if (active >= 0 && !slots[active]) active = -1;
 // saves found under the old keys or in an older structure were migrated while loading: keep them under the new key
 // (a copy of the saves as they were is kept first, see Restore)
 backupSaves(BUILD);
-writeSaves({ active, slots });
+/** Shown while the saves cannot be stored (storage full or blocked); it stays over every screen until saving works
+ *  again or the player taps it away, and comes back at the next failed write after a write that worked. */
+let saveFail: HTMLElement | null = null, saveFailed = false;
+function savedOrTell(ok: boolean) {
+  if (ok) { saveFailed = false; saveFail?.remove(); saveFail = null; return; }
+  if (saveFailed) return;
+  saveFailed = true;
+  saveFail = document.createElement('div');
+  saveFail.className = 'toast save-fail';
+  saveFail.setAttribute('role', 'alert');
+  saveFail.textContent = 'Your progress could not be saved: the browser storage is full or blocked. Tap to close.';
+  saveFail.onclick = () => { saveFail?.remove(); saveFail = null; };
+  document.body.appendChild(saveFail);
+}
+savedOrTell(writeSaves({ active, slots }));
 saveSettings(settings);
 initReplays();
 
@@ -65,7 +82,7 @@ let recording: ReplayRecorder | null = null;
 let lastReplay: Promise<string | null> = Promise.resolve(null);
 /** The game ended: keep its replay. `names`: the players as the game showed them (solo: this profile's player). */
 function endRecording(r: GameResult, names?: readonly string[]) {
-  lastReplay = more.finishRecording(recording, r, names);
+  lastReplay = replays.finishRecording(recording, r, names);
   recording = null;
   return lastReplay;
 }
@@ -81,7 +98,7 @@ function persist() {
   const p = profile();
   if (p) p.updated = Date.now();
   setReplayOwner(ownerKey(p));
-  writeSaves({ active, slots });
+  savedOrTell(writeSaves({ active, slots }));
 }
 
 // ---------------- helpers ----------------
@@ -210,7 +227,7 @@ function title() {
   // opened from an invite link: straight into the friend's room
   const join = takePendingJoin();
   if (p && join) { onlineMenu(); void openRoom(join, false); return; }
-  if (p && pendingReplay) { const d = pendingReplay; pendingReplay = null; void more.openReplayLink(d); return; }
+  if (p && pendingReplay) { const d = pendingReplay; pendingReplay = null; void replays.openReplayLink(d); return; }
   // drop a mid-level save made with an older version of the level layout
   if (p?.herotrail.inProgress && p.herotrail.inProgress.pegCount !== Game.playablePegs(LEVELS[p.herotrail.inProgress.stageId]).length) { p.herotrail.inProgress = null; persist(); }
   if (p && syncAchievements(p).length) persist();
@@ -238,7 +255,7 @@ function title() {
   on('#b-resume', () => resume && startLevel(resume.stageId, resume.heroId, resume.mode ?? 'herotrail', resume));
   on('#b-play', () => modesScreen());
   on('#b-heroes', () => heroesScreen());
-  on('#b-replays', () => more.replaysScreen());
+  on('#b-replays', () => replays.replaysScreen());
   on('#b-ach', () => achievementsScreen());
   on('#b-stats', () => statsScreen());
   on('#b-howto', () => howTo());
@@ -283,8 +300,8 @@ function modesScreen() {
   on('#b-chal', () => challengesScreen());
   on('#b-endless', () => endlessScreen());
   on('#b-multi', () => multiplayerScreen());
-  on('#b-wild', () => more.wildMenu());
-  on('#b-daily', () => more.dailyScreen());
+  on('#b-wild', () => wildwood.wildMenu());
+  on('#b-daily', () => daily.dailyScreen());
 }
 
 /** Multiplayer: the two-player modes, on one device or online. */
@@ -491,14 +508,14 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     const masteryTier = L.masteryTier ?? 0, M = masteryTier ? ` · Mastery ${'I'.repeat(masteryTier)}` : '';
     if (duel) {
       const coop = !!duel.coop;
-      recording = more.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
+      recording = replays.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
         sub: coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
         ...(coop ? { balls: typeof duel.coop!.balls === 'number' ? duel.coop!.balls : duel.coop!.balls[0], ...(masteryTier ? { mastery: masteryTier } : {}) } : { balls: DUEL_BALLS }),
       });
     } else if (m === 'endless' && run) {
-      recording = more.recorder('endless', L, extra, L.name, { sub: `Endless · Wave ${run.wave}`, balls: run.balls, score: run.score, carry: true });
+      recording = replays.recorder('endless', L, extra, L.name, { sub: `Endless · Wave ${run.wave}`, balls: run.balls, score: run.score, carry: true });
     } else if (m === 'herotrail' || m === 'quick' || m === 'challenge') {
-      recording = more.recorder(m, L, extra, L.name, { ...(m === 'challenge' ? { sub: currentChallenge?.name, chal: currentChallenge?.id } : m === 'quick' ? { sub: 'Quick Play' } : {}) });
+      recording = replays.recorder(m, L, extra, L.name, { ...(m === 'challenge' ? { sub: currentChallenge?.name, chal: currentChallenge?.id } : m === 'quick' ? { sub: 'Quick Play' } : {}) });
     }
     extra.record = recording ?? undefined;
   }
@@ -697,7 +714,7 @@ function endlessWave(r: GameResult) {
             ${r.stats.perfect ? tile('t-violet', 'Aced', '+50,000') : tile('t-violet', 'Best combo', String(r.stats.maxCombo))}
           </div>
           ${achHtml}
-          ${more.replayRowHTML(false)}
+          ${replays.replayRowHTML(false)}
           <div class="row">
             <button class="btn primary" id="b-next">Wave ${run.wave + 1} · ${balls} balls</button>
             <button class="btn secondary" id="b-menu">End Run</button>
@@ -705,7 +722,7 @@ function endlessWave(r: GameResult) {
         </div></div>`);
     if (fresh.length) setTimeout(() => audio.play('gem', { volume: 0.6, rate: 1.2 }), 900);
     const end = () => { view?.destroy(); view = null; audio.playMenu(); };
-    more.wireReplayRow(idP, () => {});
+    replays.wireReplayRow(idP, () => {});
     on('#b-next', () => { end(); run = { ...run!, wave: run!.wave + 1, score: r.score, balls }; nextWave(); });
     on('#b-menu', () => { end(); endlessOver(r.score, run!.wave, []); });
     return;
@@ -733,7 +750,7 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
           ${tile('t-blue', 'Most waves', String(p?.endless?.waves ?? waves))}
         </div>
         ${achHtml}
-        ${more.replayRowHTML(false)}
+        ${replays.replayRowHTML(false)}
         <div class="row">
           <button class="btn primary" id="b-retry">New Run</button>
           <button class="btn secondary" id="b-menu">Menu</button>
@@ -742,7 +759,7 @@ function endlessOver(score: number, waves: number, fresh: Achievement[]) {
   const hid = run?.heroId ?? currentHero;
   run = null;
   const end = () => { view?.destroy(); view = null; audio.playMenu(); };
-  more.wireReplayRow(lastReplay, () => {});
+  replays.wireReplayRow(lastReplay, () => {});
   on('#b-retry', () => { end(); run = { wave: 1, score: 0, balls: ENDLESS_BALLS, heroId: hid, last: -1 }; nextWave(); });
   on('#b-menu', () => { end(); renderer.showMenu(); title(); });
 }
@@ -859,7 +876,7 @@ function duelRoundEnd(r: GameResult) {
           <thead><tr><th></th><th>Round 1</th><th>Round 2</th><th>Total</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
-        ${more.replayRowHTML(final)}
+        ${replays.replayRowHTML(final)}
         <div class="row">
           ${final ? '<button class="btn primary" id="b-again">Rematch</button><button class="btn secondary" id="b-setup">New Duel</button>'
             : `<button class="btn primary" id="b-next">Round 2 · ${esc(d.names[1])} starts</button>`}
@@ -874,7 +891,7 @@ function duelRoundEnd(r: GameResult) {
     }, 650);
   }
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
-  more.wireReplayRow(idP, () => { duelRun = null; more.replaysScreen('recent'); });
+  replays.wireReplayRow(idP, () => { duelRun = null; replays.replaysScreen('recent'); });
   on('#b-next', () => { leave(); d.round = 2; startDuelRound(); });
   on('#b-again', () => { leave(); d.round = 1; d.rounds = []; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; d.level = resolveLevel(d.levelPick); startDuelRound(); });
   on('#b-setup', () => { leave(); renderer.showMenu(); duelHeroes(d.level); });
@@ -1075,13 +1092,13 @@ function localCoopEnd(r: GameResult, idP: Promise<string | null>) {
   const rec = recordCoop(d.level, r.duel, won, d.masteryTier ?? 0);
   track('coop', d.heroes[0], won, r.duel?.[0]?.stats, true);
   h(coopCardHTML({
-    masteryTier: d.masteryTier, level: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec, replay: more.replayRowHTML(),
+    masteryTier: d.masteryTier, level: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec, replay: replays.replayRowHTML(),
     buttons: `${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
       <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
   }));
   coopFireworks(won);
   const leave = () => { view?.destroy(); view = null; audio.playMenu(); };
-  more.wireReplayRow(idP, () => { duelRun = null; more.replaysScreen('recent'); });
+  replays.wireReplayRow(idP, () => { duelRun = null; replays.replaysScreen('recent'); });
   on('#b-cagain', () => { leave(); d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
   on('#b-cnext', () => {
     leave();
@@ -1188,7 +1205,7 @@ function coopLink(n: NonNullable<typeof net>): CoopLink {
     send: (m) => { if (net === n && n.peer && !n.wildGone) n.room.send(m, n.peer); },
     duel: (rid) => (n.link = new OnlineDuel(n.room, n.host ? 0 : 1, rid)),
     away: () => net !== n || peerGone(n),
-    leave: (msg) => { if (net === n) exitOnline(msg); else { more.coopEnd(); multiplayerScreen(); } },
+    leave: (msg) => { if (net === n) exitOnline(msg); else { wildwood.coopEnd(); multiplayerScreen(); } },
     live: () => net === n,
   };
 }
@@ -1254,7 +1271,7 @@ function leaveRoom() {
 
 /** Leave the room and go back to the Multiplayer menu (with a word on why, if the other side ended it). */
 function exitOnline(msg?: string) {
-  more.coopEnd();
+  wildwood.coopEnd();
   leaveRoom();
   view?.destroy();
   view = null;
@@ -1275,7 +1292,7 @@ function onPeers() {
     if (n.peer && !n.room.hasPeer(n.peer)) {
       // the guest left: back to waiting for a player (a co-op fight already won is finished first)
       const name = n.L.names[1];
-      if (n.L.kind === 'wild') { n.peer = null; n.wildGone = true; more.coopGone(); return; }
+      if (n.L.kind === 'wild') { n.peer = null; n.wildGone = true; wildwood.coopGone(); return; }
       if (coopWonAlone()) { n.peer = null; toast(`${name || 'Your friend'} left the room`); return; }
       n.peer = null;
       n.L = { ...newLobby(n.L.kind) };
@@ -1294,13 +1311,13 @@ function onPeers() {
       n.L.phase = 'stage';
       sendLobby();
       audio.play('gem', { volume: 0.5 });
-      if (n.L.kind === 'wild') { n.wild = true; more.coopStart(coopLink(n)); continue; }
+      if (n.L.kind === 'wild') { n.wild = true; wildwood.coopStart(coopLink(n)); continue; }
       lobby();
     }
   } else {
     const hostPeer = peers.find(([, info]) => info.host);
     if (n.peer && !n.room.hasPeer(n.peer)) {
-      if (n.wild) { if (!n.wildGone) { n.wildGone = true; more.coopGone(); } return; }
+      if (n.wild) { if (!n.wildGone) { n.wildGone = true; wildwood.coopGone(); } return; }
       if (coopWonAlone()) { toast(`${n.L.names[0]} left the room`); return; }
       exitOnline('The host closed the room');
       return;
@@ -1342,7 +1359,7 @@ function onNetMsg(from: string, m: NetMsg) {
   const n = net!;
   if (m.t === 'g' || m.t === 'tk') { if (from === n.peer) n.link?.receive(m); return; }
   // Wildwood co-op: its own messages (they all start with 'w') go to the Wildwood screens
-  if (typeof m.t === 'string' && m.t[0] === 'w') { if (n.wild && from === n.peer && !n.wildGone) more.coopMsg(m); return; }
+  if (typeof m.t === 'string' && m.t[0] === 'w') { if (n.wild && from === n.peer && !n.wildGone) wildwood.coopMsg(m); return; }
   if (n.host) {
     if (from !== n.peer) return;
     if (m.t === 'pick') {
@@ -1362,7 +1379,7 @@ function onNetMsg(from: string, m: NetMsg) {
   const prev = n.L;
   const L = m.L as LobbyState;
   if (n.wild) return;
-  if (L.kind === 'wild') { n.L = L; n.wild = true; more.coopStart(coopLink(n)); return; }
+  if (L.kind === 'wild') { n.L = L; n.wild = true; wildwood.coopStart(coopLink(n)); return; }
   n.L = L;
   if (L.phase === 'play') {
     if (L.rid !== prev.rid || !view) startOnlineRound();
@@ -1461,13 +1478,13 @@ function onlineResults() {
           <tbody>${rows}</tbody>
         </table>
         ${n.host ? '' : `<p class="foot wait-note">${wait}</p>`}
-        ${more.replayRowHTML(false)}
+        ${replays.replayRowHTML(false)}
         <div class="row">
           ${n.host ? hostBtn : ''}
           <button class="btn secondary" id="b-leave">Leave Room</button>
         </div>
       </div></div>`);
-  more.wireReplayRow(lastReplay, () => {});
+  replays.wireReplayRow(lastReplay, () => {});
   if (happy) {
     audio.play('win', { volume: 0.4 });
     const fw = setInterval(() => {
@@ -1513,13 +1530,13 @@ function coopResults() {
   if (n.rec?.rid !== L.rid) n.rec = { rid: L.rid, r: recordCoop(L.stage, L.rounds[0], won, L.mastery ?? 0) };
   track('coop', L.heroes[me], won, L.rounds[0]?.[me]?.stats, true, L.rid);
   h(coopCardHTML({
-    masteryTier: L.mastery, level: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r, replay: more.replayRowHTML(false),
+    masteryTier: L.mastery, level: L.stage, names: L.names, heroes: L.heroes, sides: L.rounds[0], won, hp: C?.hp, max: C?.max, boss: C?.name, me, opened, rec: n.rec.r, replay: replays.replayRowHTML(false),
     foot: n.alone === L.rid ? `<p class="foot wait-note">${esc(L.names[1 - me])}'s connection dropped during the celebration. The win counts for both of you.</p>`
       : n.host ? '' : `<p class="foot wait-note">Waiting for ${esc(L.names[0])} to pick the next fight…</p>`,
     buttons: `${n.host ? `<button class="btn primary" id="b-nextlevel">${won && L.stage - 200 + 1 < COOP_LEVELS.length ? 'Next Boss' : 'Choose a Fight'}</button>` : ''}<button class="btn secondary" id="b-leave">Leave Room</button>`,
   }));
   coopFireworks(won);
-  more.wireReplayRow(lastReplay, () => {});
+  replays.wireReplayRow(lastReplay, () => {});
   on('#b-nextlevel', () => {
     view?.destroy(); view = null; renderer.showMenu(); audio.playMenu();
     const next = won && L.stage - 200 + 1 < COOP_LEVELS.length && coopIsOpen(L.stage - 200 + 1) ? L.stage + 1 : L.stage;
@@ -1752,7 +1769,7 @@ function results(r: GameResult) {
         ${achHtml}
         ${nextHero && mode === 'herotrail' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
         ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} levels. Try for higher scores in Quick Play!</p>` : ''}
-        ${more.replayRowHTML()}
+        ${replays.replayRowHTML()}
         <div class="row">
           ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.herotrail.unlocked) ? '<button class="btn primary" id="b-next">Next Level</button>' : ''}
           <button class="btn ${happy && !chal ? 'secondary' : 'primary'}" id="b-retry">${happy ? 'Play Again' : 'Try Again'}</button>
@@ -1778,7 +1795,7 @@ function results(r: GameResult) {
   }
   const backToResults = () => { view?.destroy(); view = null; renderer.showMenu(); audio.playMenu(); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail'); };
   const resMode = mode;
-  more.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
+  replays.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
   // the fever ode belongs to the level just played: leaving the results returns to the menu music
   on('#b-next', () => { view?.destroy(); view = null; audio.playMenu(); mode === 'herotrail' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
@@ -2174,14 +2191,17 @@ function installHelp(back: () => void) {
   on('#b-back', back);
 }
 
-// ---------------- extra modes (daily, Wildwood, replays) ----------------
-const more = createExtraModes({
-  ui, h, on, toast, esc, backBtn, profile, renderer, startExtraLevel: startExtraLevel, leaveLevel: leaveLevel,
+// ---------------- Replays, Daily Challenge, Wildwood Run (their screens live in files of their own) ----------------
+const screenCtx: Ctx = {
+  ui, h, on, toast, esc, backBtn, profile, renderer, startExtraLevel, leaveLevel,
   modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),
   record: (m, hero, r) => track(m, hero, r.won, r.stats, true),
   bg: BG,
-});
+};
+const replays = createReplayScreens(screenCtx);
+const daily = createDailyScreen(screenCtx, replays);
+const wildwood = createWildwoodScreens(screenCtx, replays);
 
 // ---------------- main loop ----------------
 // FPS meter (Settings: "Show frame rate"), updated twice a second

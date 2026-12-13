@@ -1,0 +1,318 @@
+// Migration chain test for saved data (CLAUDE.md, "Spielstände sind heilig", rule 5).
+//
+// Test data (Testprofil / Testdaten, never a player's data) is written by the oldest build with its own code
+// (save, Daily Challenge, Wildwood Run, replays, settings). Then every published build that brought a new save
+// structure or changed what is stored is started on that browser storage, one after the other, as a player would
+// meet them: each build's own storage code runs what its main.ts ran at the start. After every step the stored data
+// is checked against the test data. Each step's storage is also opened directly in the newest build (a player who
+// skipped updates), and a few targeted cases run on top.
+//
+//   npm run test:saves          (needs the full git history: git fetch --unshallow)
+//
+// Builds are taken from git into a temporary folder; the newest step is the working tree.
+
+import { execSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createServer } from 'vite';
+
+const ROOT = resolve(import.meta.dirname, '..');
+
+/** Every published build with a new save structure or new storage behaviour, oldest first (null: the working tree).
+ *  A build that changes what is stored is added here once it is published. */
+const CHAIN = [
+  { rev: '48d71cf~1', what: 'build 97 before the structure change: saves without a version (v1)' },
+  { rev: '48d71cf', what: 'build 97: structure 2 (under glowpeg.slots.v1)' },
+  { rev: '6efb807', what: 'build 98: structure 2 under glowpeg.slots.v2' },
+  { rev: '47afa36', what: 'build 99: keys glowpeg.saves / glowpeg.replays / glowpeg.settings' },
+  { rev: '51fc989', what: 'build 124: structure 3 (herotrail, mastery)' },
+  { rev: '488010d', what: 'build 125: structure 4 (progress, coins)' },
+  { rev: 'fa6b21e', what: 'build 126: structure 5 (stage)' },
+  { rev: '17b40af', what: 'build 159: structure 6 (shrine), backups' },
+  { rev: '0d9c52f', what: 'build 160: Quick Play copies taken out' },
+  { rev: 'a601f82', what: 'build 161: Level instead of Stage in the code' },
+  { rev: null, what: 'working tree' },
+];
+
+// ---------------- a browser's localStorage ----------------
+class MemStorage {
+  constructor(entries = []) { this.m = new Map(entries); }
+  get length() { return this.m.size; }
+  key(i) { return [...this.m.keys()][i] ?? null; }
+  getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
+  setItem(k, v) { this.m.set(k, String(v)); }
+  removeItem(k) { this.m.delete(k); }
+  clear() { this.m.clear(); }
+  snapshot() { return [...this.m.entries()]; }
+}
+globalThis.location = { origin: 'http://localhost', pathname: '/', search: '', hash: '' };
+
+// ---------------- loading a build's modules ----------------
+const work = mkdtempSync(join(tmpdir(), 'glowpeg-chain-'));
+const servers = new Map();
+async function build(rev) {
+  const key = rev ?? 'HEAD+';
+  if (servers.has(key)) return servers.get(key);
+  let dir = ROOT;
+  if (rev) {
+    dir = join(work, rev.replace(/\W/g, '_'));
+    mkdirSync(dir, { recursive: true });
+    execSync(`git -C "${ROOT}" archive ${rev} src | tar -x -C "${dir}"`);
+    symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
+  }
+  const server = await createServer({
+    root: dir, configFile: false, logLevel: 'error', appType: 'custom',
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  const load = (f) => server.ssrLoadModule(`/src/${f}.ts`);
+  const m = {
+    storage: await load('storage'),
+    replay: await load('replay'),
+    version: await load('version'),
+    daily: await load('daily'),
+    wildwood: await load('wildwood'),
+    server,
+  };
+  servers.set(key, m);
+  return m;
+}
+
+/** What the build's main.ts did with the storage when the page started. */
+async function start(m, rev) {
+  const S = m.storage, BUILD = m.version.BUILD;
+  if (S.loadSaves) {
+    const saves = S.loadSaves();
+    let active = saves.active;
+    if (active >= 0 && !saves.slots[active]) active = -1;
+    S.backupSaves?.(BUILD);
+    S.writeSaves({ active, slots: saves.slots });
+    S.saveSettings(S.loadSettings());
+    m.replay.initReplays?.();
+  } else {
+    S.loadSettings();
+    const slots = S.loadSlots();
+    S.getActiveIndex();
+    // builds 97 (structure 2) and 98 wrote the migrated saves back at the start; the one before did not
+    if (rev !== '48d71cf~1') S.writeSlots(slots);
+  }
+}
+
+// ---------------- the test data, written by the oldest build ----------------
+const DAY = '2026-11-01';
+async function writeTestData(m) {
+  const S = m.storage, W = m.wildwood, D = m.daily, R = m.replay;
+  // Testprofil A: a save from before Quick Play had records of its own (no `quick`), with a level saved mid-play
+  const a = S.newSlot('Testprofil A');
+  a.created = 1700000000000;
+  delete a.quick;
+  Object.assign(a, {
+    unlocked: 3, highscores: { 0: 52000, 1: 61000, 2: 48000 }, cleared: { 0: true, 1: true, 2: true }, aced: { 1: true },
+    stars: { 0: 2, 1: 3, 2: 1 }, ach: { 'sweep-1': 1700000100000, 'sig-0': 1700000200000 }, challenges: { 'c-first': 1700000300000 },
+    inProgress: { levelId: 3, heroId: 'thistle', seed: 4242, score: 1234, ballsLeft: 7, pegs: [], shotIndex: 3, time: 12, mode: 'adventure' },
+    endless: { best: 90000, waves: 4 }, duel: { highscores: { 0: 40000 } }, powerTips: { thistle: 1700000400000 },
+    coopUnlocked: 1, coopWon: [0], coop: { highscores: { 0: 77000 }, stars: { 0: 2 } }, coopMastery: { 0: 1 },
+  });
+  Object.assign(a.totals, { runs: 10, wins: 6, pegs: 500, perfect: 50000, shots: 80, heroRuns: { thistle: 10 }, jackpotStages: [1] });
+  // Testprofil B: Quick Play records of its own (one level, not in the Hero Trail's figures)
+  const b = S.newSlot('Testprofil B');
+  b.created = 1700000500000;
+  Object.assign(b, { unlocked: 1, highscores: { 0: 40000 }, cleared: { 0: true }, stars: { 0: 1 }, quick: { highscores: { 0: 12345, 4: 30000 }, stars: { 0: 1, 4: 1 } } });
+  S.writeSlots([a, null, b]);
+  S.setActiveIndex(0);
+  S.saveSettings({ ...S.loadSettings(), musicVolume: 0.33 });
+  // Daily Challenge and Wildwood Run of profile A (kept outside the save in this build)
+  D.recordDaily(a, DAY, 70000, true);
+  const book = W.loadWild(a);
+  Object.assign(book, { seeds: 12, tree: ['springsong'], runs: 3, wins: 1, bestFloor: 6, bestScore: 250000 });
+  const run = W.newRun(book, 'thistle', undefined, 777);
+  Object.assign(run, { floor: 4, node: 0, motes: 33 });
+  book.run = run;
+  W.saveWild(a, book);
+  // two replays: a Hero Trail level, and the day's best Daily try (pointed to by a key per profile and day)
+  const rep = (mode, lv, at, title) => ({ h: { v: 1, b: 97, mode, lv, hero: 'thistle', seed: 1, mods: {}, name: 'Testprofil A', title, res: { score: 48000, won: true, shots: 9 }, at, dur: 60000 }, m: [[0, 't', 0]] });
+  const id1 = await R.keepReplay(rep('adventure', 2, 1700000600000, 'Testlevel'));
+  R.saveReplay(id1);
+  const id2 = await R.keepReplay(rep('daily', 5, 1700000700000, 'Testdaily'));
+  R.saveReplay(id2);
+  localStorage.setItem(`glowpeg.nc.dailyrep.Testprofil A|${a.created}.${DAY}`, id2);
+}
+
+// ---------------- what is stored, in the words of any build ----------------
+const parse = (k) => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return undefined; } };
+const sortObj = (o) => (o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort()) : o);
+function facts() {
+  const saves = parse('glowpeg.saves');
+  const slots = saves ? saves.slots : (parse('glowpeg.slots.v2') ?? parse('glowpeg.slots.v1') ?? []);
+  const active = saves ? saves.active : parse('glowpeg.active.v1');
+  const ncDaily = parse('glowpeg.nc.daily.v1') ?? {}, ncWild = parse('glowpeg.nc.wild.v1') ?? {};
+  const profiles = (slots ?? []).map((s) => {
+    if (!s) return null;
+    const legacy = s.v === undefined, key = `${s.name}|${s.created}`;
+    const t = legacy ? { best: s.highscores, stars: s.stars, cleared: s.cleared, aced: s.aced, unlocked: s.unlocked, inProgress: s.inProgress } : (s.herotrail ?? s.adventure);
+    const w = (legacy ? ncWild[key] : s.wild) ?? {}, r = w.run;
+    const ip = t.inProgress;
+    return {
+      name: s.name, created: s.created,
+      herotrail: { best: sortObj(t.best), stars: sortObj(t.stars), cleared: sortObj(t.cleared), aced: sortObj(t.aced), unlocked: t.unlocked,
+        inProgress: ip ? { level: ip.stageId ?? ip.levelId, mode: ip.mode === 'adventure' ? 'herotrail' : ip.mode, seed: ip.seed, score: ip.score } : null },
+      quick: sortObj(legacy ? s.quick?.highscores : s.quick?.best) ?? {},
+      achievements: Object.keys(legacy ? s.ach : s.achievements).sort(),
+      challenges: Object.keys(s.challenges ?? {}).sort(),
+      stats: (({ runs, wins, pegs, perfect, shots }) => ({ runs, wins, pegs, perfect, shots }))(legacy ? s.totals : s.stats),
+      endless: s.endless?.best ?? 0, duel: sortObj(legacy ? s.duel?.highscores : s.duel?.best),
+      coop: legacy ? { best: sortObj(s.coop?.highscores ?? {}), open: s.coopUnlocked ?? 0, won: s.coopWon ?? [], mastery: sortObj(s.coopMastery ?? {}) }
+        : { best: sortObj(s.coop?.best), open: s.coop?.open, won: s.coop?.won, mastery: sortObj(s.coop?.mastery) },
+      daily: sortObj((legacy ? ncDaily[key]?.days : s.daily) ?? {}),
+      wild: {
+        seeds: w.seeds, tree: (w.tree ?? []).map((x) => (x === 'springsong' ? 'shrineblessing' : x)), runs: w.runs, wins: w.wins,
+        bestProgress: w.bestProgress ?? w.bestFloor, bestScore: w.bestScore,
+        run: r ? { progress: r.progress ?? r.floor, node: r.node, coins: r.coins ?? r.motes, seed: r.seed, hero: r.hero,
+          stops: r.map.flat().map((n) => `${n.kind === 'spring' ? 'shrine' : n.kind}:${n.stage ?? n.level}`).join(' ') } : null,
+      },
+    };
+  });
+  const repl = parse('glowpeg.replays');
+  const list = repl ? repl.list : (parse('glowpeg.nc.replays.v1') ?? []);
+  const pointers = new Map();
+  for (const [k, v] of localStorage.snapshot()) { const mm = k.match(/^glowpeg\.nc\.dailyrep\.(.+)\.(\d{4}-\d{2}-\d{2})$/); if (mm) pointers.set(v, [mm[1], mm[2]]); }
+  const replays = list.map((x) => ({
+    mode: x.h.mode === 'adventure' ? 'herotrail' : x.h.mode, level: x.h.stage ?? x.h.lv, saved: x.saved,
+    player: x.h.players ? x.h.players[0].name : x.h.name, score: x.h.res.score,
+    day: x.h.day ?? pointers.get(x.id)?.[1], by: x.by ?? pointers.get(x.id)?.[0],
+  })).sort((p, q) => p.mode.localeCompare(q.mode));
+  const settings = parse('glowpeg.settings') ?? parse('glowpeg.settings.v1');
+  return { active, profiles, replays, music: settings?.musicVolume };
+}
+
+// ---------------- checks ----------------
+let failures = 0;
+const results = [];
+function check(label, cond, detail = '') {
+  results.push(`${cond ? '  ok  ' : '  FAIL'} ${label}${detail && !cond ? `\n         ${detail}` : ''}`);
+  if (!cond) failures++;
+}
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Quick Play: the records of the profile's own must all stay; others may only be copies of the Hero Trail's. */
+function quickOk(p, own) {
+  const extra = Object.entries(p.quick).filter(([k]) => !(k in own));
+  return Object.entries(own).every(([k, v]) => p.quick[k] === v) && extra.every(([k, v]) => p.herotrail.best[k] === v);
+}
+function compare(label, want, got, { quickCopies } = {}) {
+  check(`${label}: active profile`, got.active === want.active, `${got.active} != ${want.active}`);
+  check(`${label}: settings`, got.music === want.music, `${got.music} != ${want.music}`);
+  for (const i of [0, 2]) {
+    const w = want.profiles[i], g = got.profiles[i];
+    if (!g) { check(`${label}: slot ${i} ${w.name}`, false, 'missing'); continue; }
+    for (const part of ['name', 'created', 'herotrail', 'achievements', 'challenges', 'stats', 'endless', 'duel', 'coop', 'daily', 'wild']) {
+      check(`${label}: ${w.name} ${part}`, eq(w[part], g[part]), `got ${JSON.stringify(g[part])}\n         want ${JSON.stringify(w[part])}`);
+    }
+    const own = i === 2 ? { 0: 12345, 4: 30000 } : {};
+    check(`${label}: ${w.name} Quick Play (own records kept)`, quickOk(g, own), JSON.stringify(g.quick));
+    if (quickCopies !== undefined && i === 0) check(`${label}: ${w.name} Quick Play copies of the Hero Trail ${quickCopies ? 'still there' : 'taken out'}`, (Object.keys(g.quick).length > 0) === quickCopies, JSON.stringify(g.quick));
+  }
+  check(`${label}: slot 1 empty`, got.profiles[1] === null);
+  check(`${label}: replays`, eq(want.replays, got.replays), `got ${JSON.stringify(got.replays)}\n         want ${JSON.stringify(want.replays)}`);
+}
+/** The newest build reads every slot (nothing kept unread) and the stored names are the current ones. */
+async function newestReads(label, m, from = null) {
+  const raw = parse('glowpeg.saves');
+  const ok = raw.slots.map((s, i) => [i, s, s && m.storage.loadSlot(JSON.parse(JSON.stringify(s)))]);
+  check(`${label}: every save readable by the newest build`, ok.every(([, s, r]) => !s || !!r));
+  check(`${label}: saves stored at structure ${m.storage.SAVE_VERSION}`, raw.slots.every((s) => !s || s.v === m.storage.SAVE_VERSION));
+  const txt = localStorage.getItem('glowpeg.saves');
+  check(`${label}: no old names left in the saves`, !/"(adventure|floor|bestFloor|motes|heat|heatWon|levelId|level|springsong)"|"kind":"spring"/.test(txt));
+  // saves under the keys from before build 99 are not copied into the backups: those keys are left as they were
+  const oldKeys = from && from.filter(([k]) => /^glowpeg\.(slots\.v[12]|active\.v1|nc\.)/.test(k));
+  if (oldKeys?.length) check(`${label}: the keys from before build 99 left as they were`, oldKeys.every(([k, v]) => localStorage.getItem(k) === v));
+  else check(`${label}: a backup was kept`, (parse('glowpeg.backups') ?? []).length > 0);
+}
+
+// ---------------- the run ----------------
+async function main() {
+  try { execSync(`git -C "${ROOT}" cat-file -e ${CHAIN[0].rev}`); } catch { console.error('The git history is incomplete: run git fetch --unshallow first.'); process.exit(2); }
+  globalThis.localStorage = new MemStorage();
+  const first = await build(CHAIN[0].rev);
+  await writeTestData(first);
+  const want = facts();
+  check('test data written by the oldest build', want.profiles[0]?.wild.run && want.replays.length === 2 && want.profiles[0].wild.run.stops.includes('shrine'),
+    JSON.stringify(want.profiles[0]?.wild));
+
+  // 1. the chain, step by step
+  const snaps = [];
+  const newest = await build(null);
+  for (const step of CHAIN) {
+    const m = await build(step.rev);
+    await start(m, step.rev);
+    const label = `chain ${step.rev ?? 'working tree'} (${step.what}, BUILD ${m.version.BUILD})`;
+    const passed160 = CHAIN.indexOf(step) >= CHAIN.findIndex((x) => x.rev === '0d9c52f');
+    compare(label, want, facts(), { quickCopies: CHAIN.indexOf(step) === 0 ? false : !passed160 });
+    snaps.push([step, localStorage.snapshot()]);
+  }
+  await newestReads('chain end', newest);
+  // a second start of the newest build changes nothing in the saves
+  const before = localStorage.getItem('glowpeg.saves');
+  await start(newest, null);
+  check('chain end: a second start of the newest build leaves the saves as they were', localStorage.getItem('glowpeg.saves') === before);
+
+  // 2. every step as the starting point, opened directly in the newest build (a player who skipped updates)
+  for (const [step, snap] of snaps.slice(0, -1)) {
+    globalThis.localStorage = new MemStorage(snap);
+    await start(newest, null);
+    const label = `skip ${step.rev} -> working tree`;
+    // copies of the Hero Trail in Quick Play are taken out when a save of structure 2 to 5 is brought to 6
+    const v6 = ['17b40af'].includes(step.rev);
+    compare(label, want, facts(), { quickCopies: v6 });
+    await newestReads(label, newest, snap);
+  }
+
+  // 3. targeted cases on top
+  // 3a. a save of the current structure whose Quick Play record equals the Hero Trail's (builds 160 and 161 took it out)
+  {
+    globalThis.localStorage = new MemStorage();
+    const S = newest.storage, s = S.newSlot('Testprofil C');
+    s.herotrail.best = { 0: 50000 }; s.herotrail.stars = { 0: 2 }; s.herotrail.cleared = { 0: true }; s.quick = { best: { 0: 50000 }, stars: { 0: 2 } };
+    localStorage.setItem('glowpeg.saves', JSON.stringify({ active: 0, slots: [s, null, null] }));
+    for (const rev of ['0d9c52f', 'a601f82']) {
+      const keep = localStorage.snapshot();
+      await start(await build(rev), rev);
+      results.push(`  info build ${rev}: Quick Play record equal to the Hero Trail's ${parse('glowpeg.saves').slots[0].quick.best[0] === undefined ? 'taken out (the bug)' : 'kept'}`);
+      globalThis.localStorage = new MemStorage(keep);
+    }
+    await start(newest, null); await start(newest, null);
+    check('v6 save: a Quick Play record equal to the Hero Trail\'s stays (two starts)', parse('glowpeg.saves').slots[0].quick.best[0] === 50000);
+    check('v6 save: imported again it stays', S.loadSlot(JSON.parse(JSON.stringify(s))).quick.best[0] === 50000);
+  }
+  // 3b. a save of a newer structure and a damaged one are kept as they were
+  {
+    globalThis.localStorage = new MemStorage();
+    const S = newest.storage, s = S.newSlot('Testprofil D');
+    const future = { ...s, v: S.SAVE_VERSION + 1, extra: { kept: true } }, damaged = { name: 'Testprofil E', v: 'x' };
+    localStorage.setItem('glowpeg.saves', JSON.stringify({ active: 1, slots: [s, future, damaged] }));
+    await start(newest, null);
+    const o = parse('glowpeg.saves');
+    check('newer save kept byte for byte', eq(o.slots[1], future));
+    check('damaged save kept byte for byte', eq(o.slots[2], damaged));
+    check('the newer save stays the active profile', o.active === 1);
+  }
+  // 3c. backups: the copy with the most progress stays among the five
+  {
+    const keepBackups = newest.storage.keepBackups;
+    const copy = (at, cleared) => ({ at, b: 160, saves: JSON.stringify({ active: 0, slots: [{ v: 6, name: 'T', herotrail: { cleared: Object.fromEntries(Array.from({ length: cleared }, (_, i) => [i, true])) } }] }) });
+    const list = [copy(9, 0), copy(8, 0), copy(7, 0), copy(6, 0), copy(5, 0), copy(1, 12)];
+    const kept = keepBackups(list, 5);
+    check('backups: five kept, the newest among them', kept.length === 5 && kept[0].at === 9);
+    check('backups: the copy with the most progress (the oldest here) stays', kept.some((x) => x.at === 1));
+    check('backups: room for one keeps the newest', keepBackups(list, 1)[0].at === 9);
+    const legacy = { at: 2, b: 98, saves: JSON.stringify([{ name: 'L', unlocked: 2, cleared: { 0: true, 1: true }, ach: { a: 1 }, totals: { runs: 40 } }]) };
+    check('backups: progress is read from old structures too', keepBackups([copy(9, 0), copy(8, 0), legacy], 2).some((x) => x.at === 2));
+  }
+
+  for (const m of servers.values()) await m.server.close();
+  rmSync(work, { recursive: true, force: true });
+  console.log(results.join('\n'));
+  const n = results.filter((r) => /^\s+(ok|FAIL)/.test(r)).length;
+  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to E).`);
+  process.exit(failures ? 1 : 0);
+}
+main().catch((e) => { console.error(e); rmSync(work, { recursive: true, force: true }); process.exit(1); });
