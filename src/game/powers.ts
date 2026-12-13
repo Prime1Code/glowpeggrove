@@ -104,7 +104,7 @@ export const powerMethods = {
   twinSparkOnHit(this: Game, peg: Peg, ball: Ball | null) {
     const n = this.mods.twinBalls.reduce((a, x) => a + (x.color === 'any' || x.color === peg.kind ? x.n : 0), 0);
     const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
-    const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = Math.max(6, v ? Math.hypot(v.x, v.y) : 0);
+    const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = v ? Math.hypot(v.x, v.y) : 6; // the ball's own speed, like the power's twin (6 when no ball hit it)
     for (let k = 0; k < n; k++) {
       const a = this.rng() * Math.PI * 2;
       this.spawnTwin(sx, sy, Math.cos(a) * speed, Math.sin(a) * speed);
