@@ -91,8 +91,8 @@ export interface Ball {
   age: number;
   /** its age when it last lit a peg or hurt a boss */
   lastNew?: number;
-  /** drifted too long without lighting anything: it falls through the pegs to the bottom */
-  ghost?: boolean;
+  /** noclip fallback: drifted too long without lighting anything, it falls through the pegs to the bottom */
+  noclip?: boolean;
   wisp: boolean;
   lastHitX: number;
   lastHitY: number;
@@ -1031,7 +1031,7 @@ export class Game {
     const a = this.tag(c.getFixtureA());
     const b = this.tag(c.getFixtureB());
     const ball = a?.type === 'ball' ? a.ball : b?.type === 'ball' ? b.ball : null;
-    if (!ball || ball.ghost) return;
+    if (!ball || ball.noclip) return;
     const other = a?.type === 'ball' ? b : a;
     if (!other) return;
     const pos = ball.body.getPosition();
@@ -1975,7 +1975,7 @@ export class Game {
       const pos = ball.body.getPosition();
       const vel = ball.body.getLinearVelocity();
       if (this.mod === 'magnet') Game.pull(ball.body, this.magnetTargets());
-      if (ball.fire && !ball.ghost) {
+      if (ball.fire && !ball.noclip) {
         // fire ball keeps momentum and passes through pegs, lighting them by overlap
         for (const p of this.pegs) {
           if (p.removed || p.lit) continue;
@@ -1995,8 +1995,8 @@ export class Game {
       }
       // a ball may take as long as it likes while it keeps lighting pegs; one that has drifted for a long time
       // without lighting anything (caught between moving pegs, say) drops through the pegs instead of vanishing
-      if (!ball.ghost && ball.age > 30 && ball.age - (ball.lastNew ?? 0) > 10) {
-        ball.ghost = true;
+      if (!ball.noclip && ball.age > 30 && ball.age - (ball.lastNew ?? 0) > 10) {
+        ball.noclip = true;
         for (let f = ball.body.getFixtureList(); f; f = f.getNext()) f.setSensor(true);
       }
       if (pos.y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0)) {

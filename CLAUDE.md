@@ -1,5 +1,10 @@
 # Regeln für dieses Projekt
 
+## Gemeinsame Begriffe
+
+- Begriffe aus `GLOSSARY.md` verwenden, im Gespräch, im Spiel und im Code gleich. Eine Umbenennung gilt überall zugleich
+  (Spiel, Code, Kommentare, README, Glossar); nichts unter altem Namen stehen lassen.
+
 ## Keine Behauptungen, kritische Stellen vorher prüfen und fixen
 
 - **Keine Behauptungen.** Nur berichten, was nachweislich geprüft wurde, mit den konkreten Fällen. Was nicht geprüft

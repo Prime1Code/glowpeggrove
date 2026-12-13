@@ -966,10 +966,10 @@ export class GameView {
       return { transform: `translate(${q.x}px, ${q.y}px) scale(${1 + Math.sin(t * Math.PI) * 0.5})` };
     });
     const dur = 620;
-    // the spark and three fading ghosts behind it make the trail
+    // the spark and three fading copies behind it make the trail
     for (let k = 0; k < 4; k++) {
       const el = document.createElement('div');
-      el.className = `power-spark${k ? ' ghost' : ''}`;
+      el.className = `power-spark${k ? ' trail' : ''}`;
       el.style.setProperty('--hc', col);
       if (k) el.style.opacity = String(0.55 - k * 0.13);
       this.fx.appendChild(el);
