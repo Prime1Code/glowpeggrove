@@ -157,19 +157,25 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
 
   function wildHeroPick(first?: string) {
     const twin = bookFx(book).has('twinSouls');
-    const heroes = HEROES.filter((x) => c.heroUnlocked(x.id) && x.id !== first);
+    // every hero is shown, the locked ones as ??? with the Hero Trail level they join in (as in the other hero picks)
+    const heroes = HEROES.filter((x) => x.id !== first);
+    const open = heroes.filter((x) => c.heroUnlocked(x.id));
     h(`<div class="screen">
         ${c.backBtn()}
         <div class="panel levels" style="max-width:900px">
           <h2>${first ? 'Your second soul' : 'Choose your hero'}</h2>
           ${twin ? `<p class="foot" style="margin:-4px 0 10px">Twin Souls: ${first ? `${esc(heroById(first).name)} travels with a second hero. Switch between them on the map.` : 'pick two heroes for this run.'}</p>` : ''}
-          <div class="heroes">${heroes.map((hr) => `<div class="hero-card" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><small>${esc(hr.title)}</small><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>
+          <div class="heroes">${heroes.map((hr) => {
+            const locked = !c.heroUnlocked(hr.id);
+            return `<div class="hero-card ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}"><img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : esc(hr.name)}</b><small>${locked ? c.joinsText(hr.id) : esc(hr.title)}</small><span class="pw">${locked ? '???' : esc(hr.powerName)}</span></div></div>`;
+          }).join('')}</div>
           <div class="foot">Unlock more heroes on the Hero Trail.</div>
         </div></div>`);
     on('#b-back', first ? () => wildHeroPick() : co ? () => wildTree() : startRun);
     c.ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.id!;
-      if (twin && !first && heroes.length > 1) { wildHeroPick(id); return; }
+      if (el.dataset.locked === 'true') { c.toast(`${c.joinsText(id)} of the Hero Trail.`); return; }
+      if (twin && !first && open.length > 1) { wildHeroPick(id); return; }
       if (co) {
         // a co-op run: the room's seed (the friend's map is the same) and the mastery tier the host chose
         if (!co.nr || !co.id || co.gone) return;

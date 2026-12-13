@@ -441,17 +441,15 @@ select {
 .res-card .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0 14px; }
 @media (max-width: 460px) { .res-card .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .res-card .tile {
-  --c: #7fd8ff; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 9px; border-radius: 14px; min-width: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 22%, transparent), rgba(255, 255, 255, 0.03));
-  border: 2px solid color-mix(in srgb, var(--c) 70%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 9px; border-radius: 16px; min-width: 0;
+  background: rgba(60, 24, 2, 0.35); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.22);
   animation: tileIn 0.4s cubic-bezier(.2, 1.4, .4, 1) both;
 }
 .res-card .tile:nth-child(1) { animation-delay: 0.9s; } .res-card .tile:nth-child(2) { animation-delay: 1s; } .res-card .tile:nth-child(3) { animation-delay: 1.1s; }
 .res-card .tile:nth-child(4) { animation-delay: 1.2s; } .res-card .tile:nth-child(5) { animation-delay: 1.3s; } .res-card .tile:nth-child(6) { animation-delay: 1.4s; }
 @keyframes tileIn { from { opacity: 0; transform: translateY(14px) scale(0.9); } }
 .res-card .tile b { font-family: var(--display); font-weight: 400; font-size: 24px; color: #fff; text-shadow: 0 2px 0 rgba(20, 8, 40, 0.7); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.res-card .tile span { font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--c) 55%, #fff); text-transform: uppercase; letter-spacing: 0.05em; }
-.tile.t-orange { --c: #ff8a3a; } .tile.t-gold { --c: #ffd45a; } .tile.t-blue { --c: #5fb0ff; } .tile.t-green { --c: #7aff6a; } .tile.t-violet { --c: #c88aff; } .tile.t-teal { --c: #5fe0e0; } .tile.t-ace { --c: #ff7ab8; }
+.res-card .tile span { font-size: 13px; font-weight: 700; color: #ffe08a; text-transform: uppercase; letter-spacing: 0.05em; }
 .res-card .unlock { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 10px; color: var(--text); font-size: 17px; }
 .res-card .unlock img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 3px solid #f0c45a; background: #2a1450; animation: bump 1.2s ease infinite; }
 .res-card .unlock b { color: #ffd45a; }

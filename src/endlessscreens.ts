@@ -46,7 +46,7 @@ export function createEndlessScreens(app: App & MenuScreens) {
     }
     const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
     const hero = heroById(app.currentHero);
-    const tile = (cls: string, label: string, value: string) => `<div class="tile ${cls}"><b>${value}</b><span>${label}</span></div>`;
+    const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
     if (r.won) {
       const balls = r.balls + ENDLESS_REFILL;
       h(`<div class="screen results win">
@@ -58,10 +58,10 @@ export function createEndlessScreens(app: App & MenuScreens) {
           <div class="score-label">Run score</div>
           <div class="big-score done">${r.score.toLocaleString()}</div>
           <div class="tiles">
-            ${tile('t-gold', 'This wave', waveScore.toLocaleString())}
-            ${tile('t-green', 'Balls left', String(r.balls))}
-            ${tile('t-blue', 'Refill', `+${ENDLESS_REFILL}`)}
-            ${r.stats.perfect ? tile('t-violet', 'Aced', '+50,000') : tile('t-violet', 'Best combo', String(r.stats.maxCombo))}
+            ${tile('This wave', waveScore.toLocaleString())}
+            ${tile('Balls left', String(r.balls))}
+            ${tile('Refill', `+${ENDLESS_REFILL}`)}
+            ${r.stats.perfect ? tile('Aced', '+50,000') : tile('Best combo', String(r.stats.maxCombo))}
           </div>
           ${achHtml}
           ${replays.replayRowHTML(false)}
@@ -85,7 +85,7 @@ export function createEndlessScreens(app: App & MenuScreens) {
     const best = p?.endless?.best ?? score;
     const hero = heroById(app.run?.heroId ?? app.currentHero);
     const achHtml = fresh.length ? `<div class="ach-new"><div class="ach-new-title">Achievement${fresh.length > 1 ? 's' : ''} unlocked!</div>${fresh.map((a, k) => achBadge(a, true, undefined, k)).join('')}</div>` : '';
-    const tile = (cls: string, label: string, value: string) => `<div class="tile ${cls}"><b>${value}</b><span>${label}</span></div>`;
+    const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
     h(`<div class="screen results ${waves ? 'win' : 'lose'}">
       <div class="res-card">
         <div class="medal"><img src="${heroImg(hero)}" alt=""/></div>
@@ -95,9 +95,9 @@ export function createEndlessScreens(app: App & MenuScreens) {
         <div class="big-score done">${score.toLocaleString()}</div>
         ${p && score >= best && score > 0 ? '<div class="newbest">New Best!</div>' : ''}
         <div class="tiles">
-          ${tile('t-orange', 'Waves cleared', String(waves))}
-          ${tile('t-gold', 'Best run', best.toLocaleString())}
-          ${tile('t-blue', 'Most waves', String(p?.endless?.waves ?? waves))}
+          ${tile('Waves cleared', String(waves))}
+          ${tile('Best run', best.toLocaleString())}
+          ${tile('Most waves', String(p?.endless?.waves ?? waves))}
         </div>
         ${achHtml}
         ${replays.replayRowHTML(false)}

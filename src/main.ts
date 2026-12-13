@@ -786,7 +786,7 @@ function results(r: GameResult) {
     const shape = k % 3 === 0 ? 'round' : k % 3 === 1 ? 'strip' : 'star';
     return `<i class="cf ${shape}" style="left:${(Math.random() * 100).toFixed(1)}%;background:${CONF[k % CONF.length]};animation-duration:${(3.2 + Math.random() * 2.8).toFixed(2)}s,${(0.9 + Math.random()).toFixed(2)}s;animation-delay:${(-Math.random() * 6).toFixed(2)}s,0s"></i>`;
   }).join('') : '';
-  const tile = (cls: string, label: string, value: string) => `<div class="tile ${cls}"><b>${value}</b><span>${label}</span></div>`;
+  const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
   const ribbon = chal ? (chalDone ? 'Challenge Complete!' : 'Challenge Failed') : r.won ? (finale ? 'Grove Saved!' : 'Level Cleared!') : 'So Close!';
   const starsRow = chal ? `<div class="chal-goal ${chalDone ? 'ok' : ''}"><b>${esc(chal.name)}</b><span>${esc(chal.desc)}</span></div>`
     : `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < starCount ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(L.stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>`;
@@ -804,12 +804,12 @@ function results(r: GameResult) {
         ${r.stats.perfect ? '<div class="result-line">✦ Aced · +50,000 ✦</div>' : ''}
         ${r.stats.sharpshooter ? `<div class="result-line">✦ ${r.stats.shots === 1 ? 'One-Ball Wonder' : `Sharpshooter · ${r.stats.shots} balls`} · +${r.stats.sharpshooter.toLocaleString()} ✦</div>` : ''}
         <div class="tiles">
-          ${tile('t-orange', 'Pegs hit', String(r.stats.pegsHit))}
-          ${tile('t-gold', 'Biggest shot', r.stats.biggestShot.toLocaleString())}
-          ${tile('t-blue', 'Best combo', String(r.stats.maxCombo))}
-          ${tile('t-green', 'Free balls', String(r.stats.freeBalls))}
-          ${tile('t-violet', 'Trick shots', String(r.stats.longShots + r.stats.bankShots + (r.stats.rushes ?? 0) + (r.stats.whirls ?? 0)))}
-          ${r.stats.ballBonus ? tile('t-teal', 'Ball bonus', r.stats.ballBonus.toLocaleString()) : tile('t-teal', 'Powers used', String(r.stats.powers))}
+          ${tile('Pegs hit', String(r.stats.pegsHit))}
+          ${tile('Biggest shot', r.stats.biggestShot.toLocaleString())}
+          ${tile('Best combo', String(r.stats.maxCombo))}
+          ${tile('Free balls', String(r.stats.freeBalls))}
+          ${tile('Trick shots', String(r.stats.longShots + r.stats.bankShots + (r.stats.rushes ?? 0) + (r.stats.whirls ?? 0)))}
+          ${r.stats.ballBonus ? tile('Ball bonus', r.stats.ballBonus.toLocaleString()) : tile('Powers used', String(r.stats.powers))}
         </div>
         ${achHtml}
         ${nextHero && mode === 'herotrail' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
@@ -855,6 +855,7 @@ const screenCtx: Ctx = {
   ui, h, on, toast, esc, backBtn, profile, renderer, startExtraLevel, leaveLevel,
   modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),
+  joinsText,
   record: (m, hero, r) => track(m, hero, r.won, r.stats, true),
   bg: BG,
 };
