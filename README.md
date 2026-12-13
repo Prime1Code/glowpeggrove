@@ -239,7 +239,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 
 ## Deployment (GitHub Pages)
 
-`.github/workflows/pages.yml` builds the game and publishes `dist/` to GitHub Pages on every push to `master`, the default and only branch. The former preview under `/nc/` (branch `next-chapter`) is gone since build 141.
+`.github/workflows/pages.yml` builds the game and publishes `dist/` to GitHub Pages on every push to `master`, the default and only branch.
 The build also writes `dist/sw.js` (from `pwa/sw.js`, see the `glowpeg-pwa` plugin in `vite.config.ts`) with the list of files to cache offline. The app manifest and icons are in `public/`.
 It needs **Settings → Pages → Source** set to **GitHub Actions**. That is already done for this repository.
 

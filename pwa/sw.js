@@ -5,14 +5,10 @@ const PRECACHE = __PRECACHE__;
 const MUSIC_FILES = __MUSIC__;
 const scope = self.registration.scope;
 const abs = (p) => new URL(p, scope).href;
-// The multiplayer preview lives in a sub-folder with its own worker: each copy keeps its own cache (named after
-// its folder) and leaves the other one alone.
+// The cache is named after the folder the game is served from (kept so installed apps keep their cache).
 const CORE_PREFIX = 'gg-core-' + new URL(scope).pathname + '@';
 const CORE = CORE_PREFIX + VERSION;
 const MUSIC = 'gg-music-v1'; // music is cached the first time a track plays
-/** sub-folders that are not this copy: the retired /mp/ preview (gone) and the /nc/ test preview (its own copy
- *  with its own service worker) */
-const NESTED = ['mp/', 'nc/'];
 
 // Every file is fetched with this version in the query: GitHub Pages and its CDN keep files for up to
 // 10 minutes, so right after a deploy a plain request could still return the previous copy of a file whose
@@ -117,7 +113,6 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
-  if (NESTED.some((d) => req.url.startsWith(scope + d))) return; // another copy's files (or the retired preview): never answered from this cache
   if (req.mode === 'navigate') e.respondWith(page(req));
   else if (req.url.includes('/audio/music/')) e.respondWith(music(req));
   else e.respondWith(asset(req));
