@@ -196,7 +196,11 @@ export function createWildShop(w: WildCore & CoopLate) {
             ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare relic and 30 coins</small></span></button>` : ''}
           </div>
           ${rite ? `<h3 class="shop-h"><span>Shrine Rite · free</span></h3><div class="shop-svcs shrine-opts"><button class="svc" id="b-rite"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Lift ${esc(curseById(R.curses[0]).name)}</b><small>Does not use up your visit</small></span></button></div>` : ''}
-          ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.filter((x) => c.heroUnlocked(x.id)).map((hr) => `<div class="hero-card ${hr.id === R.hero ? 'picked' : ''}" data-id="${hr.id}"><img src="${heroImg(hr)}" alt=""/><div><b>${esc(hr.name)}</b><span class="pw">${esc(hr.powerName)}</span></div></div>`).join('')}</div>` : ''}
+          ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.map((hr) => {
+            // every hero is shown, the locked ones as ??? with the Hero Trail level they join in (the run's own heroes never count as locked)
+            const locked = !c.heroUnlocked(hr.id) && hr.id !== R.hero && hr.id !== R.hero2;
+            return `<div class="hero-card ${hr.id === R.hero ? 'picked' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}"><img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : esc(hr.name)}</b>${locked ? `<small>${c.joinsText(hr.id)}</small>` : ''}<span class="pw">${locked ? '???' : esc(hr.powerName)}</span></div></div>`;
+          }).join('')}</div>` : ''}
           <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>
         </div></div>`);
     wireChips();
@@ -209,6 +213,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     on('#b-pass', () => mapScreen());
     c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.id!;
+      if (el.dataset.locked === 'true') { toast(`${c.joinsText(id)} of the Hero Trail.`); return; }
       if (id === R.hero) return;
       if (id === R.hero2) R.hero2 = R.hero;
       R.hero = id; save(); toast(`${heroById(id).name} joins the trek`); shrineScreen(riteDone);
