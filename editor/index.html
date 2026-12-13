@@ -1,0 +1,576 @@
+<!doctype html><html lang="de"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Relic editor</title>
+<!-- Editor for the Wildwood Run relics, the skill tree and the Mastery Tiers. Open this file in a browser.
+     Its starting data is src/data/relics.json and src/data/skills.json: `npm run editor` copies them in. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1d1036;--board:#2f1b5c;--board2:#3a2470;--deep:#140a28;--rim:#e8b64a;--text:#fff7e6;--muted:#d9c6a8;--ink:#4a2208;--line:rgba(232,182,74,.25);--r1:#c4c4cc;--r2:#72dc5e;--r3:#5aa8ff;--r4:#b98cff;--r5:#ffc94a;--r0:#ff8a6a;--ok:#4fe04a;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font:600 15px/1.45 Nunito,'Trebuchet MS',system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1400px;margin:0 auto}
+h1,h2,h3{font-family:'Lilita One','Trebuchet MS',sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.5vw,46px)}
+h2{font-size:22px}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+.lead{color:var(--muted);margin:6px 0 0;max-width:70ch}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:400 16px 'Lilita One',sans-serif;border:2px solid var(--rim);background:var(--board);color:var(--text);border-radius:12px;padding:8px 14px;min-height:42px;cursor:pointer}
+.btn.primary{background:var(--rim);color:var(--ink)}
+.btn.small{font-size:14px;min-height:34px;padding:4px 10px}
+.btn:focus-visible,.card:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.odds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px 18px;margin-top:16px;background:var(--board);border:2px solid var(--rim);border-radius:16px;padding:12px 16px}
+.odds b{font-family:'Lilita One',sans-serif;font-weight:400;font-size:15px}
+.bar{display:flex;height:24px;border-radius:8px;overflow:hidden;background:var(--deep);margin-top:4px}
+.bar i{display:flex;align-items:center;justify-content:center;font:400 12px 'Lilita One',sans-serif;color:#1d1036;white-space:nowrap;overflow:hidden}
+.boardwrap{overflow-x:auto;margin-top:16px;padding-bottom:6px}
+.board{display:grid;grid-template-columns:repeat(6,minmax(168px,1fr));gap:10px;min-width:1058px}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr);min-width:0}}
+.col{background:var(--board);border:2px solid var(--c);border-radius:16px;padding:10px;min-height:160px}
+.col.over{background:#3d2a6e;box-shadow:0 0 0 3px var(--c)}
+.colh{display:grid;gap:2px;margin-bottom:8px}
+.colh h2{color:var(--c);font-size:20px;white-space:nowrap}
+.colh span{font-size:12px;color:var(--muted)}
+.cards{display:grid;gap:8px}
+.card{display:grid;grid-template-columns:38px minmax(0,1fr);gap:2px 10px;align-items:center;background:var(--board2);border:2px solid var(--c);border-radius:12px;padding:8px;cursor:grab;user-select:none;touch-action:manipulation}
+.card.dragging{opacity:.4}
+.card .g{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:radial-gradient(circle at 35% 30%,#3d8a8a,#173a44);box-shadow:inset 0 0 0 2px var(--rim);grid-row:span 2}
+.card b{font-family:'Lilita One',sans-serif;font-weight:400;font-size:16px;line-height:1.1}
+.card small{font-size:12px;color:var(--muted);line-height:1.3}
+.card .row{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin-top:4px;gap:6px}
+.mv{font:400 15px 'Lilita One',sans-serif;width:34px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--deep);color:var(--text);cursor:pointer}
+.mv:disabled{opacity:.3;cursor:default}
+.flag{font-size:11px;font-weight:800;padding:1px 6px;border-radius:5px;border:1px solid currentColor}
+.flag.ch{color:#9fd0ff}.flag.nw{color:var(--ok)}.flag.warn{color:var(--r0)}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+.panel{background:var(--board);border:2px solid var(--rim);border-radius:16px;padding:14px 16px}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+th,td{padding:5px 4px;text-align:left;border-top:1px solid var(--line);font-size:14px}
+th{font-weight:800;color:var(--muted)}
+input,select,textarea{font:600 16px Nunito,sans-serif;background:var(--deep);color:var(--text);border:2px solid var(--line);border-radius:9px;padding:6px 8px}
+input[type=number]{width:5.5em}
+@media(max-width:600px){input[type=number]{width:4.2em}th,td{padding:5px 2px;font-size:13px}.panel{padding:12px}}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+dialog{background:var(--board);color:var(--text);border:3px solid var(--rim);border-radius:18px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(10,4,24,.7)}
+.dlg{padding:16px 18px;display:grid;gap:12px}
+.dlg label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.dlg .two{display:grid;grid-template-columns:minmax(0,1fr) 6em;gap:10px}
+.rar{display:flex;flex-wrap:wrap;gap:6px}
+.rar button{font:400 14px 'Lilita One',sans-serif;border-radius:999px;padding:5px 12px;border:2px solid var(--c);background:transparent;color:var(--c);cursor:pointer;min-height:34px}
+.rar button[aria-pressed=true]{background:var(--c);color:#1d1036}
+.eff{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}
+.eff .lab{font-size:14px}.eff .lab small{display:block;color:var(--muted);font-size:12px}
+.eff .ps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
+.eff .ps label{display:grid;gap:2px;font-size:12px;color:var(--muted)}
+.eff .ps select{max-width:11em}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+textarea{width:100%;min-height:220px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.note{color:var(--r0);font-size:13px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
+.chk label{display:flex!important;align-items:center;gap:6px;color:var(--text)!important;font-size:14px!important}
+.chk input[type=checkbox]{width:20px;height:20px;accent-color:var(--rim)}
+.tier{font:400 12px 'Lilita One',sans-serif;color:var(--rim);border:1px solid var(--rim);border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:2px}
+.dlg h3{font-size:16px;color:var(--rim)}
+.box{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+.tabsband{padding-bottom:0!important;background:var(--deep)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{font:400 18px 'Lilita One',sans-serif;border:2px solid var(--rim);border-bottom:0;border-radius:12px 12px 0 0;background:var(--board);color:var(--muted);padding:8px 18px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--rim);color:var(--ink)}
+.tree{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;min-width:840px;margin-top:16px}
+@media(max-width:760px){.tree{grid-template-columns:minmax(0,1fr);min-width:0}}
+button.card{font:inherit;color:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.card .slot{font-size:11px;font-weight:800;color:var(--c)}
+.card.free{border-style:dashed;opacity:.6}
+.card .need{color:#9fd0ff}
+.card .fl{display:flex;flex-wrap:wrap;gap:4px}
+.card.ms{--c:var(--r0)}
+.mast{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:16px}
+.two2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.needs{display:grid;gap:8px}
+.needs>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.needs small{flex-basis:100%;font-weight:800}
+.pill{display:inline-flex!important;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 6px;color:var(--text)!important;font-size:13px!important}
+.pill input,.chk input[type=radio]{width:18px;height:18px;accent-color:var(--rim)}
+.three{display:grid;grid-template-columns:minmax(0,1fr) 7em 7em;gap:10px}
+@media(max-width:520px){.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.three>:first-child{grid-column:1/-1}}
+</style></head><body>
+
+<nav class="band tabsband"><div class="wrap"><div class="tabs" role="tablist" aria-label="Was bearbeiten">
+  <button role="tab" data-go="relics">Relikte</button><button role="tab" data-go="skills">Skills</button><button role="tab" data-go="mastery">Mastery</button></div></div></nav>
+<section class="band" data-tab="relics"><div class="wrap">
+  <div class="top">
+    <div><h1>Relic editor</h1><p class="lead">Ziehe Relikte in eine andere Spalte oder nutze die Pfeile. Tippe ein Relikt an, um Name, Icon, Text, Stufe, Verfügbarkeit und Effekte zu ändern. Am Ende „JSON exportieren“ und mir den Text schicken. Ausgangsstand: die Relikte des Spiels (src/data/relics.json).</p></div>
+    <div class="actions"><button class="btn" id="b-new">+ Neues Relikt</button><button class="btn" id="b-import">JSON laden</button><button class="btn" id="b-reset">Zurücksetzen</button><button class="btn primary" id="b-export">JSON exportieren</button></div>
+  </div>
+  <div class="odds" id="odds"></div>
+  <div class="boardwrap"><div class="board" id="board"></div></div>
+</div></section>
+
+<section class="band" data-tab="relics" style="background:#160c2b"><div class="wrap settings">
+  <div class="panel"><h2>Ziehung und Preise</h2>
+    <table><thead><tr><th>Seltenheit</th><th>Normal</th><th>Elite / Shrine</th><th>Preis</th></tr></thead><tbody id="wt"></tbody></table>
+    <p class="hint">Gewichte pro Relikt. 0 = diese Seltenheit kommt in der Ziehung nicht vor. Legendary kommt nur über die Chancen rechts.</p></div>
+  <div class="panel"><h2>Legendary-Chancen</h2>
+    <table><tbody>
+      <tr><td>Nach einem Level (auch Elite)</td><td><input type="number" id="ls" min="0" max="100" step="0.5"> %</td></tr>
+      <tr><td>Am Shrine</td><td><input type="number" id="lh" min="0" max="100" step="0.5"> %</td></tr>
+    </tbody></table>
+    <p class="hint">Eine der Karten wird dann Legendary. Ein Reroll behält den Wurf. Shops verkaufen nie Legendary.</p>
+    <h2 style="margin-top:14px">Stufen</h2>
+    <p class="hint">Relikte mit derselben Familie sind Stufen I bis V eines Relikts. Im Lauf zählt nur die höchste Stufe, angeboten werden nur höhere als die vorhandene, und pro Auswahl höchstens eine Stufe einer Familie. Die Balken oben zählen, was zu Beginn eines Laufs angeboten wird (Stufe I und Einzelrelikte, ohne Heldeneinschränkung).</p></div>
+  <div class="panel"><h2>Was sich ändert</h2><div id="diff" class="hint" style="margin:0"></div></div>
+</div></section>
+
+<section class="band" data-tab="skills" hidden><div class="wrap">
+  <div class="top">
+    <div><h1>Skill editor</h1><p class="lead">Der Skill-Baum: vier Äste mit je acht Plätzen, Platz 1 unten am Stamm. Tippe einen Skill an, um Name, Text, Preis in Seeds of Light, Voraussetzungen und Effekte zu ändern, oder einen freien Platz für einen neuen Skill. Am Ende „JSON exportieren“ und mir den Text schicken.</p></div>
+    <div class="actions"><button class="btn" data-imp="1">JSON laden</button><button class="btn" id="s-reset">Zurücksetzen</button><button class="btn primary" data-exp="skills">JSON exportieren</button></div>
+  </div>
+  <div class="boardwrap"><div class="tree" id="tree"></div></div>
+  <div class="panel" style="margin-top:14px"><h2>Was sich ändert</h2><div id="s-diff" class="hint" style="margin:0"></div></div>
+</div></section>
+<section class="band" data-tab="mastery" hidden><div class="wrap">
+  <div class="top">
+    <div><h1>Mastery</h1><p class="lead">Fünf Stufen, die sich aufaddieren: Mastery III bringt auch die Erschwernisse von I und II mit. Der Bonus gilt für die Seeds of Light am Ende eines Laufs. Tippe eine Stufe an, um Titel, Text, Bonus und Erschwernisse zu ändern.</p></div>
+    <div class="actions"><button class="btn" data-imp="1">JSON laden</button><button class="btn" id="m-reset">Zurücksetzen</button><button class="btn primary" data-exp="skills">JSON exportieren</button></div>
+  </div>
+  <div class="mast" id="mast"></div>
+  <div class="panel" style="margin-top:14px"><h2>Was sich ändert</h2><div id="m-diff" class="hint" style="margin:0"></div></div>
+</div></section>
+<dialog id="dlg"></dialog>
+<dialog id="io"><div class="dlg"><h2 id="io-h"></h2><p class="hint" id="io-p" style="margin:0"></p><textarea id="io-t" spellcheck="false"></textarea><p class="note" id="io-e" hidden></p><div class="foot"><button class="btn" id="io-x">Schließen</button><span style="display:flex;gap:8px"><button class="btn" id="io-copy">Kopieren</button><button class="btn primary" id="io-ok">Laden</button></span></div></div></dialog>
+
+<script>
+{
+const RN=['','Common','Uncommon','Rare','Epic','Legendary'];
+const RC=['','var(--r1)','var(--r2)','var(--r3)','var(--r4)','var(--r5)'];
+const ROM=['','I','II','III','IV','V'];
+// peg kinds (German label, English word for texts)
+const COL={blue:['Blau','blue'],orange:['Orange','orange'],green:['Grün','green'],purple:['Lila (Bonus)','purple bonus'],gold:['Gold','gold'],bomb:['Bombe','bomb'],ice:['Eis','ice'],portal:['Portal','portal'],red:['Rot','red'],any:['Alle Pegs','any']};
+const PEGS=['blue','orange','green','purple','gold','bomb','ice','portal','red'];
+// one colour picker for every effect: always every peg colour, plus "Alle Pegs" where that makes sense
+const colorSelect=(attrs,v,any)=>`<select ${attrs}>${(any?['any',...PEGS]:PEGS).map(c=>`<option value="${c}" ${c===v?'selected':''}>${COL[c][0]}</option>`).join('')}</select>`;
+const POWERS={farsight:'Far Sight',twinspark:'Twin Spark',emberball:'Emberball',rumble:'Rumble Burst',lilypad:'Lily Leap',vinechain:'Vine Chain',starfall:'Starfall',arrow:'Piercing Arrow',shadowstep:'Shadow Step',flippers:'Flippers',luckyspin:'Lucky Spin'};
+const fitsName=f=>f==='charged'?'aufladbare Kraft':f==='vine'?'Vine Chain':POWERS[f]||f;
+// ball clones (src/game/powers.ts spawnBallClones): where they fly
+const DIRS={random:'zufällig',mirror:'gespiegelt zum Ball',degree:'Winkel zur Flugrichtung'};
+const dirText=e=>e.direction==='degree'?`${+e.degree||0}° zur Flugrichtung`:DIRS[e.direction]||e.direction;
+// the building blocks (src/wildwood.ts applyEffect): parameters [field, label, kind, default]
+const FX={
+  colorMult:{g:'Pegs',l:'Farbe zählt X-fach',p:[['color','Farbe','colorAny','orange'],['mult','Faktor','mult',1.5]],t:e=>`${COL[e.color]?.[0]} zählt ×${+e.mult}`},
+  stagePegs:{g:'Pegs',l:'X Pegs einer Farbe pro Level/Schuss',per:true,p:[['n','Anzahl','int',1],['color','Farbe','color','gold']],t:e=>`+${e.n} ${COL[e.color]?.[0]} pro Level`},
+  shotPegs:{g:'Pegs',l:'X Pegs einer Farbe pro Level/Schuss',per:true,hide:true,p:[['n','Anzahl','int',1],['color','Farbe','color','purple']],t:e=>`+${e.n} ${COL[e.color]?.[0]} pro Schuss`},
+  respawn:{g:'Pegs',l:'Aufgebrauchter Peg kommt zurück',p:[['color','Farbe','color','orange'],['pct','Chance %','pct',25],['every','alle Y Schüsse','int',1],['same','an alter Stelle','bool',true]],t:e=>`${COL[e.color]?.[0]} kommt zurück: ${+e.pct} % alle ${e.every} Schüsse${e.same?', alte Stelle':', zufällige Stelle'}`},
+  ballClone:{g:'Ball',l:'Ballklone bei Treffer einer Farbe',p:[['color','Farbe','colorAny','any'],['n','Klone','int',1],['at','nur beim X-ten Treffer im Schuss (0 = jeder)','int',0],['direction','Richtung','dir','random'],['degree','Winkel °','sint',90],['power','nur mit Kraft','power',''],['label','Text im Spiel','text','Ball Clone!']],
+    t:e=>`${e.n} Klon${e.n>1?'e':''} bei ${e.at?e.at+'. Treffer ':''}${COL[e.color]?.[0]}, ${dirText(e)}${e.power?' · nur '+(POWERS[e.power]||e.power):''}`},
+  redRemoveBad:{g:'Pegs',l:'Negative Effekte weg vom roten Rad',p:[['n','Anzahl','int',1]],t:e=>`Rotes Rad: ${e.n} negative weniger`},
+  chargePoints:{g:'Held',l:'Punkte pro Extra-Ladung (Sofort-Kräfte)',p:[['points','Punkte','int',2500]],t:e=>`Extra-Ladung = ${(+e.points).toLocaleString('de')} Punkte`},
+  bucketCharge:{g:'Held',l:'Kraft-Ladungen pro Eimer-Fang',p:[['n','Anzahl','int',1]],t:e=>`+${e.n} Ladung pro Eimer-Fang`},
+  startCharges:{g:'Held',l:'Kraft-Ladungen zu Beginn jedes Levels',p:[['n','Anzahl','int',1]],t:e=>`+${e.n} Startladung`},
+  bossDmg:{g:'Boss',l:'Boss-Schaden pro Ballkontakt',p:[['n','Anzahl','int',1]],t:e=>`Boss-Schaden +${e.n}`},
+  vineExtra:{g:'Held',l:'Vine Chain: Ranken mehr pro Treffer',p:[['n','Anzahl','int',1]],t:e=>`+${e.n} Ranke`},
+  goldCoins:{g:'Münzen',l:'Münzen mehr pro Gold-Peg',p:[['n','Anzahl','int',1]],t:e=>`+${e.n} Münzen pro Gold-Peg`},
+  ballsPerStage:{g:'Bälle',l:'Bälle nach jedem geschafften Level',p:[['n','Anzahl','int',1]],t:e=>`+${e.n} Ball pro Level`},
+  bucketSpeed:{g:'Ball',l:'Eimer-Tempo',p:[['mult','Faktor','mult',0.9]],t:e=>`Eimer-Tempo ×${+e.mult}`},
+  bucketScale:{g:'Ball',l:'Eimer-Breite',p:[['mult','Faktor','mult',1.2]],t:e=>`Eimer-Breite ×${+e.mult}`},
+  gravity:{g:'Ball',l:'Schwerkraft',p:[['mult','Faktor','mult',0.85]],t:e=>`Schwerkraft ×${+e.mult}`},
+  shopMult:{g:'Münzen',l:'Shop-Preise',p:[['mult','Faktor','mult',0.9]],t:e=>`Shop-Preise ×${+e.mult}`},
+  targetMult:{g:'Level',l:'Punkteziele',p:[['mult','Faktor','mult',0.9]],t:e=>`Punkteziele ×${+e.mult}`},
+  shotBonus:{g:'Pegs',l:'Schuss-Bonus (Anteil der Schusspunkte)',p:[['pct','Prozent','pct',5]],t:e=>`Schuss-Bonus +${+e.pct} %`},
+  coinLuck:{g:'Ball',l:'Leerer Schuss: Chance auf Münzwurf-Sieg',p:[['pct','Chance %','pct',100]],t:e=>`Münzwurf-Glück ${+e.pct} %`},
+  brittle:{g:'Pegs',l:'Kristallschilde zerspringen sofort',p:[],t:()=>'Schilde zerspringen sofort'},
+  // hero powers
+  chargeOnHit:{g:'Held',l:'+X Ladungen pro getroffenem Peg einer Farbe (aufladbare Kräfte)',p:[['color','Farbe','colorAny','green'],['n','Ladungen','int',1]],t:e=>`+${e.n} Ladung pro Treffer (${COL[e.color]?.[0]})`},
+  starfallOrange:{g:'Held',l:'Starfall: +X Sterne auf orangen Pegs',p:[['n','Sterne','int',1]],t:e=>`Starfall: +${e.n} Stern auf Orange`},
+  arrowDirs:{g:'Held',l:'Piercing Arrow: X weitere Richtungen (gleichmäßig über 360°)',p:[['n','Richtungen','int',1]],t:e=>`${+e.n+1} Pfeile im ${Math.round(360/(+e.n+1))}°-Abstand`},
+  rumbleRadius:{g:'Held',l:'Rumble Burst: Reichweite der Schockwelle',p:[['mult','Faktor','mult',1.25]],t:e=>`Rumble-Reichweite ×${+e.mult}`},
+  shadowRepeat:{g:'Held',l:'Shadow Step: Portal pro Schuss X-mal öfter',p:[['n','Wiederholungen','int',1]],t:e=>`Shadow Step: +${e.n} Wiederholung`},
+  powerUp:{g:'Held',l:'Jedes Level mit Kraft-Ladung beginnen (Sofort-Kräfte: grüner Peg mehr)',p:[['n','Anzahl','int',1]],t:e=>`+${e.n} Kraft zu Level-Beginn`},
+  echo:{g:'Held',l:'Einmal pro Level: grüner Peg gibt eine Ladung mehr',p:[],t:()=>'Echo: grüner Peg +1 Ladung'},
+  warmHands:{g:'Shrine',l:'Rasten am Shrine: nächstes Level mit X Ladungen',p:[['n','Ladungen','int',1]],t:e=>`Rasten: +${e.n} Ladung für das nächste Level`},
+  heroSwap:{g:'Shrine',l:'Held am Shrine wechseln',p:[],t:()=>'Held am Shrine wechseln'},
+  // levels, rewards, shops
+  lastLight:{g:'Ball',l:'Last Light: letzter Ball bekommt einen Ballklon (einmal pro Level)',p:[],t:()=>'Last Light'},
+  eliteBalls:{g:'Bälle',l:'Elite-Level: X Bälle extra',p:[['n','Bälle','int',2]],t:e=>`Elite: +${e.n} Bälle`},
+  restBalls:{g:'Shrine',l:'Rasten am Shrine: Bälle mehr (negativ = weniger)',p:[['n','Bälle','sint',3]],t:e=>`Rasten: ${e.n>=0?'+':''}${e.n} Bälle`},
+  encore:{g:'Bälle',l:'Alle grünen Pegs eines Levels: +X Bälle',p:[['n','Bälle','int',2]],t:e=>`Alle Grünen: +${e.n} Bälle`},
+  purplePrize:{g:'Belohnung',l:'Lila Peg gibt einen Splitter, X Splitter = ein Relikt mehr',p:[['n','Splitter','int',3]],t:e=>`${e.n} Splitter = Relikt`},
+  choiceExtra:{g:'Belohnung',l:'Relikt-Auswahl: X Karten mehr',p:[['n','Karten','int',1]],t:e=>`Auswahl +${e.n}`},
+  relicPicks:{g:'Belohnung',l:'Nach gewonnenem Level X Relikte mehr aussuchen',p:[['n','Relikte','int',1],['stage','normales Level','bool',true],['elite','Elite','bool',false],['boss','Boss (beendet den Lauf, dort keine Relikte)','bool',false]],t:e=>`+${e.n} Relikt nach ${[e.stage&&'Level',e.elite&&'Elite',e.boss&&'Boss'].filter(Boolean).join('/')||'keiner Stage'}`},
+  elitePicks:{g:'Belohnung',l:'Elite: X Relikte mehr mitnehmen',p:[['n','Relikte','int',1]],t:e=>`Elite: +${e.n} Relikt`},
+  ballBag:{g:'Belohnung',l:'Relikt-Belohnung gegen X Bälle tauschen',p:[['n','Bälle','int',3]],t:e=>`Tausch: ${e.n} Bälle statt Relikt`},
+  shrineCleanse:{g:'Shrine',l:'Shrine hebt zusätzlich einen Fluch auf',p:[],t:()=>'Shrine hebt Fluch auf'},
+  shopSlots:{g:'Münzen',l:'Shop: X Relikte mehr im Angebot',p:[['n','Relikte','int',1]],t:e=>`Shop +${e.n} Relikt`},
+  longShotCoins:{g:'Münzen',l:'Münzen pro Long Shot',p:[['n','Münzen','int',5]],t:e=>`${e.n} Münzen pro Long Shot`},
+  pawn:{g:'Münzen',l:'Relikte im Shop verkaufen (X % des Preises)',p:[['pct','Prozent','pct',50]],t:e=>`Verkauf für ${+e.pct} %`},
+  hoard:{g:'Münzen',l:'Nach jedem Level X % der Münzen dazu',p:[['pct','Prozent','pct',10]],t:e=>`+${+e.pct} % Münzen pro Level`},
+  // only when a run starts (skills and Mastery Tiers, not relics)
+  startBalls:{g:'Laufstart',sc:'start',l:'Startbälle',p:[['n','Bälle','int',2]],t:e=>`+${e.n} Startbälle`},
+  startCoins:{g:'Laufstart',sc:'start',l:'Startmünzen',p:[['n','Münzen','int',25]],t:e=>`${e.n} Startmünzen`},
+  rerolls:{g:'Laufstart',sc:'start',l:'Rerolls pro Lauf',p:[['n','Rerolls','int',1]],t:e=>`+${e.n} Reroll`},
+  secondWind:{g:'Laufstart',sc:'start',l:'Einmal pro Lauf: verlorenes Level, weiter mit X Bällen',p:[['n','Bälle','int',3]],t:e=>`Zweite Chance mit ${e.n} Bällen`},
+  startRelic:{g:'Laufstart',sc:'start',l:'Start-Relikt (eins aus X)',p:[['n','Auswahl','int',3]],t:e=>`Start-Relikt 1 aus ${e.n}`},
+  ashCharm:{g:'Laufstart',sc:'start',l:'Erster Fluch pro Lauf verpufft',p:[],t:()=>'Erster Fluch verpufft'},
+  twinSouls:{g:'Laufstart',sc:'start',l:'Zweiter Held, Wechsel auf der Karte',p:[],t:()=>'Zweiter Held'},
+  // harder (Mastery)
+  noCoin:{g:'Erschwernis',l:'Leerer Schuss gewinnt nie den Münzwurf',p:[],t:()=>'Kein Münzwurf-Glück'},
+  eliteShields:{g:'Erschwernis',l:'Kristallschilde auf Elite-Levels ×',p:[['mult','Faktor','mult',2]],t:e=>`Elite-Schilde ×${+e.mult}`},
+  bossHp:{g:'Erschwernis',l:'Boss-Lebenspunkte ×',p:[['mult','Faktor','mult',1.3]],t:e=>`Boss-HP ×${+e.mult}`},
+  bossEvery:{g:'Erschwernis',l:'Boss nutzt jeden X-ten Schuss eine Fähigkeit',p:[['n','jeder X-te Schuss','int',3]],t:e=>`Boss-Fähigkeit alle ${e.n} Schüsse`},
+};
+const GROUPS=['Pegs','Ball','Bälle','Held','Münzen','Belohnung','Shrine','Level','Boss','Erschwernis','Laufstart'];
+// the "add an effect" list, grouped; relics leave out what only counts when a run starts
+const addOptions=forRelic=>GROUPS.map(g=>{const l=Object.entries(FX).filter(([,f])=>f.g===g&&!f.hide&&!(forRelic&&f.sc==='start'));return l.length?`<optgroup label="${g}">${l.map(([k,f])=>`<option value="${k}">${esc(f.l)}</option>`).join('')}</optgroup>`:''}).join('');
+const newEff=k=>{const e={key:k};for(const [f,,,d] of FX[k].p)e[f]=d;return tidy(e)};
+// a ball clone keeps only the fields that do something (as the game reads them)
+function tidy(e){if(e.key==='ballClone'){if(!e.at)delete e.at;if(e.direction!=='degree')delete e.degree;if(!e.power)delete e.power}return e}
+const fxText=e=>FX[e.key]?FX[e.key].t(e):`unbekannter Effekt „${e.key}“`;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AV=()=>({normal:true,mastery:[1,2,3,4,5],chance:100});
+// English game text from the effects, as a suggestion
+const EN={
+  colorMult:e=>e.color==='any'?`Every peg scores ${mult(e.mult)}.`:`${cap(COL[e.color][1])} pegs score ${mult(e.mult)}.`,
+  stagePegs:e=>e.color==='portal'?`${num(e.n)} pair${e.n>1?'s':''} of portal pegs on every level.`:`${num(e.n)} ${e.color==='green'||e.color==='orange'?'more ':''}${COL[e.color][1]} peg${e.n>1?'s':''} on every level.`,
+  shotPegs:e=>`${num(e.n)} more ${COL[e.color][1]} peg${e.n>1?'s':''} on every turn.`,
+  respawn:e=>`A used-up ${COL[e.color][1]} peg comes back${e.same?' where it was':' somewhere else'}: ${+e.pct}% chance every ${e.every>1?e.every+' shots':'shot'}.`,
+  ballClone:e=>{const peg=e.color==='any'?'peg':COL[e.color][1]+' peg',dir=e.direction==='mirror'?'mirrored to the ball':e.direction==='degree'?`at ${+e.degree||0}° to the ball's path`:'in a random direction';
+    return `${e.power?(POWERS[e.power]||e.power)+': ':''}${e.at?`the ${ord(e.at)} ${peg} hit each shot`:`every ${peg}`} sends ${e.n>1?e.n+' ball clones':'a ball clone'} off ${dir}.`.replace(/^./,c=>c.toUpperCase())},
+  redRemoveBad:e=>`${num(e.n)} bad mod${e.n>1?'s':''} fewer on the red peg's wheel.`,
+  chargePoints:e=>`An extra charge for an instant power is worth ${(+e.points).toLocaleString('en-US')} points.`,
+  bucketCharge:e=>`A bucket catch adds ${e.n>1?e.n+' power charges':'a power charge'}.`,
+  startCharges:e=>`Start every level with ${e.n>1?e.n+' power charges':'a power charge'}.`,
+  bossDmg:e=>`Every ball contact hurts a boss ${e.n>1?e.n+' more times':'once more'}.`,
+  vineExtra:e=>`Vine Chain grows ${e.n>1?e.n+' more vines':'one more vine'} per hit, a little further.`,
+  goldCoins:e=>`Gold pegs give ${e.n} more coin${e.n>1?'s':''}.`,
+  ballsPerStage:e=>`+${e.n} ball${e.n>1?'s':''} after every cleared level.`,
+  bucketSpeed:e=>`The bucket moves ${pc(e.mult)} ${e.mult<1?'slower':'faster'}.`,
+  bucketScale:e=>`The bucket is ${pc(e.mult)} ${e.mult>1?'wider':'narrower'}.`,
+  gravity:e=>`Gravity ${pc(e.mult)} ${e.mult<1?'lower':'higher'}.`,
+  shopMult:e=>`${pc(e.mult)} off in shops.`,
+  targetMult:e=>`Score targets ${pc(e.mult)} ${e.mult<1?'lower':'higher'}.`,
+  shotBonus:e=>`Every shot adds ${+e.pct}% of its own points on top.`,
+  coinLuck:e=>+e.pct>=100?'A shot that touches nothing always wins its coin toss.':`A shot that touches nothing wins its coin toss ${+e.pct}% more often.`,
+  brittle:()=>'Crystal shields shatter and light their peg at once.',
+  chargeOnHit:e=>`Every ${e.color==='any'?'':COL[e.color][1]+' '}peg you light gives your hero ${e.n>1?e.n+' power charges':'a power charge'}.`,
+  starfallOrange:e=>`Starfall: ${e.n} more star${e.n>1?'s':''}, each on an orange peg.`,
+  arrowDirs:e=>+e.n===1?'Piercing Arrow: a second arrow flies the opposite way.':`Piercing Arrow: ${num(+e.n+1).toLowerCase()} arrows, evenly round the circle.`,
+  rumbleRadius:e=>`Rumble Burst: the shockwave reaches ${+e.mult===1.25?'a quarter further':+e.mult===1.5?'half again as far':+e.mult===1.75?'three quarters further':+e.mult===2?'twice as far':+e.mult>1?pc(e.mult)+' further':pc(e.mult)+' less far'}.`,
+  shadowRepeat:e=>`Shadow Step: a charge brings the ball back ${+e.n===1?'once':+e.n===2?'twice':e.n+' times'} more in the same shot.`,
+  powerUp:e=>`Start every level with ${e.n>1?e.n+' power charges':'a power charge'} (heroes whose power goes off at once: one more green peg).`,
+  echo:()=>'Once per level a green peg gives your hero one charge more (heroes whose power goes off at once: 5,000 points).',
+  warmHands:e=>`Resting at a shrine powers up your next level: ${e.n>1?e.n+' power charges':'a power charge'}.`,
+  heroSwap:()=>'Swap your hero at shrines.',
+  lastLight:()=>'Once per level your last ball gets a ball clone on the first peg it hits.',
+  eliteBalls:e=>`Start every elite level with ${e.n} extra ball${e.n>1?'s':''}.`,
+  restBalls:e=>`Resting at a shrine gives ${Math.abs(e.n)} ball${Math.abs(e.n)>1?'s':''} ${e.n>=0?'more':'less'}.`,
+  encore:e=>`Light every green peg of a level: +${e.n} ball${e.n>1?'s':''}.`,
+  purplePrize:e=>`Each level you light the purple bonus peg gives a relic shard. ${num(e.n)} shards: one more relic.`,
+  choiceExtra:e=>`Relic rewards show ${3+ +e.n} relics instead of 3.`,
+  elitePicks:e=>`Elite levels let you take ${1+ +e.n} relics.`,
+  relicPicks:e=>{const w=[e.stage&&'level',e.elite&&'elite level'].filter(Boolean);return w.length?`Take ${e.n>1?e.n+' more relics':'one more relic'} after every won ${w.join(' and every ')}.`:''},
+  ballBag:e=>`Any relic reward can be swapped for ${e.n} balls.`,
+  shrineCleanse:()=>'Shrines also lift a curse, for free: it does not use up your visit.',
+  shopSlots:e=>`Shops stock ${e.n>1?e.n+' more relics':'one more relic'}.`,
+  longShotCoins:e=>`Every long shot pays ${e.n} coins.`,
+  pawn:e=>`Sell relics in shops, for ${+e.pct===50?'half':+e.pct+'% of'} their price.`,
+  hoard:e=>`After every cleared level, gain ${+e.pct}% of the coins you hold.`,
+  startBalls:e=>`+${e.n} starting balls.`,
+  startCoins:e=>`Start each run with ${e.n} coins.`,
+  rerolls:e=>+e.n===1?'Reroll a relic choice once per run.':`Reroll relic choices ${e.n} times per run.`,
+  secondWind:e=>`Once per run, failing a level leaves you ${e.n} balls and moves you on.`,
+  startRelic:e=>`Start each run with a relic (1 of ${e.n}).`,
+  ashCharm:()=>'The first curse of each run fizzles.',
+  twinSouls:()=>'Bring a second hero and switch between them on the map.',
+  noCoin:()=>'A shot that touches nothing never wins its coin toss.',
+  eliteShields:e=>+e.mult===2?'Elite levels carry twice the crystal shields.':`Elite levels carry ${pc(e.mult)} more crystal shields.`,
+  bossHp:e=>`The boss has ${pc(e.mult)} ${e.mult>=1?'more':'fewer'} hit points.`,
+  bossEvery:e=>+e.n<=1?'The boss uses a skill every shot.':`The boss uses a skill every ${ord(+e.n)} shot.`,
+};
+function num(n){return ['No','One','Two','Three','Four','Five','Six'][n]??String(n)}
+function cap(s){return s[0].toUpperCase()+s.slice(1)}
+function ord(n){return ['','first','second','third','fourth','fifth'][n]??n+'th'}
+function mult(m){m=+m;return m===2?'double':m===3?'triple':m===1.5?'50% more':m>1?`${Math.round((m-1)*100)}% more`:`${Math.round((1-m)*100)}% less`}
+function pc(m){return Math.round(Math.abs(1-m)*100)+'%'}
+// effect keys this editor does not know: loading stops and names them, nothing is dropped quietly
+const unknownKeys=lists=>[...new Set(lists.flatMap(l=>(l||[]).map(e=>e.key)).filter(k=>!FX[k]))];
+const BASE=/*relics.json*/{"format":"glowpeg-relics","version":2,"basedOnBuild":143,"settings":{"weights":{"normal":[0,5,2,1,0,0],"rare":[0,0,0,3,1.5,0]},"prices":[0,40,60,85,120,160],"legend":{"stage":2.5,"shrine":5}},"relics":[{"id":"lazyriver","name":"Lazy River I","glyph":"🛶","rarity":1,"desc":"The bucket moves 10% slower.","family":"lazyriver","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketSpeed","mult":0.9}]},{"id":"lazyriver2","name":"Lazy River II","glyph":"🛶","rarity":2,"desc":"The bucket moves 20% slower.","family":"lazyriver","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketSpeed","mult":0.8}]},{"id":"lazyriver3","name":"Lazy River III","glyph":"🛶","rarity":3,"desc":"The bucket moves 30% slower.","family":"lazyriver","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketSpeed","mult":0.7}]},{"id":"lazyriver4","name":"Lazy River IV","glyph":"🛶","rarity":4,"desc":"The bucket moves 40% slower.","family":"lazyriver","tier":4,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketSpeed","mult":0.6}]},{"id":"lazyriver5","name":"Lazy River V","glyph":"🛶","rarity":5,"desc":"The bucket moves 50% slower.","family":"lazyriver","tier":5,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketSpeed","mult":0.5}]},{"id":"feather","name":"Featherfall I","glyph":"🪶","rarity":1,"desc":"Gravity 15% lower: longer, floatier shots.","family":"feather","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"gravity","mult":0.85}]},{"id":"feather2","name":"Featherfall II","glyph":"🪶","rarity":2,"desc":"Gravity 25% lower: longer, floatier shots.","family":"feather","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"gravity","mult":0.75}]},{"id":"feather3","name":"Featherfall III","glyph":"🪶","rarity":3,"desc":"Gravity 35% lower: longer, floatier shots.","family":"feather","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"gravity","mult":0.65}]},{"id":"amethyst","name":"Amethyst Lens I","glyph":"💜","rarity":1,"desc":"The bonus peg scores double.","family":"amethyst","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"colorMult","color":"purple","mult":2}]},{"id":"amethyst2","name":"Amethyst Lens II","glyph":"💜","rarity":2,"desc":"The bonus peg scores triple.","family":"amethyst","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"colorMult","color":"purple","mult":3}]},{"id":"amethyst3","name":"Amethyst Lens III","glyph":"💜","rarity":3,"desc":"The bonus peg scores four times.","family":"amethyst","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"colorMult","color":"purple","mult":4}]},{"id":"foxgate","name":"Fox Gate I","glyph":"🌀","rarity":1,"desc":"A pair of portal pegs on every level.","family":"foxgate","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"portal","n":1}]},{"id":"foxgate2","name":"Fox Gate II","glyph":"🌀","rarity":2,"desc":"Two pairs of portal pegs on every level.","family":"foxgate","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"portal","n":2}]},{"id":"foxgate3","name":"Fox Gate III","glyph":"🌀","rarity":3,"desc":"Three pairs of portal pegs on every level.","family":"foxgate","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"portal","n":3}]},{"id":"merchant","name":"Merchant's Coin I","glyph":"🪙","rarity":1,"desc":"5% off in shops.","family":"merchant","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shopMult","mult":0.95}]},{"id":"merchant2","name":"Merchant's Coin II","glyph":"🪙","rarity":2,"desc":"10% off in shops.","family":"merchant","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shopMult","mult":0.9}]},{"id":"merchant3","name":"Merchant's Coin III","glyph":"🪙","rarity":4,"desc":"20% off in shops.","family":"merchant","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shopMult","mult":0.8}]},{"id":"merchant4","name":"Merchant's Coin IV","glyph":"🪙","rarity":5,"desc":"35% off in shops.","family":"merchant","tier":4,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shopMult","mult":0.65}]},{"id":"powder","name":"Powder Burr I","glyph":"💣","rarity":2,"desc":"One bomb peg on every level.","family":"powder","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"bomb","n":1}]},{"id":"powder2","name":"Powder Burr II","glyph":"💣","rarity":3,"desc":"Two bomb pegs on every level.","family":"powder","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"bomb","n":2}]},{"id":"powder3","name":"Powder Burr III","glyph":"💣","rarity":4,"desc":"Three bomb pegs on every level.","family":"powder","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"bomb","n":3}]},{"id":"midas","name":"Midas Moth I","glyph":"🦋","rarity":2,"desc":"Two gold pegs on every level (points and coins).","family":"midas","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"gold","n":2}]},{"id":"midas2","name":"Midas Moth II","glyph":"🦋","rarity":3,"desc":"Three gold pegs on every level (points and coins).","family":"midas","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"gold","n":3}]},{"id":"midas3","name":"Midas Moth III","glyph":"🦋","rarity":4,"desc":"Five gold pegs on every level (points and coins).","family":"midas","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"gold","n":5}]},{"id":"honeycomb","name":"Honeycomb I","glyph":"🍯","rarity":2,"desc":"Every shot adds 5% of its own points on top.","family":"honeycomb","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shotBonus","pct":5}]},{"id":"honeycomb2","name":"Honeycomb II","glyph":"🍯","rarity":3,"desc":"Every shot adds 10% of its own points on top.","family":"honeycomb","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shotBonus","pct":10}]},{"id":"honeycomb3","name":"Honeycomb III","glyph":"🍯","rarity":4,"desc":"Every shot adds 15% of its own points on top.","family":"honeycomb","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shotBonus","pct":15}]},{"id":"honeycomb4","name":"Honeycomb IV","glyph":"🍯","rarity":5,"desc":"Every shot adds 25% of its own points on top.","family":"honeycomb","tier":4,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shotBonus","pct":25}]},{"id":"deepbasket","name":"Deep Basket I","glyph":"🧺","rarity":2,"desc":"A bucket catch gives your hero a power charge. Heroes whose power goes off at once get 2,500 points instead.","family":"deepbasket","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketCharge","n":1}]},{"id":"deepbasket2","name":"Deep Basket II","glyph":"🧺","rarity":3,"desc":"A bucket catch gives your hero two power charges. Heroes whose power goes off at once get 5,000 points instead.","family":"deepbasket","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketCharge","n":2}]},{"id":"deepbasket3","name":"Deep Basket III","glyph":"🧺","rarity":4,"desc":"A bucket catch gives your hero three power charges. Heroes whose power goes off at once get 7,500 points instead.","family":"deepbasket","tier":3,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bucketCharge","n":3}]},{"id":"sparkpouch","name":"Spark Pouch I","glyph":"✨","rarity":2,"desc":"Start every level with a power charge.","family":"sparkpouch","tier":1,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"startCharges","n":1}]},{"id":"sparkpouch2","name":"Spark Pouch II","glyph":"✨","rarity":3,"desc":"Start every level with two power charges.","family":"sparkpouch","tier":2,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"startCharges","n":2}]},{"id":"acorns","name":"Acorn Cache I","glyph":"🌰","rarity":3,"desc":"+1 ball after every cleared level.","family":"acorns","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"ballsPerStage","n":1}]},{"id":"acorns2","name":"Acorn Cache II","glyph":"🌰","rarity":4,"desc":"+2 balls after every cleared level.","family":"acorns","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"ballsPerStage","n":2}]},{"id":"slayer","name":"Giant Slayer I","glyph":"⚔","rarity":3,"desc":"Every ball contact hurts a boss once more.","family":"slayer","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bossDmg","n":1}]},{"id":"slayer2","name":"Giant Slayer II","glyph":"💎","rarity":4,"desc":"Every ball contact hurts a boss two more times.","family":"slayer","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"bossDmg","n":2}]},{"id":"geode","name":"Violet Geode I","glyph":"🔮","rarity":3,"desc":"One more purple bonus peg on every turn.","family":"geode","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shotPegs","color":"purple","n":1}]},{"id":"geode2","name":"Violet Geode II","glyph":"🔮","rarity":4,"desc":"Two more purple bonus pegs on every turn.","family":"geode","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shotPegs","color":"purple","n":2}]},{"id":"moonwell","name":"Moonwell I","glyph":"🌙","rarity":4,"desc":"Score targets 15% lower.","family":"moonwell","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"targetMult","mult":0.85}]},{"id":"moonwell2","name":"Moonwell II","glyph":"🌙","rarity":5,"desc":"Score targets 25% lower.","family":"moonwell","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"targetMult","mult":0.75}]},{"id":"sunstone","name":"Sunstone I","glyph":"☀","rarity":4,"desc":"Orange pegs score 50% more.","family":"sunstone","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"colorMult","color":"orange","mult":1.5}]},{"id":"sunstone2","name":"Sunstone II","glyph":"☀","rarity":5,"desc":"Orange pegs score double.","family":"sunstone","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"colorMult","color":"orange","mult":2}]},{"id":"thickmoss","name":"Thick Moss I","glyph":"🍃","rarity":4,"desc":"One more green peg on every level.","family":"thickmoss","tier":1,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"green","n":1}]},{"id":"thickmoss2","name":"Thick Moss II","glyph":"🍃","rarity":5,"desc":"Two more green pegs on every level.","family":"thickmoss","tier":2,"avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"stagePegs","color":"green","n":2}]},{"id":"lasting","name":"Lasting Spell I","glyph":"⏳","rarity":2,"desc":"Every time your hero's power goes off it lasts one more shot.","family":"lasting","tier":1,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"chargeOnHit","color":"green","n":1}]},{"id":"lasting2","name":"Lasting Spell II","glyph":"⏳","rarity":3,"desc":"Every time your hero's power goes off it lasts 2 more shots.","family":"lasting","tier":2,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"chargeOnHit","color":"green","n":2}]},{"id":"lasting3","name":"Lasting Spell III","glyph":"⏳","rarity":4,"desc":"Every time your hero's power goes off it lasts 3 more shots.","family":"lasting","tier":3,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"chargeOnHit","color":"green","n":3}]},{"id":"powercrystal","name":"Power Crystal I","glyph":"🔷","rarity":2,"desc":"Every purple bonus peg you light gives your hero a power charge.","family":"powercrystal","tier":1,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"chargeOnHit","color":"purple","n":1}]},{"id":"powercrystal2","name":"Power Crystal II","glyph":"🔷","rarity":3,"desc":"Every purple bonus peg you light gives your hero 2 power charges.","family":"powercrystal","tier":2,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"chargeOnHit","color":"purple","n":2}]},{"id":"powercrystal3","name":"Power Crystal III","glyph":"🔷","rarity":4,"desc":"Every purple bonus peg you light gives your hero 3 power charges.","family":"powercrystal","tier":3,"fits":"charged","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"chargeOnHit","color":"purple","n":3}]},{"id":"twinflame","name":"Twin Flame I","glyph":"💫","rarity":2,"desc":"Twin Spark: every green peg sends one ball more off in a random direction.","family":"twinflame","tier":1,"fits":"twinspark","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"ballClone","color":"green","n":1,"direction":"random","power":"twinspark","label":"Twin Flame!"}]},{"id":"twinflame2","name":"Twin Flame II","glyph":"💫","rarity":3,"desc":"Twin Spark: every green peg sends 2 balls more off in a random direction.","family":"twinflame","tier":2,"fits":"twinspark","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"ballClone","color":"green","n":2,"direction":"random","power":"twinspark","label":"Twin Flame!"}]},{"id":"twinflame3","name":"Twin Flame III","glyph":"💫","rarity":4,"desc":"Twin Spark: every green peg sends 3 balls more off in a random direction.","family":"twinflame","tier":3,"fits":"twinspark","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"ballClone","color":"green","n":3,"direction":"random","power":"twinspark","label":"Twin Flame!"}]},{"id":"comettail","name":"Comet Tail I","glyph":"☄️","rarity":2,"desc":"Starfall: 1 more star, each on an orange peg.","family":"comettail","tier":1,"fits":"starfall","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"starfallOrange","n":1}]},{"id":"comettail2","name":"Comet Tail II","glyph":"☄️","rarity":3,"desc":"Starfall: 2 more stars, each on an orange peg.","family":"comettail","tier":2,"fits":"starfall","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"starfallOrange","n":2}]},{"id":"comettail3","name":"Comet Tail III","glyph":"☄️","rarity":4,"desc":"Starfall: 4 more stars, each on an orange peg.","family":"comettail","tier":3,"fits":"starfall","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"starfallOrange","n":4}]},{"id":"quiver","name":"Quiver I","glyph":"🏹","rarity":2,"desc":"Piercing Arrow: a second arrow flies the opposite way.","family":"quiver","tier":1,"fits":"arrow","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"arrowDirs","n":1}]},{"id":"quiver2","name":"Quiver II","glyph":"🏹","rarity":3,"desc":"Piercing Arrow: three arrows, evenly round the circle.","family":"quiver","tier":2,"fits":"arrow","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"arrowDirs","n":2}]},{"id":"quiver3","name":"Quiver III","glyph":"🏹","rarity":4,"desc":"Piercing Arrow: four arrows, one each way.","family":"quiver","tier":3,"fits":"arrow","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"arrowDirs","n":3}]},{"id":"nightveil","name":"Night Veil I","glyph":"🌑","rarity":3,"desc":"Shadow Step: a charge brings the ball back once more in the same shot.","family":"nightveil","tier":1,"fits":"shadowstep","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shadowRepeat","n":1}]},{"id":"nightveil2","name":"Night Veil II","glyph":"🌑","rarity":4,"desc":"Shadow Step: a charge brings the ball back twice more in the same shot.","family":"nightveil","tier":2,"fits":"shadowstep","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"shadowRepeat","n":2}]},{"id":"tremorstone","name":"Tremor Stone I","glyph":"🪨","rarity":2,"desc":"Rumble Burst: the shockwave reaches a quarter further.","family":"tremorstone","tier":1,"fits":"rumble","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"rumbleRadius","mult":1.25}]},{"id":"tremorstone2","name":"Tremor Stone II","glyph":"🪨","rarity":3,"desc":"Rumble Burst: the shockwave reaches half again as far.","family":"tremorstone","tier":2,"fits":"rumble","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"rumbleRadius","mult":1.5}]},{"id":"tremorstone3","name":"Tremor Stone III","glyph":"🪨","rarity":4,"desc":"Rumble Burst: the shockwave reaches three quarters further.","family":"tremorstone","tier":3,"fits":"rumble","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"rumbleRadius","mult":1.75}]},{"id":"clover","name":"Four-Leaf Clover","glyph":"🍀","rarity":2,"desc":"A shot that touches nothing always wins its coin toss.","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"coinLuck","pct":100}]},{"id":"glasshammer","name":"Glass Hammer","glyph":"🔨","rarity":3,"desc":"Crystal shields shatter and light their peg at once.","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"brittle"}]},{"id":"thornvine","name":"Thornvine Seed","glyph":"🌿","rarity":3,"desc":"Vine Chain grows one more vine per hit, a little further.","fits":"vine","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"vineExtra","n":1}]},{"id":"crown","name":"Heartwood Crown","glyph":"👑","rarity":5,"desc":"Every peg scores double.","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"colorMult","color":"any","mult":2}]},{"id":"hydra","name":"Hydra","glyph":"🐉","rarity":5,"desc":"The first peg each shot lights sends a second ball off in a random direction.","avail":{"normal":true,"mastery":[1,2,3,4,5],"chance":100},"effects":[{"key":"ballClone","color":"any","n":1,"at":1,"direction":"random","label":"Hydra!"}]}]}/*end*/;
+const KEY='relic-editor-draft-v2';
+let S=clone(BASE);
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&Array.isArray(d.relics))S=d}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const $=s=>document.querySelector(s);
+const base=id=>BASE.relics.find(r=>r.id===id);
+const sig=r=>JSON.stringify(r.effects);
+const avSig=r=>JSON.stringify(r.avail||AV());
+function availText(r){const a=r.avail||AV(),p=[];if(!a.normal)p.push('nicht normal');if(a.mastery.length<5)p.push(a.mastery.length?'Mastery '+a.mastery.map(k=>ROM[k]).join(','):'kein Mastery');if(+a.chance<100)p.push(`${+a.chance} % Chance`);return p.join(', ')}
+function flags(r){const b=base(r.id),f=[];
+  if(!b)f.push('<span class="flag nw">neu</span>');
+  else{if(b.rarity!==r.rarity)f.push(`<span class="flag ch">vorher ${RN[b.rarity]}</span>`);if(sig(b)!==sig(r)||b.name!==r.name||b.glyph!==r.glyph||(b.fits||'')!==(r.fits||'')||avSig(b)!==avSig(r)||(b.family||'')!==(r.family||'')||(b.tier||0)!==(r.tier||0))f.push('<span class="flag ch">geändert</span>');
+    if(sig(b)!==sig(r)&&b.desc===r.desc)f.push('<span class="flag warn">Text prüfen</span>')}
+  if(!r.effects.length)f.push('<span class="flag warn">ohne Effekt</span>');
+  if(r.effects.some(e=>!FX[e.key]))f.push('<span class="flag warn">unbekannter Effekt</span>');return f.join(' ')}
+const order=(a,b)=>(a.family||a.id).localeCompare(b.family||b.id)||(a.tier||0)-(b.tier||0);
+function board(){
+  $('#board').innerHTML=[1,2,3,4,5].map(k=>{const list=S.relics.filter(r=>r.rarity===k).sort(order);
+    const sub=k===5?'nur über Legendary-Chance':`${S.settings.prices[k]} Münzen`;
+    return `<section class="col" data-r="${k}" style="--c:${RC[k]}"><div class="colh"><h2>${RN[k]} · ${list.length}</h2><span>${sub}</span></div><div class="cards">${list.map(r=>{const av=availText(r);return `
+      <div class="card" draggable="true" tabindex="0" data-id="${esc(r.id)}" style="--c:${RC[r.rarity]}"><span class="g">${esc(r.glyph)}</span><b>${esc(r.name)}${r.family?`<span class="tier">Stufe ${ROM[r.tier]||r.tier}</span>`:''}</b>
+      <small>${r.effects.map(e=>esc(fxText(e))).join(' · ')||'–'}${r.fits?` · nur ${fitsName(r.fits)}`:''}${av?` · ${esc(av)}`:''}</small>
+      <div class="row"><button class="mv" data-mv="-1" aria-label="eine Seltenheit niedriger" ${k===1?'disabled':''}>◀</button><span>${flags(r)}</span><button class="mv" data-mv="1" aria-label="eine Seltenheit höher" ${k===5?'disabled':''}>▶</button></div></div>`}).join('')}</div></section>`}).join('');
+  odds();diff();
+}
+const move=(id,to)=>{const r=S.relics.find(x=>x.id===id);if(!r||to<1||to>5)return;r.rarity=to;save();board()};
+function odds(){
+  const pool=S.relics.filter(r=>r.rarity>=1&&r.rarity<=4&&!r.fits&&(!r.family||r.tier===1||!S.relics.some(o=>o.family===r.family&&o.tier<r.tier))&&(r.avail||AV()).normal),cnt=[0,0,0,0,0,0];
+  pool.forEach(r=>cnt[r.rarity]+=Math.min(100,+(r.avail||AV()).chance)/100);
+  const bar=w=>{const v=w.map((x,i)=>x*cnt[i]),s=v.reduce((a,b)=>a+b,0);return `<div class="bar">${v.map((x,i)=>x>0?`<i style="flex-basis:${x/s*100}%;background:${RC[i]}" title="${RN[i]} ${(x/s*100).toFixed(1)} %">${x/s>=.1?Math.round(x/s*100)+' %':''}</i>`:'').join('')}</div>`};
+  const L=S.settings.legend;
+  $('#odds').innerHTML=`<div><b>Normales Level und Shop</b>${bar(S.settings.weights.normal)}</div><div><b>Elite und Shrine</b>${bar(S.settings.weights.rare)}</div><div><b>Legendary: Level ${+L.stage} % · Shrine ${+L.shrine} %</b><div class="bar"><i style="flex-basis:${Math.min(100,L.shrine)}%;background:var(--r5)"></i></div></div>`;
+}
+function settings(){
+  $('#wt').innerHTML=[1,2,3,4,5].map(k=>`<tr><td style="color:${RC[k]}">${RN[k]}</td><td><input type="number" min="0" step="0.5" data-w="normal" data-k="${k}" value="${S.settings.weights.normal[k]}" ${k===5?'disabled':''}></td><td><input type="number" min="0" step="0.5" data-w="rare" data-k="${k}" value="${S.settings.weights.rare[k]}" ${k===5?'disabled':''}></td><td><input type="number" min="0" step="5" data-p="${k}" value="${S.settings.prices[k]}"></td></tr>`).join('');
+  $('#ls').value=S.settings.legend.stage;$('#lh').value=S.settings.legend.shrine;
+}
+function diffLines(){
+  const out=[],B=BASE.settings,N=S.settings,fx=r=>r.effects.map(fxText).join(', ')||'keiner';
+  for(const r of S.relics){const b=base(r.id);
+    if(!b){out.push(`Neu: ${r.name} (${RN[r.rarity]}${r.family?`, Familie ${r.family} Stufe ${ROM[r.tier]}`:''}): ${fx(r)}`);continue}
+    if(b.rarity!==r.rarity)out.push(`${r.name}: ${RN[b.rarity]} → ${RN[r.rarity]}`);
+    if(sig(b)!==sig(r))out.push(`${r.name}: Effekt ${fx(b)} → ${fx(r)}`);
+    for(const f of ['name','glyph','desc'])if(b[f]!==r[f])out.push(`${b.name}: ${f==='desc'?'Text':f==='glyph'?'Icon':'Name'} „${b[f]}“ → „${r[f]}“`);
+    if((b.fits||'')!==(r.fits||''))out.push(`${r.name}: Einschränkung ${b.fits||'keine'} → ${r.fits||'keine'}`);
+    if((b.family||'')!==(r.family||'')||(b.tier||0)!==(r.tier||0))out.push(`${r.name}: Stufe ${b.family?b.family+' '+ROM[b.tier]:'keine'} → ${r.family?r.family+' '+ROM[r.tier]:'keine'}`);
+    if(avSig(b)!==avSig(r))out.push(`${r.name}: Verfügbarkeit ${availText(b)||'überall'} → ${availText(r)||'überall'}`)}
+  for(const b of BASE.relics)if(!S.relics.some(r=>r.id===b.id))out.push(`Gelöscht: ${b.name}`);
+  for(const w of ['normal','rare'])for(let k=1;k<6;k++)if(B.weights[w][k]!==N.weights[w][k])out.push(`Gewicht ${w==='normal'?'normal':'Elite/Shrine'} ${RN[k]}: ${B.weights[w][k]} → ${N.weights[w][k]}`);
+  for(let k=1;k<6;k++)if(B.prices[k]!==N.prices[k])out.push(`Preis ${RN[k]}: ${B.prices[k]} → ${N.prices[k]}`);
+  for(const f of ['stage','shrine'])if(B.legend[f]!==N.legend[f])out.push(`Legendary ${f==='stage'?'Level':'Shrine'}: ${B.legend[f]} % → ${N.legend[f]} %`);
+  return out;
+}
+function diff(){const d=diffLines();$('#diff').innerHTML=d.length?`<ul style="margin:0;padding-left:18px">${d.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'Noch nichts geändert.'}
+// one effect in a dialog: its parameters as inputs
+function effRow(e,i){const f=FX[e.key];
+  if(!f)return `<div class="eff"><span class="lab note">Unbekannter Effekt „${esc(e.key)}“<small>Das Spiel kennt ihn nicht. Entfernen oder ersetzen.</small></span><button class="btn small" data-del="${i}" aria-label="Effekt entfernen">✕</button></div>`;
+  const ps=f.p.map(([k,lab,kind,d])=>{const v=e[k]??d,at=`data-e="${i}" data-f="${k}"`;
+    if(kind==='color'||kind==='colorAny')return `<label>${lab}${colorSelect(at,v,kind==='colorAny')}</label>`;
+    if(kind==='bool')return `<label class="chk"><label><input type="checkbox" ${at} ${v?'checked':''}>${lab}</label></label>`;
+    if(kind==='dir')return `<label>${lab}<select ${at} data-redraw="1">${Object.entries(DIRS).map(([o,n])=>`<option value="${o}" ${o===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+    if(kind==='power')return `<label>${lab}<select ${at}><option value="">alle Helden</option>${Object.entries(POWERS).map(([o,n])=>`<option value="${o}" ${o===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+    if(kind==='text')return `<label>${lab}<input type="text" ${at} value="${esc(v)}" style="width:9em"></label>`;
+    if(e.key==='ballClone'&&k==='degree'&&e.direction!=='degree')return '';
+    return `<label>${lab}<input type="number" ${at} step="${kind==='mult'?0.05:1}" ${kind==='int'||kind==='pct'?'min="0"':''} value="${v}"></label>`}).join('');
+  const per=f.per?`<label>pro<select data-e="${i}" data-per="1"><option value="stagePegs" ${e.key==='stagePegs'?'selected':''}>Level</option><option value="shotPegs" ${e.key==='shotPegs'?'selected':''}>Schuss</option></select></label>`:'';
+  return `<div class="eff"><span class="lab">${esc(f.l)}<small>${f.p.some(p=>p[2]==='mult')?'Faktor: 1 = unverändert, 1.5 = +50 %, 0.9 = −10 %':''}</small></span><button class="btn small" data-del="${i}" aria-label="Effekt entfernen">✕</button><div class="ps">${ps}${per}</div></div>`}
+// read the effect inputs of a dialog back into its effects
+const syncEffects=(d,effects)=>{d.querySelectorAll('[data-e]').forEach(n=>{const e=effects[+n.dataset.e];if(n.dataset.per)return;const f=n.dataset.f;e[f]=n.type==='checkbox'?n.checked:n.type==='number'?+n.value:n.value});effects.forEach(tidy)};
+// the effect buttons every dialog shares; sync reads the whole dialog first, draw shows it again
+function effectHandlers(d,effects,sync,draw,addSel,addBtn){
+  d.querySelectorAll('[data-per]').forEach(n=>n.onchange=()=>{sync();effects[+n.dataset.e].key=n.value;draw()});
+  d.querySelectorAll('[data-redraw]').forEach(n=>n.onchange=()=>{sync();draw()});
+  d.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{sync();effects.splice(+b.dataset.del,1);draw()});
+  $(addBtn).onclick=()=>{sync();const k=$(addSel).value;if(k){effects.push(newEff(k));draw()}};
+}
+function open(id){
+  const src=id?S.relics.find(x=>x.id===id):null;
+  const r=src?clone(src):{id:'',name:'New Relic',glyph:'💎',rarity:2,desc:'',effects:[],avail:AV(),isNew:true};
+  r.avail=r.avail||AV();
+  const d=$('#dlg'),fams=[...new Set(S.relics.map(x=>x.family).filter(Boolean))].sort();
+  const draw=()=>{d.innerHTML=`<div class="dlg"><h2>${r.isNew?'Neues Relikt':esc(r.name)}</h2>
+    <div class="two"><label>Name (englisch, wie im Spiel)<input id="f-name" value="${esc(r.name)}"></label><label>Icon<input id="f-glyph" value="${esc(r.glyph)}" maxlength="4"></label></div>
+    <label>Text im Spiel (englisch)<input id="f-desc" value="${esc(r.desc)}"></label>
+    <div><button class="btn small" id="f-sugg">Text aus den Effekten vorschlagen</button></div>
+    <div><div style="font-size:13px;color:var(--muted);margin-bottom:4px">Seltenheit</div><div class="rar">${[1,2,3,4,5].map(k=>`<button data-r="${k}" style="--c:${RC[k]}" aria-pressed="${r.rarity===k}">${RN[k]}</button>`).join('')}</div></div>
+    <label>Nur für<select id="f-fits"><option value="">alle Helden</option><option value="charged" ${r.fits==='charged'?'selected':''}>Helden mit aufladbarer Kraft</option>${Object.entries(POWERS).map(([k,n])=>`<option value="${k}" ${r.fits===k||(r.fits==='vine'&&k==='vinechain')?'selected':''}>${n}</option>`).join('')}</select></label>
+    <div class="box"><h3>Stufe</h3><div class="three"><label>Familie (leer = Einzelrelikt)<input id="f-fam" list="fams" value="${esc(r.family||'')}"><datalist id="fams">${fams.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
+      <label>Stufe<select id="f-tier">${[1,2,3,4,5].map(k=>`<option value="${k}" ${(r.tier||1)===k?'selected':''}>${ROM[k]}</option>`).join('')}</select></label><span></span></div></div>
+    <div class="box"><h3>Erscheint</h3><div class="chk"><label><input type="checkbox" id="f-norm" ${r.avail.normal?'checked':''}>Normal</label>${[1,2,3,4,5].map(k=>`<label><input type="checkbox" data-m="${k}" ${r.avail.mastery.includes(k)?'checked':''}>Mastery ${ROM[k]}</label>`).join('')}</div>
+      <label style="display:flex;gap:8px;align-items:center">mit einer Wahrscheinlichkeit von <input type="number" id="f-ch" min="0" max="100" step="5" value="${r.avail.chance}"> %</label>
+      <p class="hint" style="margin:0">Die Wahrscheinlichkeit gilt jedes Mal, wenn Relikte angeboten werden: so oft ist es überhaupt in der Ziehung.</p></div>
+    <div class="box"><h3>Effekte</h3>${r.effects.map(effRow).join('')}
+      <div class="eff"><select id="f-add"><option value="">Effekt hinzufügen …</option>${addOptions(true)}</select><button class="btn small" id="f-addb">Hinzufügen</button></div></div>
+    <p class="note" id="f-err" hidden></p>
+    <div class="foot"><span style="display:flex;flex-wrap:wrap;gap:8px">${r.isNew?'':`<button class="btn" id="f-del">Löschen</button><button class="btn" id="f-next">+ Nächste Stufe</button>`}${!r.isNew&&base(r.id)?`<button class="btn" id="f-orig">Original</button>`:''}</span><span style="display:flex;gap:8px"><button class="btn" id="f-x">Abbrechen</button><button class="btn primary" id="f-ok">Übernehmen</button></span></div></div>`;
+    const sync=()=>{r.name=$('#f-name').value;r.glyph=$('#f-glyph').value;r.desc=$('#f-desc').value;r.fits=$('#f-fits').value||undefined;
+      const fam=$('#f-fam').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'');if(fam){r.family=fam;r.tier=+$('#f-tier').value}else{delete r.family;delete r.tier}
+      r.avail={normal:$('#f-norm').checked,mastery:[...d.querySelectorAll('[data-m]')].filter(n=>n.checked).map(n=>+n.dataset.m),chance:Math.max(0,Math.min(100,+$('#f-ch').value||0))};
+      syncEffects(d,r.effects)};
+    effectHandlers(d,r.effects,sync,draw,'#f-add','#f-addb');
+    d.querySelectorAll('.rar button').forEach(b=>b.onclick=()=>{sync();r.rarity=+b.dataset.r;draw()});
+    $('#f-sugg').onclick=()=>{sync();r.desc=r.effects.map(e=>EN[e.key]?.(e)).filter(Boolean).join(' ');draw()};
+    $('#f-x').onclick=()=>d.close();
+    const del=$('#f-del');if(del)del.onclick=()=>{if(del.dataset.sure){S.relics=S.relics.filter(x=>x.id!==r.id);save();board();d.close()}else{del.dataset.sure=1;del.textContent='Wirklich löschen?'}};
+    const nx=$('#f-next');if(nx)nx.onclick=()=>{sync();if(!r.family){r.family=r.id.replace(/\d+$/,'');r.tier=1;r.name=r.name.replace(/\s+[IV]+$/,'')+' I';commit()}
+      const t=(r.tier||1)+1;if(t>5)return;const n=clone(r);n.tier=t;n.rarity=Math.min(5,r.rarity+1);n.name=r.name.replace(/\s+[IV]+$/,'')+' '+ROM[t];n.isNew=true;n.id='';Object.assign(r,n);draw()};
+    const orig=$('#f-orig');if(orig)orig.onclick=()=>{Object.assign(r,clone(base(r.id)));draw()};
+    const commit=()=>{if(r.isNew){let id0=(r.family?r.family+(r.tier>1?r.tier:''):r.name.toLowerCase().replace(/[^a-z0-9]+/g,''))||'relic';let n=id0,i=2;while(S.relics.some(x=>x.id===n))n=id0+'_'+i++;r.id=n;delete r.isNew;S.relics.push(clone(r))}
+      else S.relics[S.relics.findIndex(x=>x.id===r.id)]=clone(r);
+      const x=S.relics.find(o=>o.id===r.id);if(!x.fits)delete x.fits;save();board()};
+    $('#f-ok').onclick=()=>{sync();const err=$('#f-err');
+      if(!r.name.trim()){err.hidden=false;err.textContent='Bitte einen Namen eingeben.';return}
+      if(r.family&&S.relics.some(o=>o.id!==r.id&&o.family===r.family&&o.tier===r.tier)){err.hidden=false;err.textContent=`Stufe ${ROM[r.tier]} der Familie „${r.family}“ gibt es schon.`;return}
+      commit();d.close()};
+  };
+  draw();d.showModal();
+}
+// moving: arrows, and drag and drop between columns
+$('#board').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;const m=e.target.closest('.mv');
+  if(m){const r=S.relics.find(x=>x.id===c.dataset.id);move(r.id,Math.max(1,Math.min(5,r.rarity+ +m.dataset.mv)));return}open(c.dataset.id)});
+$('#board').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&e.target===c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(c.dataset.id)}});
+let dragId=null;
+$('#board').addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(!c)return;dragId=c.dataset.id;c.classList.add('dragging');try{e.dataTransfer.setData('text/plain',dragId);e.dataTransfer.effectAllowed='move'}catch{}});
+$('#board').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.dragging,.over').forEach(n=>n.classList.remove('dragging','over'))});
+$('#board').addEventListener('dragover',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();document.querySelectorAll('.col.over').forEach(n=>n!==col&&n.classList.remove('over'));col.classList.add('over')});
+$('#board').addEventListener('drop',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();move(dragId,+col.dataset.r)});
+// settings
+document.querySelector('.settings').addEventListener('input',e=>{const t=e.target;if(t.type!=='number')return;const v=Math.max(0,+t.value||0);
+  if(t.dataset.w)S.settings.weights[t.dataset.w][+t.dataset.k]=v;else if(t.dataset.p)S.settings.prices[+t.dataset.p]=v;else if(t.id==='ls')S.settings.legend.stage=v;else if(t.id==='lh')S.settings.legend.shrine=v;
+  save();odds();diff();if(t.dataset.p)board()});
+// JSON out and in
+function exportJson(){return JSON.stringify({format:'glowpeg-relics',version:2,basedOnBuild:BASE.basedOnBuild,changes:diffLines(),settings:S.settings,relics:[...S.relics].sort(order).map(r=>({id:r.id,name:r.name,glyph:r.glyph,rarity:r.rarity,desc:r.desc,...(r.family?{family:r.family,tier:r.tier}:{}),...(r.fits?{fits:r.fits}:{}),avail:r.avail||AV(),effects:r.effects}))},null,1)}
+const io=$('#io');
+$('#b-export').onclick=()=>{$('#io-h').textContent='JSON exportieren';$('#io-p').textContent='Diesen Text kopieren und mir im Chat schicken. Ich setze ihn dann im Spiel um.';$('#io-t').value=exportJson();$('#io-t').readOnly=true;$('#io-ok').hidden=true;$('#io-copy').hidden=false;$('#io-e').hidden=true;io.showModal()};
+$('#b-import').onclick=()=>{$('#io-h').textContent='JSON laden';$('#io-p').textContent='Einen früher exportierten Text einfügen (Relikte, oder Skills und Mastery), um daran weiterzuarbeiten.';$('#io-t').value='';$('#io-t').readOnly=false;$('#io-ok').hidden=false;$('#io-copy').hidden=true;$('#io-e').hidden=true;io.showModal()};
+$('#io-x').onclick=()=>io.close();
+$('#io-copy').onclick=async()=>{const t=$('#io-t');try{await navigator.clipboard.writeText(t.value);$('#io-copy').textContent='Kopiert'}catch{t.focus();t.select();$('#io-copy').textContent='Markiert, jetzt kopieren'}setTimeout(()=>$('#io-copy').textContent='Kopieren',2000)};
+function relicLoad(j){
+  if(j.format!=='glowpeg-relics'||!Array.isArray(j.relics)||!j.settings)throw new Error('Das ist kein Export dieses Editors.');
+  if((j.version||1)<2)throw new Error('Relikte Version 1 kennt dieser Editor nicht mehr.');
+  const bad=unknownKeys(j.relics.map(r=>r.effects));if(bad.length)throw new Error('Effekte, die das Spiel nicht kennt: '+bad.join(', '));
+  S={settings:j.settings,relics:j.relics.filter(r=>+r.rarity>=1).map(r=>{const o={id:String(r.id),name:String(r.name),glyph:String(r.glyph||'💎'),rarity:Math.max(1,Math.min(5,+r.rarity||1)),desc:String(r.desc||''),avail:r.avail&&Array.isArray(r.avail.mastery)?{normal:!!r.avail.normal,mastery:r.avail.mastery.map(Number),chance:+r.avail.chance}:AV(),
+    effects:Array.isArray(r.effects)?r.effects:[]};if(r.fits)o.fits=r.fits;if(r.family){o.family=String(r.family);o.tier=+r.tier||1}return o})};
+  save();settings();board()}
+$('#b-new').onclick=()=>open(null);
+$('#b-reset').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){S=clone(BASE);save();settings();board();b.textContent='Zurücksetzen';delete b.dataset.sure}else{b.dataset.sure=1;b.textContent='Alles verwerfen?';setTimeout(()=>{b.textContent='Zurücksetzen';delete b.dataset.sure},3000)}};
+settings();board();
+// ---------------- skills and Mastery ----------------
+const SKB=/*skills.json*/{"format":"glowpeg-skills","version":1,"basedOnBuild":143,"branches":[{"name":"Deep Pockets","theme":"balls & survival","peg":"blue","hex":"#49b4ff","icon":"ball"},{"name":"Fortune","theme":"relics & curses","peg":"purple","hex":"#b05cff","icon":"gem"},{"name":"Merchant","theme":"coins & shops","peg":"gold","hex":"#ffd23a","icon":"coin"},{"name":"Kindred","theme":"heroes & powers","peg":"green","hex":"#4fe04a","icon":"flame"}],"skills":[{"id":"pockets1","name":"Deep Pockets I","desc":"+2 starting balls.","cost":3,"branch":0,"slot":0,"needs":[],"any":false,"now":false,"effects":[{"key":"startBalls","n":2}]},{"id":"pockets2","name":"Deep Pockets II","desc":"+2 more starting balls.","cost":7,"branch":0,"slot":1,"needs":["pockets1"],"any":false,"now":false,"effects":[{"key":"startBalls","n":2}]},{"id":"pockets3","name":"Deep Pockets III","desc":"+3 more starting balls.","cost":14,"branch":0,"slot":2,"needs":["pockets2"],"any":false,"now":false,"effects":[{"key":"startBalls","n":3}]},{"id":"bigbucket","name":"Big Bucket","desc":"The bucket is 25% wider: more free balls.","cost":9,"branch":0,"slot":3,"needs":["pockets2"],"any":false,"now":true,"effects":[{"key":"bucketScale","mult":1.25}]},{"id":"bark","name":"Thick Bark","desc":"Start every elite level with 2 extra balls.","cost":10,"branch":0,"slot":4,"needs":["pockets3","bigbucket"],"any":true,"now":true,"effects":[{"key":"eliteBalls","n":2}]},{"id":"shrineblessing","name":"Shrine Blessing","desc":"Resting at a shrine gives 3 balls more.","cost":9,"branch":0,"slot":5,"needs":["bark"],"any":false,"now":true,"effects":[{"key":"restBalls","n":3}]},{"id":"secondwind","name":"Second Wind","desc":"Once per run, failing a level leaves you 3 balls and moves you on.","cost":15,"branch":0,"slot":6,"needs":["bark"],"any":false,"now":false,"effects":[{"key":"secondWind","n":3}]},{"id":"lastlight","name":"Last Light","desc":"Once per level your last ball splits in two on the first peg it hits, blue pegs too.","cost":22,"branch":0,"slot":7,"needs":["shrineblessing","secondwind"],"any":true,"now":true,"effects":[{"key":"lastLight"}]},{"id":"reroll1","name":"Second Look","desc":"Reroll a relic choice once per run.","cost":4,"branch":1,"slot":0,"needs":[],"any":false,"now":false,"effects":[{"key":"rerolls","n":1}]},{"id":"reroll2","name":"Third Look","desc":"One more reroll per run.","cost":9,"branch":1,"slot":1,"needs":["reroll1"],"any":false,"now":false,"effects":[{"key":"rerolls","n":1}]},{"id":"keepsake","name":"Keepsake","desc":"Start each run with a relic (1 of 3).","cost":12,"branch":1,"slot":2,"needs":["reroll2"],"any":false,"now":false,"effects":[{"key":"startRelic","n":3}]},{"id":"ashcharm","name":"Ash Charm","desc":"The first curse of each run fizzles.","cost":6,"branch":1,"slot":3,"needs":["reroll2"],"any":false,"now":false,"effects":[{"key":"ashCharm"}]},{"id":"purpleprize","name":"Purple Prize","desc":"Each level you light the purple bonus peg gives a relic shard. Three shards: one more relic.","cost":11,"branch":1,"slot":4,"needs":["keepsake","ashcharm"],"any":true,"now":true,"effects":[{"key":"purplePrize","n":3}]},{"id":"widechoice","name":"Wide Choice","desc":"Relic rewards show 4 relics instead of 3.","cost":12,"branch":1,"slot":5,"needs":["purpleprize"],"any":false,"now":true,"effects":[{"key":"choiceExtra","n":1}]},{"id":"rite","name":"Shrine Rite","desc":"Shrines also lift a curse, for free: it does not use up your visit.","cost":9,"branch":1,"slot":6,"needs":["purpleprize"],"any":false,"now":true,"effects":[{"key":"shrineCleanse"}]},{"id":"twintreasure","name":"Twin Treasure","desc":"Elite levels let you take 2 relics.","cost":22,"branch":1,"slot":7,"needs":["widechoice","rite"],"any":true,"now":true,"effects":[{"key":"elitePicks","n":1}]},{"id":"satchel","name":"Coin Purse","desc":"Start each run with 25 coins.","cost":4,"branch":2,"slot":0,"needs":[],"any":false,"now":false,"effects":[{"key":"startCoins","n":25}]},{"id":"haggler","name":"Haggler","desc":"Shop prices 15% lower.","cost":8,"branch":2,"slot":1,"needs":["satchel"],"any":false,"now":true,"effects":[{"key":"shopMult","mult":0.85}]},{"id":"shelf","name":"Extra Shelf","desc":"Shops stock one more relic.","cost":10,"branch":2,"slot":2,"needs":["haggler"],"any":false,"now":true,"effects":[{"key":"shopSlots","n":1}]},{"id":"longshot","name":"Long Shot Tips","desc":"Every long shot pays 5 coins.","cost":9,"branch":2,"slot":3,"needs":["haggler"],"any":false,"now":true,"effects":[{"key":"longShotCoins","n":5}]},{"id":"pawn","name":"Pawnbroker","desc":"Sell relics in shops, for half their price.","cost":9,"branch":2,"slot":4,"needs":["shelf","longshot"],"any":true,"now":true,"effects":[{"key":"pawn","pct":50}]},{"id":"ballbag","name":"Ball Bag","desc":"Any relic reward can be swapped for 3 balls.","cost":12,"branch":2,"slot":5,"needs":["pawn"],"any":false,"now":true,"effects":[{"key":"ballBag","n":3}]},{"id":"goldvein","name":"Gold Vein","desc":"Two more gold pegs on every level (points and coins).","cost":10,"branch":2,"slot":6,"needs":["pawn"],"any":false,"now":true,"effects":[{"key":"stagePegs","color":"gold","n":2}]},{"id":"hoard","name":"Golden Hoard","desc":"After every cleared level, gain 10% of the coins you hold.","cost":20,"branch":2,"slot":7,"needs":["ballbag","goldvein"],"any":true,"now":true,"effects":[{"key":"hoard","pct":10}]},{"id":"kindred","name":"Kindred","desc":"Swap your hero at shrines.","cost":6,"branch":3,"slot":0,"needs":[],"any":false,"now":true,"effects":[{"key":"heroSwap"}]},{"id":"warmhands","name":"Warm Hands","desc":"Resting at a shrine powers up your next level: a power charge (heroes whose power goes off at once: one more green peg).","cost":10,"branch":3,"slot":1,"needs":["kindred"],"any":false,"now":true,"effects":[{"key":"warmHands","n":1}]},{"id":"echo","name":"Echo","desc":"Once per level a green peg gives your hero one charge more (heroes whose power goes off at once: 5,000 points).","cost":14,"branch":3,"slot":2,"needs":["warmhands"],"any":false,"now":true,"effects":[{"key":"echo"}]},{"id":"encore","name":"Encore","desc":"Light every green peg of a level: +2 balls.","cost":12,"branch":3,"slot":3,"needs":["warmhands"],"any":false,"now":true,"effects":[{"key":"encore","n":2}]},{"id":"bloom","name":"Green Bloom","desc":"One more green peg on every level.","cost":18,"branch":3,"slot":4,"needs":["echo","encore"],"any":true,"now":true,"effects":[{"key":"stagePegs","color":"green","n":1}]},{"id":"spark","name":"First Spark","desc":"Start every level with a power charge (heroes whose power goes off at once: one more green peg).","cost":24,"branch":3,"slot":5,"needs":["bloom"],"any":false,"now":true,"effects":[{"key":"powerUp","n":1}]},{"id":"deepwell","name":"Deep Well","desc":"A bucket catch also gives your hero a power charge (heroes whose power goes off at once: 2,500 points).","cost":16,"branch":3,"slot":6,"needs":["bloom"],"any":false,"now":true,"effects":[{"key":"bucketCharge","n":1}]},{"id":"twinsouls","name":"Twin Souls","desc":"Bring a second hero and switch between them on the map.","cost":28,"branch":3,"slot":7,"needs":["spark","deepwell"],"any":true,"now":false,"effects":[{"key":"twinSouls"}]}],"mastery":[{"name":"Mastery I","title":"Bad Luck","desc":"A shot that touches nothing never wins its coin toss.","bonus":0.25,"effects":[{"key":"noCoin"}]},{"name":"Mastery II","title":"Greedy Roots","desc":"Score targets 15% higher.","bonus":0.5,"effects":[{"key":"targetMult","mult":1.15}]},{"name":"Mastery III","title":"Iron Bark","desc":"Elite levels carry twice the crystal shields.","bonus":0.8,"effects":[{"key":"eliteShields","mult":2}]},{"name":"Mastery IV","title":"Barren Shrines","desc":"Resting at a shrine gives 2 balls less.","bonus":1.2,"effects":[{"key":"restBalls","n":-2}]},{"name":"Mastery V","title":"Wrath","desc":"The boss has 30% more hit points and also uses a skill every 3rd shot.","bonus":2,"effects":[{"key":"bossHp","mult":1.3},{"key":"bossEvery","n":3}]}]}/*end*/;
+const SKEY='skill-editor-draft-v1';
+let K=clone(SKB);
+try{const d=JSON.parse(localStorage.getItem(SKEY)||'null');if(d&&Array.isArray(d.skills)&&Array.isArray(d.mastery))K=d}catch{}
+const ksave=()=>{try{localStorage.setItem(SKEY,JSON.stringify(K))}catch{}};
+const skill=id=>K.skills.find(x=>x.id===id);
+const kbase=id=>SKB.skills.find(x=>x.id===id);
+const needText=(sk,list=K.skills)=>sk.needs.length?sk.needs.map(n=>list.find(x=>x.id===n)?.name||n).join(sk.any?' oder ':' und '):'';
+const startOnly=sk=>sk.effects.some(e=>FX[e.key]?.sc==='start');
+function tree(){
+  $('#tree').innerHTML=K.branches.map((b,bi)=>`<section class="col branch" style="--c:${b.hex}"><div class="colh"><h2>${esc(b.name)}</h2><span>${esc(b.theme)}</span></div><div class="cards">${[7,6,5,4,3,2,1,0].map(sl=>{const sk=K.skills.find(x=>x.branch===bi&&x.slot===sl);
+    if(!sk)return `<button class="card free" data-b="${bi}" data-s="${sl}"><span class="slot">Platz ${sl+1}</span><b>frei</b><small>Neuer Skill</small></button>`;
+    const b0=kbase(sk.id),ch=!b0?'<span class="flag nw">neu</span>':JSON.stringify(b0)!==JSON.stringify(sk)?'<span class="flag ch">geändert</span>':'';
+    const warn=(sk.now&&startOnly(sk))?'<span class="flag warn">sofort?</span>':!sk.effects.length?'<span class="flag warn">ohne Effekt</span>':'';
+    return `<button class="card sk" data-id="${esc(sk.id)}"><span class="slot">Platz ${sl+1} · ${sk.cost} ✦</span><b>${esc(sk.name)}</b><small>${sk.effects.map(e=>esc(fxText(e))).join(' · ')||'–'}</small>${sk.needs.length?`<small class="need">braucht ${esc(needText(sk))}</small>`:''}<span class="fl">${sk.now?'<span class="flag ch">sofort</span>':''}${ch}${warn}</span></button>`}).join('')}</div></section>`).join('');
+  sdiff();
+}
+function skDiffLines(){
+  const out=[],fx=x=>x.effects.map(fxText).join(', ')||'keiner';
+  for(const sk of K.skills){const b=kbase(sk.id);
+    if(!b){out.push(`Neuer Skill: ${sk.name} (${K.branches[sk.branch].name}, Platz ${sk.slot+1}, ${sk.cost} Seeds): ${fx(sk)}`);continue}
+    if(b.name!==sk.name)out.push(`${b.name}: Name → „${sk.name}“`);
+    if(b.desc!==sk.desc)out.push(`${sk.name}: Text „${b.desc}“ → „${sk.desc}“`);
+    if(b.cost!==sk.cost)out.push(`${sk.name}: Preis ${b.cost} → ${sk.cost} Seeds of Light`);
+    if(b.branch!==sk.branch||b.slot!==sk.slot)out.push(`${sk.name}: Platz ${SKB.branches[b.branch].name} ${b.slot+1} → ${K.branches[sk.branch].name} ${sk.slot+1}`);
+    if(JSON.stringify(b.needs)!==JSON.stringify(sk.needs)||b.any!==sk.any)out.push(`${sk.name}: Voraussetzung ${needText(b,SKB.skills)||'keine'} → ${needText(sk)||'keine'}`);
+    if(b.now!==sk.now)out.push(`${sk.name}: ${sk.now?'wirkt jetzt sofort':'wirkt jetzt erst ab dem nächsten Lauf'}`);
+    if(JSON.stringify(b.effects)!==JSON.stringify(sk.effects))out.push(`${sk.name}: Effekt ${fx(b)} → ${fx(sk)}`)}
+  for(const b of SKB.skills)if(!skill(b.id))out.push(`Gelöschter Skill: ${b.name}`);
+  K.mastery.forEach((m,i)=>{const b=SKB.mastery[i];if(!b)return;
+    for(const f of ['title','desc'])if(b[f]!==m[f])out.push(`${m.name}: ${f==='title'?'Titel':'Text'} „${b[f]}“ → „${m[f]}“`);
+    if(b.bonus!==m.bonus)out.push(`${m.name}: Seeds-Bonus ${Math.round(b.bonus*100)} % → ${Math.round(m.bonus*100)} %`);
+    if(JSON.stringify(b.effects)!==JSON.stringify(m.effects))out.push(`${m.name}: Erschwernis ${fx(b)} → ${fx(m)}`)});
+  return out;
+}
+function sdiff(){const d=skDiffLines(),h=d.length?`<ul style="margin:0;padding-left:18px">${d.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'Noch nichts geändert.';$('#s-diff').innerHTML=h;$('#m-diff').innerHTML=h}
+// a need may not lead back to the skill itself
+function loops(id,needs){const seen=new Set();const walk=n=>{if(n===id)return true;if(seen.has(n))return false;seen.add(n);return (skill(n)?.needs||[]).some(walk)};return needs.some(walk)}
+function openSkill(id,bi,sl){
+  const src=id?skill(id):null;
+  const r=src?clone(src):{id:'',name:'New Skill',desc:'',cost:10,branch:bi,slot:sl,needs:[],any:false,now:true,effects:[],isNew:true};
+  const d=$('#dlg');
+  const draw=()=>{d.innerHTML=`<div class="dlg"><h2>${r.isNew?'Neuer Skill':esc(r.name)}</h2>
+    <div class="two"><label>Name (englisch, wie im Spiel)<input id="k-name" value="${esc(r.name)}"></label><label>Preis ✦<input type="number" id="k-cost" min="0" step="1" value="${r.cost}"></label></div>
+    <p class="hint" style="margin:-6px 0 0">Der Preis ist in Seeds of Light.</p>
+    <label>Text im Spiel (englisch)<input id="k-desc" value="${esc(r.desc)}"></label>
+    <div><button class="btn small" id="k-sugg">Text aus den Effekten vorschlagen</button></div>
+    <div class="box"><h3>Platz im Baum</h3><div class="two2"><label>Ast<select id="k-br">${K.branches.map((b,i)=>`<option value="${i}" ${r.branch===i?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
+      <label>Platz<select id="k-sl">${[0,1,2,3,4,5,6,7].map(i=>{const o=K.skills.find(x=>x.branch===r.branch&&x.slot===i&&x.id!==r.id);return `<option value="${i}" ${r.slot===i?'selected':''}>${i+1}${o?' · '+esc(o.name):' · frei'}</option>`}).join('')}</select></label></div></div>
+    <div class="box"><h3>Voraussetzungen</h3>
+      <div class="chk"><label><input type="radio" name="k-any" value="0" ${!r.any?'checked':''}>alle markierten nötig</label><label><input type="radio" name="k-any" value="1" ${r.any?'checked':''}>einer davon reicht</label></div>
+      <div class="needs">${K.branches.map((b,bi)=>`<div><small style="color:${b.hex}">${esc(b.name)}</small>${K.skills.filter(x=>x.branch===bi&&x.id!==r.id).sort((a,c)=>a.slot-c.slot).map(x=>`<label class="pill"><input type="checkbox" data-need="${esc(x.id)}" ${r.needs.includes(x.id)?'checked':''}>${esc(x.name)}</label>`).join('')}</div>`).join('')}</div>
+      <p class="hint" style="margin:0">Nichts markiert: der Skill ist von Anfang an lernbar.</p></div>
+    <div class="box"><h3>Wann er wirkt</h3><div class="chk"><label><input type="checkbox" id="k-now" ${r.now?'checked':''}>Wirkt sofort, wenn er mitten im Lauf auf der Karte gelernt wird</label></div>
+      <p class="hint" style="margin:0">Effekte der Gruppe „Laufstart“ zählen erst beim nächsten Lauf. Ein Skill nur mit solchen Effekten sollte hier nicht angehakt sein.</p></div>
+    <div class="box"><h3>Effekte</h3>${r.effects.map(effRow).join('')}
+      <div class="eff"><select id="k-add"><option value="">Effekt hinzufügen …</option>${addOptions(false)}</select><button class="btn small" id="k-addb">Hinzufügen</button></div></div>
+    <p class="note" id="k-err" hidden></p>
+    <div class="foot"><span style="display:flex;flex-wrap:wrap;gap:8px">${r.isNew?'':'<button class="btn" id="k-del">Löschen</button>'}${!r.isNew&&kbase(r.id)?'<button class="btn" id="k-orig">Original</button>':''}</span><span style="display:flex;gap:8px"><button class="btn" id="k-x">Abbrechen</button><button class="btn primary" id="k-ok">Übernehmen</button></span></div></div>`;
+    const sync=()=>{r.name=$('#k-name').value;r.desc=$('#k-desc').value;r.cost=Math.max(0,Math.round(+$('#k-cost').value||0));r.branch=+$('#k-br').value;r.slot=+$('#k-sl').value;
+      r.any=d.querySelector('[name=k-any]:checked').value==='1';r.now=$('#k-now').checked;r.needs=[...d.querySelectorAll('[data-need]')].filter(n=>n.checked).map(n=>n.dataset.need);syncEffects(d,r.effects)};
+    effectHandlers(d,r.effects,sync,draw,'#k-add','#k-addb');
+    $('#k-br').onchange=()=>{sync();draw()};
+    $('#k-sugg').onclick=()=>{sync();r.desc=r.effects.map(e=>EN[e.key]?.(e)).filter(Boolean).join(' ');draw()};
+    $('#k-x').onclick=()=>d.close();
+    const del=$('#k-del');if(del)del.onclick=()=>{const users=K.skills.filter(x=>x.needs.includes(r.id));
+      if(del.dataset.sure){K.skills=K.skills.filter(x=>x.id!==r.id);users.forEach(x=>x.needs=x.needs.filter(n=>n!==r.id));ksave();tree();d.close()}
+      else{del.dataset.sure=1;del.textContent=users.length?`Löschen? ${users.map(x=>x.name).join(', ')} verlieren die Voraussetzung`:'Wirklich löschen?'}};
+    const orig=$('#k-orig');if(orig)orig.onclick=()=>{Object.assign(r,clone(kbase(r.id)));draw()};
+    $('#k-ok').onclick=()=>{sync();const err=$('#k-err'),bad=t=>{err.hidden=false;err.textContent=t};
+      if(!r.name.trim())return bad('Bitte einen Namen eingeben.');
+      const o=K.skills.find(x=>x.branch===r.branch&&x.slot===r.slot&&x.id!==r.id);if(o)return bad(`Platz ${r.slot+1} auf diesem Ast hat schon „${o.name}“.`);
+      if(!r.isNew&&loops(r.id,r.needs))return bad('Diese Voraussetzungen führen im Kreis zu diesem Skill zurück.');
+      if(r.isNew){let id0=r.name.toLowerCase().replace(/[^a-z0-9]+/g,'')||'skill',n=id0,i=2;while(skill(n))n=id0+i++;r.id=n;delete r.isNew;K.skills.push(clone(r))}
+      else K.skills[K.skills.findIndex(x=>x.id===r.id)]=clone(r);
+      ksave();tree();d.close()};
+  };
+  draw();d.showModal();
+}
+$('#tree').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;if(c.dataset.id)openSkill(c.dataset.id);else openSkill(null,+c.dataset.b,+c.dataset.s)});
+function mast(){
+  $('#mast').innerHTML=K.mastery.map((m,i)=>{const b=SKB.mastery[i],ch=b&&JSON.stringify(b)!==JSON.stringify(m)?'<span class="flag ch">geändert</span>':'';
+    return `<button class="card ms" data-m="${i}"><span class="slot">${esc(m.name)} · Seeds +${Math.round(m.bonus*100)} %</span><b>${esc(m.title)}</b><small>${esc(m.desc)}</small><small class="need">${m.effects.map(e=>esc(fxText(e))).join(' · ')||'keine Erschwernis'}</small><span class="fl">${ch}</span></button>`}).join('');
+  sdiff();
+}
+function openMastery(i){
+  const r=clone(K.mastery[i]),d=$('#dlg');
+  const draw=()=>{d.innerHTML=`<div class="dlg"><h2>${esc(r.name)}</h2>
+    <div class="two"><label>Titel (englisch)<input id="q-title" value="${esc(r.title)}"></label><label>Seeds-Bonus %<input type="number" id="q-bonus" min="0" step="5" value="${Math.round(r.bonus*100)}"></label></div>
+    <label>Text im Spiel (englisch)<input id="q-desc" value="${esc(r.desc)}"></label>
+    <div><button class="btn small" id="q-sugg">Text aus den Erschwernissen vorschlagen</button></div>
+    <div class="box"><h3>Erschwernisse</h3><p class="hint" style="margin:0">Jeder Effekt ist wählbar. Ein Faktor über 1 bei Punktezielen oder Boss-Lebenspunkten und negative Bälle machen es schwerer.</p>${r.effects.map(effRow).join('')}
+      <div class="eff"><select id="q-add"><option value="">Effekt hinzufügen …</option>${addOptions(false)}</select><button class="btn small" id="q-addb">Hinzufügen</button></div></div>
+    <div class="foot"><span>${SKB.mastery[i]?'<button class="btn" id="q-orig">Original</button>':''}</span><span style="display:flex;gap:8px"><button class="btn" id="q-x">Abbrechen</button><button class="btn primary" id="q-ok">Übernehmen</button></span></div></div>`;
+    const sync=()=>{r.title=$('#q-title').value;r.desc=$('#q-desc').value;r.bonus=Math.max(0,+$('#q-bonus').value||0)/100;syncEffects(d,r.effects)};
+    effectHandlers(d,r.effects,sync,draw,'#q-add','#q-addb');
+    $('#q-sugg').onclick=()=>{sync();r.desc=r.effects.map(e=>EN[e.key]?.(e)).filter(Boolean).join(' ');draw()};
+    $('#q-x').onclick=()=>d.close();
+    const orig=$('#q-orig');if(orig)orig.onclick=()=>{Object.assign(r,clone(SKB.mastery[i]));draw()};
+    $('#q-ok').onclick=()=>{sync();K.mastery[i]=clone(r);ksave();mast();d.close()};
+  };
+  draw();d.showModal();
+}
+$('#mast').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openMastery(+c.dataset.m)});
+const skillsJson=()=>JSON.stringify({format:'glowpeg-skills',version:1,basedOnBuild:SKB.basedOnBuild,changes:skDiffLines(),branches:K.branches,
+  skills:[...K.skills].sort((a,b)=>a.branch-b.branch||a.slot-b.slot).map(x=>({id:x.id,name:x.name,desc:x.desc,cost:x.cost,branch:x.branch,slot:x.slot,needs:x.needs,any:x.any,now:x.now,effects:x.effects})),mastery:K.mastery},null,1);
+document.querySelectorAll('[data-exp]').forEach(b=>b.onclick=()=>{$('#io-h').textContent='JSON exportieren';$('#io-p').textContent='Diesen Text kopieren und mir im Chat schicken. Skills und Mastery stehen gemeinsam darin.';$('#io-t').value=skillsJson();$('#io-t').readOnly=true;$('#io-ok').hidden=true;$('#io-copy').hidden=false;$('#io-e').hidden=true;io.showModal()});
+document.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>$('#b-import').click());
+function skillsLoad(j){
+  if(!Array.isArray(j.skills)||!Array.isArray(j.mastery)||!Array.isArray(j.branches))throw new Error('Skills, Mastery oder Äste fehlen.');
+  const bad=unknownKeys([...j.skills,...j.mastery].map(x=>x.effects));if(bad.length)throw new Error('Effekte, die das Spiel nicht kennt: '+bad.join(', '));
+  K={...SKB,branches:j.branches,skills:j.skills.map(x=>({id:String(x.id),name:String(x.name),desc:String(x.desc||''),cost:Math.max(0,+x.cost||0),branch:+x.branch||0,slot:+x.slot||0,needs:(x.needs||[]).map(String),any:!!x.any,now:!!x.now,effects:x.effects||[]})),
+    mastery:j.mastery.map((m,i)=>({name:String(m.name||SKB.mastery[i]?.name||''),title:String(m.title||''),desc:String(m.desc||''),bonus:+m.bonus||0,effects:m.effects||[]}))};
+  ksave();tree();mast()}
+// the load dialog takes both kinds of export
+$('#io-ok').onclick=()=>{const er=$('#io-e');try{const j=JSON.parse($('#io-t').value);if(j&&j.format==='glowpeg-skills')skillsLoad(j);else relicLoad(j);io.close()}catch(x){er.hidden=false;er.textContent='Konnte nicht geladen werden: '+x.message}};
+for(const [b,what] of [['#s-reset','skills'],['#m-reset','mastery']])$(b).onclick=e=>{const t=e.currentTarget;if(t.dataset.sure){K[what]=clone(SKB[what]);ksave();tree();mast();t.textContent='Zurücksetzen';delete t.dataset.sure}else{t.dataset.sure=1;t.textContent=what==='skills'?'Alle Skills verwerfen?':'Mastery verwerfen?';setTimeout(()=>{t.textContent='Zurücksetzen';delete t.dataset.sure},3000)}};
+// tabs, kept in the address (#skills, #mastery)
+function tab(){const t=['skills','mastery'].includes(location.hash.slice(1))?location.hash.slice(1):'relics';
+  document.querySelectorAll('[data-tab]').forEach(n=>n.hidden=n.dataset.tab!==t);
+  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-selected',b.dataset.go===t))}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go==='relics'?'':b.dataset.go;tab()});
+window.addEventListener('hashchange',tab);
+tree();mast();tab();
+}
+</script>
+</body></html>

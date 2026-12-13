@@ -55,6 +55,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
+| Relic editor | Seite zum Bearbeiten von Relics, Skills und Mastery Tiers, Export als JSON für `src/data` | `editor/index.html`, `npm run editor` |
 | Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
 | Hydra | Relic (Legendary): der erste Peg jedes Schusses schickt einen Ball clone in zufällige Richtung ab. | Relic `hydra`, Effekt `ballClone` mit `at: 1` |
 | Twin Flame (I–III) | Relic-Familie, nur für Twin Spark: jeder grüne Peg schickt 1/2/3 Ball clones in zufällige Richtung ab. | Relics `twinflame`, `twinflame2`, `twinflame3`, Effekt `ballClone` mit `power: 'twinspark'` |

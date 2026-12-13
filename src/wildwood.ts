@@ -25,7 +25,6 @@ interface RelicEffect {
   /** percent */
   pct?: number;
   at?: number;
-  balls?: number;
   every?: number;
   same?: boolean;
   /** relicPicks: which won levels it counts on */
