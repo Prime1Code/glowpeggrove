@@ -680,7 +680,8 @@ export function createExtraModes(c: Ctx) {
     if (co) {
       const C = co;
       // through this step, but no ball left for the next stage: new balls, or the run ends
-      if (R.balls < 1 && book.coopRun!.ok[R.progress] === true) { outOfBalls(); return; }
+      // (also after helping the friend to a won stage, whatever this player's own step brought)
+      if (R.balls < 1 && (book.coopRun!.ok[R.progress] === true || helpedOut === book.coopRun!.id)) { outOfBalls(); return; }
       // the friend's token where they stand on the shared map (their hero; gone when they leave)
       const mate = () => {
         const P = C.p, ph = P?.hero ? heroById(P.hero) : null;
@@ -1222,6 +1223,8 @@ export function createExtraModes(c: Ctx) {
     if (!ok[f] && !C.p.ok[f]) { endRun(false); return true; }
     return false;
   }
+  /** the co-op run in which this player helped the friend to a won stage and has no ball left (this session) */
+  let helpedOut: string | null = null;
   /** Co-op, through a step without a ball left: 3 balls for twice the shop's price, or for a random relic of this
    *  player's; with neither, the run ends for both. */
   function outOfBalls() {
@@ -1235,7 +1238,7 @@ export function createExtraModes(c: Ctx) {
       ${trade ? `<button class="btn ${buy ? 'secondary' : 'primary'}" id="b-obtrade">+3 balls for a random relic</button>` : ''}
       ${buy || trade ? '' : '<button class="btn primary" id="b-obend">End the Run</button>'}</div></div>`;
     c.ui.appendChild(box);
-    const done = (msg: string) => { R.balls += 3; save(); box.remove(); toast(msg); mapScreen(); };
+    const done = (msg: string) => { R.balls += 3; helpedOut = null; save(); box.remove(); toast(msg); mapScreen(); };
     on('#b-obbuy', () => { if (co !== C || R.coins < cost) return; R.coins -= cost; done('+3 balls'); });
     on('#b-obtrade', () => {
       if (co !== C || !R.relics.length) return;
@@ -1454,6 +1457,7 @@ export function createExtraModes(c: Ctx) {
     c.record('wild', R.hero, { ...r, score: side?.score ?? 0, balls: side?.balls ?? 0, coins: side?.coins ?? 0, stats: side?.stats ?? r.stats });
     R.balls = Math.max(0, side?.balls ?? 0);
     R.coins += side?.coins ?? 0;
+    helpedOut = r.won && R.balls < 1 ? book.coopRun!.id : null;
     save();
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         <div class="res-card">
