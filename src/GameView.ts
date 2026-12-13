@@ -449,7 +449,7 @@ export class GameView {
     switch (id) {
       case 'rumble':
         audio.play('boom', { volume: 0.8 });
-        this.r.shockwave(x, y, 1.4);
+        this.r.shockwave(x, y, 1.4 * this.game.mods.rumbleRadius);
         this.r.addShake(0.7);
         this.r.emit(x, y, 80, '#c8ff6a', { speed: 9, life: 0.7, size: 0.32, grav: 0, drag: 3 });
         this.r.emit(x, y, 30, '#8a8a7a', { speed: 6, life: 1.1, size: 0.4, grav: 8, shape: 0 });

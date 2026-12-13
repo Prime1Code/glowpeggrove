@@ -1694,6 +1694,87 @@
    ]
   },
   {
+   "id": "tremorstone",
+   "name": "Tremor Stone I",
+   "glyph": "🪨",
+   "rarity": 2,
+   "desc": "Rumble Burst: the shockwave reaches a quarter further.",
+   "family": "tremorstone",
+   "tier": 1,
+   "fits": "rumble",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "rumbleRadius",
+     "mult": 1.25
+    }
+   ]
+  },
+  {
+   "id": "tremorstone2",
+   "name": "Tremor Stone II",
+   "glyph": "🪨",
+   "rarity": 3,
+   "desc": "Rumble Burst: the shockwave reaches half again as far.",
+   "family": "tremorstone",
+   "tier": 2,
+   "fits": "rumble",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "rumbleRadius",
+     "mult": 1.5
+    }
+   ]
+  },
+  {
+   "id": "tremorstone3",
+   "name": "Tremor Stone III",
+   "glyph": "🪨",
+   "rarity": 4,
+   "desc": "Rumble Burst: the shockwave reaches twice as far.",
+   "family": "tremorstone",
+   "tier": 3,
+   "fits": "rumble",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "rumbleRadius",
+     "mult": 2
+    }
+   ]
+  },
+  {
    "id": "clover",
    "name": "Four-Leaf Clover",
    "glyph": "🍀",

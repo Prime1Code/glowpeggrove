@@ -4,7 +4,7 @@
 import { Vec2 } from 'planck';
 import { FIELD_H, FIELD_W } from '../levels';
 import type { PowerId } from '../heroes';
-import { CHARGED_POWERS, Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT } from './rules';
+import { CHARGED_POWERS, Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS } from './rules';
 import type { Game } from './Game';
 
 export const powerMethods = {
@@ -109,7 +109,7 @@ export const powerMethods = {
         break;
       case 'rumble': {
         this.ev.popup('Rumble Burst!', peg.x, peg.y + 0.7, '#d6ff7a', true);
-        const near = this.pegs.filter((q) => !q.removed && !q.lit && Math.hypot(q.x - peg.x, q.y - peg.y) < 2.7);
+        const near = this.pegs.filter((q) => !q.removed && !q.lit && Math.hypot(q.x - peg.x, q.y - peg.y) < RUMBLE_RADIUS * this.mods.rumbleRadius);
         near.forEach((q, i) => this.chainQueue.push({ peg: q, from: peg, t: this.time + 0.02 * i }));
         if (ball) {
           const bp = ball.body.getPosition();

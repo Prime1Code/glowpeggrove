@@ -90,6 +90,7 @@ export function applyEffect(m: Mods, e: RelicEffect) {
     case 'starfallOrange': m.starfallOrange += n; break;
     case 'arrowDirs': m.arrowDirs += n; break;
     case 'shadowRepeat': m.shadowRepeat += n; break;
+    case 'rumbleRadius': m.rumbleRadius *= mult; break;
     case 'redRemoveBad': m.redRemoveBad += n; break;
     case 'chargePoints': m.chargePoints = e.points ?? m.chargePoints; break;
     case 'bucketCharge': m.bucketCharge += n; break;

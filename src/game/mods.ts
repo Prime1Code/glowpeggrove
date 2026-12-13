@@ -96,6 +96,8 @@ export interface Mods {
   arrowDirs: number;
   /** Shadow Step: a charge brings the ball back this many times more in the same shot */
   shadowRepeat: number;
+  /** Rumble Burst: the shockwave's reach, times this */
+  rumbleRadius: number;
 }
 export type PegColor = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'red';
 export interface Respawn { color: PegColor; chance: number; every: number; same: boolean }
@@ -108,7 +110,7 @@ export const NO_MODS: Mods = {
   luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, echoPoints: 2500, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
   pegMult: 1, hydra: false, shotBonus: 0, extraPurple: 0,
   chargePoints: 2500, colorMult: {}, shotPegs: {}, respawn: [], split: [], redRemoveBad: 0, coinLuck: 0, goldCoins: 0,
-  stagePegs: {}, chargeOnHit: [], twinBalls: [], starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0,
+  stagePegs: {}, chargeOnHit: [], twinBalls: [], starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1,
 };
 
 /** A full set of mods from a partial one. */
