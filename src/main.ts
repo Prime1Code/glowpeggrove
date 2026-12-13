@@ -10,8 +10,9 @@ import { OnlineDuel } from './net/online';
 import qrcode from 'qrcode-generator';
 import type { DuelSide } from './game/Game';
 import { Game } from './game/Game';
-import { STAGES, STAR_GOALS } from './stages';
+import { STAGES } from './stages';
 import { PEG_ART } from './wildview';
+import { loadWild, PROGRESS_STEPS } from './wildwood';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
@@ -233,7 +234,6 @@ function title() {
         <button class="ibtn" id="b-mute" title="Music on/off" aria-label="Music on/off">${settings.musicVolume > 0 ? ICONS.music : ICONS.musicOff}</button>
       </div>
       <div class="version" title="Build ${VERSION}">${VERSION}</div>
-      <div class="foot">Total score: ${(p ? totalScore(p) : 0).toLocaleString()} · ★ ${p ? totalStars(p) : 0} / ${STAGES.length * 3} · Achievements ${p ? Object.keys(p.achievements).length : 0} / ${ACHIEVEMENTS.length}</div>
     </div>`);
   on('#b-resume', () => resume && startStage(resume.stageId, resume.heroId, resume.mode ?? 'herotrail', resume));
   on('#b-play', () => modesScreen());
@@ -1863,7 +1863,7 @@ function profilesScreen(first: boolean) {
       <button class="btn small" data-new="${i}">New Game</button></div>`;
     const cleared = Object.keys(s.herotrail.cleared).length;
     return `<div class="slot ${i === active ? 'active' : ''}">
-      <div class="info"><b>${esc(s.name)}</b><small>${cleared}/${STAGES.length} stages · ${totalScore(s).toLocaleString()} pts${s.herotrail.inProgress ? ' · saved mid-stage' : ''}</small>
+      <div class="info"><b>${esc(s.name)}</b><small>${cleared}/${STAGES.length} stages · ${bestScores(s).reduce((t, [, v]) => t + v, 0).toLocaleString()} pts${s.herotrail.inProgress ? ' · saved mid-stage' : ''}</small>
       <small>Last played ${new Date(s.updated).toLocaleString()}</small></div>
       <button class="btn small" data-load="${i}">${i === active ? 'Active' : 'Load'}</button>
       <button class="btn small secondary" data-exp="${i}">Export</button>
@@ -2020,8 +2020,20 @@ function settingsScreen(back: () => void, _inGame = false) {
   on('#b-done', back);
 }
 
+/** The best scores every mode keeps in the save, read afresh each time: Hero Trail and Quick Play (per stage),
+ *  Endless (best run), the Daily Challenge (per day), Wildwood (best run), duels and co-op (per stage or map). */
+function bestScores(p: SaveSlot): [string, number][] {
+  const sum = (o: Record<string | number, number> | undefined) => Object.values(o ?? {}).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+  const w = loadWild(p), num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  return [['Hero Trail', sum(p.herotrail.best)], ['Quick Play', sum(p.quick?.best)], ['Endless', num(p.endless?.best)],
+    ['Daily Challenge', Object.values(p.daily ?? {}).reduce((a, d) => a + num(d?.best), 0)], ['Wildwood Runs', num(w.bestScore)],
+    ['Duels', sum(p.duel?.best)], ['Co-op', sum(p.coop?.best)]];
+}
+
 function statsScreen() {
   const p = profile();
+  // achievements the profile already qualifies for are counted before showing them
+  if (p && syncAchievements(p).length) persist();
   const t = p?.stats;
   const n = (v: number | undefined) => (v ?? 0).toLocaleString();
   const row = (label: string, value: string) => `<div class="st-row"><span>${label}</span><b>${value}</b></div>`;
@@ -2030,7 +2042,8 @@ function statsScreen() {
   const cleared = p ? Object.values(p.herotrail.cleared).filter(Boolean).length : 0;
   const winRate = t?.runs ? `${Math.round((t.wins / t.runs) * 100)}%` : '–';
   const body = !p || !t ? '<p class="foot">Create a profile to keep statistics.</p>' : `<div class="stats-grid">
-      ${group('Grove', row('Total score', n(totalScore(p))) + row('Stars', `${totalStars(p)} / ${STAGES.length * 3}`) + row('Stages cleared', `${cleared} / ${STAGES.length}`)
+      ${group('Best scores', bestScores(p).map(([k, v]) => row(k, n(v))).join('') + row('<b>Total score</b>', n(bestScores(p).reduce((a, [, v]) => a + v, 0))))}
+      ${group('Hero Trail', row('Stars', `${totalStars(p)} / ${STAGES.length * 3}`) + row('Stages cleared', `${cleared} / ${STAGES.length}`)
         + row('Every peg hit', `${Object.keys(p.herotrail.aced).length} stages`) + row('Achievements', `${Object.keys(p.achievements).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${Object.keys(p.challenges).length} / ${CHALLENGES.length}`))}
       ${group('Play', row('Games played', n(t.runs)) + row('Games won', n(t.wins)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
         + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
@@ -2042,6 +2055,8 @@ function statsScreen() {
       ${group('Co-op', row('Maps won', `${coopWonSet().size} / ${COOP_STAGES.length}`) + row('Stars', `${Object.values(p.coop.stars).reduce((a, b) => a + b, 0)} / ${COOP_STAGES.length * 3}`)
         + row('Mastery with 3 stars', `${Object.values(p.coop.mastery).reduce((a, b) => a + b, 0)} / ${COOP_STAGES.length * MASTERY_MAX}`)
         + row('Best team score', n(Math.max(0, ...Object.values(p.coop.best)))))}
+      ${(() => { const w = loadWild(p), days = Object.values(p.daily ?? {}); return group('Wildwood &amp; Daily', row('Wildwood runs', n(w.runs)) + row('Wildwood runs won', n(w.wins))
+        + row('Best progress', `${w.wins > 0 ? PROGRESS_STEPS : Math.max(0, Math.min(PROGRESS_STEPS - 1, w.bestProgress - 1))} / ${PROGRESS_STEPS}`) + row('Seeds of Light', n(w.seeds)) + row('Daily Challenges played', n(days.length)) + row('Daily Challenges won', n(days.filter((d) => d?.won).length))); })()}
       ${group('Endless &amp; Heroes', row('Best Endless run', n(p.endless?.best)) + row('Most waves', n(p.endless?.waves))
         + row('Favourite hero', fav ? `${esc(heroById(fav[0]).name)} (${fav[1]})` : '–') + row('Heroes with a win', `${t.heroWins.length} / ${HEROES.length}`))}
     </div>`;
@@ -2076,33 +2091,16 @@ function howTo() {
       ${backBtn()}
       <div class="panel howto">
         <h2>How to Play</h2>
-        <h3>Basics</h3>
         <ul>
-          <li><b>Aim</b> with the mouse (or drag on touch screens) and <b>click</b> (or tap FIRE) to shoot. Keyboard: ←/→ to aim, Shift for fine aim, Space to fire.</li>
-          <li>Pegs you hit light up and vanish when the ball leaves the field. Clear every <b>orange peg</b> to win the stage.</li>
-          <li>Every orange peg cleared raises your <b>score multiplier</b>, up to x10.</li>
-          <li>Catch the ball in the <b>moving bucket</b> for a free ball. 25,000, 75,000 and 125,000 points in one shot also earn free balls.</li>
-          <li>The last orange peg sets off <b>Extreme Fever</b>: land in a bonus bowl for up to 100,000 points; every ball left adds 10,000.</li>
-          <li>Trick shots: a <b>Long Shot</b> adds 25,000, a <b>Bank Shot</b> off a side wall 5,000. A ball that touches nothing tosses a <b>Lucky Coin</b>: heads gives it back.</li>
-          <li>Clear a stage to earn <b>stars</b>: ${STAR_GOALS.map((t, k) => `${'★'.repeat(k + 1)} ${t.toLocaleString()}`).join(' · ')} points. <b>Achievements</b> and <b>Challenges</b> add goals of their own.</li>
+          <li><b>Aim</b> with the mouse or by dragging, <b>shoot</b> with a click or FIRE (keys: ←/→, Space).</li>
+          <li>Hit every <b>orange peg</b> to clear the stage. The <b>bucket</b> catches you a free ball.</li>
+          <li>The last orange peg starts <b>Extreme Fever</b>: land in a bowl for bonus points.</li>
         </ul>
-        <h3>Pegs</h3>
         <ul class="howto-pegs">
-          <li><img src="${PEG_ART.orange}" alt=""/><span><b>Orange</b>: clear them all to win. 100 points.</span></li>
-          <li><img src="${PEG_ART.blue}" alt=""/><span><b>Blue</b>: 10 points.</span></li>
-          <li><img src="${PEG_ART.purple}" alt=""/><span><b>Purple</b>: the bonus peg, moves every turn. 500 points.</span></li>
-          <li><img src="${PEG_ART.green}" alt=""/><span><b>Green</b>: sets off your hero's power.</span></li>
-          <li><img src="${PEG_ART.gold}" alt=""/><span><b>Gold</b>: 250 points; in Wildwood Run also coins.</span></li>
-          <li><img src="${PEG_ART.red}" alt=""/><span><b>Red</b> (co-op): moves every turn; a hit spins a wheel that changes the next shot.</span></li>
-        </ul>
-        <h3>Special pegs</h3>
-        <p class="howto-note">On some stages, and from relics, curses, the daily rule, elites and bosses.</p>
-        <ul>
-          <li><b>Crystal shield</b>: needs two hits; the first breaks the shield.</li>
-          <li><b>Bomb</b>: blasts the pegs around it.</li>
-          <li><b>Ice</b>: needs two hits, 300 points.</li>
-          <li><b>Portal pair</b>: the ball goes in one and comes out of the other.</li>
-          <li><b>Boss</b>: a big peg with hit points. Every ball contact hurts it, every orange peg lit hurts it more.</li>
+          <li><img src="${PEG_ART.orange}" alt=""/><span><b>Orange</b>: hit them all to win.</span></li>
+          <li><img src="${PEG_ART.blue}" alt=""/><span><b>Blue</b>: points.</span></li>
+          <li><img src="${PEG_ART.purple}" alt=""/><span><b>Purple</b>: big bonus, moves every turn.</span></li>
+          <li><img src="${PEG_ART.green}" alt=""/><span><b>Green</b>: your hero's power.</span></li>
         </ul>
       </div></div>`);
   on('#b-back', title);
@@ -2116,8 +2114,7 @@ function credits() {
         <div class="credits">
           <p><b>Glowpeg Grove</b> is an original game. Stages, gameplay and shaders were made for this project.</p>
           <div class="homage">
-            <h3>Inspired by Peggle</h3>
-            <p>Glowpeg Grove is heavily inspired by the <b>Peggle</b> games by <b>PopCap Games</b> (Peggle, Peggle Nights, Peggle 2). If you enjoy this game, please play the originals too: they are where it all started.</p>
+            <p>Inspired by <b>Peggle</b> by <b>PopCap Games</b>.</p>
             <p class="fine">Glowpeg Grove is a fan project and is not affiliated with or endorsed by PopCap Games or Electronic Arts. Peggle is a trademark of its owner.</p>
           </div>
           <h3>2D art (CraftPix.net free assets)</h3>
