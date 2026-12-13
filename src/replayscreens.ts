@@ -8,7 +8,7 @@ import { heroById, heroImg } from './heroes';
 import { modDiff, mods } from './game/mods';
 import { BUILD } from './version';
 import {
-  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplay, replayLink, isTwoPlayer,
+  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplay, replayLink, isTwoPlayer, replaysReady,
   type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
 } from './replay';
 import { fmt, heroMedal, type Ctx } from './screenctx';
@@ -78,7 +78,8 @@ export function createReplayScreens(c: Ctx) {
 
   /** Play a stored replay; `back` returns to where it was opened from. */
   async function watch(s: StoredReplay, back: () => void) {
-    const rep = await unpackReplay(s.d);
+    await replaysReady();
+    const rep = await unpackReplay(getReplay(s.id)?.d ?? s.d);
     if (!rep) { toast('This replay cannot be read'); return; }
     const hd = rep.h, two = isTwoPlayer(hd);
     if (hd.b !== BUILD) toast(`Recorded with v${hd.b}: it may play out a little differently`);

@@ -80,14 +80,11 @@ export class Game {
   feverActive = false;
   feverBowlHit = -1;
   /** Wildwood skills that work once per level */
-  lastSplitUsed = false;
-  /** Hydra has sent its second ball this shot */
-  hydraUsed = false;
-  /** Shadow Step returns left in this shot without a charge (a relic) */
+  lastLightUsed = false;
   /** Shadow Step: returns left in this shot without using a charge (a relic, `Mods.shadowRepeat`) */
   shadowFree = 0;
-  /** per split relic: hits of its kind in this shot */
-  splitCount: number[] = [];
+  /** per ball clone rule with `at`: lit pegs of its kind in this shot */
+  cloneCount: number[] = [];
   echoUsed = false;
   stats: GameStats = newStats();
   /** Duel mode: two players take turns on one field (null in every other mode) */
@@ -396,8 +393,7 @@ export class Game {
     this.shotIndex++;
     this.stats.shots++;
     this.shotScore = 0;
-    this.hydraUsed = false;
-    this.splitCount = [];
+    this.cloneCount = [];
     this.shadowFree = 0;
     this.shotHits = 0;
     this.shotTouches = 0;
@@ -440,8 +436,8 @@ export class Game {
   /** the shot ball's radius: Emberball, Giant Ball or the usual */
   shotRadius(fire: boolean) { return fire ? FIRE_R : this.mod === 'giant' ? GIANT_R : BALL_R; }
 
-  spawnBall(x: number, y: number, vx: number, vy: number, wisp = false, fire = false, r = fire ? FIRE_R : BALL_R): Ball {
-    const ball = { fire, alive: true, slowTime: 0, age: 0, wisp, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
+  spawnBall(x: number, y: number, vx: number, vy: number, clone = false, fire = false, r = fire ? FIRE_R : BALL_R): Ball {
+    const ball = { fire, alive: true, slowTime: 0, age: 0, clone, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
     if (r !== BALL_R && !fire) ball.r = r;
     ball.body = makeBall(this.world, x, y, vx, vy, { type: 'ball', ball }, r);
     this.balls.push(ball);

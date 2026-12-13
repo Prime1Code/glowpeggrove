@@ -41,8 +41,8 @@ export interface Mods {
   guide: number;
   /** bucket width factor */
   bucketScale: number;
-  /** once per level the last ball splits in two on the first peg it hits */
-  lastSplit: boolean;
+  /** Last Light: once per level the last ball sends a ball clone off, mirrored, on the first peg it hits */
+  lastLight: boolean;
   /** this many more green pegs */
   extraGreen: number;
   /** once per level a green peg gives one more power charge (instant powers: 2,500 points) */
@@ -59,8 +59,6 @@ export interface Mods {
   morePegs: number;
   /** every peg's points (all kinds) times this (Heartwood Crown) */
   pegMult: number;
-  /** a shot's first lit peg sends a second ball off in a random direction (Hydra) */
-  hydra: boolean;
   /** every shot adds this share of its own points on top when it ends (Honeycomb: 0.05) */
   shotBonus: number;
   /** this many more purple bonus pegs on every turn (Violet Geode) */
@@ -77,9 +75,8 @@ export interface Mods {
   /** pegs of a kind coming back after they are gone: every `every` shots with this chance one of them returns, on
    *  its own place (`same`) or on the place of any peg already gone */
   respawn: Respawn[];
-  /** the ball splits on the `at`-th hit of a peg of this kind in a shot ('any': any peg), into `balls` more balls
-   *  flying off in random directions */
-  split: Split[];
+  /** ball clones: a lit peg of a kind sends more balls off (Hydra, Twin Flame) */
+  ballClones: BallCloneRule[];
   /** this many bad mods fewer on the red peg's wheel */
   redRemoveBad: number;
   /** a shot that touches nothing wins its coin toss with this chance even when the coin says no (0 to 1) */
@@ -88,8 +85,6 @@ export interface Mods {
   goldCoins: number;
   /** powers with charges: this many charges more for every lit peg of a kind (green: each time the power goes off) */
   chargeOnHit: { color: PegColor | 'any'; n: number }[];
-  /** Twin Spark: this many balls more on each lit peg of a kind, flying off in random directions */
-  twinBalls: { color: PegColor | 'any'; n: number }[];
   /** Starfall: this many stars more, each on an orange peg */
   starfallOrange: number;
   /** Piercing Arrow: the arrow flies in this many directions more, evenly spread round the circle */
@@ -101,16 +96,20 @@ export interface Mods {
 }
 export type PegColor = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'red';
 interface Respawn { color: PegColor; chance: number; every: number; same: boolean }
-export interface Split { color: PegColor | 'any'; at: number; balls: number }
+/** Where a ball clone flies: a random way, mirrored to the ball's flight, or `degree` degrees turned from it. */
+export type CloneDirection = 'random' | 'mirror' | 'degree';
+/** A lit peg of `color` ('any': every peg) sends `n` ball clones off: on every such peg, or with `at` only on the
+ *  at-th one in a shot; with `power` only for heroes with that power. `label` pops up over the peg. */
+export interface BallCloneRule { color: PegColor | 'any'; n: number; at?: number; direction: CloneDirection; degree?: number; power?: string; label: string }
 
 const NO_MODS: Mods = {
   emberEvery: 0, vineExtra: 0, brittle: false, bucketCharge: 0, leakyBucket: false,
   orangeMult: 1, purpleMult: 1, blueMult: 1, startCharges: 0, bucketSpeed: 1, gravity: 1,
   shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,
-  luckyCoin: false, guide: 1, bucketScale: 1, lastSplit: false, extraGreen: 0, echo: false, echoPoints: 2500, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
-  pegMult: 1, hydra: false, shotBonus: 0, extraPurple: 0,
-  chargePoints: 2500, colorMult: {}, shotPegs: {}, respawn: [], split: [], redRemoveBad: 0, coinLuck: 0, goldCoins: 0,
-  stagePegs: {}, chargeOnHit: [], twinBalls: [], starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1,
+  luckyCoin: false, guide: 1, bucketScale: 1, lastLight: false, extraGreen: 0, echo: false, echoPoints: 2500, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
+  pegMult: 1, shotBonus: 0, extraPurple: 0,
+  chargePoints: 2500, colorMult: {}, shotPegs: {}, respawn: [], ballClones: [], redRemoveBad: 0, coinLuck: 0, goldCoins: 0,
+  stagePegs: {}, chargeOnHit: [], starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1,
 };
 
 /** A full set of mods from a partial one. */
@@ -118,8 +117,8 @@ export const mods = (m: Partial<Mods> = {}): Mods => {
   const out = { ...NO_MODS, ...m };
   // own copies of the objects and lists, so a relic changing them never changes the defaults or a stored set
   out.colorMult = { ...out.colorMult }; out.shotPegs = { ...out.shotPegs }; out.stagePegs = { ...out.stagePegs };
-  out.chargeOnHit = out.chargeOnHit.map((x) => ({ ...x })); out.twinBalls = out.twinBalls.map((x) => ({ ...x }));
-  out.respawn = out.respawn.map((r) => ({ ...r })); out.split = out.split.map((x) => ({ ...x }));
+  out.chargeOnHit = out.chargeOnHit.map((x) => ({ ...x }));
+  out.respawn = out.respawn.map((r) => ({ ...r })); out.ballClones = out.ballClones.map((x) => ({ ...x }));
   return out;
 };
 

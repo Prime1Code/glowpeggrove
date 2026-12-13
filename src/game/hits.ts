@@ -31,36 +31,19 @@ export const hitMethods = {
     if (peg.kind === 'orange') this.stats.orange++;
     this.ev.pegHit(peg, pts, this.shotHits);
     this.styleShots(peg, ball, chained);
-    // Last Light (Wildwood skill): the level's last ball splits in two on the first peg it hits
-    if (M.lastSplit && !this.lastSplitUsed && ball && !ball.wisp && !chained && this.ballsLeft === 0) {
-      this.lastSplitUsed = true;
-      this.mirrorBall(ball);
+    // Last Light (Wildwood skill): the level's last ball sends one ball clone off, mirrored, on the first peg it hits
+    if (M.lastLight && !this.lastLightUsed && ball && !ball.clone && !chained && this.ballsLeft === 0) {
+      this.lastLightUsed = true;
+      this.spawnBallClones(peg, ball, 1, 'mirror');
       this.ev.popup('Last Light!', peg.x, peg.y + 0.7, '#fff3b0', true);
     }
-    // Hydra (Wildwood relic): the shot's first lit peg sends a second ball off in a random direction (from the
-    // seeded random numbers, so replays agree)
-    if (M.hydra && !this.hydraUsed && ball && !ball.wisp && !chained) {
-      this.hydraUsed = true;
-      const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
-      const a = this.rng() * Math.PI * 2, sp = Math.max(6, Math.hypot(v.x, v.y));
-      const sx = pos.x, sy = pos.y, svx = Math.cos(a) * sp, svy = Math.sin(a) * sp;
-      this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
-      this.ev.popup('Hydra!', peg.x, peg.y + 0.7, '#9affc8', true);
-    }
-
-    // Split (relics): the ball splits on the n-th hit of a peg of a kind in this shot, into more balls flying off in
-    // random directions (from the seeded random numbers, so replays agree; drawn only when such a relic is owned)
-    M.split.forEach((sp, i) => {
-      if (sp.color !== 'any' && sp.color !== peg.kind) return;
-      this.splitCount[i] = (this.splitCount[i] ?? 0) + 1;
-      if (this.splitCount[i] !== Math.max(1, sp.at)) return;
-      const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
-      const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = Math.max(6, v ? Math.hypot(v.x, v.y) : 0);
-      for (let k = 0; k < sp.balls; k++) {
-        const a = this.rng() * Math.PI * 2, svx = Math.cos(a) * speed, svy = Math.sin(a) * speed;
-        this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
-      }
-      if (sp.balls > 0) this.ev.popup('Split!', peg.x, peg.y + 0.7, '#9affc8', true);
+    // ball clones from relics (Hydra, Twin Flame): on every lit peg of a kind, or only on the at-th one of a shot
+    M.ballClones.forEach((r, i) => {
+      if ((r.power && r.power !== this.hero.power) || (r.color !== 'any' && r.color !== peg.kind)) return;
+      if (r.at) { this.cloneCount[i] = (this.cloneCount[i] ?? 0) + 1; if (this.cloneCount[i] !== r.at) return; }
+      if (r.n <= 0) return;
+      this.spawnBallClones(peg, ball, r.n, r.direction, r.degree);
+      this.ev.popup(r.label, peg.x, peg.y + 0.7, '#ffe6a0', true);
     });
 
     // relics for the heroes' powers: more charges on lit pegs of a kind
@@ -69,8 +52,6 @@ export const hitMethods = {
       const n = M.chargeOnHit.reduce((a, x) => a + (match(x.color) ? x.n : 0), 0);
       if (n > 0) { this.powerCharges += n; this.ev.popup(`+${n} charge${n > 1 ? 's' : ''}`, peg.x, peg.y + 1.5, '#9fe8ff', true); }
     }
-    // Twin Spark: more balls on lit pegs of a kind (powers.ts)
-    if (M.twinBalls.length && this.hero.power === 'twinspark') this.twinSparkOnHit(peg, ball);
 
     // Long shot: big distance between consecutive hits with a lit orange.
     if (ball && !chained) {

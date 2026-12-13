@@ -1415,9 +1415,12 @@
    },
    "effects": [
     {
-     "key": "twinBalls",
+     "key": "ballClone",
      "color": "green",
-     "n": 1
+     "n": 1,
+     "direction": "random",
+     "power": "twinspark",
+     "label": "Twin Flame!"
     }
    ]
   },
@@ -1443,9 +1446,12 @@
    },
    "effects": [
     {
-     "key": "twinBalls",
+     "key": "ballClone",
      "color": "green",
-     "n": 2
+     "n": 2,
+     "direction": "random",
+     "power": "twinspark",
+     "label": "Twin Flame!"
     }
    ]
   },
@@ -1471,9 +1477,12 @@
    },
    "effects": [
     {
-     "key": "twinBalls",
+     "key": "ballClone",
      "color": "green",
-     "n": 3
+     "n": 3,
+     "direction": "random",
+     "power": "twinspark",
+     "label": "Twin Flame!"
     }
    ]
   },
@@ -1890,10 +1899,12 @@
    },
    "effects": [
     {
-     "key": "split",
+     "key": "ballClone",
      "color": "any",
+     "n": 1,
      "at": 1,
-     "balls": 1
+     "direction": "random",
+     "label": "Hydra!"
     }
    ]
   }

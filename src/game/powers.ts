@@ -8,6 +8,7 @@ import { FIELD_H, FIELD_W } from '../levels';
 import type { PowerId } from '../heroes';
 import { CHARGED_POWERS, Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS } from './rules';
 import type { Game } from './Game';
+import type { CloneDirection } from './mods';
 
 export const powerMethods = {
   vineFrom(this: Game, peg: Peg) {
@@ -100,31 +101,21 @@ export const powerMethods = {
     return true;
   },
 
-  /** Twin Spark relics: this many balls more on a lit peg of a kind, flying off in random directions (`Mods.twinBalls`). */
-  twinSparkOnHit(this: Game, peg: Peg, ball: Ball | null) {
-    const n = this.mods.twinBalls.reduce((a, x) => a + (x.color === 'any' || x.color === peg.kind ? x.n : 0), 0);
-    const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
-    const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = v ? Math.hypot(v.x, v.y) : 6; // the ball's own speed, like the power's twin (6 when no ball hit it)
+  /** `n` ball clones fly off from where `ball` is, at its speed: a random way, mirrored to its flight (`-vx`, and
+   *  upwards at least 3), or turned `degree` degrees from it. A peg lit without a ball (by a power) sends them off from
+   *  the peg, as if a ball flew straight up at 6. The random ways come from the seeded random numbers, so replays
+   *  agree. Twin Spark, Last Light, Hydra and Twin Flame all use this. */
+  spawnBallClones(this: Game, peg: Peg, ball: Ball | null, n: number, direction: CloneDirection, degree = 0) {
+    const v = ball ? ball.body.getLinearVelocity() : { x: 0, y: 6 }, pos = ball ? ball.body.getPosition() : peg;
+    const x = pos.x, y = pos.y, speed = Math.hypot(v.x, v.y), heading = Math.atan2(v.y, v.x);
     for (let k = 0; k < n; k++) {
-      const a = this.rng() * Math.PI * 2;
-      this.spawnTwin(sx, sy, Math.cos(a) * speed, Math.sin(a) * speed);
+      let vx = -v.x || 2, vy = Math.max(v.y, 3); // mirror
+      if (direction !== 'mirror') {
+        const a = direction === 'random' ? this.rng() * Math.PI * 2 : heading + (degree * Math.PI) / 180;
+        vx = Math.cos(a) * speed; vy = Math.sin(a) * speed;
+      }
+      this.postStep.push(() => this.spawnBall(x, y, vx, vy, true));
     }
-    if (n > 0) this.twinPopup(peg);
-  },
-
-  /** Twin Spark: a twin ball (a wisp) appears here once the physics step is done (the power and its relics). */
-  spawnTwin(this: Game, x: number, y: number, vx: number, vy: number) {
-    this.postStep.push(() => this.spawnBall(x, y, vx, vy, true));
-  },
-
-  twinPopup(this: Game, peg: Peg) {
-    this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
-  },
-
-  /** a second ball from where `ball` is, mirrored to its heading and going up: Twin Spark (the power) and Last Light */
-  mirrorBall(this: Game, ball: Ball) {
-    const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
-    this.spawnTwin(pos.x, pos.y, -v.x || 2, Math.max(v.y, 3));
   },
 
   triggerPower(this: Game, peg: Peg, ball: Ball | null) {
@@ -155,10 +146,10 @@ export const powerMethods = {
         this.ev.popup('Far Sight x3', peg.x, peg.y + 0.7, '#9cd0ff', true);
         break;
       case 'twinspark':
-        // one twin, mirrored to the ball's heading
+        // one ball clone, mirrored to the ball's flight
         if (ball) {
-          this.mirrorBall(ball);
-          this.twinPopup(peg);
+          this.spawnBallClones(peg, ball, 1, 'mirror');
+          this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
         }
         break;
       case 'emberball':

@@ -16,11 +16,13 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Boss | Großer Peg mit Lebenspunkten | `'boss'` |
 | Ball / Balls | Die Kugeln, die man schießt; ihre Zahl ist das Leben in Wildwood | `ball`, `balls`, `ballsLeft` |
 | Noclip (Fallback) | Ein Ball, der zu lange nichts Neues trifft, fällt durch alle Pegs nach unten | `ball.noclip` |
+| Ball clone (Ballklon) | Ein zusätzlicher Ball, der von einem Ball abfliegt (von einem Peg, wenn eine Kraft den Peg getroffen hat), mit dem Tempo des Balls. Richtung `random` (zufällig), `mirror` (gespiegelt zur Flugrichtung) oder `degree` (um so viele Grad gedreht). Machen: Twin Spark, Last Light, Hydra, Twin Flame. | `ball.clone`, `spawnBallClones`, `Mods.ballClones`, Relic-Effekt `ballClone` |
 | Bucket | Der wandernde Eimer unten; ein Fang gibt einen Freiball | `bucket` |
 | Extreme Fever | Startet mit dem letzten orangen Peg; der Ball fällt in eine Bowl | `feverActive` |
 | Bowl | Die Bonusschalen unten während Extreme Fever (bis 100K) | `bowl` |
 | Sound `'spring'` | Ein Federgeräusch (Bucket-Fang, Seerose, Raketen, Münzwurf). Hat nichts mit dem Shrine zu tun, der bis Build 158 „Spring“ hieß | `audio.play('spring')` |
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
+| Twin Spark | Kraft von Lumi: ein grüner Peg schickt einen Ball clone ab, gespiegelt | `'twinspark'` |
 | Target (Score Target) | Punkteziel eines Levels | `target`, `levelTarget` |
 | Stars | Sterne eines Levels nach Punkten | `stars`, `starsFor` |
 | Aced | Jeden Peg eines Levels getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect`: in der Statistik (`Totals.perfect`) die Summe der Bonuspunkte (Zahl der Aced-Spiele = Summe / `ACED_BONUS`), im Ergebnis eines Spiels und in Replays (`GameResult.stats.perfect`) der Bonus dieses Spiels (0 oder 50.000) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
@@ -54,11 +56,14 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
 | Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
+| Hydra | Relic (Legendary): der erste Peg jedes Schusses schickt einen Ball clone in zufällige Richtung ab. | Relic `hydra`, Effekt `ballClone` mit `at: 1` |
+| Twin Flame (I–III) | Relic-Familie, nur für Twin Spark: jeder grüne Peg schickt 1/2/3 Ball clones in zufällige Richtung ab. | Relics `twinflame`, `twinflame2`, `twinflame3`, Effekt `ballClone` mit `power: 'twinspark'` |
 | Reroll | Eine Relic-Auswahl neu würfeln | `rerolls` |
 | Curse | Fluch mit Nachteil für den Lauf | `curses`, `curseById` |
 | Coins | Geld des Laufs | `coins` |
 | Seeds of Light | Bleibende Währung für den Skill Tree | `seeds` |
 | Skill Tree / Skill | Dauerhafte Verbesserungen (z. B. Shrine Blessing: Rast am Shrine gibt 3 Bälle mehr) | `tree`, `SKILLS` |
+| Last Light | Skill: einmal pro Level schickt der letzte Ball beim ersten Peg einen Ball clone ab, gespiegelt. | Skill-Effekt `lastLight`, `Mods.lastLight` |
 | Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines). Gespeichert heißt sie weiter `mastery` | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
 | Try Again | Alle Orangen weg, Ziel verfehlt: Level noch einmal mit den übrigen Bällen | `retry` |
 
@@ -79,6 +84,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 6) |
 | `glowpeg.settings` (localStorage) | Einstellungen (Lautstärke, Grafik, Aim Guide …) |
 | `glowpeg.replays` (localStorage) | Gespeicherte Replays |
+| Replay `mods` | Die Regeln eines aufgezeichneten Levels; Ball clones stehen in `ballClones`, Last Light in `lastLight`. Gespeicherte Replays mit den Namen vor Build 172 (`hydra`, `split`, `twinBalls`, `lastSplit`) schreibt Build 172 beim Start einmal um (`renameCloneMods` in src/replay.ts) |
 | `glowpeg.backups` (localStorage) | Bis zu 5 Sicherungen von `glowpeg.saves` vor dem Schreiben mit neuem Build (höchstens eine pro Build und Tag); die Sicherung mit dem meisten Fortschritt bleibt immer unter ihnen (`keepBackups`) |
 | `gg-join` (sessionStorage) | Einladungslink zu einem Online-Raum, nur bis er benutzt ist |
 | Alte Schlüssel (nur gelesen, für Migration) | `glowpeg.slots.v1/.v2`, `glowpeg.active.v1`, `glowpeg.settings.v1`, `glowpeg.nc.daily.v1`, `glowpeg.nc.wild.v1`, `glowpeg.nc.replays.v1`, `glowpeg.nc.dailyrep.*` |

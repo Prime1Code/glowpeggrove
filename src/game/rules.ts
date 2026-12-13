@@ -89,7 +89,8 @@ export interface Ball {
   lastNew?: number;
   /** noclip fallback: drifted too long without lighting anything, it falls through the pegs to the bottom */
   noclip?: boolean;
-  wisp: boolean;
+  /** a ball clone (Twin Spark, Last Light, Hydra, Twin Flame): it glows, and Last Light does not go off for it */
+  clone: boolean;
   lastHitX: number;
   lastHitY: number;
   hasHit: boolean;

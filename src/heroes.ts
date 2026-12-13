@@ -30,7 +30,7 @@ export const HEROES: Hero[] = [
     title: 'the Frost Elf',
     power: 'twinspark',
     powerName: 'Twin Spark',
-    description: 'Splits the ball into two glowing wisps on the spot.',
+    description: 'A glowing ball clone flies off on the spot, mirrored to the ball.',
     color: '#ffd0f5',
   },
   {

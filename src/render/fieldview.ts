@@ -85,7 +85,7 @@ export const fieldViewMethods = {
     this.ballMeshes.forEach((m, i) => {
       const b = g.balls[i];
       m.ball.visible = m.shadow.visible = !!b;
-      m.glow.visible = !!b && (b.fire || b.wisp);
+      m.glow.visible = !!b && (b.fire || b.clone);
       if (!b) return;
       const p = g.ballDrawPos(b);
       m.ball.position.set(p.x, p.y, 0.6);
@@ -129,7 +129,7 @@ export const fieldViewMethods = {
         this.emit(p.x, p.y, 2, Math.random() < 0.5 ? '#9a6cff' : '#d6b8ff', { speed: 0.9 * k, life: 0.6, size: 0.45 * k + 0.1, grav: 0.6, drag: 2, shape: 0, grow: 0.4 });
         if (Math.random() < 0.4) this.emit(p.x, p.y, 1, '#f0e0ff', { speed: 2, life: 0.4, size: 0.14, grav: 0, drag: 2, shape: 1 });
       }
-      if (b.wisp) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
+      if (b.clone) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
       else if (!b.fire && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
       m.px = p.x; m.py = p.y;
     });

@@ -64,7 +64,7 @@ function savedOrTell(ok: boolean) {
 }
 savedOrTell(writeSaves({ active, slots }));
 saveSettings(settings);
-initReplays();
+void initReplays();
 
 const renderer = new Renderer(canvas, settings);
 renderer.showMenu();

@@ -7,7 +7,7 @@ import { LEVELS } from './levels';
 import { BOSS_LEVELS } from './bosses';
 import { heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS, mulberry32 } from './game/rules';
-import { mods as fullMods, type Mods, type PegColor } from './game/mods';
+import { mods as fullMods, type CloneDirection, type Mods, type PegColor } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import RELIC_DATA from './data/relics.json';
 import SKILL_DATA from './data/skills.json';
@@ -31,6 +31,11 @@ interface RelicEffect {
   /** relicPicks: which won levels it counts on */
   stage?: boolean; elite?: boolean; boss?: boolean;
   points?: number;
+  /** ballClone: where the clones fly, how far turned (direction 'degree'), for which power only, the text that pops up */
+  direction?: CloneDirection;
+  degree?: number;
+  power?: string;
+  label?: string;
 }
 interface RelicAvail {
   /** offered in runs without a Mastery Tier */
@@ -80,9 +85,11 @@ function applyEffect(m: Mods, e: RelicEffect) {
       if (PEG_KINDS.includes(c))
         m.respawn.push({ color: c as PegColor, chance: pct / 100, every: Math.max(1, e.every ?? 1), same: !!e.same });
       break;
-    case 'split': m.split.push({ color: c as Mods['split'][number]['color'], at: Math.max(1, e.at ?? 1), balls: e.balls ?? 1 }); break;
+    case 'ballClone':
+      m.ballClones.push({ color: c as PegColor | 'any', n: e.n ?? 1, ...(e.at ? { at: Math.max(1, e.at) } : {}), direction: e.direction ?? 'random',
+        ...(e.direction === 'degree' ? { degree: e.degree ?? 0 } : {}), ...(e.power ? { power: e.power } : {}), label: e.label ?? 'Ball Clone!' });
+      break;
     case 'chargeOnHit': m.chargeOnHit.push({ color: c as PegColor | 'any', n }); break;
-    case 'twinBalls': m.twinBalls.push({ color: c as PegColor | 'any', n }); break;
     case 'starfallOrange': m.starfallOrange += n; break;
     case 'arrowDirs': m.arrowDirs += n; break;
     case 'shadowRepeat': m.shadowRepeat += n; break;
@@ -99,7 +106,7 @@ function applyEffect(m: Mods, e: RelicEffect) {
     case 'bucketScale': m.bucketScale *= mult; break;
     case 'shotBonus': m.shotBonus += pct / 100; break;
     case 'brittle': m.brittle = true; break;
-    case 'lastSplit': m.lastSplit = true; break;
+    case 'lastLight': m.lastLight = true; break;
     case 'echo': m.echo = true; m.echoPoints = e.points ?? 5000; break;
     case 'noCoin': m.noCoin = true; break;
     // a sure win needs no random number (as the Four-Leaf Clover always did)

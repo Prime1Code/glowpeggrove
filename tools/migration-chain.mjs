@@ -88,7 +88,7 @@ async function start(m, rev) {
     S.backupSaves?.(BUILD);
     S.writeSaves({ active, slots: saves.slots });
     S.saveSettings(S.loadSettings());
-    m.replay.initReplays?.();
+    await m.replay.initReplays?.();
   } else {
     S.loadSettings();
     const slots = S.loadSlots();
@@ -308,11 +308,54 @@ async function main() {
     check('backups: progress is read from old structures too', keepBackups([copy(9, 0), copy(8, 0), legacy], 2).some((x) => x.at === 2));
   }
 
+  // 3d. build 172: replays with the old rule names (hydra, split, twinBalls, lastSplit), stored by build 171, are
+  //     rewritten once at the start; one without them and one that cannot be read stay byte for byte
+  {
+    globalThis.localStorage = new MemStorage();
+    const old = await build('bf3e515'), R = old.replay;
+    const head = (at, mods) => ({ v: 2, b: 171, mode: 'wild', stage: 3, seed: 5, mods, players: [{ name: 'Testprofil F', hero: 'lumi', score: 1000 }], title: 'Testlevel', res: { score: 1000, won: false, shots: 2 }, at, dur: 1000 });
+    const oldMods = { hydra: true, split: [{ color: 'any', at: 1, balls: 1 }], twinBalls: [{ color: 'green', n: 2 }], lastSplit: true, gravity: 0.9 };
+    const idOld = await R.keepReplay({ h: head(1700000800000, oldMods), m: [[0, 't', 0]] });
+    R.saveReplay(idOld);
+    const idPlain = await R.keepReplay({ h: head(1700000900000, { gravity: 0.9 }), m: [[0, 't', 0]] });
+    const raw0 = parse('glowpeg.replays');
+    // a third one with old names whose packed replay is damaged
+    raw0.list.push({ id: 'broken', h: head(1700001000000, { hydra: true }), d: 'zNotAReplay', saved: true });
+    localStorage.setItem('glowpeg.replays', JSON.stringify(raw0));
+    const before = parse('glowpeg.replays');
+    await start(newest, null);
+    const after = parse('glowpeg.replays'), N = newest.replay;
+    const get = (id) => after.list.find((x) => x.id === id), was = (id) => before.list.find((x) => x.id === id);
+    const want = { gravity: 0.9, lastLight: true, ballClones: [
+      { color: 'any', n: 1, at: 1, direction: 'random', label: 'Hydra!' },
+      { color: 'any', n: 1, at: 1, direction: 'random', label: 'Hydra!' },
+      { color: 'green', n: 2, direction: 'random', power: 'twinspark', label: 'Twin Flame!' }] };
+    const unpacked = await N.unpackReplay(get(idOld).d);
+    check('replays 172: three replays, none lost', after.list.length === 3);
+    check('replays 172: old names in the header rewritten', eq(get(idOld).h.mods, want), JSON.stringify(get(idOld).h.mods));
+    check('replays 172: old names in the packed replay rewritten', !!unpacked && eq(unpacked.h.mods, want), JSON.stringify(unpacked?.h.mods));
+    check('replays 172: the moves and the rest of the header unchanged', !!unpacked && eq(unpacked.m, [[0, 't', 0]]) && eq({ ...unpacked.h, mods: 0 }, { ...head(1700000800000, 0), mods: 0 }));
+    check('replays 172: saved stays saved', get(idOld).saved === true && get(idPlain).saved === false);
+    check('replays 172: a replay without old names byte for byte', eq(get(idPlain), was(idPlain)));
+    check('replays 172: an unreadable one byte for byte', eq(get('broken'), was('broken')));
+    const once = localStorage.getItem('glowpeg.replays');
+    await start(newest, null);
+    check('replays 172: a second start changes nothing', localStorage.getItem('glowpeg.replays') === once);
+    check('replays 172: no old names left (but the unreadable one)', after.list.filter((x) => x.id !== 'broken').every((x) => !/"(hydra|split|twinBalls|lastSplit)"/.test(JSON.stringify(x.h))));
+    // a replay recorded while the rewriting is still going on is kept
+    globalThis.localStorage = new MemStorage([['glowpeg.replays', JSON.stringify(before)]]);
+    const going = N.initReplays();
+    const idNew = await N.keepReplay({ h: head(1700001100000, { gravity: 0.8 }), m: [[0, 't', 0]] });
+    await going;
+    const mid = parse('glowpeg.replays');
+    check('replays 172: a replay recorded meanwhile is kept, the old one still rewritten', mid.list.length === 4 && mid.list.some((x) => x.id === idNew) && eq(mid.list.find((x) => x.id === idOld).h.mods, want));
+  }
+
   for (const m of servers.values()) await m.server.close();
   rmSync(work, { recursive: true, force: true });
   console.log(results.join('\n'));
   const n = results.filter((r) => /^\s+(ok|FAIL)/.test(r)).length;
-  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to E).`);
+  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to F).`);
   process.exit(failures ? 1 : 0);
 }
 main().catch((e) => { console.error(e); rmSync(work, { recursive: true, force: true }); process.exit(1); });
