@@ -179,7 +179,7 @@ function installHintHTML() {
 function splash() {
   h(`<div class="screen splash" id="splash">
       ${logo()}
-      <p class="tagline">An enchanted peg-bouncing adventure</p>
+      <p class="tagline">An enchanted peg-bouncing game</p>
       <div class="press">${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} to ${pendingJoin() ? "join your friend's room" : 'begin'}</div>
       <div id="install-slot">${installHintWanted() ? installHintHTML() : ''}</div>
     </div>`);
@@ -1859,7 +1859,7 @@ function profilesScreen(first: boolean) {
     if (!s && unread) return `<div class="slot"><div class="info"><b>Slot ${i + 1}: this save cannot be read</b>
       <small>It is kept as it is. Try Restore below, or delete it to free the slot.</small></div>
       <button class="btn small danger" data-del="${i}">Delete</button></div>`;
-    if (!s) return `<div class="slot"><div class="info"><b>Empty slot ${i + 1}</b><small>Start a fresh adventure</small></div>
+    if (!s) return `<div class="slot"><div class="info"><b>Empty slot ${i + 1}</b><small>Start a fresh game</small></div>
       <button class="btn small" data-new="${i}">New Game</button></div>`;
     const cleared = Object.keys(s.herotrail.cleared).length;
     return `<div class="slot ${i === active ? 'active' : ''}">
@@ -2047,7 +2047,7 @@ function statsScreen() {
   const body = !p || !t ? '<p class="foot">Create a profile to keep statistics.</p>' : `<div class="stats-grid">
       ${group('Best scores', bestScores(p).map(([k, v]) => row(k, n(v))).join('') + row('<b>Total score</b>', n(bestScores(p).reduce((a, [, v]) => a + v, 0))))}
       ${group('Hero Trail', row('Stars', `${totalStars(p)} / ${STAGES.length * 3}`) + row('Stages cleared', `${cleared} / ${STAGES.length}`)
-        + row('Every peg hit', `${Object.keys(p.herotrail.aced).length} stages`) + row('Achievements', `${ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${CHALLENGES.filter((c) => p.challenges[c.id]).length} / ${CHALLENGES.length}`))}
+        + row('Aced', `${Object.keys(p.herotrail.aced).length} stages`) + row('Achievements', `${ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length} / ${ACHIEVEMENTS.length}`) + row('Challenges', `${CHALLENGES.filter((c) => p.challenges[c.id]).length} / ${CHALLENGES.length}`))}
       ${group('Play', row('Games played', n(played)) + row('Games won', n(wonN)) + row('Win rate', winRate) + row('Balls shot', n(t.shots))
         + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
       ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Orange rushes', n(t.rushes)) + row('Whirlwinds', n(t.whirls)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))

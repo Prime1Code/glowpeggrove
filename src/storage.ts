@@ -78,7 +78,7 @@ export interface SaveSlot {
   name: string;
   created: number;
   updated: number;
-  /** Hero Trail: best score and stars per stage, the highest stage open (index), stages cleared, Clean Sweeps (`aced`), a stage saved mid-play */
+  /** Hero Trail: best score and stars per stage, the highest stage open (index), stages cleared, stages Aced (`aced`), a stage saved mid-play */
   herotrail: Records & { unlocked: number; cleared: Record<number, boolean>; aced: Record<number, boolean>; inProgress: StageSnapshot | null };
   /** Quick Play: its own best scores and stars (they never count for the Hero Trail) */
   quick: Records;

@@ -21,7 +21,10 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
 | Target (Score Target) | Punkteziel einer Stage | `target`, `stageTarget` |
 | Stars | Sterne einer Stage nach Punkten | `stars`, `starsFor` |
-| Clean Sweep | Jeden Peg einer Stage getroffen. **Offen:** die Statistik zeigt dafür noch „Every peg hit“ | `aced`, `sweep-<n>` |
+| Aced | Jeden Peg einer Stage getroffen (Erfolg und Statistik). Die Erfolgs-ids heißen gespeichert weiter `sweep-<n>` | `aced`, Challenge-Ziel `'aced'` |
+| Perfect Clear | Bonus +50.000, wenn bei Extreme Fever kein Peg mehr übrig ist | `perfectClear`, `stats.perfect` |
+| Light (a peg) | Ein getroffener Peg leuchtet und wird nach dem Schuss entfernt | `lit` |
+| Power charge | Eine Ladung der Hero-Kraft, gilt für den nächsten Schuss | `powerCharges` |
 
 ## Modi
 
@@ -49,6 +52,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` (alte Läufe: `'spring'`) |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
+| Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
+| Reroll | Eine Relic-Auswahl neu würfeln | `rerolls` |
 | Curse | Fluch mit Nachteil für den Lauf | `curses`, `curseById` |
 | Coins | Geld des Laufs | `coins` |
 | Seeds of Light | Bleibende Währung für den Skill Tree | `seeds` |
@@ -76,7 +81,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | `glowpeg.backups` (localStorage) | Bis zu 5 Sicherungen von `glowpeg.saves` vor dem Schreiben mit neuem Build |
 | `gg-join` (sessionStorage) | Einladungslink zu einem Online-Raum, nur bis er benutzt ist |
 | Alte Schlüssel (nur gelesen, für Migration) | `glowpeg.slots.v1/.v2`, `glowpeg.active.v1`, `glowpeg.settings.v1`, `glowpeg.nc.daily.v1`, `glowpeg.nc.wild.v1`, `glowpeg.nc.replays.v1`, `glowpeg.nc.dailyrep.*` |
-| `SaveSlot.herotrail` | Hero Trail: `best`, `stars`, `unlocked`, `cleared`, `aced` (Clean Sweep), `inProgress` |
+| `SaveSlot.herotrail` | Hero Trail: `best`, `stars`, `unlocked`, `cleared`, `aced` (Aced), `inProgress` |
 | `SaveSlot.quick` | Quick Play: `best`, `stars` |
 | `SaveSlot.challenges` | Challenges: id → Zeitpunkt geschafft |
 | `SaveSlot.endless`, `SaveSlot.daily` | Ausgeblendete Modi, Daten bleiben erhalten |

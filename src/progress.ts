@@ -59,7 +59,7 @@ export function starsFor(L: StageDef, score: number, won: boolean, shots = 0) {
 export const totalStars = (p: SaveSlot) => Object.values(p.herotrail.stars).reduce((a, b) => a + b, 0);
 
 // ---------------- challenges ----------------
-export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'sweep' | 'freeBalls' | 'shields';
+export type GoalType = 'combo' | 'shotScore' | 'longShots' | 'bucket' | 'coinWin' | 'jackpot' | 'purple' | 'powers' | 'bankShots' | 'win' | 'aced' | 'freeBalls' | 'shields';
 
 export interface Challenge {
   id: string;
@@ -94,7 +94,7 @@ export const CHALLENGES: Challenge[] = [
   { id: 'shadows', name: 'Into the Shadows', desc: 'Earn 2 free balls in the drowned arena.', stage: 12, hero: 'nyx', goal: 'freeBalls', n: 2 },
   { id: 'ricochet', name: 'Canyon Ricochet', desc: 'Bank 2 shots off the canyon walls into orange pegs.', stage: 13, hero: 'ember', goal: 'bankShots', n: 2 },
   { id: 'crown', name: 'Nine Ball Crown', desc: 'Clear the summit with only 9 balls.', stage: 14, hero: 'starmane', balls: 9, goal: 'win', n: 1 },
-  { id: 'spotless', name: 'Spotless', desc: 'Clear the stage and hit every single peg.', stage: 0, hero: 'thistle', goal: 'sweep', n: 1 },
+  { id: 'spotless', name: 'Spotless', desc: 'Clear the stage and hit every single peg.', stage: 0, hero: 'thistle', goal: 'aced', n: 1 },
   { id: 'flipside', name: 'Flip Side', desc: 'Earn 2 free balls on the reef.', stage: 15, hero: 'brine', goal: 'freeBalls', n: 2 },
   { id: 'lucky', name: 'Lucky Streak', desc: 'Spin the wheel of fortune 3 times.', stage: 16, hero: 'roxy', goal: 'powers', n: 3 },
   { id: 'shatter', name: 'Shatterproof', desc: 'Shatter 15 crystal shields.', stage: 17, hero: 'roxy', goal: 'shields', n: 15 },
@@ -115,7 +115,7 @@ export function goalProgress(c: Challenge, s: RunStats, live: { shotScore: numbe
     case 'freeBalls': return s.freeBalls;
     case 'jackpot': return live.won && s.bowl >= 100000 ? 1 : 0;
     case 'win': return live.won ? 1 : 0;
-    case 'sweep': return live.won && live.aced ? 1 : 0;
+    case 'aced': return live.won && live.aced ? 1 : 0;
     case 'shields': return s.shields;
   }
 }
@@ -161,7 +161,7 @@ const SIGNATURE: Omit<Achievement, 'stage'>[] = [
 ];
 
 const stageAch: Achievement[] = STAGES.flatMap((_, i) => [
-  { id: `sweep-${i}`, stage: i, name: 'Clean Sweep', desc: `Hit every peg in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.aced },
+  { id: `sweep-${i}`, stage: i, name: 'Aced', desc: `Hit every peg in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.aced },
   { id: `jackpot-${i}`, stage: i, name: 'Jackpot', desc: `Land the fever ball in the 100K bowl in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.stats.bowl >= 100000 },
   { ...SIGNATURE[i], stage: i },
 ]);
@@ -176,7 +176,7 @@ const groveAch: Achievement[] = [
   { id: 'grove-saved', name: 'Grove Saved', desc: `Clear all ${STAGES.length} stages.`, ...count(STAGES.length, (p) => STAGES.filter((_, i) => p.herotrail.cleared[i]).length) },
   { id: 'rising-star', name: 'Rising Star', desc: 'Collect 10 stars.', ...count(10, totalStars) },
   { id: 'constellation', name: 'Constellation', desc: 'Earn all 3 stars on every stage.', ...count(STAGES.length * 3, totalStars) },
-  { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Earn Clean Sweep on every stage.', ...count(STAGES.length, (p) => STAGES.filter((_, i) => p.achievements[`sweep-${i}`] || p.herotrail.aced[i]).length) },
+  { id: 'spotless-grove', name: 'Spotless Grove', desc: 'Get Aced on every stage.', ...count(STAGES.length, (p) => STAGES.filter((_, i) => p.achievements[`sweep-${i}`] || p.herotrail.aced[i]).length) },
   { id: 'chain-20', name: 'Chain Lightning', desc: 'Hit 20 pegs with a single ball.', check: (_, r) => r.stats.maxCombo >= 20 },
   { id: 'big-75k', name: 'Big Shot', desc: 'Score 75,000 with a single ball.', check: (_, r) => r.stats.biggestShot >= 75000 },
   { id: 'eagle-eye', name: 'Eagle Eye', desc: 'Make 10 long shots.', ...count(10, (p) => p.stats.longShots) },
