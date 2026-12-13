@@ -29,7 +29,7 @@ export function createWildShop(w: WildCore & CoopLate) {
   const coopSt = (st: string) => w.coopSt(st);
   const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
   /** a relic as a card, the same in the shop and among the relics to choose from */
-  const wareInner = (id: string) => { const r = relicById(id); return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
+  const wareInner = (id: string) => { const r = relicById(id); if (!r) return ''; return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
   const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
   /** The info button (map info, skill tree help): a gold-rimmed glass gem with a drawn “i”, in the corner of a view. */
   const infoBtn = (id: string, label: string) => `<button class="info-btn" id="${id}" aria-label="${label}"><svg viewBox="0 0 40 40" aria-hidden="true">
@@ -75,7 +75,7 @@ export function createWildShop(w: WildCore & CoopLate) {
       }
     }
     const picks = P.picks ?? 1;
-    const card = (id: string) => `<button class="ware r${relicById(id).rarity}" data-id="${id}">${wareInner(id)}</button>`;
+    const card = (id: string) => `<button class="ware r${relicById(id)?.rarity ?? 1}" data-id="${id}">${wareInner(id)}</button>`;
     const keepsake = P.kind === 'keepsake';
     const rare = P.kind === 'relic' && P.rare;
     h(`<div class="screen">
@@ -115,14 +115,17 @@ export function createWildShop(w: WildCore & CoopLate) {
     if (w.co) coopSt('shop');
     // every ware at the run's shop price (Merchant's Coin): the relics and the supplies alike
     const pBalls = supplyPrice(R, BALLS_PRICE), pSeed = supplyPrice(R, SEED_PRICE), pCleanse = supplyPrice(R, CLEANSE_PRICE);
-    const items = S.relics.map((id) => {
-      const r = relicById(id), p = relicPrice(R, w.book, r), sold = S.sold.includes(id);
+    // (an id no longer in the relic data is left out of the shop, the Pawnbroker and trades, but stays in the save)
+    const known = (id: string) => !!relicById(id);
+    const items = S.relics.filter(known).map((id) => {
+      const r = relicById(id)!, p = relicPrice(R, w.book, r), sold = S.sold.includes(id);
       return `<button class="ware r${r.rarity} ${sold ? 'sold' : ''}" data-id="${id}" ${sold || R.coins < p ? 'disabled' : ''}>
         ${wareInner(id)}
         ${sold ? '<span class="ware-sold">Sold</span>' : price(p, R.coins >= p)}</button>`;
     }).join('');
-    const pawn = runFx(R).n('pawn') > 0 && R.relics.length;
-    const sellPrice = (id: string) => Math.round(relicPrice(R, w.book, relicById(id)) * runFx(R).n('pawn') / 100);
+    const mine = R.relics.filter(known);
+    const pawn = runFx(R).n('pawn') > 0 && mine.length;
+    const sellPrice = (id: string) => Math.round(relicPrice(R, w.book, relicById(id)!) * runFx(R).n('pawn') / 100);
     const curse = R.curses.length ? curseById(R.curses[0]) : null;
     h(`<div class="screen wild-screen">
         <div class="panel wild-panel shop-panel">
@@ -137,12 +140,14 @@ export function createWildShop(w: WildCore & CoopLate) {
             <button class="svc" id="b-seed" ${S.seed || R.coins < pSeed ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(pSeed, R.coins >= pSeed)}</button>
             ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < pCleanse ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(pCleanse, R.coins >= pCleanse)}</button>` : ''}
           </div>
-          ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${R.relics.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id).glyph}</span><span class="svc-t"><b>${esc(relicById(id).name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
+          ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${mine.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id)!.glyph}</span><span class="svc-t"><b>${esc(relicById(id)!.name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
           <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();
     c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Buy', () => {
-      const r = relicById(el.dataset.id!), price = relicPrice(R, w.book, r);
+      const r = relicById(el.dataset.id!);
+      if (!r) return;
+      const price = relicPrice(R, w.book, r);
       if (R.coins < price || S.sold.includes(r.id)) return;
       R.coins -= price; gainRelic(R, r.id); S.sold.push(r.id);
       audio.play('gem', { volume: 0.6 });
@@ -150,9 +155,9 @@ export function createWildShop(w: WildCore & CoopLate) {
     })));
     c.ui.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Sell', () => {
       const id = el.dataset.sell!;
-      if (!R.relics.includes(id)) return;
+      if (!R.relics.includes(id) || !known(id)) return;
       R.coins += sellPrice(id); R.relics = R.relics.filter((x) => x !== id);
-      toast(`${relicById(id).name} sold`);
+      toast(`${relicById(id)!.name} sold`);
       save(); shopScreen();
     })));
     const buy = (sel: string, act: () => void) => on(sel, () => confirmPick($(sel), 'Buy', act));
@@ -249,7 +254,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="level-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${masteryTier >= 0 ? ` · ${MASTERY_TIERS[masteryTier].name}` : ''}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
-          <div class="daily-stats"><div><b>${R.stages}</b><small>Levels cleared</small></div><div><b>${R.relics.length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${masteryTier >= 0 ? ` (+${Math.round(MASTERY_TIERS[masteryTier].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
+          <div class="daily-stats"><div><b>${R.stages}</b><small>Levels cleared</small></div><div><b>${R.relics.filter((x) => relicById(x)).length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${masteryTier >= 0 ? ` (+${Math.round(MASTERY_TIERS[masteryTier].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
           ${opened ? `<div class="run-log">${MASTERY_TIERS[nextMasteryTier].name} · ${MASTERY_TIERS[nextMasteryTier].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button></div>`

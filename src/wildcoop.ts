@@ -240,7 +240,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
   /** Co-op, through a step without a ball left: 3 balls for twice the shop's price, or for a random relic of this
    *  player's; with neither, the run ends for both. */
   function outOfBalls() {
-    const C = w.co!, R = run(), cost = supplyPrice(R, BALLS_PRICE) * 2, buy = R.coins >= cost, trade = R.relics.length > 0;
+    const C = w.co!, R = run(), cost = supplyPrice(R, BALLS_PRICE) * 2, buy = R.coins >= cost, trade = R.relics.some((x) => relicById(x));
     C.st = 'balls';
     coopSend();
     const box = document.createElement('div');
@@ -253,10 +253,12 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const done = (msg: string) => { R.balls += 3; w.helpedOut = null; save(); box.remove(); toast(msg); mapScreen(); };
     on('#b-obbuy', () => { if (w.co !== C || R.coins < cost) return; R.coins -= cost; done('+3 balls'); });
     on('#b-obtrade', () => {
-      if (w.co !== C || !R.relics.length) return;
-      const id = R.relics[Math.floor(Math.random() * R.relics.length)];
+      // only a relic still in the data can be traded (an unknown id stays in the save)
+      const mine = R.relics.filter((x) => relicById(x));
+      if (w.co !== C || !mine.length) return;
+      const id = mine[Math.floor(Math.random() * mine.length)];
       R.relics = R.relics.filter((x) => x !== id);
-      done(`${relicById(id).name} traded for 3 balls`);
+      done(`${relicById(id)!.name} traded for 3 balls`);
     });
     on('#b-obend', () => { box.remove(); endRun(false, false, '', true); });
   }

@@ -15,7 +15,7 @@ import SKILL_DATA from './data/skills.json';
 // ---------------- relics and curses ----------------
 // The relics live in src/data/relics.json (the relic editor's format, version 2): each one a list of effects. A
 // family's tiers (I to V) replace each other: a run counts only its highest tier of a family and is offered only higher
-// ones. Relics that are gone from the data stay below as retired ones, so runs that carry them keep them.
+// ones. A save can still name a relic that is no longer in the data: its id stays in the save, but it no longer counts.
 export interface RelicEffect {
   key: string;
   /** a peg kind ('any': every peg) */
@@ -54,10 +54,6 @@ export interface Relic {
   avail?: RelicAvail;
   /** only offered when it helps this hero */
   fits?: (power: PowerId) => boolean;
-  /** no longer offered; runs that already carry it keep it, and it keeps working there */
-  retired?: boolean;
-  /** retired relics' own rule changes */
-  mod?: (m: Mods) => void;
 }
 const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
 /** who a relic is for: heroes with charges ('charged'), or one power by its id ('vine' is the old name of Vine Chain) */
@@ -117,10 +113,6 @@ export const RELICS: Relic[] = [
   ...(RELIC_DATA.relics as RelicJson[]).map((r): Relic => ({
     ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? fitsOf(r.fits) : undefined,
   })),
-  // retired: runs that carry them keep them
-  { id: 'frostbite', name: 'Frostbite Charm', desc: 'Three ice pegs on every level (two hits, 300 points).', rarity: 1, glyph: '❄', mod: (m) => { m.ice += 3; }, retired: true },
-  { id: 'goldbucket', name: 'Golden Bucket', desc: 'The bucket is 40% wider.', rarity: 4, glyph: '🪣', mod: (m) => { m.bucketScale *= 1.4; }, retired: true },
-  { id: 'emberheart', name: 'Ember Heart', desc: 'Every 5th ball is an Emberball.', rarity: 3, glyph: '🔥', mod: (m) => { m.emberEvery = 5; }, retired: true },
 ];
 
 export interface Curse { id: string; name: string; desc: string; glyph: string; mod?: (m: Mods) => void }
@@ -133,7 +125,8 @@ export const CURSES: Curse[] = [
   { id: 'faded', name: 'Faded Bloom', desc: 'The bonus peg scores half.', glyph: '🥀', mod: (m) => { m.purpleMult *= 0.5; } },
   { id: 'thin', name: 'Thin Pockets', desc: 'Two balls fewer after every boss and elite.', glyph: '👝' },
 ];
-export const relicById = (id: string) => RELICS.find((r) => r.id === id)!;
+/** A relic by id; undefined for an id no longer in the data (a save can still name one: it is kept there, but no longer counts). */
+export const relicById = (id: string): Relic | undefined => RELICS.find((r) => r.id === id);
 /** The relics that count in a run: of each family only the highest tier (unknown ids are left out). */
 export function activeRelics(run: RunState): Relic[] {
   const out: Relic[] = [];
@@ -158,7 +151,7 @@ export function gainRelic(run: RunState, id: string) {
   const r = relicById(id);
   if (r?.family) {
     // a higher tier already there: nothing changes
-    if (run.relics.some((x) => { const o = relicById(x); return o?.family === r.family && (o.tier ?? 1) >= (r.tier ?? 1); })) return;
+    if (run.relics.some((x) => { const o = relicById(x); return !!o && o.family === r.family && (o.tier ?? 1) >= (r.tier ?? 1); })) return;
     run.relics = run.relics.filter((x) => relicById(x)?.family !== r.family);
   }
   run.relics.push(id);
@@ -472,8 +465,7 @@ export function reachable(run: RunState): number[] {
 /** The run's rule changes: every relic and curse together (plus a level kind's own). */
 export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const m = fullMods();
-  // retired relics' own changes, then every effect of the run's relics, skills and Mastery Tiers
-  for (const r of activeRelics(run)) r.mod?.(m);
+  // every effect of the run's relics, skills and Mastery Tiers
   for (const e of runEffects(run)) applyEffect(m, e);
   for (const id of run.curses) curseById(id)?.mod?.(m);
   const fx = runFx(run);
@@ -512,7 +504,7 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   const owned = new Map<string, number>();
   for (const r of activeRelics(run)) if (r.family) owned.set(r.family, r.tier ?? 1);
   const masteryTier = run.mastery ?? -1;
-  const open = RELICS.filter((r) => !r.retired && !run.relics.includes(r.id) && !exclude.includes(r.id) && (!r.fits || r.fits(power))
+  const open = RELICS.filter((r) => !run.relics.includes(r.id) && !exclude.includes(r.id) && (!r.fits || r.fits(power))
     && (!r.family || (r.tier ?? 1) > (owned.get(r.family) ?? 0))
     && (!r.avail || (masteryTier < 0 ? r.avail.normal : r.avail.mastery.includes(masteryTier + 1)))
     && (!r.avail || r.avail.chance >= 100 || rnd() * 100 < r.avail.chance));

@@ -124,7 +124,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   /** Every relic owned so far: the tiers of one relic share a row (tiers not found yet stay dim), single relics get a row each. */
   function relicCollection() {
     const found = new Set(foundRelics(book));
-    const known = RELICS.filter((r) => found.has(r.id) || !r.retired);
+    const known = RELICS;
     const rows: Relic[][] = [];
     for (const r of known) {
       if (r.family) {
@@ -134,7 +134,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       } else if (found.has(r.id)) rows.push([r]);
     }
     rows.sort((a, b) => a[0].rarity - b[0].rarity || a[0].name.localeCompare(b[0].name));
-    const total = RELICS.filter((r) => !r.retired).length, have = RELICS.filter((r) => !r.retired && found.has(r.id)).length;
+    const total = RELICS.length, have = RELICS.filter((r) => found.has(r.id)).length;
     const card = (r: Relic) => `<div class="ware r${r.rarity} ${found.has(r.id) ? '' : 'unfound'}" ${found.has(r.id) ? '' : 'title="Not found yet"'}>${wareInner(r.id)}</div>`;
     h(`<div class="screen">
         ${c.backBtn()}

@@ -1752,7 +1752,7 @@
    "name": "Tremor Stone III",
    "glyph": "🪨",
    "rarity": 4,
-   "desc": "Rumble Burst: the shockwave reaches twice as far.",
+   "desc": "Rumble Burst: the shockwave reaches three quarters further.",
    "family": "tremorstone",
    "tier": 3,
    "fits": "rumble",
@@ -1770,7 +1770,7 @@
    "effects": [
     {
      "key": "rumbleRadius",
-     "mult": 2
+     "mult": 1.75
     }
    ]
   },
