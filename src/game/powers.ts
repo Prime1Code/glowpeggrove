@@ -106,10 +106,19 @@ export const powerMethods = {
     const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
     const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = Math.max(6, v ? Math.hypot(v.x, v.y) : 0);
     for (let k = 0; k < n; k++) {
-      const a = this.rng() * Math.PI * 2, svx = Math.cos(a) * speed, svy = Math.sin(a) * speed;
-      this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
+      const a = this.rng() * Math.PI * 2;
+      this.spawnTwin(sx, sy, Math.cos(a) * speed, Math.sin(a) * speed);
     }
-    if (n > 0) this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
+    if (n > 0) this.twinPopup(peg);
+  },
+
+  /** Twin Spark: a twin ball (a wisp) appears here once the physics step is done (the power and its relics). */
+  spawnTwin(this: Game, x: number, y: number, vx: number, vy: number) {
+    this.postStep.push(() => this.spawnBall(x, y, vx, vy, true));
+  },
+
+  twinPopup(this: Game, peg: Peg) {
+    this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
   },
 
   triggerPower(this: Game, peg: Peg, ball: Ball | null) {
@@ -140,12 +149,11 @@ export const powerMethods = {
         this.ev.popup('Far Sight x3', peg.x, peg.y + 0.7, '#9cd0ff', true);
         break;
       case 'twinspark':
+        // one twin, mirrored to the ball's heading
         if (ball) {
-          const v = ball.body.getLinearVelocity();
-          const pos = ball.body.getPosition();
-          const sx = pos.x, sy = pos.y, svx = -v.x || 2, svy = Math.max(v.y, 3);
-          this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
-          this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
+          const v = ball.body.getLinearVelocity(), pos = ball.body.getPosition();
+          this.spawnTwin(pos.x, pos.y, -v.x || 2, Math.max(v.y, 3));
+          this.twinPopup(peg);
         }
         break;
       case 'emberball':
