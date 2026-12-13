@@ -37,36 +37,37 @@ no redistribution of the source files on their own. Files were cropped, recolour
 
 All level and menu music by Kevin MacLeod (incompetech.com), licensed under Creative Commons:
 By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised,
-given a short fade-out and re-encoded. The title music (menu) is "Adventures in Adventureland" and "Glitter Blast"
-in turn (`TITLE_MUSIC` in `src/music.ts`). Each hero has a theme a level starts with (`HERO_THEMES` in `src/music.ts`);
-otherwise the tracks are shuffled during levels (never the same track twice in a row).
+given a short fade-out (2.5 s) and re-encoded at 96 kbit/s; the 9 tracks added in build 173 were levelled to about
+-18 LUFS like the others. The title music (menu) is "Adventures in Adventureland" and "Glitter Blast" in turn
+(`TITLE_MUSIC` in `src/music.ts`). Each hero has a hero theme a level starts with (`HERO_THEMES` in
+`src/music.ts`); otherwise the tracks are shuffled during levels (never the same track twice in a row).
 
-| File | Track |
-| --- | --- |
-| divertimento.mp3 | "Divertimento K131" (the menu music until build 173) |
-| meadow.mp3 | "Monkeys Spinning Monkeys" |
-| fairy.mp3 | "Dance of the Sugar Plum Fairy" |
-| glitterblast.mp3 | "Glitter Blast" (ember.mp3 until build 173) |
-| glade.mp3 | "March of the Spoons" |
-| lagoon.mp3 | "Teddy Bear Waltz" |
-| glimmer.mp3 | "Frost Waltz (Alternate)" |
-| waltz.mp3 | "Fairytale Waltz" |
-| mountain.mp3 | "Hall of the Mountain King" |
-| merrygo.mp3 | "Merry Go" |
-| carefree.mp3 | "Carefree" |
-| duck.mp3 | "Fluffing a Duck" |
-| snitch.mp3 | "Sneaky Snitch" |
-| weasel.mp3 | "Scheming Weasel (faster version)" |
-| galway.mp3 | "Galway" |
-| adventureland.mp3 | "Adventures in Adventureland" |
-| valley.mp3 | "Enchanted Valley" |
-| aquarium.mp3 | "Aquarium" |
-| ferret.mp3 | "Industrious Ferret" |
-| dreamy.mp3 | "Dreamy Flashback" |
-| marty.mp3 | "Marty Gots a Plan" |
-| amok.mp3 | "Run Amok" |
-| calltoadventure.mp3 | "Call to Adventure" |
-| sergio.mp3 | "Sergio's Magic Dustbin" |
+| File | Track | Plays as |
+| --- | --- | --- |
+| divertimento.mp3 | "Divertimento K131" (the menu music until build 173) | level playlist |
+| meadow.mp3 | "Monkeys Spinning Monkeys" | level playlist |
+| fairy.mp3 | "Dance of the Sugar Plum Fairy" | level playlist |
+| glitterblast.mp3 | "Glitter Blast" (ember.mp3 until build 173) | title music (menu), level playlist |
+| glade.mp3 | "March of the Spoons" | level playlist |
+| lagoon.mp3 | "Teddy Bear Waltz" | level playlist |
+| glimmer.mp3 | "Frost Waltz (Alternate)" | hero theme: Lumi the Frost Elf, level playlist |
+| waltz.mp3 | "Fairytale Waltz" | level playlist |
+| mountain.mp3 | "Hall of the Mountain King" | hero theme: Grumble the Mountain Troll, level playlist |
+| merrygo.mp3 | "Merry Go" | level playlist |
+| carefree.mp3 | "Carefree" | level playlist |
+| duck.mp3 | "Fluffing a Duck" | level playlist |
+| snitch.mp3 | "Sneaky Snitch" | level playlist |
+| weasel.mp3 | "Scheming Weasel (faster version)" | level playlist |
+| galway.mp3 | "Galway" | hero theme: Captain Brine the Reef Captain, level playlist |
+| adventureland.mp3 | "Adventures in Adventureland" | title music (menu), level playlist |
+| valley.mp3 | "Enchanted Valley" | hero theme: Thistlewick the Stargazer, level playlist |
+| aquarium.mp3 | "Aquarium" | hero theme: Bartleby the Tide Mage, level playlist |
+| ferret.mp3 | "Industrious Ferret" | hero theme: Mossbeard the Old Ent, level playlist |
+| dreamy.mp3 | "Dreamy Flashback" | hero theme: Starmane the Moon Unicorn, level playlist |
+| marty.mp3 | "Marty Gots a Plan" | hero theme: Nyx the Night Elf, level playlist |
+| amok.mp3 | "Run Amok" | hero theme: Roxy the Lucky Corsair, level playlist |
+| calltoadventure.mp3 | "Call to Adventure" | hero theme: Fennick the Elf Ranger, level playlist |
+| sergio.mp3 | "Sergio's Magic Dustbin" | hero theme: Ember the Flame Sprite, level playlist |
 
 ### Extreme Fever: ode.mp3 (Public Domain)
 

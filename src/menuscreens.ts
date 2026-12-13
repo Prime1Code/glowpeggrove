@@ -353,10 +353,10 @@ export function createMenuScreens(app: App & CoopScreens) {
           </div>
           <h3>2D art (CraftPix.net free assets)</h3>
           <ul>
-            <li>Backgrounds: Free Cartoon Forest 2D Backgrounds, Free Fairy-Tale 2D Backgrounds</li>
+            <li>Backgrounds: Free Cartoon Forest 2D Backgrounds, Free Fairy-Tale 2D Backgrounds, Free Horizontal Game Backgrounds, Underwater World Parallax Game Backgrounds, Elven Land Game Battle Backgrounds, Free Cartoon Game Backgrounds</li>
             <li>Interface: Free Jungle Cartoon GUI, Buttons PNG</li>
             <li>Pegs: Crystals PNG, Buttons PNG (recoloured)</li>
-            <li>Heroes: Free Wizard Sprite, Free 2D Fairy Sprite Sheets, Free Elf Character Sprites, Free 2D Elf Sprite Sheets, 2D Trolls Free Sprite</li>
+            <li>Heroes: Free Wizard Sprite, Free 2D Fairy Sprite Sheets, Free Elf Character Sprites, Free 2D Elf Sprite Sheets, 2D Trolls Free Sprite, Free 2D Pirate Sprites</li>
           </ul>
           <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
           <h3>Music</h3>
