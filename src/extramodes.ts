@@ -70,7 +70,7 @@ export interface Ctx {
  *  name), `help`: this player is already through the step and only lends the friend a hand */
 interface CoopReady { f: number; i: number; hero: string; balls: number; mods: Partial<Mods>; target: number; inv?: string; help?: boolean }
 interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number }
-interface CoopPartner { f: number; i: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null }
+interface CoopPartner { f: number; i: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null; out: boolean }
 interface CoopState {
   link: CoopLink;
   /** the run's id (null until the host has said which run is played) */
@@ -94,11 +94,10 @@ interface CoopState {
   /** the screen to update when the friend's state changes */
   onP: (() => void) | null;
   /** the run has ended here: its last state keeps going to the friend */
-  final: { f: number; i: number; ok: boolean[] } | null;
+  final: { f: number; i: number; ok: boolean[]; out?: boolean } | null;
   /** the friend's invitations this player declined (the last one goes to the friend) */
   dec: string[];
 }
-const COOP_RULES = 'You share one map. Each of you has your own balls, coins, relics and skills. Invite your friend to play a stage together (elites and the boss always together): taking turns on one field, against a higher team target. Every orange peg gone but the target missed? Try the stage again with the balls you have left. The next Progress step opens once both of you are through; a shop or shrine always counts. Out of balls while your friend makes it? You go on with 1 ball. If neither of you makes it, the run ends for both.';
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
 const CONF = ['#ffd45a', '#ff7ab8', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a'];
@@ -231,7 +230,6 @@ export function createExtraModes(c: Ctx) {
           <h2>Ghost Replays</h2>
           <div class="tabs"><button class="tab ${tab === 'saved' ? 'on' : ''}" id="t-saved">Saved (${all.filter((r) => r.saved).length})</button><button class="tab ${tab === 'recent' ? 'on' : ''}" id="t-recent">Recent (${all.filter((r) => !r.saved).length})</button></div>
           <div class="replay-list">${list.length ? list.map(row).join('') : `<p class="foot">${tab === 'saved' ? 'No saved replays yet. After a stage, tap “Save” to keep its replay, or open a replay link a friend sent you.' : 'Your last few games show up here.'}</p>`}</div>
-          <div class="foot">Replays record every shot of every game (Hero Trail, Quick Play, Challenges, Endless, Daily, Wildwood, Duel and Co-op, on one device or online). Share one as a link: whoever opens it watches your game, shot for shot.</div>
         </div></div>`);
     on('#b-back', c.home);
     on('#t-saved', () => replaysScreen('saved'));
@@ -355,7 +353,6 @@ export function createExtraModes(c: Ctx) {
         ${c.backBtn()}
         <div class="panel wild-panel" style="max-width:600px">
           <h2>Wildwood Run</h2>
-          <p class="foot" style="margin:-4px 0 12px">A trek through the wild grove. Your balls are your life and carry from stage to stage: reach each stage's score target, pick relics, dodge curses, and topple the boss at the end.</p>
           <div class="daily-stats">
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
@@ -552,6 +549,7 @@ export function createExtraModes(c: Ctx) {
     const R = run();
     // co-op: a step both have finished is settled first (lost by both: the run is over)
     if (co) {
+      if (co.p?.out) { friendOut(); return; }
       // a stage reached but not played yet (the room closed while waiting there): back to it
       const here = R.progress >= 0 ? R.map[R.progress][R.node] : null;
       if (here && ['stage', 'elite', 'boss'].includes(here.kind) && book.coopRun!.ok.length - 1 < R.progress) { coopEnter(here); return; }
@@ -572,7 +570,6 @@ export function createExtraModes(c: Ctx) {
             <div class="wm-box"><div class="wm-scroll" id="wm-scroll"></div><div class="wm-toast" id="wm-toast"></div><div class="wm-quick" id="wm-quick" hidden></div>
               ${infoBtn('b-wmapinfo', 'Map info')}</div>
           </div>
-          <div class="foot">${co ? `Co-op with ${pn()}: invite your friend to play a stage together (elites and the boss always). The next step opens once both of you are through. ` : ''}Tap a glowing peg to choose your way. Each season lifts its mist when you reach it. Every season has one elite stage all trails lead through, a row of stages before it, and a shrine off the main way.</div>
         </div></div>`);
     R.log = [];
     save();
@@ -740,8 +737,6 @@ export function createExtraModes(c: Ctx) {
       if (fx.n('hoard') > 0 && !boss) { const k = Math.floor(R.coins * fx.n('hoard') / 100); if (k) { R.coins += k; lines.push(`${fxName(R, 'hoard', 'Golden Hoard')}: +${k} coins`); } }
       { const n = fx.n('ballsPerStage'); if (n) { R.balls += n; lines.push(`${fxName(R, 'ballsPerStage', 'Relics')}: +${n} ball${n > 1 ? 's' : ''}`); } }
       if (fx.n('encore') > 0 && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += fx.n('encore'); lines.push(`${fxName(R, 'encore', 'Encore')}: every green peg lit, +${fx.n('encore')} balls`); }
-      // co-op, played together: out of balls, but the team made it, so 1 ball to go on with
-      if (joint && R.balls < 1) { R.balls = 1; lines.push('Out of balls, but the team made it: you go on with 1 ball'); }
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
       let picks = stagePicks(R, n.kind);
@@ -781,7 +776,7 @@ export function createExtraModes(c: Ctx) {
     // co-op: the step is done for this player; whether a loss ends the run waits for the friend's result
     if (co && !retry) {
       markStep(!over);
-      if (over && !boss && !joint) lines.push(`If ${co.link.partner || 'your friend'} reaches their target, you go on with 1 ball. If not, the run ends for both of you.`);
+      if (over && !boss && !joint) lines.push(`If ${co.link.partner || 'your friend'} reaches their target, the run goes on, but your next stage needs at least 1 ball.`);
     }
     save();
     const target = r.boss ? '' : joint ? `<div class="perfect-line">Team ${fmt(joint.team)} of ${fmt(joint.target)} · ${r.won ? 'reached ✦' : 'missed'}</div>`
@@ -1000,11 +995,12 @@ export function createExtraModes(c: Ctx) {
   }
 
 
-  function endRun(won: boolean, abandoned = false) {
+  /** `why`: the run ends because a co-op player has no balls left for a stage (shown in a dialog); `out`: it was this player */
+  function endRun(won: boolean, abandoned = false, why = '', out = false) {
     // co-op: the co-op run (its last state keeps going to the friend, so they can settle the step too)
     const coop = !!co, R = coop ? coopRunOf(book) : book.run;
     if (!R) return;
-    if (coop && co && !abandoned && co.id && book.coopRun?.id === co.id) { co.final = { f: R.progress, i: R.node, ok: [...book.coopRun.ok] }; co.st = 'over'; co.onP = null; }
+    if (coop && co && !abandoned && co.id && book.coopRun?.id === co.id) { co.final = { f: R.progress, i: R.node, ok: [...book.coopRun.ok], out: out || undefined }; co.st = 'over'; co.onP = null; }
     const seeds = seedsFor(R, won), mastery = R.mastery ?? -1;
     const nextMastery = mastery + 1, wasOpen = nextMastery > 4 || masteryOpen(book, nextMastery);
     book.seeds += seeds;
@@ -1038,12 +1034,13 @@ export function createExtraModes(c: Ctx) {
     on('#b-wagain', startRun);
     on('#b-wmenu', wildMenu);
     on('#b-wcleave', () => coopLeaveNow());
+    if (why) infoDialog('Out of Balls', `<p class="foot" style="text-align:center">${why}</p>`);
   }
 
   // ======================= Wildwood co-op =======================
   // Two players, each with their own run on one map (the same seed). A Progress step goes on once both have finished
-  // it (a shop or shrine counts as won). A stage lost while the friend won theirs leaves 1 ball; lost by both, the run
-  // ends for both. A stage both choose (elites and the boss always) is played together: turns on one field, the team's
+  // it (a shop or shrine counts as won). Lost by both, the run ends for both; so it does when a player has no ball
+  // left to start a stage. A stage both choose (elites and the boss always) is played together: turns on one field, the team's
   // score against a higher target, each with their own balls, and their own relics and skills on their own shots only.
 
   const masteryTop = () => { let m = -1; for (let i = 0; i < MASTERY.length; i++) if (masteryOpen(book, i)) m = i; return m; };
@@ -1135,9 +1132,7 @@ export function createExtraModes(c: Ctx) {
   function coopSetup(mastery: number) {
     const C = co!, top = Math.min(masteryTop(), C.hi?.mo ?? -1), old = coopRunOf(book);
     const levels = [-1, ...MASTERY.map((_, i) => i).filter((i) => i <= top)];
-    coopNote('Wildwood Co-op', `<p class="foot" style="text-align:center;margin:-4px 0 10px">A new run with ${pn()}. ${COOP_RULES}</p>
-      ${levels.length > 1 ? `<h3 class="shop-h"><span>Mastery</span></h3><div class="row coop-mastery">${levels.map((i) => `<button class="btn small ${i === mastery ? 'primary' : 'secondary'}" data-m="${i}">${i < 0 ? 'Off' : `${MASTERY[i].name} · ${esc(MASTERY[i].title)}`}</button>`).join('')}</div>
-        <p class="foot" style="text-align:center">Only the levels both of you have opened.</p>` : ''}
+    coopNote('Wildwood Co-op', `${levels.length > 1 ? `<h3 class="shop-h"><span>Mastery</span></h3><div class="row coop-mastery">${levels.map((i) => `<button class="btn small ${i === mastery ? 'primary' : 'secondary'}" data-m="${i}">${i < 0 ? 'Off' : `${MASTERY[i].name} · ${esc(MASTERY[i].title)}`}</button>`).join('')}</div>` : ''}
       ${old ? `<div class="run-log">Your saved co-op run${book.coopRun!.partner ? ` with ${esc(book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends when this one starts. Its Seeds of Light are yours.</div>` : ''}
       ${C.hi?.has ? `<div class="run-log">${pn()} has another saved co-op run; it ends for them when they join this one.</div>` : ''}`,
       '<button class="btn primary" id="b-wcgo">Start the Run</button>');
@@ -1191,7 +1186,7 @@ export function createExtraModes(c: Ctx) {
       f: num(m.f, -2), i: num(m.i, -1), ok, done: ok.length - 1, st: String(m.st ?? ''),
       hero: typeof m.hero === 'string' && HEROES.some((x) => x.id === m.hero) ? m.hero : undefined, balls: num(m.balls, 0),
       ready: rd && typeof rd.hero === 'string' && HEROES.some((x) => x.id === rd.hero) ? { f: num(rd.f, -9), i: num(rd.i, -9), hero: rd.hero, balls: Math.max(1, num(rd.balls, 1)), mods: objOrNull(rd.mods) ?? {}, target: num(rd.target, 0), inv: typeof rd.inv === 'string' ? rd.inv.slice(0, 16) : undefined, help: rd.help === true } : null,
-      ch: ch ? { f: num(ch.f, -9), choices: strs(ch.choices) } : null, dec: typeof m.dec === 'string' ? m.dec.slice(0, 16) : null,
+      ch: ch ? { f: num(ch.f, -9), choices: strs(ch.choices) } : null, dec: typeof m.dec === 'string' ? m.dec.slice(0, 16) : null, out: m.out === true,
     };
     coopTick();
   }
@@ -1207,29 +1202,27 @@ export function createExtraModes(c: Ctx) {
       save();
       if (C.st === 'reward') { rewardScreen(); return; }
     }
-    if (C.st === 'map') {
-      const balls = run().balls;
-      if (coopResolve()) return;
-      if (run().balls !== balls) { mapScreen(); return; }
-    }
+    // the friend had no balls left for a stage: the run is over for both (in a stage, shop or shrine: once back on the map)
+    if (C.p.out && ['map', 'choose', 'invited', 'wait'].includes(C.st)) { friendOut(); return; }
+    if (C.st === 'map' && coopResolve()) return;
     hostJoint();
     // the friend invites this player to their stop (only on the map, or while choosing how to play a stop)
     const inv = C.p.st === 'wait' ? C.p.ready : null;
     if (inv?.inv && !inv.help && (C.st === 'map' || C.st === 'choose') && !C.dec.includes(inv.inv) && joinable(mine(), inv.f, inv.i)) { invited(inv); return; }
     C.onP?.();
   }
-  /** A Progress step both have finished: lost by both ends the run; lost by one leaves them 1 ball. True: the run ended. */
+  /** A Progress step both have finished: lost by both ends the run (so does the friend having no balls left for a
+   *  stage). True: the run ended. */
   function coopResolve() {
     const C = co!, R = run(), ok = book.coopRun!.ok, f = R.progress;
+    if (C.p?.out) { friendOut(); return true; }
     if (f < 0 || ok.length - 1 < f || !C.p || C.p.done < f) return false;
     if (!ok[f] && !C.p.ok[f]) { endRun(false); return true; }
-    if (!ok[f] && R.balls < 1) {
-      R.balls = 1;
-      R.log.push(`${C.link.partner || 'Your friend'} made it: you go on with 1 ball`);
-      save();
-    }
     return false;
   }
+  /** Every player needs at least 1 ball to start a stage: without one, the co-op run ends for both. */
+  const meOut = () => endRun(false, false, `You have no balls left for this stage. The run ends for you and ${pn()}.`, true);
+  const friendOut = () => endRun(false, false, `${pn()} has no balls left for their next stage. The run ends for both of you.`);
   /** This player's outcome of the Progress step they are on. */
   function markStep(won: boolean) {
     const R = run(), ok = book.coopRun!.ok;
@@ -1280,6 +1273,7 @@ export function createExtraModes(c: Ctx) {
    *  are played together whenever the friend can. */
   function coopEnter(n: MapNode) {
     const C = co!, R = run(), f = R.progress, i = R.node;
+    if (R.balls < 1) { meOut(); return; }
     R.playing = true;
     save();
     const must = n.kind === 'elite' || n.kind === 'boss';
@@ -1350,6 +1344,7 @@ export function createExtraModes(c: Ctx) {
     on('#b-wcyes', () => {
       if (co !== C || !C.p || C.p.st !== 'wait' || C.p.ready?.inv !== inv.inv) { back(); return; }
       if (how === 'help') { jointWait(n, false, inv); return; }
+      if (R.balls < 1) { meOut(); return; }
       if (R.progress !== inv.f || R.node !== inv.i) { R.progress = inv.f; R.node = inv.i; R.path = [...(R.path ?? []).slice(0, inv.f), inv.i]; }
       R.playing = true;
       save();
@@ -1423,8 +1418,8 @@ export function createExtraModes(c: Ctx) {
     c.record('wild', run().hero, own);
     stageEnd(n, own, Promise.resolve(null), { target: g.target, team });
   }
-  /** A stage this player helped the friend with (a step they were through already): they keep the balls left
-   *  (at least 1) and the coins from gold pegs; nothing else of their run changes. */
+  /** A stage this player helped the friend with (a step they were through already): they keep the balls left and
+   *  the coins from gold pegs; nothing else of their run changes. */
   function helpEnd(n: MapNode, g: CoopGo, r: GameResult) {
     const C = co;
     if (!C) return;
@@ -1432,7 +1427,7 @@ export function createExtraModes(c: Ctx) {
     const team = (r.duel ?? []).reduce((a, s) => a + s.score, 0);
     C.joint = null;
     c.record('wild', R.hero, { ...r, score: side?.score ?? 0, balls: side?.balls ?? 0, coins: side?.coins ?? 0, stats: side?.stats ?? r.stats });
-    R.balls = Math.max(1, side?.balls ?? 0);
+    R.balls = Math.max(0, side?.balls ?? 0);
     R.coins += side?.coins ?? 0;
     save();
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
