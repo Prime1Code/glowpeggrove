@@ -890,7 +890,6 @@ function coopSelect() {
       <div class="panel stages">
         <h2>Local Co-op · Choose a Boss</h2>
         <div class="stage-grid">${coopCards(duelRun?.coop ? duelRun.stage : -1)}</div>
-        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss to open the next map (online, a map won with a friend further along opens for you too, but skips nothing). Both players choose from your unlocked heroes.</div>
       </div></div>`);
   on('#b-back', multiplayerScreen);
   ui.querySelectorAll<HTMLElement>('.stage-card').forEach((el) => el.addEventListener('click', () => {
@@ -978,7 +977,6 @@ function pickMastery(id: number, go: (m: number) => void) {
   sheet.className = 'mpick';
   sheet.innerHTML = `<div class="panel" role="dialog" aria-label="Choose the mastery level">
       <h3>${esc(L.name)}</h3>
-      <p class="foot">Three stars on a level open the next one. Every boss uses one of its skills (shields, regrowing pegs, armour, orange shuffle, healing, crystals, fog, a shrunken, racing or leaky bucket) each time it loses a third of its health; on a mastery level it also uses one every few shots.</p>
       ${[0, 1, 2, 3].map((m) => {
         const locked = m > open;
         return `<button class="mopt ${locked ? 'locked' : ''}" data-m="${m}" ${locked ? 'aria-disabled="true"' : ''}>
@@ -1002,7 +1000,6 @@ function pickMastery(id: number, go: (m: number) => void) {
 const compact = (n: number) => n < 10000 ? n.toLocaleString('en') : n < 1e6 ? `${Math.round(n / 1000)}K` : `${(n / 1e6).toFixed(n < 1e7 ? 2 : 1)}M`;
 const roman = (m: number) => ['', 'I', 'II', 'III'][m] ?? '';
 type CoopRec = ReturnType<typeof recordCoop>;
-const COOP_RULES = 'Two players, one game: you take turns, each with your own balls plus free balls, and share the multiplier. Every hit hurts the boss; every orange peg sends a spark. Defeat it before your balls run out! From the sixth map on, a red peg moves around: its wheel gives the next shot a mod, for better or worse. The team score earns up to three stars; three stars open the map\'s mastery levels (I–III: a tougher boss that also uses a skill every few shots, one red peg more per level).';
 function coopCards(sel: number) {
   const won = coopWonSet();
   return COOP_STAGES.map((Lv, i) => {
@@ -1182,7 +1179,6 @@ const newLobby = (kind: 'duel' | 'coop' | 'wild' = 'duel'): LobbyState => ({
 const poolHero = (id: string, pool: string[]) => (id !== RANDOM && pool.includes(id) ? id : pool[Math.floor(Math.random() * pool.length)] ?? 'thistle');
 const rid = () => Math.random().toString(36).slice(2, 10);
 /** co-op: each player's balls against the boss */
-const COOP_BALLS = 9;
 
 /** Wildwood co-op: what the Wildwood screens get of the room. */
 function coopLink(n: NonNullable<typeof net>): CoopLink {
@@ -1212,7 +1208,6 @@ function onlineMenu(kind?: 'duel' | 'coop' | 'wild') {
           <input id="i-join" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste the invite link" aria-label="Invite link" />
           <button class="btn small" type="submit">Join</button>
         </form>
-        <div class="foot">Messages between you travel through public relay servers. They are end-to-end encrypted with a key that exists only in your invite link, so the relays cannot read them. Online games do not count for records or achievements.</div>
       </div></div>`);
   on('#b-back', () => { leaveRoom(); multiplayerScreen(); });
   on('#b-create', () => void openRoom(newRoomKey(), true, kind ?? 'duel'));
@@ -1574,8 +1569,7 @@ function lobby() {
   } else if (L.phase === 'stage') {
     if (n.host && L.kind === 'coop') {
       body = `<h3>Choose the boss</h3>
-        <div class="stage-grid">${coopCards(L.stage)}</div>
-        <div class="foot">${COOP_RULES} ${COOP_BALLS} balls each (twice as many against two bosses). Defeat a boss and the next map opens for both of you.</div>`;
+        <div class="stage-grid">${coopCards(L.stage)}</div>`;
     } else if (n.host) {
       const cards = STAGES.map((Lv, i) => {
         const locked = i > (p?.herotrail.unlocked ?? 0);
