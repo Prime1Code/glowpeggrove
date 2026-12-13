@@ -106,7 +106,7 @@ export interface SaveSlot {
 export interface Totals {
   pegs: number; longShots: number; bucket: number; coinWins: number; purple: number; powers: number;
   bankShots: number; freeBalls: number; wins: number; jackpotStages: number[]; heroWins: string[];
-  /** games played (won or lost), balls shot, best single shot and combo, shields broken, perfect clears */
+  /** games played (won or lost), balls shot, best single shot and combo, shields broken, Aced bonus points (`perfect`, the saved name: 50,000 per Aced game) */
   runs: number; shots: number; bestShot: number; bestCombo: number; shields: number; perfect: number;
   /** Orange Rush and Whirlwind steps reached */
   rushes: number; whirls: number;

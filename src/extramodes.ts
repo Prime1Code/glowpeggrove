@@ -539,7 +539,7 @@ export function createExtraModes(c: Ctx) {
       ['Bucket catches', fmt(v('bucket'))], ['Coin tosses won', fmt(v('coinWins'))], ['Bonus peg', v('purple') ? 'lit' : '–'],
       ['Green pegs', `${fmt(v('greens'))} / ${fmt(v('greenTotal'))}`], ['Powers used', fmt(v('powers'))], ['Gold coins', fmt(rec.coins ?? 0)],
     ];
-    const extra: [string, number][] = [['Fever bowl', v('bowl')], ['Ball bonus', v('ballBonus')], ['Perfect Clear', v('perfect')], ['Sharpshooter', v('sharpshooter')],
+    const extra: [string, number][] = [['Fever bowl', v('bowl')], ['Ball bonus', v('ballBonus')], ['Aced', v('perfect')], ['Sharpshooter', v('sharpshooter')],
       ['Shields broken', v('shields')], ['Gold pegs', v('gold')], ['Bombs', v('bombs')], ['Boss damage', v('boss')], ['Orange rushes', v('rushes')], ['Whirlwinds', v('whirls')]];
     for (const [k, x] of extra) if (x) rows.push([k, fmt(x)]);
     return `<h4 class="wm-sh">Stage stats</h4><div class="wm-stats">${rows.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>`;
@@ -782,8 +782,8 @@ export function createExtraModes(c: Ctx) {
       if (over && !boss && !joint) lines.push(`If ${co.link.partner || 'your friend'} reaches their target, the run goes on, but your next stage needs at least 1 ball.`);
     }
     save();
-    const target = r.boss ? '' : joint ? `<div class="perfect-line">Team ${fmt(joint.team)} of ${fmt(joint.target)} · ${r.won ? 'reached ✦' : 'missed'}</div>`
-      : `<div class="perfect-line">Target ${fmt(stageTarget(R, n))} · ${r.targetMet || r.won ? 'reached ✦' : 'missed'}</div>`;
+    const target = r.boss ? '' : joint ? `<div class="result-line">Team ${fmt(joint.team)} of ${fmt(joint.target)} · ${r.won ? 'reached ✦' : 'missed'}</div>`
+      : `<div class="result-line">Target ${fmt(stageTarget(R, n))} · ${r.targetMet || r.won ? 'reached ✦' : 'missed'}</div>`;
     h(`<div class="screen results ${r.won ? 'win' : 'lose'}">
         ${r.won && boss ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
@@ -1466,7 +1466,7 @@ export function createExtraModes(c: Ctx) {
           <div class="stage-name">${esc(stageById(n.stage).name)} · Progress ${g.f + 1}/${R.map.length}</div>
           <div class="score-label">Your score</div>
           <div class="big-score done">${fmt(side?.score ?? 0)}</div>
-          ${g.target ? `<div class="perfect-line">Team ${fmt(team)} of ${fmt(g.target)} · ${r.won ? 'reached ✦' : 'missed'}</div>` : ''}
+          ${g.target ? `<div class="result-line">Team ${fmt(team)} of ${fmt(g.target)} · ${r.won ? 'reached ✦' : 'missed'}</div>` : ''}
           <div class="daily-stats"><div><b>${R.balls}</b><small>Balls left</small></div><div><b>${R.coins}</b><small>Coins</small></div><div><b>${side?.coins ?? 0}</b><small>From gold</small></div></div>
           <div class="row"><button class="btn primary" id="b-wnext">Continue</button></div>
         </div></div>`);

@@ -9,7 +9,7 @@ import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/ro
 import { OnlineDuel } from './net/online';
 import qrcode from 'qrcode-generator';
 import type { DuelSide } from './game/Game';
-import { Game } from './game/Game';
+import { Game, ACED_BONUS } from './game/Game';
 import { STAGES } from './stages';
 import { PEG_ART } from './wildview';
 import { loadWild, PROGRESS_STEPS } from './wildwood';
@@ -694,7 +694,7 @@ function endlessWave(r: GameResult) {
             ${tile('t-gold', 'This wave', waveScore.toLocaleString())}
             ${tile('t-green', 'Balls left', String(r.balls))}
             ${tile('t-blue', 'Refill', `+${ENDLESS_REFILL}`)}
-            ${r.stats.perfect ? tile('t-violet', 'Perfect clear', '+50,000') : tile('t-violet', 'Best combo', String(r.stats.maxCombo))}
+            ${r.stats.perfect ? tile('t-violet', 'Aced', '+50,000') : tile('t-violet', 'Best combo', String(r.stats.maxCombo))}
           </div>
           ${achHtml}
           ${more.replayRowHTML(false)}
@@ -1739,8 +1739,8 @@ function results(r: GameResult) {
         <div class="score-label">Score</div>
         <div class="big-score" id="r-score">0</div>
         ${newBest ? '<div class="newbest">New Best!</div>' : newStars ? '<div class="newbest">New Stars!</div>' : ''}
-        ${r.stats.perfect ? '<div class="perfect-line">✦ Perfect Clear · +50,000 ✦</div>' : ''}
-        ${r.stats.sharpshooter ? `<div class="perfect-line">✦ ${r.stats.shots === 1 ? 'One-Ball Wonder' : `Sharpshooter · ${r.stats.shots} balls`} · +${r.stats.sharpshooter.toLocaleString()} ✦</div>` : ''}
+        ${r.stats.perfect ? '<div class="result-line">✦ Aced · +50,000 ✦</div>' : ''}
+        ${r.stats.sharpshooter ? `<div class="result-line">✦ ${r.stats.shots === 1 ? 'One-Ball Wonder' : `Sharpshooter · ${r.stats.shots} balls`} · +${r.stats.sharpshooter.toLocaleString()} ✦</div>` : ''}
         <div class="tiles">
           ${tile('t-orange', 'Pegs hit', String(r.stats.pegsHit))}
           ${tile('t-gold', 'Biggest shot', r.stats.biggestShot.toLocaleString())}
@@ -1876,7 +1876,6 @@ function profilesScreen(first: boolean) {
         <div class="slots">${rows}</div>
         <div class="row" style="margin-top:14px"><button class="btn small secondary" id="b-import">Import save file…</button>
           ${restorable.length ? `<button class="btn small secondary" id="b-restore">Restore (${restorable.length})…</button>` : ''}</div>
-        <div class="foot">Progress saves automatically after every stage. Use "Save &amp; Quit" in the pause menu to keep a stage in progress.</div>
       </div></div>`);
   on('#b-back', title);
   ui.querySelectorAll<HTMLElement>('[data-new]').forEach((b) => b.addEventListener('click', () => newProfile(Number(b.dataset.new))));
@@ -2052,7 +2051,7 @@ function statsScreen() {
         + row('Pegs hit', n(t.pegs)) + row('Biggest shot', n(t.bestShot)) + row('Best combo', n(t.bestCombo)))}
       ${group('Tricks', row('Long shots', n(t.longShots)) + row('Bank shots', n(t.bankShots)) + row('Orange rushes', n(t.rushes)) + row('Whirlwinds', n(t.whirls)) + row('Bucket catches', n(t.bucket)) + row('Free balls', n(t.freeBalls))
         + row('Lucky coins won', n(t.coinWins)) + row('Purple pegs', n(t.purple)) + row('Powers used', n(t.powers)) + row('Shields shattered', n(t.shields))
-        + row('Perfect clears', n(t.perfect)) + row('100K bowl stages', n(t.jackpotStages.length)))}
+        + row('Aced', `${n(Math.round(t.perfect / ACED_BONUS))} games`) + row('100K bowl stages', n(t.jackpotStages.length)))}
       ${group('Modes', MODE_NAMES.filter(([k]) => k !== 'daily' && k !== 'endless').map(([k, name]) => { const m = t.modes[k]; return row(name, m ? `${n(m.played)} · ${n(m.won)} won` : '–'); }).join('')
         + '<p class="foot st-note">Counted per mode since version 98.</p>')}
       ${group('Co-op', row('Maps won', `${coopWonSet().size} / ${COOP_STAGES.length}`) + row('Stars', `${Object.values(p.coop.stars).reduce((a, b) => a + b, 0)} / ${COOP_STAGES.length * 3}`)

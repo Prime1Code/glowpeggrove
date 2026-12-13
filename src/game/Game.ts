@@ -147,7 +147,7 @@ export interface GameEvents {
   /** a red peg's mod takes effect: for the turn now starting */
   modStart?(mod: RedMod): void;
   /** Every peg was hit before the fever celebration: bonus points. */
-  perfectClear(points: number): void;
+  acedBonus(points: number): void;
   /** stage cleared with only a few balls: the Sharpshooter bonus */
   sharpshooter(points: number, shots: number): void;
   flipper(): void;
@@ -212,7 +212,7 @@ export const WHIRLWIND = [
 /** Length of the plain aim guide (field units; the field is 20 × 15). */
 export const GUIDE_LEN = 5;
 /** Bonus for hitting every peg before the fever celebration lights the rest. */
-export const PERFECT_BONUS = 50000;
+export const ACED_BONUS = 50000;
 /** Vine Chain: each peg the ball hits sprouts 2 to 4 vines (at random) */
 export const VINE_PER_HIT: [number, number] = [2, 4];
 /** Sharpshooter bonus by balls shot to clear a stage (1 ball, 2 balls, ...) */
@@ -2097,10 +2097,10 @@ export class Game {
     if (this.feverActive) {
       this.aced = this.pegs.every((p) => p.removed || p.lit);
       if (this.aced && !this.duel) {
-        // Perfect Clear: not a single peg was left for the celebration
-        this.score += PERFECT_BONUS;
-        this.stats.perfect = PERFECT_BONUS;
-        this.ev.perfectClear(PERFECT_BONUS);
+        // Aced: not a single peg was left for the celebration (the bonus is kept in stats.perfect, the saved name)
+        this.score += ACED_BONUS;
+        this.stats.perfect = ACED_BONUS;
+        this.ev.acedBonus(ACED_BONUS);
       }
       // the fewer balls it took, the bigger the bonus
       const sharp = this.duel ? 0 : SHARPSHOOTER[this.stats.shots - 1] ?? 0;

@@ -175,10 +175,10 @@ export class GameView {
       luckySpin: (i, x, y) => this.luckyWheel(i, x, y),
       redSpin: (i, x, y) => this.redWheel(i, x, y),
       modStart: (m) => this.onModStart(m),
-      perfectClear: (pts) => {
+      acedBonus: (pts) => {
         setTimeout(() => {
           if (this.ended) return;
-          this.feverBanner('PERFECT CLEAR!', 'clear');
+          this.feverBanner('ACED!', 'clear');
           const f = this.r.fieldRect;
           this.jackpot(`+${pts.toLocaleString()}`, FIELD_W / 2, true, f.y + f.h * 0.5);
           audio.play('bowl', { volume: 0.8 });
@@ -187,7 +187,7 @@ export class GameView {
         }, 2900);
       },
       sharpshooter: (pts, shots) => {
-        // after the perfect-clear banner when both happen
+        // after the Aced banner when both happen
         setTimeout(() => {
           if (this.ended) return;
           this.feverBanner(shots === 1 ? 'ONE-BALL WONDER!' : `SHARPSHOOTER · ${shots} BALLS`, 'clear');

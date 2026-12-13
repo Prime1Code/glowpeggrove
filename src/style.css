@@ -825,8 +825,8 @@ select {
 /* flippers: the FIRE button turns into FLIP while a ball is in play */
 .fire-btn.flip { filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45)) hue-rotate(170deg) saturate(1.2); }
 
-.perfect-line { margin: 4px 0 2px; font-family: var(--display); font-size: 18px; letter-spacing: .06em; color: #ffe9a8; text-shadow: 0 0 12px rgba(255, 200, 90, .8); animation: perfIn .7s 1.9s cubic-bezier(.3, 1.6, .5, 1) both; }
-@keyframes perfIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.result-line { margin: 4px 0 2px; font-family: var(--display); font-size: 18px; letter-spacing: .06em; color: #ffe9a8; text-shadow: 0 0 12px rgba(255, 200, 90, .8); animation: lineIn .7s 1.9s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes lineIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 
 /* ---------- custom cursor (mouse / trackpad only): one glowing arrow everywhere ---------- */
 @media (pointer: fine) {

@@ -21,8 +21,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
 | Target (Score Target) | Punkteziel einer Stage | `target`, `stageTarget` |
 | Stars | Sterne einer Stage nach Punkten | `stars`, `starsFor` |
-| Aced | Jeden Peg einer Stage getroffen (Erfolg und Statistik). Die Erfolgs-ids heißen gespeichert weiter `sweep-<n>` | `aced`, Challenge-Ziel `'aced'` |
-| Perfect Clear | Bonus +50.000, wenn bei Extreme Fever kein Peg mehr übrig ist | `perfectClear`, `stats.perfect` |
+| Aced | Jeden Peg einer Stage getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect` (Punkte, nicht Anzahl) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
 | Light (a peg) | Ein getroffener Peg leuchtet und wird nach dem Schuss entfernt | `lit` |
 | Power charge | Eine Ladung der Hero-Kraft, gilt für den nächsten Schuss | `powerCharges` |
 
