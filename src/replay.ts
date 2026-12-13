@@ -3,7 +3,7 @@
 // The game is deterministic (same level, seed and rule changes give the same flight for the same shot), so a replay
 // only keeps what the player did and when: each shot's aim and moment, flipper presses, the lucky wheel, and a check
 // of the results at every shot's end. It plays back through the same path as the online duel's watcher (see NetLink
-// in Game.ts), paced by the recorded clock. Sparse ball checkpoints keep a replay on track on another browser, whose
+// in game/rules.ts), paced by the recorded clock. Sparse ball checkpoints keep a replay on track on another browser, whose
 // maths may differ in the last digits.
 
 import { Game } from './game/Game';

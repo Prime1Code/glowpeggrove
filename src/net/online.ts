@@ -1,5 +1,5 @@
 // Online duel, in the game: the device whose turn it is plays and reports; the other replays it a moment
-// later, step for step (see NetLink in Game.ts).
+// later, step for step (see NetLink in game/rules.ts).
 
 import type { Game } from '../game/Game';
 import type { NetEvent, NetLink } from '../game/rules';

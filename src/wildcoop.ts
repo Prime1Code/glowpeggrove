@@ -84,7 +84,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     coopSend();
     coopNote('Wildwood Co-op', `<p class="lobby-wait">Meeting ${pn()}…</p>`);
   }
-  /** The room is closed (main.ts leaves it). */
+  /** The room is closed (onlinescreens.ts leaves it). */
   function coopEnd() {
     if (!w.co) return;
     clearInterval(w.co.timer);
