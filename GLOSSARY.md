@@ -28,6 +28,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Aced | Jeden Peg eines Levels getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect`: in der Statistik (`Totals.perfect`) die Summe der Bonuspunkte (Zahl der Aced-Spiele = Summe / `ACED_BONUS`), im Ergebnis eines Spiels und in Replays (`GameResult.stats.perfect`) der Bonus dieses Spiels (0 oder 50.000) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
 | Light (a peg) | Ein getroffener Peg leuchtet und wird nach dem Schuss entfernt | `lit` |
 | Power charge | Eine Ladung der Hero-Kraft, gilt für den nächsten Schuss | `powerCharges` |
+| Hero theme | Das Musikstück eines Helden: damit beginnt ein Level mit diesem Helden (außer es lief zuletzt). Nur im Code, nicht gespeichert | `HERO_THEMES` (`src/music.ts`), `audio.playLevel(theme)` |
 
 ## Modi
 

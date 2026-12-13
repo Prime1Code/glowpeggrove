@@ -1,6 +1,8 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
 // Music: Kevin MacLeod (incompetech.com, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
 
+import { MUSIC, PLAYLIST, type MusicName } from './music';
+
 const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, '0')}` as const);
 const SFX = [
   ...NOTES, 'tap', 'pop', 'drop', 'swell', 'gong', 'boom', 'fire', 'bowl', 'out',
@@ -8,29 +10,6 @@ const SFX = [
   'win', 'fail', 'freeball', 'ice',
 ] as const;
 export type SfxName = (typeof SFX)[number];
-
-const MUSIC = {
-  menu: 'menu',
-  meadow: 'meadow',
-  fairy: 'fairy',
-  ember: 'ember',
-  glade: 'glade',
-  lagoon: 'lagoon',
-  glimmer: 'glimmer',
-  waltz: 'waltz',
-  mountain: 'mountain',
-  merrygo: 'merrygo',
-  carefree: 'carefree',
-  duck: 'duck',
-  snitch: 'snitch',
-  weasel: 'weasel',
-  galway: 'galway',
-  ode: 'ode',
-} as const;
-type MusicName = keyof typeof MUSIC;
-/** Tracks shuffled during levels (and after the menu theme ends). */
-const PLAYLIST: MusicName[] = ['meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck', 'snitch', 'weasel', 'galway'];
-
 
 class AudioManager {
   ctx: AudioContext | null = null;
@@ -217,8 +196,12 @@ class AudioManager {
     const pool = PLAYLIST.filter((n) => n !== this.lastTrack && n !== this.musicName);
     this.playMusic(pool[Math.floor(Math.random() * pool.length)], fadeMs);
   }
-  /** Music for a new level: always a fresh pick. */
-  playLevel() { this.context = 'level'; this.shuffle(); }
+  /** Music for a new level: the hero's theme, unless it was the last track played (then a fresh pick,
+   *  so the same hero's levels alternate theme and shuffle); after it the playlist is shuffled as usual. */
+  playLevel(theme?: MusicName) {
+    this.context = 'level';
+    if (theme && theme !== this.lastTrack) this.playMusic(theme); else this.shuffle();
+  }
   /** Menu music: the menu theme, unless menu music is already playing (e.g. the shuffle after it). */
   playMenu() {
     if (this.context === 'menu' && this.musicEl && this.musicName !== 'ode') { if (this.musicEl.paused) void this.musicEl.play().catch(() => {}); return; }

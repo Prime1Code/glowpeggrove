@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Game } from './game/Game';
 import { CANNON, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/rules';
 import { Renderer } from './render/Renderer';
+import { HERO_THEMES } from './music';
 import { PEG_COLORS } from './render/materials';
 import { FIELD_H, FIELD_W, type LevelDef } from './levels';
 import { audio } from './audio';
@@ -235,7 +236,7 @@ export class GameView {
     r.setLevel(level, this.game);
     this.buildHud();
     this.bindInput();
-    audio.playLevel();
+    audio.playLevel(HERO_THEMES[this.game.hero.id]);
     audio.setDuck(1);
     audio.setMusicRate(1);
     this.lastCheckpoint = this.game.snapshot();

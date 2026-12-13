@@ -1,0 +1,53 @@
+// Music tracks, the level playlist and the hero themes. All by Kevin MacLeod (incompetech.com, CC-BY 4.0),
+// except the fever ode (Beethoven 9/IV, Horenstein 1956, public domain). See CREDITS.md.
+// Picked to sound alike: playful acoustic / orchestral pieces (celesta, flutes, strings, harp, glockenspiel,
+// woodwinds), feel mostly bouncy, bright, humorous or mystical. Playback lives in audio.ts.
+
+/** Track name -> file in public/audio/music (without .mp3) */
+export const MUSIC = {
+  menu: 'menu', // Divertimento K131
+  meadow: 'meadow', // Monkeys Spinning Monkeys
+  fairy: 'fairy', // Dance of the Sugar Plum Fairy
+  ember: 'ember', // Glitter Blast
+  glade: 'glade', // March of the Spoons
+  lagoon: 'lagoon', // Teddy Bear Waltz
+  glimmer: 'glimmer', // Frost Waltz (Alternate)
+  waltz: 'waltz', // Fairytale Waltz
+  mountain: 'mountain', // Hall of the Mountain King
+  merrygo: 'merrygo', // Merry Go
+  carefree: 'carefree', // Carefree
+  duck: 'duck', // Fluffing a Duck
+  snitch: 'snitch', // Sneaky Snitch
+  weasel: 'weasel', // Scheming Weasel (faster version)
+  galway: 'galway', // Galway
+  adventureland: 'adventureland', // Adventures in Adventureland
+  valley: 'valley', // Enchanted Valley
+  aquarium: 'aquarium', // Aquarium
+  ferret: 'ferret', // Industrious Ferret
+  dreamy: 'dreamy', // Dreamy Flashback
+  marty: 'marty', // Marty Gots a Plan
+  amok: 'amok', // Run Amok
+  ode: 'ode', // Extreme Fever: Ode to Joy
+} as const;
+export type MusicName = keyof typeof MUSIC;
+
+/** Tracks shuffled during levels (and after the menu theme ends). */
+export const PLAYLIST: MusicName[] = [
+  'meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck',
+  'snitch', 'weasel', 'galway', 'adventureland', 'valley', 'aquarium', 'ferret', 'dreamy', 'marty', 'amok',
+];
+
+/** Hero theme: the track a level with this hero starts with (hero id -> track). Every theme is also in the playlist. */
+export const HERO_THEMES: Record<string, MusicName> = {
+  thistle: 'valley', // Thistlewick the Stargazer: Enchanted Valley
+  lumi: 'glimmer', // Lumi the Frost Elf: Frost Waltz (Alternate)
+  ember: 'ember', // Ember the Flame Sprite: Glitter Blast
+  grumble: 'mountain', // Grumble the Mountain Troll: Hall of the Mountain King
+  bog: 'aquarium', // Bartleby the Tide Mage: Aquarium
+  mossbeard: 'ferret', // Mossbeard the Old Ent: Industrious Ferret
+  starmane: 'dreamy', // Starmane the Moon Unicorn: Dreamy Flashback
+  fennick: 'adventureland', // Fennick the Elf Ranger: Adventures in Adventureland
+  nyx: 'marty', // Nyx the Night Elf: Marty Gots a Plan
+  brine: 'galway', // Captain Brine the Reef Captain: Galway
+  roxy: 'amok', // Roxy the Lucky Corsair: Run Amok
+};

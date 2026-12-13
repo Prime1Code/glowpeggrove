@@ -37,7 +37,8 @@ no redistribution of the source files on their own. Files were cropped, recolour
 
 All level and menu music by Kevin MacLeod (incompetech.com), licensed under Creative Commons:
 By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised,
-given a short fade-out and re-encoded. During levels the tracks are shuffled (never the same track twice in a row).
+given a short fade-out and re-encoded. Each hero has a theme a level starts with (`HERO_THEMES` in `src/music.ts`);
+otherwise the tracks are shuffled during levels (never the same track twice in a row).
 
 | File | Track |
 | --- | --- |
@@ -56,6 +57,13 @@ given a short fade-out and re-encoded. During levels the tracks are shuffled (ne
 | snitch.mp3 | "Sneaky Snitch" |
 | weasel.mp3 | "Scheming Weasel (faster version)" |
 | galway.mp3 | "Galway" |
+| adventureland.mp3 | "Adventures in Adventureland" |
+| valley.mp3 | "Enchanted Valley" |
+| aquarium.mp3 | "Aquarium" |
+| ferret.mp3 | "Industrious Ferret" |
+| dreamy.mp3 | "Dreamy Flashback" |
+| marty.mp3 | "Marty Gots a Plan" |
+| amok.mp3 | "Run Amok" |
 
 ### Extreme Fever: ode.mp3 (Public Domain)
 

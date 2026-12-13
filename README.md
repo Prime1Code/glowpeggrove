@@ -211,7 +211,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 
 ### Audio
 
-- **Music**: 14 tracks by Kevin MacLeod (CC-BY 4.0). They are shuffled during levels, and the same track never plays twice in a row.
+- **Music**: 21 tracks by Kevin MacLeod (CC-BY 4.0), all playful acoustic or orchestral pieces. Since build 173 every hero has a **hero theme** (`HERO_THEMES` in src/music.ts): a level starts with the hero's theme, unless that track played last (then a random one, so levels with the same hero alternate). After that the tracks are shuffled, and the same track never plays twice in a row.
 - **Extreme Fever**: Beethoven's "Ode to Joy" (public-domain recording).
 - **Sound effects**: CC0 sound effects built from orchestral samples. Peg-hit chimes rise in pitch with every hit. The crystal shields splinter with a quick high xylophone flam over a light tinkle of shards from a glass-break recording of the same library, in the same reverb (`tools/icecrack.py`).
 
