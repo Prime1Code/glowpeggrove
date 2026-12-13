@@ -1,4 +1,6 @@
-// Hero powers (set off by green pegs) and the links they draw between pegs: vines, buddies, starfall, arrows.
+// Hero powers and the links they draw between pegs: vines, buddies, starfall, arrows. Everything a power does lives
+// here, also the parts that go off later than the green peg: the charged Piercing Arrow (at the ball's first peg
+// contact), the charged Shadow Step (when a ball falls out) and Twin Spark's relic balls (on every lit peg of a kind).
 // Methods of the Game (see the end of Game.ts).
 
 import { Vec2 } from 'planck';
@@ -64,6 +66,50 @@ export const powerMethods = {
     const from = { x, y };
     // pegs go off as the arrow (drawn by the renderer) flies past them
     hits.forEach((o) => this.chainQueue.push({ peg: o.p, from, t: this.time + o.t / ARROW_SPEED, kind: 'spark' }));
+  },
+
+  /** Piercing Arrow (charged): flies on along the ball's heading from its first peg contact; a relic adds more
+   *  arrows, evenly round the circle (3 more: all four ways, `Mods.arrowDirs`). */
+  fireArrow(this: Game, ball: Ball, x: number, y: number, peg: Peg) {
+    ball.arrow = false;
+    const v = ball.body.getLinearVelocity(), l = v.length();
+    this.ev.power('arrow', x, y);
+    const dx = l > 0.5 ? v.x / l : 0, dy = l > 0.5 ? v.y / l : -1;
+    this.arrowFrom(x, y, dx, dy, peg);
+    const k = this.mods.arrowDirs;
+    for (let i = 1; i <= k; i++) {
+      const a = (i * Math.PI * 2) / (k + 1), c = Math.cos(a), sn = Math.sin(a);
+      this.arrowFrom(x, y, dx * c - dy * sn, dx * sn + dy * c, peg);
+    }
+    this.ev.popup('Piercing Arrow!', x, y + 0.7, '#c8ff9a', true);
+  },
+
+  /** Shadow Step (charged): a ball falling out slips through the shadows and drops in again from the top; a relic
+   *  makes one charge do it more than once in the same shot (`Mods.shadowRepeat`). True when it did. */
+  shadowStep(this: Game, ball: Ball, x: number, vel: Vec2): boolean {
+    const y = ball.body.getPosition().y;
+    if (!(y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0))) return false;
+    if (this.shadowFree > 0) this.shadowFree--;
+    else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
+    const nx = Math.max(1, Math.min(FIELD_W - 1, x));
+    this.ev.power('shadowstep', x, 0.2);
+    const b = ball.body;
+    this.postStep.push(() => { b.setPosition(new Vec2(nx, FIELD_H - 2.2)); b.setLinearVelocity(new Vec2(vel.x * 0.4, -2)); });
+    ball.slowTime = 0;
+    this.ev.popup('Shadow Step!', nx, FIELD_H - 2.6, '#d0a8ff', true);
+    return true;
+  },
+
+  /** Twin Spark relics: this many balls more on a lit peg of a kind, flying off in random directions (`Mods.twinBalls`). */
+  twinSparkOnHit(this: Game, peg: Peg, ball: Ball | null) {
+    const n = this.mods.twinBalls.reduce((a, x) => a + (x.color === 'any' || x.color === peg.kind ? x.n : 0), 0);
+    const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
+    const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = Math.max(6, v ? Math.hypot(v.x, v.y) : 0);
+    for (let k = 0; k < n; k++) {
+      const a = this.rng() * Math.PI * 2, svx = Math.cos(a) * speed, svy = Math.sin(a) * speed;
+      this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
+    }
+    if (n > 0) this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
   },
 
   triggerPower(this: Game, peg: Peg, ball: Ball | null) {

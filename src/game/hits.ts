@@ -65,22 +65,14 @@ export const hitMethods = {
       if (sp.balls > 0) this.ev.popup('Split!', peg.x, peg.y + 0.7, '#9affc8', true);
     });
 
-    // relics for the heroes' powers: more charges on lit pegs of a kind; Twin Spark: more balls on them
+    // relics for the heroes' powers: more charges on lit pegs of a kind
     const match = (c: string) => c === 'any' || c === peg.kind;
     if (M.chargeOnHit.length && CHARGED_POWERS.includes(this.chargePower) && !this.feverActive) {
       const n = M.chargeOnHit.reduce((a, x) => a + (match(x.color) ? x.n : 0), 0);
       if (n > 0) { this.powerCharges += n; this.ev.popup(`+${n} charge${n > 1 ? 's' : ''}`, peg.x, peg.y + 1.5, '#9fe8ff', true); }
     }
-    if (M.twinBalls.length && this.hero.power === 'twinspark') {
-      const n = M.twinBalls.reduce((a, x) => a + (match(x.color) ? x.n : 0), 0);
-      const v = ball?.body.getLinearVelocity(), pos = ball?.body.getPosition();
-      const sx = pos?.x ?? peg.x, sy = pos?.y ?? peg.y, speed = Math.max(6, v ? Math.hypot(v.x, v.y) : 0);
-      for (let k = 0; k < n; k++) {
-        const a = this.rng() * Math.PI * 2, svx = Math.cos(a) * speed, svy = Math.sin(a) * speed;
-        this.postStep.push(() => this.spawnBall(sx, sy, svx, svy, true));
-      }
-      if (n > 0) this.ev.popup('Twin Spark!', peg.x, peg.y + 0.7, '#ffe6a0', true);
-    }
+    // Twin Spark: more balls on lit pegs of a kind (powers.ts)
+    if (M.twinBalls.length && this.hero.power === 'twinspark') this.twinSparkOnHit(peg, ball);
 
     // Long shot: big distance between consecutive hits with a lit orange.
     if (ball && !chained) {

@@ -84,7 +84,8 @@ export class Game {
   /** Hydra has sent its second ball this shot */
   hydraUsed = false;
   /** Shadow Step returns left in this shot without a charge (a relic) */
-  private shadowFree = 0;
+  /** Shadow Step: returns left in this shot without using a charge (a relic, `Mods.shadowRepeat`) */
+  shadowFree = 0;
   /** per split relic: hits of its kind in this shot */
   splitCount: number[] = [];
   echoUsed = false;
@@ -507,21 +508,8 @@ export class Game {
     if (!other) return;
     const pos = ball.body.getPosition();
     if (other.type === 'peg') {
-      if (ball.arrow) {
-        // charged Piercing Arrow: flies on along the ball's heading from its first peg contact
-        ball.arrow = false;
-        const v = ball.body.getLinearVelocity(), l = v.length();
-        this.ev.power('arrow', pos.x, pos.y);
-        const dx = l > 0.5 ? v.x / l : 0, dy = l > 0.5 ? v.y / l : -1;
-        this.arrowFrom(pos.x, pos.y, dx, dy, other.peg);
-        // a relic: more arrows, evenly round the circle (3 more: all four ways)
-        const k = this.mods.arrowDirs;
-        for (let i = 1; i <= k; i++) {
-          const a = (i * Math.PI * 2) / (k + 1), c = Math.cos(a), sn = Math.sin(a);
-          this.arrowFrom(pos.x, pos.y, dx * c - dy * sn, dx * sn + dy * c, other.peg);
-        }
-        this.ev.popup('Piercing Arrow!', pos.x, pos.y + 0.7, '#c8ff9a', true);
-      }
+      // charged Piercing Arrow: goes off at the ball's first peg contact (powers.ts)
+      if (ball.arrow) this.fireArrow(ball, pos.x, pos.y, other.peg);
       other.peg.touchCount++;
       this.shotTouches++;
       if (other.peg.shield > 0 && !other.peg.lit && !ball.fire) {
@@ -748,19 +736,8 @@ export class Game {
         ball.noclip = true;
         for (let f = ball.body.getFixtureList(); f; f = f.getNext()) f.setSensor(true);
       }
-      if (pos.y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0)) {
-        // Shadow Step: the ball slips through the shadows and drops in again from the top (a relic: a charge does
-        // it more than once in the same shot)
-        if (this.shadowFree > 0) this.shadowFree--;
-        else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
-        const x = Math.max(1, Math.min(FIELD_W - 1, pos.x));
-        this.ev.power('shadowstep', pos.x, 0.2);
-        const b = ball.body;
-        this.postStep.push(() => { b.setPosition(new Vec2(x, FIELD_H - 2.2)); b.setLinearVelocity(new Vec2(vel.x * 0.4, -2)); });
-        ball.slowTime = 0;
-        this.ev.popup('Shadow Step!', x, FIELD_H - 2.6, '#d0a8ff', true);
-        continue;
-      }
+      // charged Shadow Step: a ball falling out drops in again from the top (powers.ts)
+      if (this.shadowStep(ball, pos.x, vel)) continue;
       if (pos.y < -1.2) {
         ball.alive = false;
         this.ev.ballOut(pos.x);
