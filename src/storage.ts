@@ -139,6 +139,21 @@ export function newSlot(name: string): SaveSlot {
 /** Hero Trail total: the best scores of all stages added up. */
 export const totalScore = (s: SaveSlot) => Object.values(s.herotrail.best).reduce((a, b) => a + b, 0);
 
+/** Saves migrated from before version 98 without Quick Play records of their own got a copy of the Hero Trail's best
+ *  scores and stars as their Quick Play records (until build 160). Such copies are taken out again: a Quick Play entry
+ *  whose score and stars are exactly the Hero Trail's for the same stage. Every other Quick Play record stays. */
+function dropQuickCopies(s: SaveSlot) {
+  const q = s.quick, t = s.herotrail;
+  if (!q || typeof q.best !== 'object' || !q.best || typeof q.stars !== 'object' || !q.stars) return;
+  if (!t || typeof t.best !== 'object' || !t.best || typeof t.stars !== 'object' || !t.stars) return;
+  for (const k of Object.keys(q.best)) {
+    const i = Number(k);
+    if (t.best[i] === undefined || q.best[i] !== t.best[i] || (q.stars[i] ?? 0) !== (t.stars[i] ?? 0)) continue;
+    delete q.best[i];
+    delete q.stars[i];
+  }
+}
+
 /** Fill in parts a save of the current structure may lack (e.g. a hand-edited file), so the game can rely on them. */
 export function normalizeSlot(s: SaveSlot): SaveSlot {
   const d = newSlot(s.name);
@@ -146,6 +161,7 @@ export function normalizeSlot(s: SaveSlot): SaveSlot {
   s.updated ??= d.updated;
   s.herotrail = { ...d.herotrail, ...(s.herotrail ?? {}) };
   s.quick = { ...d.quick, ...(s.quick ?? {}) };
+  dropQuickCopies(s);
   s.challenges ??= {};
   s.endless = { ...d.endless, ...(s.endless ?? {}) };
   s.duel = { ...d.duel, ...(s.duel ?? {}) };
@@ -250,8 +266,8 @@ function migrateLegacy(o: LegacySlot): SaveSlot {
   // stages added later: clearing a stage always unlocks the one after it
   for (const k of Object.keys(cleared)) if (cleared[Number(k)]) unlocked = Math.max(unlocked, Number(k) + 1);
   s.herotrail = { best: { ...best }, stars, unlocked, cleared: { ...cleared }, aced: { ...aced }, inProgress: o.inProgress ?? null };
-  // Quick Play scores were once mixed into the Adventure's: such saves start Quick Play with a copy of them
-  s.quick = o.quick ? { best: { ...o.quick.highscores }, stars: { ...o.quick.stars } } : { best: { ...best }, stars: { ...stars } };
+  // Quick Play scores were once mixed into the Adventure's: they stay there (Hero Trail), Quick Play starts empty
+  s.quick = o.quick ? { best: { ...o.quick.highscores }, stars: { ...o.quick.stars } } : { best: {}, stars: {} };
   s.challenges = { ...(o.challenges ?? {}) };
   s.endless = { best: o.endless?.best ?? 0, waves: o.endless?.waves ?? 0 };
   s.duel = { best: { ...(o.duel?.highscores ?? {}) } };
