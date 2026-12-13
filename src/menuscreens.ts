@@ -361,7 +361,7 @@ export function createMenuScreens(app: App & CoopScreens) {
           <p style="font-size:14px;color:var(--muted)">From craftpix.net, used under the CraftPix free licence.</p>
           <h3>Music</h3>
           <ul>
-            <li>"Divertimento K131", "Monkeys Spinning Monkeys", "Dance of the Sugar Plum Fairy", "Glitter Blast", "March of the Spoons", "Teddy Bear Waltz", "Frost Waltz (Alternate)", "Fairytale Waltz", "Hall of the Mountain King", "Merry Go", "Carefree", "Fluffing a Duck", "Sneaky Snitch", "Scheming Weasel (faster version)", "Galway" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License</li>
+            <li>"Divertimento K131", "Monkeys Spinning Monkeys", "Dance of the Sugar Plum Fairy", "Glitter Blast", "March of the Spoons", "Teddy Bear Waltz", "Frost Waltz (Alternate)", "Fairytale Waltz", "Hall of the Mountain King", "Merry Go", "Carefree", "Fluffing a Duck", "Sneaky Snitch", "Scheming Weasel (faster version)", "Galway", "Adventures in Adventureland", "Enchanted Valley", "Aquarium", "Industrious Ferret", "Dreamy Flashback", "Marty Gots a Plan", "Run Amok", "Call to Adventure" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License</li>
             <li>Extreme Fever: Beethoven, Symphony No. 9 (“Freude, schöner Götterfunken”), Pro Musica Orchester &amp; Chor Wien, J. Horenstein, 1956 – Public Domain (archive.org)</li>
           </ul>
           <h3>Sound effects (CC0)</h3>

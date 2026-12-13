@@ -5,7 +5,7 @@
 
 /** Track name -> file in public/audio/music (without .mp3) */
 export const MUSIC = {
-  menu: 'menu', // Divertimento K131
+  divertimento: 'divertimento', // Divertimento K131 (the menu music until build 173)
   meadow: 'meadow', // Monkeys Spinning Monkeys
   fairy: 'fairy', // Dance of the Sugar Plum Fairy
   ember: 'ember', // Glitter Blast
@@ -27,14 +27,18 @@ export const MUSIC = {
   dreamy: 'dreamy', // Dreamy Flashback
   marty: 'marty', // Marty Gots a Plan
   amok: 'amok', // Run Amok
+  calltoadventure: 'calltoadventure', // Call to Adventure
   ode: 'ode', // Extreme Fever: Ode to Joy
 } as const;
 export type MusicName = keyof typeof MUSIC;
 
-/** Tracks shuffled during levels (and after the menu theme ends). */
+/** Title music: the menu plays these in turn (when one ends, the other follows). */
+export const TITLE_MUSIC: MusicName[] = ['adventureland', 'ember'];
+
+/** Tracks shuffled during levels. */
 export const PLAYLIST: MusicName[] = [
-  'meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck',
-  'snitch', 'weasel', 'galway', 'adventureland', 'valley', 'aquarium', 'ferret', 'dreamy', 'marty', 'amok',
+  'divertimento', 'meadow', 'fairy', 'ember', 'glade', 'lagoon', 'glimmer', 'waltz', 'mountain', 'merrygo', 'carefree', 'duck',
+  'snitch', 'weasel', 'galway', 'adventureland', 'valley', 'aquarium', 'ferret', 'dreamy', 'marty', 'amok', 'calltoadventure',
 ];
 
 /** Hero theme: the track a level with this hero starts with (hero id -> track). Every theme is also in the playlist. */
@@ -46,7 +50,7 @@ export const HERO_THEMES: Record<string, MusicName> = {
   bog: 'aquarium', // Bartleby the Tide Mage: Aquarium
   mossbeard: 'ferret', // Mossbeard the Old Ent: Industrious Ferret
   starmane: 'dreamy', // Starmane the Moon Unicorn: Dreamy Flashback
-  fennick: 'adventureland', // Fennick the Elf Ranger: Adventures in Adventureland
+  fennick: 'calltoadventure', // Fennick the Elf Ranger: Call to Adventure
   nyx: 'marty', // Nyx the Night Elf: Marty Gots a Plan
   brine: 'galway', // Captain Brine the Reef Captain: Galway
   roxy: 'amok', // Roxy the Lucky Corsair: Run Amok

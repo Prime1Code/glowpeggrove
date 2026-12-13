@@ -37,12 +37,13 @@ no redistribution of the source files on their own. Files were cropped, recolour
 
 All level and menu music by Kevin MacLeod (incompetech.com), licensed under Creative Commons:
 By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/). Tracks were loudness-normalised,
-given a short fade-out and re-encoded. Each hero has a theme a level starts with (`HERO_THEMES` in `src/music.ts`);
+given a short fade-out and re-encoded. The title music (menu) is "Adventures in Adventureland" and "Glitter Blast"
+in turn (`TITLE_MUSIC` in `src/music.ts`). Each hero has a theme a level starts with (`HERO_THEMES` in `src/music.ts`);
 otherwise the tracks are shuffled during levels (never the same track twice in a row).
 
 | File | Track |
 | --- | --- |
-| menu.mp3 | "Divertimento K131" |
+| divertimento.mp3 | "Divertimento K131" (the menu music until build 173) |
 | meadow.mp3 | "Monkeys Spinning Monkeys" |
 | fairy.mp3 | "Dance of the Sugar Plum Fairy" |
 | ember.mp3 | "Glitter Blast" |
@@ -64,6 +65,7 @@ otherwise the tracks are shuffled during levels (never the same track twice in a
 | dreamy.mp3 | "Dreamy Flashback" |
 | marty.mp3 | "Marty Gots a Plan" |
 | amok.mp3 | "Run Amok" |
+| calltoadventure.mp3 | "Call to Adventure" |
 
 ### Extreme Fever: ode.mp3 (Public Domain)
 

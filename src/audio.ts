@@ -1,7 +1,7 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
 // Music: Kevin MacLeod (incompetech.com, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
 
-import { MUSIC, PLAYLIST, type MusicName } from './music';
+import { MUSIC, PLAYLIST, TITLE_MUSIC, type MusicName } from './music';
 
 const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, '0')}` as const);
 const SFX = [
@@ -35,6 +35,8 @@ class AudioManager {
   /** last level / menu track started (the fever ode does not count), so a shuffle never repeats it */
   private lastTrack: MusicName | null = null;
   private context: 'menu' | 'level' = 'menu';
+  /** last title track the menu started, so the menu takes them in turn */
+  private lastTitle: MusicName | null = null;
   private base = import.meta.env.BASE_URL;
 
   /** Must be called from a user gesture (browsers block autoplay). */
@@ -170,8 +172,9 @@ class AudioManager {
     const old = this.musicEl;
     if (name === 'ode') this.duck = 1;
     const el = new Audio(`${this.base}audio/music/${MUSIC[name]}.mp3`);
-    // tracks do not loop: when one ends the next is shuffled in (never the same one twice in a row)
-    el.addEventListener('ended', () => { if (this.musicEl === el) this.shuffle(400); });
+    // tracks do not loop: when one ends, the menu plays the other title track and a level shuffles
+    // the next one in (never the same one twice in a row)
+    el.addEventListener('ended', () => { if (this.musicEl === el) { if (this.context === 'menu') this.playTitle(400); else this.shuffle(400); } });
     if (name !== 'ode') this.lastTrack = name;
     this.setGain(el, 0);
     this.attach(el);
@@ -202,11 +205,19 @@ class AudioManager {
     this.context = 'level';
     if (theme && theme !== this.lastTrack) this.playMusic(theme); else this.shuffle();
   }
-  /** Menu music: the menu theme, unless menu music is already playing (e.g. the shuffle after it). */
+  /** Menu music: the title music, unless menu music is already playing. */
   playMenu() {
     if (this.context === 'menu' && this.musicEl && this.musicName !== 'ode') { if (this.musicEl.paused) void this.musicEl.play().catch(() => {}); return; }
     this.context = 'menu';
-    this.playMusic('menu');
+    this.playTitle();
+  }
+  /** The next title track in turn; one that just played in a level (Glitter Blast is Ember's theme) is skipped. */
+  private playTitle(fadeMs = 800) {
+    const next = TITLE_MUSIC.indexOf(this.lastTitle!) + 1;
+    const order = TITLE_MUSIC.map((_, i) => TITLE_MUSIC[(next + i) % TITLE_MUSIC.length]);
+    const name = order.find((n) => n !== this.lastTrack) ?? order[0];
+    this.lastTitle = name;
+    this.playMusic(name, fadeMs);
   }
 
   stopMusic() {
