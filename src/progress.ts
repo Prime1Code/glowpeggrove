@@ -17,7 +17,7 @@ export interface RunResult {
   challenge?: { id: string; done: boolean };
   /** an Endless run that just ended (stage is -1 then) */
   endless?: { waves: number; score: number };
-  /** the mode it was played in (default: Adventure) */
+  /** the mode it was played in (default: Hero Trail) */
   mode?: PlayMode;
 }
 

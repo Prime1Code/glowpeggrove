@@ -509,7 +509,7 @@ function startStage(i: number, heroId: string, m: Mode, snap?: StageSnapshot, ch
     onCheckpoint: () => {},
     bossDown: () => coopBossDown(L.id),
     powerIntro: (heroId) => {
-      // the one-time power card is part of the Adventure; the other modes only show the spark
+      // the one-time power card is part of the Hero Trail; the other modes only show the spark
       const p = profile();
       if (!p || mode !== 'herotrail') return false;
       const seen = p.seen.powers;
@@ -1694,12 +1694,12 @@ function results(r: GameResult) {
   const chal = mode === 'challenge' ? currentChallenge : null;
   const chalDone = !!r.challenge?.done;
   // stars and highscores only count for the stage as designed, not for challenge variants;
-  // Adventure and Quick Play each keep their own (a Quick Play score never shows up in the Adventure)
+  // Hero Trail and Quick Play each keep their own (a Quick Play score never shows up in the Hero Trail)
   const starCount = chal ? 0 : starsFor(L, r.score, r.won, r.stats.shots);
   let newBest = false, newStars = false;
   let fresh: Achievement[] = [];
   if (p) {
-    // clearing stages (and unlocking the next one) is Adventure progress
+    // clearing stages (and unlocking the next one) is Hero Trail progress
     if (r.won && mode === 'herotrail') {
       p.herotrail.cleared[i] = true;
       if (i + 1 < STAGES.length) p.herotrail.unlocked = Math.max(p.herotrail.unlocked, i + 1);
@@ -1813,7 +1813,7 @@ function achievementsScreen() {
   on('#b-back', title);
 }
 
-/** A challenge opens once the Adventure has unlocked both its stage and its hero (index of the stage needed). */
+/** A challenge opens once the Hero Trail has unlocked both its stage and its hero (index of the stage needed). */
 const challengeStage = (c: Challenge) => Math.max(c.stage, heroStage(c.hero));
 
 function challengesScreen() {

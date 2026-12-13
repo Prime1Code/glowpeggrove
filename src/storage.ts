@@ -78,9 +78,9 @@ export interface SaveSlot {
   name: string;
   created: number;
   updated: number;
-  /** Adventure: best score and stars per stage, the highest stage open (index), stages cleared, Clean Sweeps, a stage saved mid-play */
+  /** Hero Trail: best score and stars per stage, the highest stage open (index), stages cleared, Clean Sweeps (`aced`), a stage saved mid-play */
   herotrail: Records & { unlocked: number; cleared: Record<number, boolean>; aced: Record<number, boolean>; inProgress: StageSnapshot | null };
-  /** Quick Play: its own best scores and stars (they never count for the Adventure) */
+  /** Quick Play: its own best scores and stars (they never count for the Hero Trail) */
   quick: Records;
   /** challenge id -> time completed */
   challenges: Record<string, number>;
@@ -136,7 +136,7 @@ export function newSlot(name: string): SaveSlot {
   };
 }
 
-/** Adventure total: the best scores of all stages added up. */
+/** Hero Trail total: the best scores of all stages added up. */
 export const totalScore = (s: SaveSlot) => Object.values(s.herotrail.best).reduce((a, b) => a + b, 0);
 
 /** Fill in parts a save of the current structure may lack (e.g. a hand-edited file), so the game can rely on them. */

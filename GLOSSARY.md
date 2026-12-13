@@ -21,12 +21,13 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
 | Target (Score Target) | Punkteziel einer Stage | `target`, `stageTarget` |
 | Stars | Sterne einer Stage nach Punkten | `stars`, `starsFor` |
+| Clean Sweep | Jeden Peg einer Stage getroffen. **Offen:** die Statistik zeigt dafür noch „Every peg hit“ | `aced`, `sweep-<n>` |
 
 ## Modi
 
 | Begriff | Bedeutung | Im Code |
 |---|---|---|
-| Hero Trail | Die Kampagne über alle Stages | `herotrail` |
+| Hero Trail | Die Kampagne über alle Stages (früher „Adventure“, nur noch in alten Spielständen als `'adventure'`) | `herotrail` |
 | Quick Play | Freies Spielen einer offenen Stage | `quick` |
 | Challenges | Aufgaben mit festem Held und Ziel | `challenge`, `CHALLENGES` |
 | Wildwood Run | Der Roguelike-Modus | `wild`, `RunState`, `WildBook` |
@@ -43,7 +44,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Run | Ein Wildwood-Lauf vom Lager bis zum Boss | `RunState`, `book.run` |
 | Progress | Der Schritt auf der Karte (1 bis 10), nicht „Floor“ | `progress`, `PROGRESS_STEPS` |
 | Season | Ein Waldabschnitt mit eigener Farbe | `SEASONS`, `seasonOf` |
-| Stop | Ein Punkt auf der Karte (Stage, Elite, Shop, Shrine, Boss) | `MapNode`, `NodeKind`, `node` |
+| Stop | Ein Punkt auf der Karte (Stage, Elite, Shop, Shrine, Boss). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |
 | Elite Stage | Das Tor einer Season, alle Wege führen hindurch | `'elite'` |
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` (alte Läufe: `'spring'`) |
@@ -61,6 +62,30 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 |---|---|---|
 | Invite / Join / Decline | Einladung zu einer Stage, annehmen, ablehnen | `jointWait(…, invite)`, `invited` |
 | Together (gemeinsam) | Eine Stage abwechselnd auf einem Feld, gegen ein Team-Ziel | `joint`, `jointGo`, `jointEnd` |
-| Help (helfen) | Mitspielen bei einem Schritt, den man schon hinter sich hat | `help`, `helpEnd` |
+| Help (helfen) | Mitspielen bei einem Schritt, den man schon hinter sich hat. Kein eigener UI-Text: der Helfer sieht „Join“ | `help`, `helpEnd` |
 | Out of Balls (Dialog) | Schritt geschafft, aber 0 Bälle: 3 Bälle kaufen, gegen ein Relic tauschen oder den Lauf beenden | `outOfBalls` |
 | Run ends for both | Ohne Ball in eine Stage: Lauf endet für beide | `meOut`, `friendOut` |
+
+## Spielstand und Speicher (Namen hier nie ändern ohne Zustimmung, siehe CLAUDE.md)
+
+| Schlüssel / Feld | Inhalt |
+|---|---|
+| `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 5) |
+| `glowpeg.settings` (localStorage) | Einstellungen (Lautstärke, Grafik, Aim Guide …) |
+| `glowpeg.replays` (localStorage) | Gespeicherte Replays |
+| `glowpeg.backups` (localStorage) | Bis zu 5 Sicherungen von `glowpeg.saves` vor dem Schreiben mit neuem Build |
+| `gg-join` (sessionStorage) | Einladungslink zu einem Online-Raum, nur bis er benutzt ist |
+| Alte Schlüssel (nur gelesen, für Migration) | `glowpeg.slots.v1/.v2`, `glowpeg.active.v1`, `glowpeg.settings.v1`, `glowpeg.nc.daily.v1`, `glowpeg.nc.wild.v1`, `glowpeg.nc.replays.v1`, `glowpeg.nc.dailyrep.*` |
+| `SaveSlot.herotrail` | Hero Trail: `best`, `stars`, `unlocked`, `cleared`, `aced` (Clean Sweep), `inProgress` |
+| `SaveSlot.quick` | Quick Play: `best`, `stars` |
+| `SaveSlot.challenges` | Challenges: id → Zeitpunkt geschafft |
+| `SaveSlot.endless`, `SaveSlot.daily` | Ausgeblendete Modi, Daten bleiben erhalten |
+| `SaveSlot.duel`, `SaveSlot.coop` | Duel `best`; Co-op `best`, `stars`, `open`, `won`, `mastery` |
+| `SaveSlot.wild` (`WildBook`) | Wildwood: `seeds` (Seeds of Light), `tree` (Skill Tree), `runs`, `wins`, `bestProgress`, `bestScore`, `run` (laufender Run), `coopRun` (laufender Wildwood Co-op Run), `found` (Relic Collection), `mastery`, `masteryWon` |
+| `RunState` | Ein Run: `hero`, `map`, `progress`, `node`, `balls`, `coins`, `relics`, `curses`, `results` … |
+| `SaveSlot.achievements` | Erfolge: id → Zeitpunkt (auch entfernte ids wie `endless-3` bleiben stehen) |
+| `SaveSlot.stats` (`Totals`) | Statistik über alle Modi, `modes` pro Modus |
+| `SaveSlot.seen` | Einmalige Hinweise (`powers`) |
+
+Alte gespeicherte Werte, die der Code beim Lesen umsetzt: `'adventure'` → `'herotrail'`, `floor` → `progress`, `bestFloor` → `bestProgress`, `levelId` → `stageId`, `level` → `stage`,
+`'lv'` → `stage`, `'bin'` → `bowl`, `heat` → `mastery`, `motes` → `coins`. `'spring'` bleibt in alten Runs gespeichert und öffnet den Shrine.
