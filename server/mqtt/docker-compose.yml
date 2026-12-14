@@ -32,4 +32,4 @@ services:
 networks:
   proxy:
     external: true
-    name: nginx-proxy                         # ← name of your nginx-proxy's network (docker network ls)
+    name: mangui_mangui                       # the nginx-proxy's network (docker network ls)

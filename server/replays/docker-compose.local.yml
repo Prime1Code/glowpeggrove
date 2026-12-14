@@ -1,0 +1,16 @@
+# Local replay link server (development machine only):
+#
+#   cd server/replays && docker compose -f docker-compose.local.yml up --build
+#   → http://localhost:8080/health
+services:
+  replays:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ALLOW_ORIGINS: http://localhost:5173,http://localhost:4173
+    volumes:
+      - replays-local:/data
+
+volumes:
+  replays-local:

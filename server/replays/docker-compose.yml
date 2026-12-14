@@ -1,0 +1,40 @@
+# Short replay links for Glowpeg Grove, behind an existing nginx-proxy (jwilder / nginxproxy) with the
+# Let's Encrypt companion. Template: replace every value marked "← …" before starting.
+#
+#   cd server/replays && docker compose up -d --build
+services:
+  replays:
+    build: .
+    container_name: glowpeg-replays
+    restart: unless-stopped
+    # No "ports:": reachable only through the proxy's Docker network, never directly from outside.
+    expose:
+      - "8080"
+    environment:
+      VIRTUAL_HOST: replays.example.org       # ← your subdomain (needs an A/AAAA record pointing to the server)
+      VIRTUAL_PORT: "8080"
+      LETSENCRYPT_HOST: replays.example.org   # ← same subdomain: the companion fetches and renews its certificate
+      LETSENCRYPT_EMAIL: admin@example.org    # ← your e-mail; remove the line if the companion has DEFAULT_EMAIL
+      ALLOW_ORIGINS: https://prime1code.github.io   # pages that may upload (comma-separated)
+      KEEP_DAYS: "0"                          # 0 = keep forever; e.g. 365 = remove replays not opened for a year
+      MAX_TOTAL_MB: "1024"                    # all replays together; above it new uploads are refused
+      UPLOADS_PER_HOUR: "60"                  # new replays per client address and hour
+    volumes:
+      - replays:/data
+    read_only: true
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+    networks:
+      - proxy
+
+volumes:
+  replays:
+
+networks:
+  proxy:
+    external: true
+    name: mangui_mangui                       # the nginx-proxy's network

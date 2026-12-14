@@ -15,8 +15,8 @@ database, nothing stored on disk. The game does **not** use it yet: it still tal
 ## Server
 
 1. Replace the values marked `← …` in `docker-compose.yml`: subdomain (`VIRTUAL_HOST`, `LETSENCRYPT_HOST`),
-   e-mail (or remove `LETSENCRYPT_EMAIL` if the companion has `DEFAULT_EMAIL`), and the name of the
-   nginx-proxy's network (`docker network ls`).
+   and e-mail (or remove `LETSENCRYPT_EMAIL` if the companion has `DEFAULT_EMAIL`). The nginx-proxy's network
+   is set to `mangui_mangui`; if yours has another name (`docker network ls`), change it there.
 2. An A (and if used AAAA) record for the subdomain points to the server, so Let's Encrypt can check it.
 3. `mosquitto.conf` and `acl` must be readable for the container user (uid 1883), e.g. `chmod 644`.
 4. `docker compose up -d`, then `docker logs glowpeg-mqtt`.
