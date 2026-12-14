@@ -10,7 +10,7 @@ import { Game } from './game/Game';
 import { pegPose } from './game/field';
 import { DT, type Digest, type GameState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/rules';
 import { HEROES, type PowerId } from './heroes';
-import type { BallCloneRule, Mods } from './game/mods';
+import type { CloneDirection, Mods, PegColor, RewardRule } from './game/mods';
 import { BUILD } from './version';
 import { b64url, unb64url } from './base64url';
 import { readKey, writeKey } from './storage';
@@ -316,13 +316,13 @@ export const setReplayOwner = (by: string | undefined) => { owner = by; };
 
 let cache: StoredReplay[] | null = null;
 /** At the start: replays found under the old keys are kept under the new one; replays with the rule names from
- *  before build 172 are rewritten with the new ones (done when the returned promise settles). */
+ *  before build 176 are rewritten with the new ones (done when the returned promise settles). */
 export function initReplays() {
   cache = null; // read what is stored
   if (readKey<unknown>(KEY, null) === null) writeReplays(legacyReplays());
   // replay headers with older names (the Adventure before version 124, 'lv' before 126) are kept under the new ones
   else if ((readKey<{ list?: { h?: Rec }[] }>(KEY, {}).list ?? []).some((r) => r.h?.mode === 'adventure' || (r.h && 'lv' in r.h))) writeReplays(listReplays());
-  ready = renameCloneMods().catch((e) => console.warn('Replays: the rule names could not be brought up to date', e));
+  ready = renameOldMods().catch((e) => console.warn('Replays: the rule names could not be brought up to date', e));
   return ready;
 }
 let ready: Promise<void> = Promise.resolve();
@@ -384,24 +384,50 @@ export function dailyBestReplay(day: string) {
     .sort((a, b) => b.h.res.score - a.h.res.score)[0] ?? null;
 }
 
-// ---------------- migration of the replays from before build 172 ----------------
-// Build 172 renamed Hydra, Twin Flame and Last Light in a replay's rules (`mods`): `hydra` (to build 140), `split`
-// (Hydra from build 141) and `twinBalls` (Twin Flame) became `ballClones`, `lastSplit` became `lastLight`. Each stored
-// replay with an old name is rewritten once, its header and its packed replay. One that cannot be read is left as it
-// is; nothing is written if the storage is full; a replay recorded meanwhile is kept.
-type OldMods = Rec & { hydra?: boolean; split?: { color: BallCloneRule['color']; at: number; balls: number }[]; twinBalls?: { color: BallCloneRule['color']; n: number }[]; lastSplit?: boolean; ballClones?: BallCloneRule[] };
-const hasOldMods = (m: unknown) => !!m && typeof m === 'object' && ['hydra', 'split', 'twinBalls', 'lastSplit'].some((k) => k in m);
-function newModNames(m: OldMods): Partial<Mods> {
-  const { hydra, split, twinBalls, lastSplit, ...rest } = m;
-  const clones: BallCloneRule[] = [
-    ...(rest.ballClones ?? []),
+// ---------------- migration of the replays' rules (before build 176) ----------------
+// Build 176 put every reward inside a level into one list, `rewards` (see RewardRule in game/mods.ts). The fields
+// before it: `ballClones` and `lastLight` (build 172 to 175; earlier `hydra`, `split`, `twinBalls`, `lastSplit`),
+// `bucketCharge` with `chargePoints`, `chargeOnHit`, `echo` with `echoPoints`, `goldCoins`. Each stored replay with
+// one of them is rewritten once, its header and its packed replay. One that cannot be read is left as it is; nothing
+// is written if the storage is full; a replay recorded meanwhile is kept. A replay link from an older build is
+// rewritten the same way when it comes in.
+type OldClone = { color: PegColor | 'any'; n: number; at?: number; direction: CloneDirection; degree?: number; power?: string; label: string };
+type OldMods = Rec & {
+  hydra?: boolean; split?: { color: PegColor | 'any'; at: number; balls: number }[]; twinBalls?: { color: PegColor | 'any'; n: number }[]; lastSplit?: boolean;
+  ballClones?: OldClone[]; lastLight?: boolean; bucketCharge?: number; chargePoints?: number; chargeOnHit?: { color: PegColor | 'any'; n: number }[];
+  echo?: boolean; echoPoints?: number; goldCoins?: number; rewards?: RewardRule[];
+};
+const OLD_MOD_KEYS = ['hydra', 'split', 'twinBalls', 'lastSplit', 'ballClones', 'lastLight', 'bucketCharge', 'chargePoints', 'chargeOnHit', 'echo', 'echoPoints', 'goldCoins'];
+const hasOldMods = (m: unknown) => !!m && typeof m === 'object' && OLD_MOD_KEYS.some((k) => k in m);
+/** The rules of a replay with the old fields, as rewards: in the order the game went through them then (the last
+ *  ball, ball clones, charges on lit pegs, Echo; the bucket; gold pegs). */
+export function newModNames(m: OldMods): Partial<Mods> {
+  const { hydra, split, twinBalls, lastSplit, ballClones, lastLight, bucketCharge, chargePoints, chargeOnHit, echo, echoPoints, goldCoins, ...rest } = m;
+  const clones: OldClone[] = [
+    ...(ballClones ?? []),
     ...(hydra ? [{ color: 'any' as const, n: 1, at: 1, direction: 'random' as const, label: 'Hydra!' }] : []),
     ...(split ?? []).map((x) => ({ color: x.color, n: x.balls, at: Math.max(1, x.at), direction: 'random' as const, label: 'Hydra!' })),
     ...(twinBalls ?? []).map((x) => ({ color: x.color, n: x.n, direction: 'random' as const, power: 'twinspark', label: 'Twin Flame!' })),
   ];
-  return { ...rest, ...(lastSplit ? { lastLight: true } : {}), ...(clones.length ? { ballClones: clones } : {}) } as Partial<Mods>;
+  const rules: RewardRule[] = [
+    ...(rest.rewards ?? []),
+    ...(lastLight || lastSplit ? [{ when: 'lastBall' as const, perLevel: 1, give: 'clones' as const, n: 1, direction: 'mirror' as const, label: 'Last Light!' }] : []),
+    ...clones.map((x): RewardRule => ({ when: 'peg', color: x.color, ...(x.at ? { at: x.at } : {}), ...(x.power ? { power: x.power } : {}), give: 'clones', n: x.n,
+      direction: x.direction, ...(x.direction === 'degree' ? { degree: x.degree ?? 0 } : {}), label: x.label })),
+    ...(chargeOnHit ?? []).map((x): RewardRule => ({ when: 'peg', color: x.color, fever: false, give: 'charges', n: x.n })),
+    ...(echo ? [{ when: 'peg' as const, color: 'green' as const, perLevel: 1, give: 'charges' as const, n: 1, instant: 'points' as const, points: echoPoints ?? 2500, label: 'Echo: +1 charge' }] : []),
+    ...(bucketCharge ? [{ when: 'bucket' as const, give: 'charges' as const, n: bucketCharge, instant: 'points' as const, points: bucketCharge * (chargePoints ?? 2500) }] : []),
+    ...(goldCoins ? [{ when: 'peg' as const, color: 'gold' as const, give: 'coins' as const, n: goldCoins }] : []),
+  ];
+  return { ...rest, ...(rules.length ? { rewards: rules } : {}) } as Partial<Mods>;
 }
-async function renameCloneMods() {
+/** A replay link: kept (as saved) with its rules brought up to date. */
+export async function importReplayLink(rep: Replay, d: string) {
+  if (!hasOldMods(rep.h.mods)) return importReplay(rep, d);
+  const now = { h: { ...rep.h, mods: newModNames(rep.h.mods as OldMods) }, m: rep.m };
+  return importReplay(now, await packReplay(now));
+}
+async function renameOldMods() {
   const done = new Map<string, { was: string; now: StoredReplay }>();
   for (const r of listReplays()) {
     if (!hasOldMods(r.h.mods)) continue;

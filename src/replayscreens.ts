@@ -8,7 +8,7 @@ import { heroById, heroImg } from './heroes';
 import { modDiff, mods } from './game/mods';
 import { BUILD } from './version';
 import {
-  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplay, replayLink, isTwoPlayer, replaysReady,
+  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplayLink, replayLink, isTwoPlayer, replaysReady,
   type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
 } from './replay';
 import { fmt, heroMedal, type Ctx } from './screenctx';
@@ -164,7 +164,7 @@ export function createReplayScreens(c: Ctx) {
   async function openReplayLink(d: string) {
     const rep = await unpackReplay(d);
     if (!rep) { toast('This replay link is broken'); c.home(); return; }
-    const id = importReplay(rep, d);
+    const id = await importReplayLink(rep, d);
     const s = getReplay(id);
     if (s) void watch(s, () => replaysScreen('saved'));
   }

@@ -1,9 +1,10 @@
-// A peg is hit: its points, lighting it, specials (gold, bomb, ice, portal), Extreme Fever, style shots, and the
+// A peg is hit: its points, lighting it, specials (gold, bomb, ice, portal), Extreme Fever, tricks, the rewards for
+// lit pegs and tricks (see rewards.ts), and the
 // pegs that change colour every turn. Methods of the Game (see the end of Game.ts).
 
 import { Vec2 } from 'planck';
-import { GOLD_COINS, SPECIAL_POINTS, type PegColor } from './mods';
-import { CHARGED_POWERS, Peg, Ball, BALL_R, PEG_R, CANNON, ORANGE_RUSH, WHIRL_WINDOW, WHIRLWIND, mulberry32 } from './rules';
+import { GOLD_COINS, SPECIAL_POINTS, type PegColor, type TrickId } from './mods';
+import { Peg, Ball, BALL_R, PEG_R, CANNON, ORANGE_RUSH, WHIRL_WINDOW, WHIRLWIND, mulberry32 } from './rules';
 import { addFeverPillars } from './field';
 import type { Game } from './Game';
 
@@ -30,44 +31,27 @@ export const hitMethods = {
     this.addScore(pts);
     if (peg.kind === 'orange') this.stats.orange++;
     this.ev.pegHit(peg, pts, this.shotHits);
-    this.styleShots(peg, ball, chained);
-    // Last Light (Wildwood skill): the level's last ball sends one ball clone off, mirrored, on the first peg it hits
-    if (M.lastLight && !this.lastLightUsed && ball && !ball.clone && !chained && this.ballsLeft === 0) {
-      this.lastLightUsed = true;
-      this.spawnBallClones(peg, ball, 1, 'mirror');
-      this.ev.popup('Last Light!', peg.x, peg.y + 0.7, '#fff3b0', true);
-    }
-    // ball clones from relics (Hydra, Twin Flame): on every lit peg of a kind, or only on the at-th one of a shot
-    M.ballClones.forEach((r, i) => {
-      if ((r.power && r.power !== this.hero.power) || (r.color !== 'any' && r.color !== peg.kind)) return;
-      if (r.at) { this.cloneCount[i] = (this.cloneCount[i] ?? 0) + 1; if (this.cloneCount[i] !== r.at) return; }
-      if (r.n <= 0) return;
-      this.spawnBallClones(peg, ball, r.n, r.direction, r.degree);
-      this.ev.popup(r.label, peg.x, peg.y + 0.7, '#ffe6a0', true);
-    });
-
-    // relics for the heroes' powers: more charges on lit pegs of a kind
-    const match = (c: string) => c === 'any' || c === peg.kind;
-    if (M.chargeOnHit.length && CHARGED_POWERS.includes(this.chargePower) && !this.feverActive) {
-      const n = M.chargeOnHit.reduce((a, x) => a + (match(x.color) ? x.n : 0), 0);
-      if (n > 0) { this.powerCharges += n; this.ev.popup(`+${n} charge${n > 1 ? 's' : ''}`, peg.x, peg.y + 1.5, '#9fe8ff', true); }
-    }
+    this.trickShots(peg, ball, chained);
+    // rewards (relics, skills): the last ball's, then the lit peg's (ball clones, charges, points, coins)
+    this.rewards.onPeg(peg, ball, chained);
 
     // Long shot: big distance between consecutive hits with a lit orange.
     if (ball && !chained) {
       const d = Math.hypot(peg.x - ball.lastHitX, peg.y - ball.lastHitY);
       if (ball.hasHit && d > 8.5 && peg.kind === 'orange') {
         this.stats.longShots++;
-        const pts = this.styleBonus(25000);
+        const pts = this.trickBonus(25000, 'longShot');
         this.addScore(pts);
         this.ev.popup(`Long Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#ffe066', true);
+        this.rewards.onTrick('longShot', 1, peg, ball);
       }
       // Bank shot: off a wall straight into an orange peg.
       if (ball.banked && peg.kind === 'orange') {
         this.stats.bankShots++;
-        const pts = this.styleBonus(5000);
+        const pts = this.trickBonus(5000, 'bankShot');
         this.addScore(pts);
         this.ev.popup(`Bank Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#9fe8ff', true);
+        this.rewards.onTrick('bankShot', 1, peg, ball);
       }
       ball.banked = false;
       ball.lastHitX = peg.x;
@@ -124,7 +108,7 @@ export const hitMethods = {
   /** Gold, bomb and portal pegs going off. */
   specialHit(this: Game, peg: Peg, ball: Ball | null) {
     if (peg.kind === 'gold') {
-      const coins = GOLD_COINS + this.mods.goldCoins;
+      const coins = GOLD_COINS + this.rewards.takeGoldExtra();
       this.coins += coins;
       this.stats.gold++;
       this.ev.popup(`+${coins} coins`, peg.x, peg.y + 0.8, '#ffd76a', true);
@@ -173,8 +157,8 @@ export const hitMethods = {
     for (const p of this.shuffle(this.pegs.filter((p) => p.def.shape === 'round' && !p.def.boss && !p.shielded)).slice(0, M.shieldExtra)) { p.shielded = true; p.shield = 1; }
   },
 
-  /** Orange Rush (many oranges in one shot) and Whirlwind (many ball hits in a blink). */
-  styleShots(this: Game, peg: Peg, ball: Ball | null, chained: boolean) {
+  /** Tricks: Orange Rush (many oranges in one shot) and Whirlwind (many ball hits in a blink). */
+  trickShots(this: Game, peg: Peg, ball: Ball | null, chained: boolean) {
     if (this.feverActive) return;
     if (peg.kind === 'orange') {
       this.shotOrange++;
@@ -182,9 +166,10 @@ export const hitMethods = {
       if (st && this.shotOrange >= st.n) {
         this.rushStep++;
         this.stats.rushes++;
-        const pts = this.styleBonus(st.pts);
+        const pts = this.trickBonus(st.pts, 'orangeRush');
         this.addScore(pts);
-        this.ev.styleShot(st.name, pts, peg.x, peg.y);
+        this.ev.trickShot(st.name, pts, peg.x, peg.y);
+        this.rewards.onTrick('orangeRush', this.rushStep, peg, ball);
       }
     }
     if (ball && !chained && !ball.fire) {
@@ -195,16 +180,19 @@ export const hitMethods = {
       if (st && r.length >= st.n) {
         this.whirlStep++;
         this.stats.whirls++;
-        const pts = this.styleBonus(st.pts);
+        const pts = this.trickBonus(st.pts, 'whirlwind');
         this.addScore(pts);
-        this.ev.styleShot(st.name, pts, peg.x, peg.y);
+        this.ev.trickShot(st.name, pts, peg.x, peg.y);
+        this.rewards.onTrick('whirlwind', this.whirlStep, peg, ball);
       }
     }
   },
 
-  /** Style shots (long shot, bank shot, orange rush, whirlwind) are easy to repeat in a duel, so there they count a tenth. */
-  styleBonus(this: Game, pts: number) {
-    return this.duel && !this.coop ? pts / 10 : pts;
+  /** A trick's points: tricks (long shot, bank shot, orange rush, whirlwind) are easy to repeat in a duel, so there
+   *  they count a tenth; relics can raise a trick's points (Mods.trickMult). */
+  trickBonus(this: Game, pts: number, trick: TrickId) {
+    const t = this.mods.trickMult, f = (t[trick] ?? 1) * (t.any ?? 1);
+    return (this.duel && !this.coop ? pts / 10 : pts) * f;
   },
 
   addScore(this: Game, pts: number) {

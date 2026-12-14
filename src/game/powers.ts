@@ -6,7 +6,7 @@
 import { Vec2 } from 'planck';
 import { FIELD_H, FIELD_W } from '../levels';
 import type { PowerId } from '../heroes';
-import { CHARGED_POWERS, Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS } from './rules';
+import { Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS } from './rules';
 import type { Game } from './Game';
 import type { CloneDirection } from './mods';
 
@@ -120,12 +120,6 @@ export const powerMethods = {
 
   triggerPower(this: Game, peg: Peg, ball: Ball | null) {
     this.stats.powers++;
-    // Echo (Wildwood skill): the level's first green peg gives one charge more (instant powers: echoPoints)
-    if (this.mods.echo && !this.echoUsed) {
-      this.echoUsed = true;
-      if (CHARGED_POWERS.includes(this.chargePower)) { this.powerCharges += 1; this.ev.popup('Echo: +1 charge', peg.x, peg.y + 1.5, '#9fe8ff', true); }
-      else this.addScore(this.mods.echoPoints);
-    }
     const p = this.hero.power;
     this.ev.power(p, peg.x, peg.y);
     if (p === 'luckyspin') {

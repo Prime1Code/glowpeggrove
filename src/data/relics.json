@@ -1,7 +1,7 @@
 {
  "format": "glowpeg-relics",
- "version": 2,
- "basedOnBuild": 143,
+ "version": 3,
+ "basedOnBuild": 176,
  "settings": {
   "weights": {
    "normal": [
@@ -56,7 +56,8 @@
    },
    "effects": [
     {
-     "key": "bucketSpeed",
+     "key": "factor",
+     "target": "bucketSpeed",
      "mult": 0.9
     }
    ]
@@ -82,7 +83,8 @@
    },
    "effects": [
     {
-     "key": "bucketSpeed",
+     "key": "factor",
+     "target": "bucketSpeed",
      "mult": 0.8
     }
    ]
@@ -108,7 +110,8 @@
    },
    "effects": [
     {
-     "key": "bucketSpeed",
+     "key": "factor",
+     "target": "bucketSpeed",
      "mult": 0.7
     }
    ]
@@ -134,7 +137,8 @@
    },
    "effects": [
     {
-     "key": "bucketSpeed",
+     "key": "factor",
+     "target": "bucketSpeed",
      "mult": 0.6
     }
    ]
@@ -160,7 +164,8 @@
    },
    "effects": [
     {
-     "key": "bucketSpeed",
+     "key": "factor",
+     "target": "bucketSpeed",
      "mult": 0.5
     }
    ]
@@ -186,7 +191,8 @@
    },
    "effects": [
     {
-     "key": "gravity",
+     "key": "factor",
+     "target": "gravity",
      "mult": 0.85
     }
    ]
@@ -212,7 +218,8 @@
    },
    "effects": [
     {
-     "key": "gravity",
+     "key": "factor",
+     "target": "gravity",
      "mult": 0.75
     }
    ]
@@ -238,7 +245,8 @@
    },
    "effects": [
     {
-     "key": "gravity",
+     "key": "factor",
+     "target": "gravity",
      "mult": 0.65
     }
    ]
@@ -264,7 +272,8 @@
    },
    "effects": [
     {
-     "key": "colorMult",
+     "key": "factor",
+     "target": "pegPoints",
      "color": "purple",
      "mult": 2
     }
@@ -291,7 +300,8 @@
    },
    "effects": [
     {
-     "key": "colorMult",
+     "key": "factor",
+     "target": "pegPoints",
      "color": "purple",
      "mult": 3
     }
@@ -318,7 +328,8 @@
    },
    "effects": [
     {
-     "key": "colorMult",
+     "key": "factor",
+     "target": "pegPoints",
      "color": "purple",
      "mult": 4
     }
@@ -345,9 +356,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "portal",
-     "n": 1
+     "n": 1,
+     "per": "level"
     }
    ]
   },
@@ -372,9 +384,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "portal",
-     "n": 2
+     "n": 2,
+     "per": "level"
     }
    ]
   },
@@ -399,9 +412,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "portal",
-     "n": 3
+     "n": 3,
+     "per": "level"
     }
    ]
   },
@@ -426,7 +440,8 @@
    },
    "effects": [
     {
-     "key": "shopMult",
+     "key": "factor",
+     "target": "shopPrices",
      "mult": 0.95
     }
    ]
@@ -452,7 +467,8 @@
    },
    "effects": [
     {
-     "key": "shopMult",
+     "key": "factor",
+     "target": "shopPrices",
      "mult": 0.9
     }
    ]
@@ -478,7 +494,8 @@
    },
    "effects": [
     {
-     "key": "shopMult",
+     "key": "factor",
+     "target": "shopPrices",
      "mult": 0.8
     }
    ]
@@ -504,7 +521,8 @@
    },
    "effects": [
     {
-     "key": "shopMult",
+     "key": "factor",
+     "target": "shopPrices",
      "mult": 0.65
     }
    ]
@@ -530,9 +548,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "bomb",
-     "n": 1
+     "n": 1,
+     "per": "level"
     }
    ]
   },
@@ -557,9 +576,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "bomb",
-     "n": 2
+     "n": 2,
+     "per": "level"
     }
    ]
   },
@@ -584,9 +604,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "bomb",
-     "n": 3
+     "n": 3,
+     "per": "level"
     }
    ]
   },
@@ -611,9 +632,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "gold",
-     "n": 2
+     "n": 2,
+     "per": "level"
     }
    ]
   },
@@ -638,9 +660,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "gold",
-     "n": 3
+     "n": 3,
+     "per": "level"
     }
    ]
   },
@@ -665,9 +688,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "gold",
-     "n": 5
+     "n": 5,
+     "per": "level"
     }
    ]
   },
@@ -796,8 +820,12 @@
    },
    "effects": [
     {
-     "key": "bucketCharge",
-     "n": 1
+     "key": "reward",
+     "when": "bucket",
+     "give": "charges",
+     "n": 1,
+     "instant": "points",
+     "points": 2500
     }
    ]
   },
@@ -822,8 +850,12 @@
    },
    "effects": [
     {
-     "key": "bucketCharge",
-     "n": 2
+     "key": "reward",
+     "when": "bucket",
+     "give": "charges",
+     "n": 2,
+     "instant": "points",
+     "points": 5000
     }
    ]
   },
@@ -848,8 +880,12 @@
    },
    "effects": [
     {
-     "key": "bucketCharge",
-     "n": 3
+     "key": "reward",
+     "when": "bucket",
+     "give": "charges",
+     "n": 3,
+     "instant": "points",
+     "points": 7500
     }
    ]
   },
@@ -875,8 +911,11 @@
    },
    "effects": [
     {
-     "key": "startCharges",
-     "n": 1
+     "key": "reward",
+     "when": "levelStart",
+     "give": "charges",
+     "n": 1,
+     "instant": "none"
     }
    ]
   },
@@ -902,8 +941,11 @@
    },
    "effects": [
     {
-     "key": "startCharges",
-     "n": 2
+     "key": "reward",
+     "when": "levelStart",
+     "give": "charges",
+     "n": 2,
+     "instant": "none"
     }
    ]
   },
@@ -928,7 +970,9 @@
    },
    "effects": [
     {
-     "key": "ballsPerStage",
+     "key": "reward",
+     "when": "levelWon",
+     "give": "balls",
      "n": 1
     }
    ]
@@ -954,7 +998,9 @@
    },
    "effects": [
     {
-     "key": "ballsPerStage",
+     "key": "reward",
+     "when": "levelWon",
+     "give": "balls",
      "n": 2
     }
    ]
@@ -1032,9 +1078,10 @@
    },
    "effects": [
     {
-     "key": "shotPegs",
+     "key": "pegs",
      "color": "purple",
-     "n": 1
+     "n": 1,
+     "per": "shot"
     }
    ]
   },
@@ -1059,9 +1106,10 @@
    },
    "effects": [
     {
-     "key": "shotPegs",
+     "key": "pegs",
      "color": "purple",
-     "n": 2
+     "n": 2,
+     "per": "shot"
     }
    ]
   },
@@ -1086,7 +1134,8 @@
    },
    "effects": [
     {
-     "key": "targetMult",
+     "key": "factor",
+     "target": "scoreTarget",
      "mult": 0.85
     }
    ]
@@ -1112,7 +1161,8 @@
    },
    "effects": [
     {
-     "key": "targetMult",
+     "key": "factor",
+     "target": "scoreTarget",
      "mult": 0.75
     }
    ]
@@ -1138,7 +1188,8 @@
    },
    "effects": [
     {
-     "key": "colorMult",
+     "key": "factor",
+     "target": "pegPoints",
      "color": "orange",
      "mult": 1.5
     }
@@ -1165,7 +1216,8 @@
    },
    "effects": [
     {
-     "key": "colorMult",
+     "key": "factor",
+     "target": "pegPoints",
      "color": "orange",
      "mult": 2
     }
@@ -1192,9 +1244,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "green",
-     "n": 1
+     "n": 1,
+     "per": "level"
     }
    ]
   },
@@ -1219,9 +1272,10 @@
    },
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "green",
-     "n": 2
+     "n": 2,
+     "per": "level"
     }
    ]
   },
@@ -1247,9 +1301,13 @@
    },
    "effects": [
     {
-     "key": "chargeOnHit",
+     "key": "reward",
+     "when": "peg",
      "color": "green",
-     "n": 1
+     "fever": false,
+     "give": "charges",
+     "n": 1,
+     "instant": "none"
     }
    ]
   },
@@ -1275,9 +1333,13 @@
    },
    "effects": [
     {
-     "key": "chargeOnHit",
+     "key": "reward",
+     "when": "peg",
      "color": "green",
-     "n": 2
+     "fever": false,
+     "give": "charges",
+     "n": 2,
+     "instant": "none"
     }
    ]
   },
@@ -1303,9 +1365,13 @@
    },
    "effects": [
     {
-     "key": "chargeOnHit",
+     "key": "reward",
+     "when": "peg",
      "color": "green",
-     "n": 3
+     "fever": false,
+     "give": "charges",
+     "n": 3,
+     "instant": "none"
     }
    ]
   },
@@ -1331,9 +1397,13 @@
    },
    "effects": [
     {
-     "key": "chargeOnHit",
+     "key": "reward",
+     "when": "peg",
      "color": "purple",
-     "n": 1
+     "fever": false,
+     "give": "charges",
+     "n": 1,
+     "instant": "none"
     }
    ]
   },
@@ -1359,9 +1429,13 @@
    },
    "effects": [
     {
-     "key": "chargeOnHit",
+     "key": "reward",
+     "when": "peg",
      "color": "purple",
-     "n": 2
+     "fever": false,
+     "give": "charges",
+     "n": 2,
+     "instant": "none"
     }
    ]
   },
@@ -1387,9 +1461,13 @@
    },
    "effects": [
     {
-     "key": "chargeOnHit",
+     "key": "reward",
+     "when": "peg",
      "color": "purple",
-     "n": 3
+     "fever": false,
+     "give": "charges",
+     "n": 3,
+     "instant": "none"
     }
    ]
   },
@@ -1415,11 +1493,13 @@
    },
    "effects": [
     {
-     "key": "ballClone",
+     "key": "reward",
+     "when": "peg",
      "color": "green",
+     "power": "twinspark",
+     "give": "clones",
      "n": 1,
      "direction": "random",
-     "power": "twinspark",
      "label": "Twin Flame!"
     }
    ]
@@ -1446,11 +1526,13 @@
    },
    "effects": [
     {
-     "key": "ballClone",
+     "key": "reward",
+     "when": "peg",
      "color": "green",
+     "power": "twinspark",
+     "give": "clones",
      "n": 2,
      "direction": "random",
-     "power": "twinspark",
      "label": "Twin Flame!"
     }
    ]
@@ -1477,11 +1559,13 @@
    },
    "effects": [
     {
-     "key": "ballClone",
+     "key": "reward",
+     "when": "peg",
      "color": "green",
+     "power": "twinspark",
+     "give": "clones",
      "n": 3,
      "direction": "random",
-     "power": "twinspark",
      "label": "Twin Flame!"
     }
    ]
@@ -1508,7 +1592,8 @@
    },
    "effects": [
     {
-     "key": "starfallOrange",
+     "key": "powerBoost",
+     "power": "starfall",
      "n": 1
     }
    ]
@@ -1535,7 +1620,8 @@
    },
    "effects": [
     {
-     "key": "starfallOrange",
+     "key": "powerBoost",
+     "power": "starfall",
      "n": 2
     }
    ]
@@ -1562,7 +1648,8 @@
    },
    "effects": [
     {
-     "key": "starfallOrange",
+     "key": "powerBoost",
+     "power": "starfall",
      "n": 4
     }
    ]
@@ -1589,7 +1676,8 @@
    },
    "effects": [
     {
-     "key": "arrowDirs",
+     "key": "powerBoost",
+     "power": "arrow",
      "n": 1
     }
    ]
@@ -1616,7 +1704,8 @@
    },
    "effects": [
     {
-     "key": "arrowDirs",
+     "key": "powerBoost",
+     "power": "arrow",
      "n": 2
     }
    ]
@@ -1643,7 +1732,8 @@
    },
    "effects": [
     {
-     "key": "arrowDirs",
+     "key": "powerBoost",
+     "power": "arrow",
      "n": 3
     }
    ]
@@ -1670,7 +1760,8 @@
    },
    "effects": [
     {
-     "key": "shadowRepeat",
+     "key": "powerBoost",
+     "power": "shadowstep",
      "n": 1
     }
    ]
@@ -1697,7 +1788,8 @@
    },
    "effects": [
     {
-     "key": "shadowRepeat",
+     "key": "powerBoost",
+     "power": "shadowstep",
      "n": 2
     }
    ]
@@ -1724,7 +1816,8 @@
    },
    "effects": [
     {
-     "key": "rumbleRadius",
+     "key": "factor",
+     "target": "rumbleRadius",
      "mult": 1.25
     }
    ]
@@ -1751,7 +1844,8 @@
    },
    "effects": [
     {
-     "key": "rumbleRadius",
+     "key": "factor",
+     "target": "rumbleRadius",
      "mult": 1.5
     }
    ]
@@ -1778,7 +1872,8 @@
    },
    "effects": [
     {
-     "key": "rumbleRadius",
+     "key": "factor",
+     "target": "rumbleRadius",
      "mult": 1.75
     }
    ]
@@ -1802,7 +1897,7 @@
    },
    "effects": [
     {
-     "key": "coinLuck",
+     "key": "coinToss",
      "pct": 100
     }
    ]
@@ -1836,7 +1931,7 @@
    "glyph": "🌿",
    "rarity": 3,
    "desc": "Vine Chain grows one more vine per hit, a little further.",
-   "fits": "vine",
+   "fits": "vinechain",
    "avail": {
     "normal": true,
     "mastery": [
@@ -1850,7 +1945,8 @@
    },
    "effects": [
     {
-     "key": "vineExtra",
+     "key": "powerBoost",
+     "power": "vinechain",
      "n": 1
     }
    ]
@@ -1874,7 +1970,8 @@
    },
    "effects": [
     {
-     "key": "colorMult",
+     "key": "factor",
+     "target": "pegPoints",
      "color": "any",
      "mult": 2
     }
@@ -1899,10 +1996,12 @@
    },
    "effects": [
     {
-     "key": "ballClone",
+     "key": "reward",
+     "when": "peg",
      "color": "any",
-     "n": 1,
      "at": 1,
+     "give": "clones",
+     "n": 1,
      "direction": "random",
      "label": "Hydra!"
     }

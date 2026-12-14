@@ -15,6 +15,7 @@ import { powerMethods } from './powers';
 import { netSyncMethods } from './netsync';
 import { worldMethods } from './world';
 import { hitMethods } from './hits';
+import { LevelRewards } from './rewards';
 import { addMethods } from '../methods';
 
 export class Game {
@@ -29,7 +30,7 @@ export class Game {
   score = 0;
   shotScore = 0;
   shotHits = 0;
-  /** this shot: oranges lit, ball hits in the last blink, style steps already paid */
+  /** this shot: oranges lit, ball hits in the last blink, trick steps already paid */
   shotOrange = 0;
   /** a boss level: an orange peg sent its spark this shot, so a purple peg hit later in the shot hurts the boss too */
   shotSpark = false;
@@ -79,13 +80,12 @@ export class Game {
   freeBallThresholdsHit = 0;
   feverActive = false;
   feverBowlHit = -1;
-  /** Wildwood skills that work once per level */
-  lastLightUsed = false;
   /** Shadow Step: returns left in this shot without using a charge (a relic, `Mods.shadowRepeat`) */
   shadowFree = 0;
-  /** per ball clone rule with `at`: lit pegs of its kind in this shot */
-  cloneCount: number[] = [];
-  echoUsed = false;
+  /** the rewards of the player at the table (Mods.rewards): their counts this level */
+  rewards = new LevelRewards(this);
+  /** duel and co-op: each side's own */
+  sideRewards: LevelRewards[] = [];
   stats: GameStats = newStats();
   /** Duel mode: two players take turns on one field (null in every other mode) */
   duel: { sides: DuelSide[]; turn: number } | null = null;
@@ -172,7 +172,11 @@ export class Game {
   nextCurses: BossAbility[] = [];
   curses: BossAbility[] = [];
   /** chance that a red wheel lands on a good mod (fairer odds against a mastery boss) */
-  get redGood() { return this.level.masteryTier ? 2 / 3 : RED_GOOD; }
+  get redGood() {
+    // relics can make the bad mods rarer (Mods.redBadMult)
+    const base = this.level.masteryTier ? 2 / 3 : RED_GOOD;
+    return Math.min(1, Math.max(0, 1 - (1 - base) * this.mods.redBadMult));
+  }
   /** how far in from the walls the bucket's centre swings (0 = the usual) */
   bucketMin(flippers: boolean) {
     const extra = this.bucketHalf - BUCKET_HALF;
@@ -229,6 +233,7 @@ export class Game {
       idx.slice(nOrange, nOrange + nGreen).forEach((i) => (this.pegs[i].kind = 'green'));
       this.assignSpecials();
       if (CHARGED_POWERS.includes(this.hero.power)) this.powerCharges = this.mods.startCharges;
+      this.score = this.mods.startPoints;
     }
     this.orangeTotal = this.pegs.filter((p) => p.kind === 'orange').length;
     this.stats.greenTotal = this.pegs.filter((p) => p.kind === 'green').length;
@@ -260,9 +265,10 @@ export class Game {
       const field = this.mods;
       this.sideMods = sideMods.map((m) => { const o = fullMods(m) as unknown as Record<string, unknown>; for (const k of FIELD_MODS) o[k] = field[k]; return o as unknown as Mods; });
     }
+    this.sideRewards = heroIds.map(() => new LevelRewards(this));
     this.duel = {
       sides: heroIds.map((heroId, i) => ({
-        heroId, score: 0, balls: Array.isArray(balls) ? balls[i] : balls, spun: null, lily: false, stats: newStats(),
+        heroId, score: this.sideMods ? this.sideMods[i].startPoints : 0, balls: Array.isArray(balls) ? balls[i] : balls, spun: null, lily: false, stats: newStats(),
         charges: this.sideMods && CHARGED_POWERS.includes(heroById(heroId).power) ? this.sideMods[i].startCharges : 0,
         ...(this.sideMods ? { coins: 0 } : {}),
       })),
@@ -294,6 +300,7 @@ export class Game {
     this.hero = heroById(s.heroId);
     this.score = s.score; this.ballsLeft = s.balls; this.powerCharges = s.charges;
     this.spunPower = s.spun; this.stats = s.stats;
+    this.rewards = this.sideRewards[i];
     if (this.sideMods) { this.mods = this.sideMods[i]; this.coins = s.coins ?? 0; }
     // a lily pad or flippers belong to the player who charged them
     if (this.lilyActive && !s.lily) this.removeLily();
@@ -393,7 +400,8 @@ export class Game {
     this.shotIndex++;
     this.stats.shots++;
     this.shotScore = 0;
-    this.cloneCount = [];
+    this.rewards.newShot();
+    for (const r of this.duel ? this.sideRewards : [this.rewards]) r.noteTurn(this.pegs);
     this.shadowFree = 0;
     this.shotHits = 0;
     this.shotTouches = 0;
@@ -532,13 +540,7 @@ export class Game {
         else this.ev.popup('Leaky Basket…', pos.x, pos.y + 1, '#c9a0ff');
         this.stats.bucket++;
         this.ev.bucketCatch(pos.x, pos.y);
-        const n = this.mods.bucketCharge;
-        if (n > 0) {
-          if (CHARGED_POWERS.includes(this.chargePower)) {
-            this.powerCharges += n;
-            this.ev.popup(`+${n} charge`, pos.x, pos.y + 1.6, '#9fe8ff', true);
-          } else this.addScore(this.mods.chargePoints * n);
-        }
+        this.rewards.onBucket(pos.x, pos.y);
       }
     } else if (other.type === 'lily') {
       this.ev.power('lilypad', pos.x, 0.2);

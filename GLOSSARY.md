@@ -16,7 +16,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Boss | Großer Peg mit Lebenspunkten | `'boss'` |
 | Ball / Balls | Die Kugeln, die man schießt; ihre Zahl ist das Leben in Wildwood | `ball`, `balls`, `ballsLeft` |
 | Noclip (Fallback) | Ein Ball, der zu lange nichts Neues trifft, fällt durch alle Pegs nach unten | `ball.noclip` |
-| Ball clone (Ballklon) | Ein zusätzlicher Ball, der von einem Ball abfliegt (von einem Peg, wenn eine Kraft den Peg getroffen hat), mit dem Tempo des Balls. Richtung `random` (zufällig), `mirror` (gespiegelt zur Flugrichtung) oder `degree` (um so viele Grad gedreht). Machen: Twin Spark, Last Light, Hydra, Twin Flame. | `ball.clone`, `spawnBallClones`, `Mods.ballClones`, Relic-Effekt `ballClone` |
+| Ball clone (Ballklon) | Ein zusätzlicher Ball, der von einem Ball abfliegt (von einem Peg, wenn eine Kraft den Peg getroffen hat), mit dem Tempo des Balls. Richtung `random` (zufällig), `mirror` (gespiegelt zur Flugrichtung) oder `degree` (um so viele Grad gedreht). Machen: Twin Spark, Last Light, Hydra, Twin Flame. | `ball.clone`, `spawnBallClones`, Belohnung mit `give: 'clones'` | |
 | Bucket | Der wandernde Eimer unten; ein Fang gibt einen Freiball | `bucket` |
 | Extreme Fever | Startet mit dem letzten orangen Peg; der Ball fällt in eine Bowl | `feverActive` |
 | Bowl | Die Bonusschalen unten während Extreme Fever (bis 100K) | `bowl` |
@@ -28,6 +28,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Aced | Jeden Peg eines Levels getroffen: Banner „ACED!“, Bonus +50.000 (nicht im Duel), Erfolg und Statistik. Gespeichert heißen weiter die Erfolgs-ids `sweep-<n>` und der Bonus `stats.perfect`: in der Statistik (`Totals.perfect`) die Summe der Bonuspunkte (Zahl der Aced-Spiele = Summe / `ACED_BONUS`), im Ergebnis eines Spiels und in Replays (`GameResult.stats.perfect`) der Bonus dieses Spiels (0 oder 50.000) | `aced`, `ACED_BONUS`, `acedBonus`, Challenge-Ziel `'aced'` |
 | Light (a peg) | Ein getroffener Peg leuchtet und wird nach dem Schuss entfernt | `lit` |
 | Power charge | Eine Ladung der Hero-Kraft, gilt für den nächsten Schuss | `powerCharges` |
+| Trick | Ein besonderer Schuss mit Bonuspunkten und Banner: Long Shot, Bank Shot, Orange Rush, Whirlwind (bis Build 175 „Style Shot“) | `TrickId`, `trickShots`, `trickBonus`, Event `trickShot` |
 | Title music | Die Musik im Menü: „Adventures in Adventureland“ und „Glitter Blast“ im Wechsel | `TITLE_MUSIC` (`src/music.ts`), `audio.playMenu()` |
 | Hero theme | Das Musikstück eines Helden: damit beginnt ein Level mit diesem Helden (außer es lief zuletzt). Nur im Code, nicht gespeichert | `HERO_THEMES` (`src/music.ts`), `audio.playLevel(theme)` |
 
@@ -57,17 +58,22 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
-| Relic editor | Seite zum Bearbeiten von Relics, Skills und Mastery Tiers, Export als JSON für `src/data` | `editor/index.html`, `npm run editor` |
+| Relic editor | Seite zum Bearbeiten von Relics, Skills und Mastery Tiers. Drei Exporte (`relics.json`, `skills.json`, `mastery.json`), die `npm run import -- <Dateien>` prüft und nach `src/data` schreibt | `editor/index.html`, `npm run editor`, `npm run import` |
+| Effekt (Effektblock) | Ein Baustein einer Relic, eines Skills oder einer Mastery-Stufe, `{ key, … }`. Reihenfolge im Lauf: Skills, dann Relics, dann Mastery. Stufen einer Relic-Familie ersetzen sich (die höchste zählt), Skills und Mastery stapeln sich | `Effect`, `EFFECT_KEYS` (src/effects/types.ts), `applyEffect` |
+| Belohnung (Auslöser → Gabe) | Effekt `reward`: wenn `when` (Laufstart, Levelstart, Level geschafft, Level verloren, Rast, Farbe ganz geleert, Eimer-Fang, Peg-Treffer, Trick, letzter Ball) → gib `give` (Bälle, Münzen, Ladungen, Punkte, Ball clones). Helden, deren Kraft sofort wirkt, bekommen statt Ladungen `instant` (Punkte, einen grünen Peg mehr oder nichts) | Effekt `reward`, `RewardRule`, `Mods.rewards`, `LevelRewards` (im Level), `RunRewards` (im Lauf) |
+| Farbe ganz geleert | Auslöser `colorCleared`: jeder Peg dieser Farbe im Level getroffen (Grün: jeder grüne Peg des Levels) | `when: 'colorCleared'`, `LevelRewards.cleared` |
+| Faktor | Effekt `factor`: ein Wert mal `mult` (Peg-Punkte, Trick-Punkte, Eimer-Tempo und -Breite, Schwerkraft, Shop-Preise, Punkteziele, Rumble-Reichweite, Elite-Schilde, Boss-Lebenspunkte, Chance auf ein schlechtes Feld am roten Rad) | Effekt `factor`, `FactorTarget` |
+| Kraft verstärken | Effekt `powerBoost`: Starfall, Piercing Arrow, Shadow Step oder Vine Chain bekommen `n` mehr | Effekt `powerBoost`, `BoostPower` |
 | Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
-| Hydra | Relic (Legendary): der erste Peg jedes Schusses schickt einen Ball clone in zufällige Richtung ab. | Relic `hydra`, Effekt `ballClone` mit `at: 1` |
-| Twin Flame (I–III) | Relic-Familie, nur für Twin Spark: jeder grüne Peg schickt 1/2/3 Ball clones in zufällige Richtung ab. | Relics `twinflame`, `twinflame2`, `twinflame3`, Effekt `ballClone` mit `power: 'twinspark'` |
+| Hydra | Relic (Legendary): der erste Peg jedes Schusses schickt einen Ball clone in zufällige Richtung ab. | Relic `hydra`, Belohnung `peg` mit `at: 1`, `give: 'clones'` |
+| Twin Flame (I–III) | Relic-Familie, nur für Twin Spark: jeder grüne Peg schickt 1/2/3 Ball clones in zufällige Richtung ab. | Relics `twinflame`, `twinflame2`, `twinflame3`, Belohnung `peg` mit `power: 'twinspark'`, `give: 'clones'` |
 | Reroll | Eine Relic-Auswahl neu würfeln | `rerolls` |
 | Curse | Fluch mit Nachteil für den Lauf | `curses`, `curseById` |
 | Coins | Geld des Laufs | `coins` |
 | Seeds of Light | Bleibende Währung für den Skill Tree | `seeds` |
 | Skill Tree / Skill | Dauerhafte Verbesserungen (z. B. Shrine Blessing: Rast am Shrine gibt 3 Bälle mehr) | `tree`, `SKILLS` |
-| Last Light | Skill: einmal pro Level schickt der letzte Ball beim ersten Peg einen Ball clone ab, gespiegelt. | Skill-Effekt `lastLight`, `Mods.lastLight` |
-| Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines). Gespeichert heißt sie weiter `mastery` | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
+| Last Light | Skill: einmal pro Level schickt der letzte Ball beim ersten Peg einen Ball clone ab, gespiegelt. | Belohnung `lastBall` mit `perLevel: 1`, `give: 'clones'`, `direction: 'mirror'` |
+| Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines), Daten in `src/data/mastery.json`. Gespeichert heißt sie weiter `mastery` | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
 | Try Again | Alle Orangen weg, Ziel verfehlt: Level noch einmal mit den übrigen Bällen | `retry` |
 
 ## Wildwood Co-op
@@ -95,7 +101,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 6) |
 | `glowpeg.settings` (localStorage) | Einstellungen (Lautstärke, Grafik, Aim Guide …) |
 | `glowpeg.replays` (localStorage) | Gespeicherte Replays |
-| Replay `mods` | Die Regeln eines aufgezeichneten Levels; Ball clones stehen in `ballClones`, Last Light in `lastLight`. Gespeicherte Replays mit den Namen vor Build 172 (`hydra`, `split`, `twinBalls`, `lastSplit`) schreibt Build 172 beim Start einmal um (`renameCloneMods` in src/replay.ts) |
+| Replay `mods` | Die Regeln eines aufgezeichneten Levels; alle Belohnungen im Level stehen in `rewards`. Gespeicherte Replays mit den Feldern vor Build 176 (`ballClones`, `lastLight`, `bucketCharge`, `chargePoints`, `chargeOnHit`, `echo`, `echoPoints`, `goldCoins`, und die vor Build 172: `hydra`, `split`, `twinBalls`, `lastSplit`) schreibt der Build beim Start einmal um, Replay-Links beim Öffnen (`renameOldMods`, `importReplayLink` in src/replay.ts) |
 | `glowpeg.backups` (localStorage) | Bis zu 5 Sicherungen von `glowpeg.saves` vor dem Schreiben mit neuem Build (höchstens eine pro Build und Tag); die Sicherung mit dem meisten Fortschritt bleibt immer unter ihnen (`keepBackups`) |
 | `gg-join` (sessionStorage) | Einladungslink zu einem Online-Raum, nur bis er benutzt ist |
 | Alte Schlüssel (nur gelesen, für Migration) | `glowpeg.slots.v1/.v2`, `glowpeg.active.v1`, `glowpeg.settings.v1`, `glowpeg.nc.daily.v1`, `glowpeg.nc.wild.v1`, `glowpeg.nc.replays.v1`, `glowpeg.nc.dailyrep.*` |
@@ -116,5 +122,5 @@ Alte gespeicherte Werte, die der Code beim Lesen umsetzt: `'adventure'` → `'he
 Gespeicherte und übertragene Namen, die bei der Umbenennung Stage → Level (Build 161) und Mastery → Mastery Tier bewusst
 unverändert blieben, damit alte Spielstände, Replays und Online-Spiele mit älteren Builds lesbar bleiben: `MapNode.stage`,
 Stop-Art `'stage'`, `stageId` (Level mitten im Spiel), `run.stages`, `stats.jackpotStages`, Replay-Kopf `stage` und `mastery`,
-Lobby `stage` und `mastery`, Online-Phase `'stage'`, Mod `stagePegs`, Relic-Daten `stagePegs`, `ballsPerStage`, `stage`,
+Lobby `stage` und `mastery`, Online-Phase `'stage'`, Mod `stagePegs`, Stop-Art `stage` in Effekten (`kinds`, `stage`),
 `wild.mastery`, `run.mastery`, `coop.mastery`.

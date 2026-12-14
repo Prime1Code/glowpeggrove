@@ -308,8 +308,9 @@ async function main() {
     check('backups: progress is read from old structures too', keepBackups([copy(9, 0), copy(8, 0), legacy], 2).some((x) => x.at === 2));
   }
 
-  // 3d. build 172: replays with the old rule names (hydra, split, twinBalls, lastSplit), stored by build 171, are
-  //     rewritten once at the start; one without them and one that cannot be read stay byte for byte
+  // 3d. replays with the old rule names (hydra, split, twinBalls, lastSplit), stored by build 171, are rewritten
+  //     once at the start (since build 176 straight into `rewards`); one without them and one that cannot be read
+  //     stay byte for byte
   {
     globalThis.localStorage = new MemStorage();
     const old = await build('bf3e515'), R = old.replay;
@@ -326,36 +327,92 @@ async function main() {
     await start(newest, null);
     const after = parse('glowpeg.replays'), N = newest.replay;
     const get = (id) => after.list.find((x) => x.id === id), was = (id) => before.list.find((x) => x.id === id);
-    const want = { gravity: 0.9, lastLight: true, ballClones: [
-      { color: 'any', n: 1, at: 1, direction: 'random', label: 'Hydra!' },
-      { color: 'any', n: 1, at: 1, direction: 'random', label: 'Hydra!' },
-      { color: 'green', n: 2, direction: 'random', power: 'twinspark', label: 'Twin Flame!' }] };
+    const want = { gravity: 0.9, rewards: [
+      { when: 'lastBall', perLevel: 1, give: 'clones', n: 1, direction: 'mirror', label: 'Last Light!' },
+      { when: 'peg', color: 'any', at: 1, give: 'clones', n: 1, direction: 'random', label: 'Hydra!' },
+      { when: 'peg', color: 'any', at: 1, give: 'clones', n: 1, direction: 'random', label: 'Hydra!' },
+      { when: 'peg', color: 'green', power: 'twinspark', give: 'clones', n: 2, direction: 'random', label: 'Twin Flame!' }] };
     const unpacked = await N.unpackReplay(get(idOld).d);
-    check('replays 172: three replays, none lost', after.list.length === 3);
-    check('replays 172: old names in the header rewritten', eq(get(idOld).h.mods, want), JSON.stringify(get(idOld).h.mods));
-    check('replays 172: old names in the packed replay rewritten', !!unpacked && eq(unpacked.h.mods, want), JSON.stringify(unpacked?.h.mods));
-    check('replays 172: the moves and the rest of the header unchanged', !!unpacked && eq(unpacked.m, [[0, 't', 0]]) && eq({ ...unpacked.h, mods: 0 }, { ...head(1700000800000, 0), mods: 0 }));
-    check('replays 172: saved stays saved', get(idOld).saved === true && get(idPlain).saved === false);
-    check('replays 172: a replay without old names byte for byte', eq(get(idPlain), was(idPlain)));
-    check('replays 172: an unreadable one byte for byte', eq(get('broken'), was('broken')));
+    check('replays 171 -> now: three replays, none lost', after.list.length === 3);
+    check('replays 171 -> now: old names in the header rewritten', eq(get(idOld).h.mods, want), JSON.stringify(get(idOld).h.mods));
+    check('replays 171 -> now: old names in the packed replay rewritten', !!unpacked && eq(unpacked.h.mods, want), JSON.stringify(unpacked?.h.mods));
+    check('replays 171 -> now: the moves and the rest of the header unchanged', !!unpacked && eq(unpacked.m, [[0, 't', 0]]) && eq({ ...unpacked.h, mods: 0 }, { ...head(1700000800000, 0), mods: 0 }));
+    check('replays 171 -> now: saved stays saved', get(idOld).saved === true && get(idPlain).saved === false);
+    check('replays 171 -> now: a replay without old names byte for byte', eq(get(idPlain), was(idPlain)));
+    check('replays 171 -> now: an unreadable one byte for byte', eq(get('broken'), was('broken')));
     const once = localStorage.getItem('glowpeg.replays');
     await start(newest, null);
-    check('replays 172: a second start changes nothing', localStorage.getItem('glowpeg.replays') === once);
-    check('replays 172: no old names left (but the unreadable one)', after.list.filter((x) => x.id !== 'broken').every((x) => !/"(hydra|split|twinBalls|lastSplit)"/.test(JSON.stringify(x.h))));
+    check('replays 171 -> now: a second start changes nothing', localStorage.getItem('glowpeg.replays') === once);
+    check('replays 171 -> now: no old names left (but the unreadable one)', after.list.filter((x) => x.id !== 'broken').every((x) => !/"(hydra|split|twinBalls|lastSplit|ballClones|lastLight)"/.test(JSON.stringify(x.h))));
+    // step by step: build 175 (09971f0) first rewrites them to ballClones / lastLight, then the working tree to rewards
+    {
+      globalThis.localStorage = new MemStorage([['glowpeg.replays', JSON.stringify(before)]]);
+      await start(await build('09971f0'), '09971f0');
+      const m175 = parse('glowpeg.replays').list.find((x) => x.id === idOld).h.mods;
+      check('replays 171 -> 175: rewritten to ballClones / lastLight', !!m175.ballClones && m175.lastLight === true);
+      await start(newest, null);
+      const step = parse('glowpeg.replays'), o = step.list.find((x) => x.id === idOld), u = await N.unpackReplay(o.d);
+      check('replays 171 -> 175 -> now: three replays, header and packed replay as rewards', step.list.length === 3 && eq(o.h.mods, want) && !!u && eq(u.h.mods, want), JSON.stringify(o.h.mods));
+      check('replays 171 -> 175 -> now: the others byte for byte', eq(step.list.find((x) => x.id === idPlain), was(idPlain)) && eq(step.list.find((x) => x.id === 'broken'), was('broken')));
+    }
     // a replay recorded while the rewriting is still going on is kept
     globalThis.localStorage = new MemStorage([['glowpeg.replays', JSON.stringify(before)]]);
     const going = N.initReplays();
     const idNew = await N.keepReplay({ h: head(1700001100000, { gravity: 0.8 }), m: [[0, 't', 0]] });
     await going;
     const mid = parse('glowpeg.replays');
-    check('replays 172: a replay recorded meanwhile is kept, the old one still rewritten', mid.list.length === 4 && mid.list.some((x) => x.id === idNew) && eq(mid.list.find((x) => x.id === idOld).h.mods, want));
+    check('replays 171 -> now: a replay recorded meanwhile is kept, the old one still rewritten', mid.list.length === 4 && mid.list.some((x) => x.id === idNew) && eq(mid.list.find((x) => x.id === idOld).h.mods, want));
+  }
+
+  // 3e. build 176: replays stored by build 175 with the fields ballClones, lastLight, bucketCharge, chargePoints,
+  //     chargeOnHit, echo, echoPoints and goldCoins are rewritten once into rewards
+  {
+    globalThis.localStorage = new MemStorage();
+    const old = await build('09971f0'), R = old.replay;
+    await R.initReplays(); // this build's modules were used above: read the empty storage
+    const head = (at, mods) => ({ v: 2, b: 175, mode: 'wild', stage: 3, seed: 7, mods, players: [{ name: 'Testprofil G', hero: 'lumi', score: 1000 }], title: 'Testlevel', res: { score: 1000, won: true, shots: 3 }, at, dur: 1000 });
+    const oldMods = { bucketCharge: 2, chargePoints: 3000, chargeOnHit: [{ color: 'orange', n: 1 }], echo: true, echoPoints: 4000, goldCoins: 5, lastLight: true,
+      ballClones: [{ color: 'green', n: 3, direction: 'degree', degree: 30, label: 'Twin Flame!', power: 'twinspark' }], scoreMult: 1.2 };
+    const id = await R.keepReplay({ h: head(1700002000000, oldMods), m: [[0, 't', 0], [1, 's', 0.5]] });
+    R.saveReplay(id);
+    const idPlain = await R.keepReplay({ h: head(1700002100000, { scoreMult: 1.2 }), m: [[0, 't', 0]] });
+    const before = parse('glowpeg.replays');
+    await start(newest, null);
+    const after = parse('glowpeg.replays'), N = newest.replay, get = (x) => after.list.find((r) => r.id === x);
+    const want = { scoreMult: 1.2, rewards: [
+      { when: 'lastBall', perLevel: 1, give: 'clones', n: 1, direction: 'mirror', label: 'Last Light!' },
+      { when: 'peg', color: 'green', power: 'twinspark', give: 'clones', n: 3, direction: 'degree', degree: 30, label: 'Twin Flame!' },
+      { when: 'peg', color: 'orange', fever: false, give: 'charges', n: 1 },
+      { when: 'peg', color: 'green', perLevel: 1, give: 'charges', n: 1, instant: 'points', points: 4000, label: 'Echo: +1 charge' },
+      { when: 'bucket', give: 'charges', n: 2, instant: 'points', points: 6000 },
+      { when: 'peg', color: 'gold', give: 'coins', n: 5 }] };
+    const unpacked = await N.unpackReplay(get(id).d);
+    check('replays 175 -> now: two replays, none lost', after.list.length === 2);
+    check('replays 175 -> now: header as rewards', eq(get(id).h.mods, want), JSON.stringify(get(id).h.mods));
+    check('replays 175 -> now: packed replay as rewards, moves unchanged', !!unpacked && eq(unpacked.h.mods, want) && eq(unpacked.m, [[0, 't', 0], [1, 's', 0.5]]));
+    check('replays 175 -> now: saved stays saved, the plain one byte for byte', get(id).saved === true && get(idPlain).saved === false && eq(get(idPlain), before.list.find((r) => r.id === idPlain)));
+    const once = localStorage.getItem('glowpeg.replays');
+    await start(newest, null);
+    check('replays 175 -> now: a second start changes nothing', localStorage.getItem('glowpeg.replays') === once);
+    // a replay link from build 175 (its packed replay) comes in with its rules brought up to date
+    const keep = localStorage.snapshot();
+    globalThis.localStorage = new MemStorage();
+    await R.initReplays();
+    const idLink = await R.keepReplay({ h: head(1700002200000, { goldCoins: 2 }), m: [[0, 't', 0]] });
+    const link = parse('glowpeg.replays').list.find((r) => r.id === idLink).d;
+    globalThis.localStorage = new MemStorage(keep);
+    await N.initReplays();
+    const rep = await N.unpackReplay(link);
+    await N.importReplayLink(rep, link);
+    const all = parse('glowpeg.replays').list, got = all.find((r) => r.h.at === 1700002200000), gotU = got && await N.unpackReplay(got.d);
+    check('replay link from 175: kept with rewards, the others still there', all.length === 3 && !!got && eq(got.h.mods, { rewards: [{ when: 'peg', color: 'gold', give: 'coins', n: 2 }] }) && !!gotU && eq(gotU.h.mods, got.h.mods), JSON.stringify(got?.h.mods));
   }
 
   for (const m of servers.values()) await m.server.close();
   rmSync(work, { recursive: true, force: true });
   console.log(results.join('\n'));
   const n = results.filter((r) => /^\s+(ok|FAIL)/.test(r)).length;
-  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to F).`);
+  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to G).`);
   process.exit(failures ? 1 : 0);
 }
 main().catch((e) => { console.error(e); rmSync(work, { recursive: true, force: true }); process.exit(1); });

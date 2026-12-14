@@ -7,119 +7,21 @@ import { LEVELS } from './levels';
 import { BOSS_LEVELS } from './bosses';
 import { heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS, mulberry32 } from './game/rules';
-import { mods as fullMods, type CloneDirection, type Mods, type PegColor } from './game/mods';
+import { mods as fullMods, type Mods } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
-import RELIC_DATA from './data/relics.json';
-import SKILL_DATA from './data/skills.json';
+import { RELICS, RELIC_SETTINGS, relicById, skillById, MASTERY_TIERS, type Relic, type Skill } from './effects/catalog';
+import type { Effect, FactorTarget, LevelKind } from './effects/types';
+import { applyEffect, levelStartGift } from './effects/apply';
+import { RunRewards, sourceName, type EffectSource, type RewardSum } from './effects/runRewards';
+import type { LevelPayout } from './game/rewards';
+export { sourceName } from './effects/runRewards';
 
 // ---------------- relics and curses ----------------
-// The relics live in src/data/relics.json (the relic editor's format, version 2): each one a list of effects. A
+// The relics, skills and Mastery Tiers live in src/data (see effects/catalog.ts): each one a list of effect blocks. A
 // family's tiers (I to V) replace each other: a run counts only its highest tier of a family and is offered only higher
 // ones. A save can still name a relic that is no longer in the data: its id stays in the save, but it no longer counts.
-interface RelicEffect {
-  key: string;
-  /** a peg kind ('any': every peg) */
-  color?: string;
-  n?: number;
-  mult?: number;
-  /** percent */
-  pct?: number;
-  at?: number;
-  every?: number;
-  same?: boolean;
-  /** relicPicks: which won levels it counts on */
-  stage?: boolean; elite?: boolean; boss?: boolean;
-  points?: number;
-  /** ballClone: where the clones fly, how far turned (direction 'degree'), for which power only, the text that pops up */
-  direction?: CloneDirection;
-  degree?: number;
-  power?: string;
-  label?: string;
-}
-interface RelicAvail {
-  /** offered in runs without a Mastery Tier */
-  normal: boolean;
-  /** offered in runs on these Mastery Tiers (1 to 5) */
-  mastery: number[];
-  /** the chance (percent) that it is in the draw at all, each time relics are offered */
-  chance: number;
-}
-export interface Relic {
-  id: string;
-  name: string;
-  desc: string;
-  /** 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary (legendary relics come only from the Legendary roll) */
-  rarity: 1 | 2 | 3 | 4 | 5;
-  glyph: string;
-  /** tiers of one relic share a family; a higher tier replaces a lower one */
-  family?: string;
-  tier?: number;
-  effects?: RelicEffect[];
-  avail?: RelicAvail;
-  /** only offered when it helps this hero */
-  fits?: (power: PowerId) => boolean;
-}
+export { RELICS, relicById, SKILLS, skillById, BRANCHES, MASTERY_TIERS, type Relic, type Skill } from './effects/catalog';
 const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
-/** who a relic is for: heroes with charges ('charged'), or one power by its id ('vine' is the old name of Vine Chain) */
-const fitsOf = (f: string) => (f === 'charged' ? charged : (p: PowerId) => p === (f === 'vine' ? 'vinechain' : f));
-const PEG_KINDS = ['blue', 'orange', 'green', 'purple', 'gold', 'bomb', 'ice', 'portal', 'red'];
-
-/** Peg kinds that a relic adds on every level, and the mod that counts them. */
-const LEVEL_PEGS: Record<string, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' | 'ice' | 'portal'> =
-  { orange: 'extraOrange', green: 'extraGreen', gold: 'gold', bomb: 'bomb', ice: 'ice', portal: 'portal' };
-/** One effect's rule change. Run-wide effects (shopMult, targetMult, ballsPerStage) are read by the run itself. */
-function applyEffect(m: Mods, e: RelicEffect) {
-  const n = e.n ?? 0, mult = e.mult ?? 1, pct = e.pct ?? 0, c = e.color ?? 'any';
-  switch (e.key) {
-    case 'stagePegs':
-      if (LEVEL_PEGS[c]) m[LEVEL_PEGS[c]] += n;
-      else if (PEG_KINDS.includes(c)) { const k = c as PegColor; m.stagePegs[k] = (m.stagePegs[k] ?? 0) + n; }
-      break;
-    case 'shotPegs':
-      if (c === 'purple') m.extraPurple += n;
-      else if (PEG_KINDS.includes(c)) { const k = c as PegColor; m.shotPegs[k] = (m.shotPegs[k] ?? 0) + n; }
-      break;
-    case 'colorMult': { const k = c as keyof Mods['colorMult']; m.colorMult[k] = (m.colorMult[k] ?? 1) * mult; break; }
-    case 'respawn':
-      if (PEG_KINDS.includes(c))
-        m.respawn.push({ color: c as PegColor, chance: pct / 100, every: Math.max(1, e.every ?? 1), same: !!e.same });
-      break;
-    case 'ballClone':
-      m.ballClones.push({ color: c as PegColor | 'any', n: e.n ?? 1, ...(e.at ? { at: Math.max(1, e.at) } : {}), direction: e.direction ?? 'random',
-        ...(e.direction === 'degree' ? { degree: e.degree ?? 0 } : {}), ...(e.power ? { power: e.power } : {}), label: e.label ?? 'Ball Clone!' });
-      break;
-    case 'chargeOnHit': m.chargeOnHit.push({ color: c as PegColor | 'any', n }); break;
-    case 'starfallOrange': m.starfallOrange += n; break;
-    case 'arrowDirs': m.arrowDirs += n; break;
-    case 'shadowRepeat': m.shadowRepeat += n; break;
-    case 'rumbleRadius': m.rumbleRadius *= mult; break;
-    case 'redRemoveBad': m.redRemoveBad += n; break;
-    case 'chargePoints': m.chargePoints = e.points ?? m.chargePoints; break;
-    case 'bucketCharge': m.bucketCharge += n; break;
-    case 'startCharges': m.startCharges += n; break;
-    case 'bossDmg': m.bossDmg += n; break;
-    case 'vineExtra': m.vineExtra += n; break;
-    case 'goldCoins': m.goldCoins += n; break;
-    case 'bucketSpeed': m.bucketSpeed *= mult; break;
-    case 'gravity': m.gravity *= mult; break;
-    case 'bucketScale': m.bucketScale *= mult; break;
-    case 'shotBonus': m.shotBonus += pct / 100; break;
-    case 'brittle': m.brittle = true; break;
-    case 'lastLight': m.lastLight = true; break;
-    case 'echo': m.echo = true; m.echoPoints = e.points ?? 5000; break;
-    case 'noCoin': m.noCoin = true; break;
-    // a sure win needs no random number (as the Four-Leaf Clover always did)
-    case 'coinLuck': if (pct >= 100) m.luckyCoin = true; else m.coinLuck = 1 - (1 - m.coinLuck) * (1 - pct / 100); break;
-  }
-}
-
-type RelicJson = Omit<Relic, 'fits' | 'rarity'> & { rarity: number; fits?: string };
-const RELIC_SETTINGS = RELIC_DATA.settings as { weights: { normal: number[]; rare: number[] }; prices: number[]; legend: { stage: number; shrine: number } };
-export const RELICS: Relic[] = [
-  ...(RELIC_DATA.relics as RelicJson[]).map((r): Relic => ({
-    ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? fitsOf(r.fits) : undefined,
-  })),
-];
 
 export interface Curse { id: string; name: string; desc: string; glyph: string; mod?: (m: Mods) => void }
 const CURSES: Curse[] = [
@@ -131,8 +33,6 @@ const CURSES: Curse[] = [
   { id: 'faded', name: 'Faded Bloom', desc: 'The bonus peg scores half.', glyph: '🥀', mod: (m) => { m.purpleMult *= 0.5; } },
   { id: 'thin', name: 'Thin Pockets', desc: 'Two balls fewer after every boss and elite.', glyph: '👝' },
 ];
-/** A relic by id; undefined for an id no longer in the data (a save can still name one: it is kept there, but no longer counts). */
-export const relicById = (id: string): Relic | undefined => RELICS.find((r) => r.id === id);
 /** The relics that count in a run: of each family only the highest tier (unknown ids are left out). */
 function activeRelics(run: RunState): Relic[] {
   const out: Relic[] = [];
@@ -147,10 +47,10 @@ function activeRelics(run: RunState): Relic[] {
   }
   return out;
 }
-/** A run's run-wide effects (relics, skills, Mastery): shop prices and score targets times these, balls after every cleared level. */
+/** A run's run-wide factors (relics, skills, Mastery): shop prices and score targets times these. */
 function relicRun(run: RunState) {
   const fx = runFx(run);
-  return { shop: fx.mult('shopMult'), target: fx.mult('targetMult'), balls: fx.n('ballsPerStage') };
+  return { shop: fx.factor('shopPrices'), target: fx.factor('scoreTarget') };
 }
 /** The run takes a relic: a higher tier replaces the lower ones of its family. */
 export function gainRelic(run: RunState, id: string) {
@@ -165,58 +65,39 @@ export function gainRelic(run: RunState, id: string) {
 export const curseById = (id: string) => CURSES.find((c) => c.id === id)!;
 
 // ---------------- meta tree ----------------
-// Four branches of eight skills grow from the Heartwood: two steps, a fork, a joint (either side of the fork
-// leads to it), a second fork and a crown (again either side). Mastery Tiers I–V sit in their own row above the tree:
-// optional, harder runs for more Seeds. Skills, branches and Mastery Tiers live in src/data/skills.json (the skill
-// editor's format): each a list of effects, the same blocks as the relics' (see runFx).
-export interface Skill {
-  id: string; name: string; desc: string;
-  /** Seeds of Light */
-  cost: number;
-  /** its place in the tree: branch 0–3, slot 0–7 */
-  branch: number; slot: number;
-  /** the skills it grows from: all of them, or (any) one of them */
-  needs: string[]; any?: boolean;
-  /** works during a run: lit on the map it joins the run at once (the others count from the next run on) */
-  now?: boolean;
-  effects: RelicEffect[];
-}
-interface Branch { name: string; theme: string; peg: 'blue' | 'purple' | 'gold' | 'green'; hex: string; icon: string }
-export const BRANCHES = SKILL_DATA.branches as Branch[];
-export const SKILLS = SKILL_DATA.skills as Skill[];
-export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
+// Four branches of eight skills grow from the Heartwood (see effects/catalog.ts). Mastery Tiers I–V sit in their own
+// row above the tree: optional, harder runs for more Seeds.
 
-interface MasteryTier { name: string; title: string; desc: string; bonus: number; effects: RelicEffect[] }
-export const MASTERY_TIERS = SKILL_DATA.mastery as MasteryTier[];
-
-/** A list of effects read as numbers: n sums counts (or percents), mult multiplies factors, has: any of the key. */
-function fxOf(effects: RelicEffect[]) {
+/** A list of effects read as numbers: n sums a block's counts (or percents), factor multiplies the factors on one
+ *  target, has: any block of the key. */
+function fxOf(effects: readonly Effect[]) {
   return {
     n: (k: string) => effects.reduce((a, e) => a + (e.key === k ? e.n ?? e.pct ?? 0 : 0), 0),
-    mult: (k: string) => effects.reduce((a, e) => a * (e.key === k ? e.mult ?? 1 : 1), 1),
+    factor: (t: FactorTarget) => effects.reduce((a, e) => a * (e.key === 'factor' && e.target === t ? e.mult ?? 1 : 1), 1),
     has: (k: string) => effects.some((e) => e.key === k),
   };
 }
-const skillEffects = (ids: string[]) => ids.flatMap((id) => skillById(id)?.effects ?? []);
-/** The book's skills (what a new run starts with). */
-export const bookFx = (b: WildBook) => fxOf(skillEffects(b.tree));
-/** Everything a run carries: its skills, its relics (the highest tier of each) and its Mastery Tiers. */
-function runEffects(run: RunState): RelicEffect[] {
-  return [...skillEffects(run.skills ?? []), ...activeRelics(run).flatMap((r) => r.effects ?? []),
-    ...MASTERY_TIERS.slice(0, (run.mastery ?? -1) + 1).flatMap((m) => m.effects ?? [])];
+const skillSources = (ids: string[]): EffectSource[] => ids.map(skillById).filter((s): s is Skill => !!s);
+/** Everything a run carries, in this order: its skills, its relics (the highest tier of each) and its Mastery Tiers. */
+function runSources(run: RunState): EffectSource[] {
+  return [...skillSources(run.skills ?? []), ...activeRelics(run).map((r) => ({ name: r.name, effects: r.effects ?? [] })),
+    ...MASTERY_TIERS.slice(0, (run.mastery ?? -1) + 1)];
 }
+const runEffects = (run: RunState): Effect[] => runSources(run).flatMap((s) => s.effects);
+/** The book's skills (what a new run starts with). */
+export const bookFx = (b: WildBook) => fxOf(skillSources(b.tree).flatMap((s) => s.effects));
 export const runFx = (run: RunState) => fxOf(runEffects(run));
-/** Relics to take after a won level of this kind: one, plus Twin Treasure on elites, plus every relicPicks effect that
- *  counts on this kind of level (normal level, elite or boss). */
+/** A run's rewards outside a level (see RunRewards). */
+export const runRewards = (run: RunState) => new RunRewards(runSources(run));
+/** Relics to take after a won level of this kind: one, plus every relicPicks effect that counts on this kind of level
+ *  (normal level, elite or boss). */
 export function levelPicks(run: RunState, kind: string): number {
-  const fx = runEffects(run);
-  const extra = fx.reduce((a, e) => a + (e.key === 'relicPicks' && (kind === 'elite' ? e.elite : kind === 'boss' ? e.boss : e.stage) ? e.n ?? 0 : 0), 0);
-  return Math.max(1, 1 + (kind === 'elite' ? fxOf(fx).n('elitePicks') : 0) + extra);
+  const extra = runEffects(run).reduce((a, e) => a + (e.key === 'relicPicks' && (kind === 'elite' ? e.elite : kind === 'boss' ? e.boss : e.stage) ? e.n ?? 0 : 0), 0);
+  return Math.max(1, 1 + extra);
 }
 /** The name of the first skill or relic of a run with this effect (for the lines after a level). */
 export function fxName(run: RunState, key: string, fallback: string) {
-  const has = (l?: RelicEffect[]) => !!l?.some((e) => e.key === key);
-  return (run.skills ?? []).map(skillById).find((x) => has(x?.effects))?.name ?? activeRelics(run).find((x) => has(x.effects))?.name ?? fallback;
+  return runSources(run).find((s) => s.effects.some((e) => e.key === key))?.name ?? fallback;
 }
 /** Mastery Tier i can be chosen once the boss has fallen (Mastery I) or a run was won on the tier below it. */
 export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? -1) >= i - 1);
@@ -428,7 +309,32 @@ export function litOnTheWay(run: RunState, id: string) {
   if (skillNow(id) && !runHas(run, id)) (run.skills ??= []).push(id);
 }
 /** Balls resting at a shrine gives. */
-export const shrineRestBalls = (run: RunState) => Math.max(1, 5 + runFx(run).n('restBalls'));
+export const shrineRestBalls = (run: RunState) => Math.max(1, 5 + runRewards(run).balls('rest').n);
+/** Balls a level of this kind starts with on top (Thick Bark: elite levels), and who gives them. */
+export function levelStartBalls(run: RunState, node: MapNode): RewardSum {
+  if (node.kind !== 'stage' && node.kind !== 'elite' && node.kind !== 'boss') return { n: 0, names: [] };
+  return runRewards(run).balls('levelStart', { elite: node.kind === 'elite' });
+}
+/** A level of this kind is won: its rewards in this order: coins from tricks, coins, a share of the coins held (the
+ *  shares summed, rounded down once), balls, then each peg kind lit in full. Returns the lines to show. */
+export function wonRewards(run: RunState, kind: NodeKind, pay: LevelPayout | undefined): string[] {
+  const lines: string[] = [], rw = runRewards(run), f = { kind: kind as LevelKind };
+  for (const t of pay?.trickCoins ?? []) { run.coins += t.n; lines.push(`${t.label}: +${t.n} coins`); }
+  const flat = rw.coins('levelWon', f);
+  if (flat.n) { run.coins += flat.n; lines.push(`${sourceName(flat, 'Relics')}: +${flat.n} coins`); }
+  const share = rw.coinShare('levelWon', f), k = Math.floor(run.coins * share.n / 100);
+  if (k) { run.coins += k; lines.push(`${sourceName(share, 'Relics')}: +${k} coins`); }
+  const balls = rw.balls('levelWon', f);
+  if (balls.n) { run.balls += balls.n; lines.push(`${sourceName(balls, 'Relics')}: +${balls.n} ball${balls.n > 1 ? 's' : ''}`); }
+  for (const color of pay?.cleared ?? []) {
+    const b = rw.balls('colorCleared', { color }), c = rw.coins('colorCleared', { color });
+    if (b.n) { run.balls += b.n; lines.push(`${sourceName(b, 'Relics')}: every ${color} peg lit, +${b.n} balls`); }
+    if (c.n) { run.coins += c.n; lines.push(`${sourceName(c, 'Relics')}: every ${color} peg lit, +${c.n} coins`); }
+  }
+  return lines;
+}
+/** Resting at a shrine also powers up the next level (Warm Hands). */
+export const shrineWarms = (run: RunState) => runRewards(run).from('rest', 'charges').join(' + ');
 /** Relics a reward shows. */
 export const choiceCount = (run: RunState) => 3 + runFx(run).n('choiceExtra');
 
@@ -441,12 +347,12 @@ export function runSeed() {
   return Math.abs(x) % 1e9;
 }
 export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed()): RunState {
-  const fx = bookFx(b);
-  const balls = START_BALLS + fx.n('startBalls');
+  const fx = bookFx(b), rw = new RunRewards(skillSources(b.tree));
+  const balls = START_BALLS + rw.balls('runStart').n;
   const masteryTier = b.mastery ?? -1;
   const run: RunState = {
-    seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: fx.n('startCoins'),
-    relics: [], curses: [], rerolls: fx.n('rerolls'), secondWind: fx.has('secondWind'),
+    seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: rw.coins('runStart').n,
+    relics: [], curses: [], rerolls: fx.n('rerolls'), secondWind: rw.has('levelLost'),
     score: 0, stages: 0, elites: 0, log: [],
     skills: [...b.tree], mastery: masteryTier >= 0 && masteryOpen(b, masteryTier) ? masteryTier : -1, path: [], shards: 0, ash: fx.has('ashCharm'),
   };
@@ -465,16 +371,16 @@ export function reachable(run: RunState): number[] {
 export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const m = fullMods();
   // every effect of the run's relics, skills and Mastery Tiers
-  for (const e of runEffects(run)) applyEffect(m, e);
+  const at = { charged: charged(heroById(run.hero).power), elite: node?.kind === 'elite' };
+  for (const e of runEffects(run)) applyEffect(m, e, at);
+  // a rest at a shrine powers up this level (Warm Hands)
+  if (run.warm) for (const e of runRewards(run).charges('rest')) levelStartGift(m, e, at);
   for (const id of run.curses) curseById(id)?.mod?.(m);
   const fx = runFx(run);
-  const shields = fx.mult('eliteShields');
+  const shields = fx.factor('eliteShields');
   if (node?.kind === 'elite') { m.shieldExtra += 5 * shields; m.ice += 2 * shields; }
-  // a power charge on every level (heroes whose power goes off at once: a green peg more); Warm Hands: the next one
-  const ups = fx.n('powerUp') + (run.warm ? Math.max(1, fx.n('warmHands')) : 0);
-  if (charged(heroById(run.hero).power)) m.startCharges += ups; else m.extraGreen += ups;
   // the boss's own (Mastery V)
-  if (node?.kind === 'boss') { m.bossHp *= fx.mult('bossHp'); if (fx.n('bossEvery') > 0) m.bossEvery = fx.n('bossEvery'); }
+  if (node?.kind === 'boss') { m.bossHp *= fx.factor('bossHp'); if (fx.n('bossEvery') > 0) m.bossEvery = fx.n('bossEvery'); }
   if (node && node.target) m.target = levelTarget(run, node);
   // levels and elites: a quarter more pegs than the Hero Trail level they use (the boss maps have their own)
   if (node?.kind === 'stage' || node?.kind === 'elite') m.morePegs = 0.25;

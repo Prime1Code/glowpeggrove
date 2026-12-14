@@ -1,7 +1,7 @@
 {
  "format": "glowpeg-skills",
- "version": 1,
- "basedOnBuild": 143,
+ "version": 2,
+ "basedOnBuild": 176,
  "branches": [
   {
    "name": "Deep Pockets",
@@ -45,7 +45,9 @@
    "now": false,
    "effects": [
     {
-     "key": "startBalls",
+     "key": "reward",
+     "when": "runStart",
+     "give": "balls",
      "n": 2
     }
    ]
@@ -64,7 +66,9 @@
    "now": false,
    "effects": [
     {
-     "key": "startBalls",
+     "key": "reward",
+     "when": "runStart",
+     "give": "balls",
      "n": 2
     }
    ]
@@ -83,7 +87,9 @@
    "now": false,
    "effects": [
     {
-     "key": "startBalls",
+     "key": "reward",
+     "when": "runStart",
+     "give": "balls",
      "n": 3
     }
    ]
@@ -102,7 +108,8 @@
    "now": true,
    "effects": [
     {
-     "key": "bucketScale",
+     "key": "factor",
+     "target": "bucketScale",
      "mult": 1.25
     }
    ]
@@ -122,7 +129,10 @@
    "now": true,
    "effects": [
     {
-     "key": "eliteBalls",
+     "key": "reward",
+     "when": "levelStart",
+     "elite": true,
+     "give": "balls",
      "n": 2
     }
    ]
@@ -141,7 +151,9 @@
    "now": true,
    "effects": [
     {
-     "key": "restBalls",
+     "key": "reward",
+     "when": "rest",
+     "give": "balls",
      "n": 3
     }
    ]
@@ -160,7 +172,9 @@
    "now": false,
    "effects": [
     {
-     "key": "secondWind",
+     "key": "reward",
+     "when": "levelLost",
+     "give": "balls",
      "n": 3
     }
    ]
@@ -180,7 +194,13 @@
    "now": true,
    "effects": [
     {
-     "key": "lastLight"
+     "key": "reward",
+     "when": "lastBall",
+     "perLevel": 1,
+     "give": "clones",
+     "n": 1,
+     "direction": "mirror",
+     "label": "Last Light!"
     }
    ]
   },
@@ -329,8 +349,9 @@
    "now": true,
    "effects": [
     {
-     "key": "elitePicks",
-     "n": 1
+     "key": "relicPicks",
+     "n": 1,
+     "elite": true
     }
    ]
   },
@@ -346,7 +367,9 @@
    "now": false,
    "effects": [
     {
-     "key": "startCoins",
+     "key": "reward",
+     "when": "runStart",
+     "give": "coins",
      "n": 25
     }
    ]
@@ -365,7 +388,8 @@
    "now": true,
    "effects": [
     {
-     "key": "shopMult",
+     "key": "factor",
+     "target": "shopPrices",
      "mult": 0.85
     }
    ]
@@ -403,8 +427,12 @@
    "now": true,
    "effects": [
     {
-     "key": "longShotCoins",
-     "n": 5
+     "key": "reward",
+     "when": "trick",
+     "trick": "longShot",
+     "give": "coins",
+     "n": 5,
+     "label": "Long Shot Tips"
     }
    ]
   },
@@ -461,9 +489,10 @@
    "now": true,
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "gold",
-     "n": 2
+     "n": 2,
+     "per": "level"
     }
    ]
   },
@@ -482,7 +511,13 @@
    "now": true,
    "effects": [
     {
-     "key": "hoard",
+     "key": "reward",
+     "when": "levelWon",
+     "kinds": [
+      "stage",
+      "elite"
+     ],
+     "give": "coins",
      "pct": 10
     }
    ]
@@ -517,8 +552,11 @@
    "now": true,
    "effects": [
     {
-     "key": "warmHands",
-     "n": 1
+     "key": "reward",
+     "when": "rest",
+     "give": "charges",
+     "n": 1,
+     "instant": "green"
     }
    ]
   },
@@ -536,7 +574,15 @@
    "now": true,
    "effects": [
     {
-     "key": "echo"
+     "key": "reward",
+     "when": "peg",
+     "color": "green",
+     "perLevel": 1,
+     "give": "charges",
+     "n": 1,
+     "instant": "points",
+     "points": 5000,
+     "label": "Echo: +1 charge"
     }
    ]
   },
@@ -554,7 +600,10 @@
    "now": true,
    "effects": [
     {
-     "key": "encore",
+     "key": "reward",
+     "when": "colorCleared",
+     "color": "green",
+     "give": "balls",
      "n": 2
     }
    ]
@@ -574,9 +623,10 @@
    "now": true,
    "effects": [
     {
-     "key": "stagePegs",
+     "key": "pegs",
      "color": "green",
-     "n": 1
+     "n": 1,
+     "per": "level"
     }
    ]
   },
@@ -594,8 +644,11 @@
    "now": true,
    "effects": [
     {
-     "key": "powerUp",
-     "n": 1
+     "key": "reward",
+     "when": "levelStart",
+     "give": "charges",
+     "n": 1,
+     "instant": "green"
     }
    ]
   },
@@ -613,8 +666,12 @@
    "now": true,
    "effects": [
     {
-     "key": "bucketCharge",
-     "n": 1
+     "key": "reward",
+     "when": "bucket",
+     "give": "charges",
+     "n": 1,
+     "instant": "points",
+     "points": 2500
     }
    ]
   },
@@ -634,71 +691,6 @@
    "effects": [
     {
      "key": "twinSouls"
-    }
-   ]
-  }
- ],
- "mastery": [
-  {
-   "name": "Mastery I",
-   "title": "Bad Luck",
-   "desc": "A shot that touches nothing never wins its coin toss.",
-   "bonus": 0.25,
-   "effects": [
-    {
-     "key": "noCoin"
-    }
-   ]
-  },
-  {
-   "name": "Mastery II",
-   "title": "Greedy Roots",
-   "desc": "Score targets 15% higher.",
-   "bonus": 0.5,
-   "effects": [
-    {
-     "key": "targetMult",
-     "mult": 1.15
-    }
-   ]
-  },
-  {
-   "name": "Mastery III",
-   "title": "Iron Bark",
-   "desc": "Elite levels carry twice the crystal shields.",
-   "bonus": 0.8,
-   "effects": [
-    {
-     "key": "eliteShields",
-     "mult": 2
-    }
-   ]
-  },
-  {
-   "name": "Mastery IV",
-   "title": "Barren Shrines",
-   "desc": "Resting at a shrine gives 2 balls less.",
-   "bonus": 1.2,
-   "effects": [
-    {
-     "key": "restBalls",
-     "n": -2
-    }
-   ]
-  },
-  {
-   "name": "Mastery V",
-   "title": "Wrath",
-   "desc": "The boss has 30% more hit points and also uses a skill every 3rd shot.",
-   "bonus": 2,
-   "effects": [
-    {
-     "key": "bossHp",
-     "mult": 1.3
-    },
-    {
-     "key": "bossEvery",
-     "n": 3
     }
    ]
   }

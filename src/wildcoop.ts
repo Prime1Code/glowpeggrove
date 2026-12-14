@@ -8,7 +8,7 @@ import type { Mods } from './game/mods';
 import { levelById } from './bosses';
 import { HEROES, heroById } from './heroes';
 import {
-  loadWild, runMods, levelTarget, relicChoices, LEGEND_CHANCE, supplyPrice, relicById, runFx, MASTERY_TIERS, BALLS_PRICE, choiceCount, masteryOpen,
+  loadWild, runMods, levelTarget, relicChoices, LEGEND_CHANCE, supplyPrice, relicById, levelStartBalls, MASTERY_TIERS, BALLS_PRICE, choiceCount, masteryOpen,
   coopRunOf, runSeed, type MapNode, type RunState,
 } from './wildwood';
 import { fmt, heroMedal } from './screenctx';
@@ -343,7 +343,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
    *  invited the friend; a decline brings back the choice. `help`: this player answered the friend's invitation
    *  to a step they are through already. */
   function jointWait(n: MapNode, invite = false, help?: CoopReady) {
-    const C = w.co!, R = run(), bark = n.kind === 'elite' && w.again !== `${R.progress}:${R.node}` ? runFx(R).n('eliteBalls') : 0;
+    const C = w.co!, R = run(), bark = w.again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0;
     const f = help ? help.f : R.progress, i = help ? help.i : R.node;
     const inv = invite ? Math.random().toString(36).slice(2, 10) : undefined;
     C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? levelTarget(R, n) : 0, inv, help: help ? true : undefined };
@@ -455,7 +455,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     if (!C) return;
     const me = C.link.host ? 0 : 1, side = r.duel?.[me];
     const team = (r.duel ?? []).reduce((a, s) => a + s.score, 0);
-    const own: GameResult = { ...r, score: side?.score ?? 0, balls: side?.balls ?? 0, coins: side?.coins ?? 0, stats: side?.stats ?? r.stats };
+    const own: GameResult = { ...r, score: side?.score ?? 0, balls: side?.balls ?? 0, coins: side?.coins ?? 0, stats: side?.stats ?? r.stats, rewards: r.sideRewards?.[me] };
     C.joint = null;
     c.record('wild', run().hero, own);
     levelEnd(n, own, Promise.resolve(null), { target: g.target, team });

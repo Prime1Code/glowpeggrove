@@ -10,6 +10,7 @@ import type { LevelSnapshot, Settings } from './storage';
 import { type Challenge } from './progress';
 import type { OnlineDuel } from './net/online';
 import type { Mods } from './game/mods';
+import type { LevelPayout, LevelRewards } from './game/rewards';
 import type { ReplayPlayer, ReplayRecorder } from './replay';
 import { hudMethods } from './gamehud';
 import { fxMethods } from './gamefx';
@@ -31,9 +32,14 @@ export interface GameResult {
   /** Wildwood Run: coins picked up, whether the score target was reached */
   coins?: number;
   targetMet?: boolean;
+  /** Wildwood Run: the player's rewards to settle after the level (see LevelRewards); co-op: each side's */
+  rewards?: LevelPayout;
+  sideRewards?: LevelPayout[];
   /** a boss level: hit points left */
   boss?: { hp: number; max: number; name: string };
 }
+
+const payout = (r: LevelRewards, stats: Game['stats']): LevelPayout => ({ trickCoins: r.trickCoins(), cleared: r.cleared(stats) });
 
 /** Everything else a level can come with (runs, daily challenges, replays, co-op). */
 export interface LevelExtras {
@@ -141,7 +147,7 @@ export class GameView {
       popup: (text, x, y, color, big) => this.popup(text, x, y, color, big),
       extremeFever: (peg) => this.onFever(peg),
       feverBowl: (pts, bowl) => this.onFeverBowl(pts, bowl),
-      styleShot: (name, pts, x, y) => this.onStyleShot(name, pts, x, y),
+      trickShot: (name, pts, x, y) => this.onTrickShot(name, pts, x, y),
       coinFlip: (win, clover) => this.coinFlip(win, clover),
       slowMo: (on, x, y) => {
         this.r.setSlowMo(on, x, y);
@@ -416,13 +422,13 @@ export class GameView {
   }
 
   /** Orange Rush / Whirlwind: a banner, the bonus over the peg and a burst of sparkles. */
-  private onStyleShot(name: string, pts: number, x: number, y: number) {
+  private onTrickShot(name: string, pts: number, x: number, y: number) {
     const whirl = /Whirl|Tornado|Hurricane/.test(name);
-    // its own slot above the centre banners (multiplier, fever); a newer style shot replaces it
-    this.fx.querySelector('.banner.style')?.remove();
+    // its own slot above the centre banners (multiplier, fever); a newer trick replaces it
+    this.fx.querySelector('.banner.trick')?.remove();
     const el = document.createElement('div');
-    el.className = 'banner rainbow style';
-    el.innerHTML = `${name}!<small>+${pts.toLocaleString('en-US')} style</small>`;
+    el.className = 'banner rainbow trick';
+    el.innerHTML = `${name}!<small>+${pts.toLocaleString('en-US')} trick</small>`;
     this.fx.appendChild(el);
     setTimeout(() => el.remove(), 2600);
     this.popup(`+${pts.toLocaleString('en-US')}`, x, y + 0.9, whirl ? '#9ff7ff' : '#ffb35c', true);
@@ -603,11 +609,13 @@ export class GameView {
     if (!this.endless && !this.extra.carry) while (g.takeBallBonus() > 0) { /* cash in whatever the tally did not get to */ }
     this.tally?.remove();
     if (this.challenge) this.checkChallenge();
+    const sides = this.duel ? g.duelSides : null;
     this.cb.onEnd({
       won, score: g.score, aced: g.aced && won, stats: g.stats, level: this.level.id, hero: this.heroId, balls: g.ballsLeft,
       challenge: this.challenge ? { id: this.challenge.id, done: this.challengeDone } : undefined,
-      duel: this.duel ? g.duelSides.map((d) => ({ ...d, stats: { ...d.stats } })) : undefined,
-      coins: g.coins, targetMet: g.targetMet,
+      duel: sides ? sides.map((d) => ({ ...d, stats: { ...d.stats } })) : undefined,
+      coins: g.coins, targetMet: g.targetMet, rewards: payout(g.rewards, g.stats),
+      sideRewards: sides ? g.sideRewards.map((r, i) => payout(r, sides[i].stats)) : undefined,
       boss: g.boss ? { hp: g.bossHp, max: g.bossMax, name: g.bossName } : undefined,
     });
   }

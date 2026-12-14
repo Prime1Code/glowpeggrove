@@ -123,8 +123,8 @@ export interface GameEvents {
   popup(text: string, x: number, y: number, color: string, big?: boolean): void;
   extremeFever(peg: Peg): void;
   feverBowl(points: number, bowlIndex: number): void;
-  /** a style shot (Orange Rush, Whirlwind ...) */
-  styleShot(name: string, points: number, x: number, y: number): void;
+  /** a trick (Orange Rush, Whirlwind ...) */
+  trickShot(name: string, points: number, x: number, y: number): void;
   slowMo(on: boolean, x: number, y: number): void;
   turnStart(): void;
   won(): void;

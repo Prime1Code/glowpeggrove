@@ -1,0 +1,76 @@
+{
+ "format": "glowpeg-mastery",
+ "version": 1,
+ "basedOnBuild": 176,
+ "mastery": [
+  {
+   "name": "Mastery I",
+   "title": "Bad Luck",
+   "desc": "A shot that touches nothing never wins its coin toss.",
+   "bonus": 0.25,
+   "effects": [
+    {
+     "key": "coinToss",
+     "pct": -100
+    }
+   ]
+  },
+  {
+   "name": "Mastery II",
+   "title": "Greedy Roots",
+   "desc": "Score targets 15% higher.",
+   "bonus": 0.5,
+   "effects": [
+    {
+     "key": "factor",
+     "target": "scoreTarget",
+     "mult": 1.15
+    }
+   ]
+  },
+  {
+   "name": "Mastery III",
+   "title": "Iron Bark",
+   "desc": "Elite levels carry twice the crystal shields.",
+   "bonus": 0.8,
+   "effects": [
+    {
+     "key": "factor",
+     "target": "eliteShields",
+     "mult": 2
+    }
+   ]
+  },
+  {
+   "name": "Mastery IV",
+   "title": "Barren Shrines",
+   "desc": "Resting at a shrine gives 2 balls less.",
+   "bonus": 1.2,
+   "effects": [
+    {
+     "key": "reward",
+     "when": "rest",
+     "give": "balls",
+     "n": -2
+    }
+   ]
+  },
+  {
+   "name": "Mastery V",
+   "title": "Wrath",
+   "desc": "The boss has 30% more hit points and also uses a skill every 3rd shot.",
+   "bonus": 2,
+   "effects": [
+    {
+     "key": "factor",
+     "target": "bossHp",
+     "mult": 1.3
+    },
+    {
+     "key": "bossEvery",
+     "n": 3
+    }
+   ]
+  }
+ ]
+}

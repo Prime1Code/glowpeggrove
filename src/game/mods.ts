@@ -8,8 +8,6 @@ export interface Mods {
   vineExtra: number;
   /** crystal shields shatter and their peg lights on the first touch */
   brittle: boolean;
-  /** a bucket catch also adds this many power charges (instant powers: 2,500 points each instead) */
-  bucketCharge: number;
   /** a bucket catch gives no free ball */
   leakyBucket: boolean;
   /** base points: orange 100, bonus (purple) 500, blue 10, times these */
@@ -41,14 +39,8 @@ export interface Mods {
   guide: number;
   /** bucket width factor */
   bucketScale: number;
-  /** Last Light: once per level the last ball sends a ball clone off, mirrored, on the first peg it hits */
-  lastLight: boolean;
   /** this many more green pegs */
   extraGreen: number;
-  /** once per level a green peg gives one more power charge (instant powers: 2,500 points) */
-  echo: boolean;
-  /** Echo's points for heroes whose power goes off at once (old replays keep 2,500; runs since build 148: 5,000) */
-  echoPoints: number;
   /** a shot that touches nothing never wins its coin toss */
   noCoin: boolean;
   /** boss hit points factor (Wildwood Mastery V, Wrath) */
@@ -63,8 +55,6 @@ export interface Mods {
   shotBonus: number;
   /** this many more purple bonus pegs on every turn (Violet Geode) */
   extraPurple: number;
-  /** points for each power charge an instant power cannot store (a bucket catch's charge, Echo) */
-  chargePoints: number;
   /** a peg kind's points times this ('any': every peg); on top of the older factors above */
   colorMult: Partial<Record<PegColor | 'any', number>>;
   /** on every turn this many blue pegs become this kind (for good) */
@@ -75,16 +65,10 @@ export interface Mods {
   /** pegs of a kind coming back after they are gone: every `every` shots with this chance one of them returns, on
    *  its own place (`same`) or on the place of any peg already gone */
   respawn: Respawn[];
-  /** ball clones: a lit peg of a kind sends more balls off (Hydra, Twin Flame) */
-  ballClones: BallCloneRule[];
   /** this many bad mods fewer on the red peg's wheel */
   redRemoveBad: number;
   /** a shot that touches nothing wins its coin toss with this chance even when the coin says no (0 to 1) */
   coinLuck: number;
-  /** coins more for every gold peg */
-  goldCoins: number;
-  /** powers with charges: this many charges more for every lit peg of a kind (green: each time the power goes off) */
-  chargeOnHit: { color: PegColor | 'any'; n: number }[];
   /** Starfall: this many stars more, each on an orange peg */
   starfallOrange: number;
   /** Piercing Arrow: the arrow flies in this many directions more, evenly spread round the circle */
@@ -93,32 +77,65 @@ export interface Mods {
   shadowRepeat: number;
   /** Rumble Burst: the shockwave's reach, times this */
   rumbleRadius: number;
+  /** rewards inside a level: when something happens (a bucket catch, a lit peg, a trick, the last ball), give something */
+  rewards: RewardRule[];
+  /** the chance that the red peg's wheel lands on a bad mod, times this (0: never) */
+  redBadMult: number;
+  /** points at the start of the level */
+  startPoints: number;
+  /** a trick's points times this ('any': every trick) */
+  trickMult: Partial<Record<TrickId | 'any', number>>;
 }
 export type PegColor = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'red';
 interface Respawn { color: PegColor; chance: number; every: number; same: boolean }
 /** Where a ball clone flies: a random way, mirrored to the ball's flight, or `degree` degrees turned from it. */
 export type CloneDirection = 'random' | 'mirror' | 'degree';
-/** A lit peg of `color` ('any': every peg) sends `n` ball clones off: on every such peg, or with `at` only on the
- *  at-th one in a shot; with `power` only for heroes with that power. `label` pops up over the peg. */
-export interface BallCloneRule { color: PegColor | 'any'; n: number; at?: number; direction: CloneDirection; degree?: number; power?: string; label: string }
+/** The tricks: Long Shot, Bank Shot, Orange Rush and Whirlwind (Rush and Whirlwind count their steps from 1). */
+export type TrickId = 'longShot' | 'bankShot' | 'orangeRush' | 'whirlwind';
+/** A reward inside a level. `when`:
+ *  - 'bucket': a bucket catch;
+ *  - 'peg': a lit peg of `color` ('any': every peg), with `at` only the at-th such peg of a shot, with `fever` false
+ *    not during Extreme Fever;
+ *  - 'trick': a trick (`trick`, 'any': every one), Orange Rush and Whirlwind from step `step` on;
+ *  - 'lastBall': the level's last ball (not a clone, not a power) on the first peg it lights.
+ *  `perLevel`: at most this many times a level; `power`: only for heroes with that power.
+ *  `give`: power charges (powers that go off at once get `points` points instead with `instant` 'points', else
+ *  nothing), points, coins (trick coins only when the level is won) or ball clones (`direction`, `degree`).
+ *  `label` pops up (charges: "+n charges" without one). */
+export interface RewardRule {
+  when: 'bucket' | 'peg' | 'trick' | 'lastBall';
+  color?: PegColor | 'any';
+  at?: number;
+  perLevel?: number;
+  fever?: boolean;
+  trick?: TrickId | 'any';
+  step?: number;
+  power?: string;
+  give: 'charges' | 'points' | 'coins' | 'clones';
+  n: number;
+  instant?: 'points' | 'none';
+  points?: number;
+  direction?: CloneDirection;
+  degree?: number;
+  label?: string;
+}
 
 const NO_MODS: Mods = {
-  emberEvery: 0, vineExtra: 0, brittle: false, bucketCharge: 0, leakyBucket: false,
+  emberEvery: 0, vineExtra: 0, brittle: false, leakyBucket: false,
   orangeMult: 1, purpleMult: 1, blueMult: 1, startCharges: 0, bucketSpeed: 1, gravity: 1,
   shieldExtra: 0, extraOrange: 0, gold: 0, bomb: 0, ice: 0, portal: 0, target: 0, bossDmg: 0,
-  luckyCoin: false, guide: 1, bucketScale: 1, lastLight: false, extraGreen: 0, echo: false, echoPoints: 2500, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
+  luckyCoin: false, guide: 1, bucketScale: 1, extraGreen: 0, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
   pegMult: 1, shotBonus: 0, extraPurple: 0,
-  chargePoints: 2500, colorMult: {}, shotPegs: {}, respawn: [], ballClones: [], redRemoveBad: 0, coinLuck: 0, goldCoins: 0,
-  stagePegs: {}, chargeOnHit: [], starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1,
+  colorMult: {}, shotPegs: {}, respawn: [], redRemoveBad: 0, coinLuck: 0,
+  stagePegs: {}, starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1, rewards: [], redBadMult: 1, startPoints: 0, trickMult: {},
 };
 
 /** A full set of mods from a partial one. */
 export const mods = (m: Partial<Mods> = {}): Mods => {
   const out = { ...NO_MODS, ...m };
   // own copies of the objects and lists, so a relic changing them never changes the defaults or a stored set
-  out.colorMult = { ...out.colorMult }; out.shotPegs = { ...out.shotPegs }; out.stagePegs = { ...out.stagePegs };
-  out.chargeOnHit = out.chargeOnHit.map((x) => ({ ...x }));
-  out.respawn = out.respawn.map((r) => ({ ...r })); out.ballClones = out.ballClones.map((x) => ({ ...x }));
+  out.colorMult = { ...out.colorMult }; out.trickMult = { ...out.trickMult }; out.shotPegs = { ...out.shotPegs }; out.stagePegs = { ...out.stagePegs };
+  out.respawn = out.respawn.map((r) => ({ ...r })); out.rewards = out.rewards.map((x) => ({ ...x }));
   return out;
 };
 

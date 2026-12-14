@@ -5,7 +5,7 @@ import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import {
   relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
-  curseById, NODE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, choiceCount, masteryOpen, coopRunOf,
+  curseById, NODE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
   type MapNode,
 } from './wildwood';
 import { PEG_ART } from './wildview';
@@ -184,7 +184,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     const R = run(), n = shrineRestBalls(R);
     if (w.co) coopSt('shop');
     const curse = randomCurse(R, 3);
-    const fx = runFx(R), warm = fx.has('warmHands'), kindred = fx.has('heroSwap');
+    const fx = runFx(R), warm = shrineWarms(R), kindred = fx.has('heroSwap');
     const rite = !riteDone && fx.has('shrineCleanse') && R.curses.length;
     const balls = '<span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span>';
     h(`<div class="screen">
@@ -193,7 +193,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           ${runBar()}
           <p class="foot" style="text-align:center">Clear water and old stones. Choose one thing, then walk on.</p>
           <div class="shop-svcs shrine-opts">
-            <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? 'Warm Hands: your next level starts powered up' : 'Drink and catch your breath'}</small></span></button>
+            <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? `${esc(warm)}: your next level starts powered up` : 'Drink and catch your breath'}</small></span></button>
             ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}</b><small>${esc(curseById(R.curses[0]).desc)}</small></span></button>` : ''}
             <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare relic</small></span></button>
             ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare relic and 30 coins</small></span></button>` : ''}

@@ -8,7 +8,7 @@ import { levelById } from './bosses';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import {
-  loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName,
+  loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards,
   levelPicks, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, MASTERY_TIERS, PROGRESS_STEPS, shrineRestBalls, choiceCount,
   type WildBook, type MapNode, type LevelRecord, type RunState,
 } from './wildwood';
@@ -357,7 +357,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         if (rec) hh += `<div><span>Your score</span><b>${fmt(rec.score)}</b></div>`;
         if (rec && rec.target) hh += `<div><span>Score target then</span><span>${fmt(rec.target)} · ${rec.won ? 'reached ✦' : 'missed'}</span></div>`;
         else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(levelTarget(R, n))}</b></div>`;
-        if (n.kind === 'elite' && runFx(R).n('eliteBalls') > 0) hh += `<div><span>${esc(fxName(R, 'eliteBalls', 'Thick Bark'))}</span><span>+${runFx(R).n('eliteBalls')} balls</span></div>`;
+        { const b = levelStartBalls(R, n); if (b.n) hh += `<div><span>${esc(sourceName(b, 'Relics'))}</span><span>${b.n > 0 ? '+' : ''}${b.n} balls</span></div>`; }
         hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only what you pay: 4 balls or a curse' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
       }
       if (rec) hh += levelStats(rec);
@@ -442,9 +442,9 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     R.playing = true;
     save();
     const boss = n.kind === 'boss';
-    const bark = n.kind === 'elite' && again !== `${R.progress}:${R.node}` ? runFx(R).n('eliteBalls') : 0;
+    const bark = again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0;
     const extra: LevelExtras = {
-      seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: R.balls + bark, carry: true, relics: relicChips(R),
+      seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: bark < 0 ? Math.max(1, R.balls + bark) : R.balls + bark, carry: true, relics: relicChips(R),
       label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Level' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(levelTarget(R, n))} points`],
     };
@@ -474,10 +474,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       R.coins += gain;
       if (gain) lines.push(`+${gain} coins`);
       const fx = runFx(R);
-      if (fx.n('longShotCoins') > 0 && r.stats.longShots) { const k = fx.n('longShotCoins') * r.stats.longShots; R.coins += k; lines.push(`${fxName(R, 'longShotCoins', 'Long Shot Tips')}: +${k} coins`); }
-      if (fx.n('hoard') > 0 && !boss) { const k = Math.floor(R.coins * fx.n('hoard') / 100); if (k) { R.coins += k; lines.push(`${fxName(R, 'hoard', 'Golden Hoard')}: +${k} coins`); } }
-      { const n = fx.n('ballsPerStage'); if (n) { R.balls += n; lines.push(`${fxName(R, 'ballsPerStage', 'Relics')}: +${n} ball${n > 1 ? 's' : ''}`); } }
-      if (fx.n('encore') > 0 && r.stats.greenTotal && r.stats.greens >= r.stats.greenTotal) { R.balls += fx.n('encore'); lines.push(`${fxName(R, 'encore', 'Encore')}: every green peg lit, +${fx.n('encore')} balls`); }
+      lines.push(...wonRewards(R, n.kind, r.rewards));
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
       let picks = levelPicks(R, n.kind);
@@ -496,9 +493,10 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       lines.push(`Target missed: try again with your ${R.balls} balls`);
     } else if (R.secondWind && !boss) {
       R.secondWind = false;
-      R.balls = runFx(R).n('secondWind') || 3;
+      const w2 = runRewards(R).balls('levelLost');
+      R.balls = Math.max(1, w2.n);
       wind = true;
-      lines.push(`${fxName(R, 'secondWind', 'Second Wind')}: you carry on with ${R.balls} balls`);
+      lines.push(`${sourceName(w2, 'Second Wind')}: you carry on with ${R.balls} balls`);
     }
     // the level's score and numbers stay with the run (the map shows them); an unexpected value there is kept aside
     // under another key rather than overwritten

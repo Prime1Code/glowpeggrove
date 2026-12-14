@@ -1,0 +1,92 @@
+// Checks a relic, skill or Mastery file (as the relic editor exports it) before it goes into src/data. Used by
+// tools/import-effects.mjs; returns the problems found (none: the file can be taken as it is).
+
+import { PEG_KINDS } from './apply';
+import { BOOST_POWERS, EFFECT_KEYS, FACTOR_TARGETS, INSTANT_OF, REWARD_GIFTS, type Effect, type Trigger } from './types';
+import { DATA_VERSIONS } from './catalog';
+
+export type DataKind = keyof typeof DATA_VERSIONS;
+export const FORMATS: Record<DataKind, string> = { relics: 'glowpeg-relics', skills: 'glowpeg-skills', mastery: 'glowpeg-mastery' };
+const TRICKS = ['longShot', 'bankShot', 'orangeRush', 'whirlwind', 'any'];
+const KINDS = ['stage', 'elite', 'boss'];
+const POWERS = ['farsight', 'twinspark', 'emberball', 'rumble', 'lilypad', 'vinechain', 'starfall', 'arrow', 'shadowstep', 'flippers', 'luckyspin'];
+
+type Obj = Record<string, unknown>;
+const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+
+/** The problems of one effect block (`at`: where it is, for the message). */
+export function effectProblems(e: unknown, at: string): string[] {
+  const out: string[] = [];
+  if (!isObj(e) || typeof e.key !== 'string') return [`${at}: an effect without a key`];
+  const x = e as unknown as Effect, bad = (m: string) => out.push(`${at}: ${x.key}: ${m}`);
+  if (!(EFFECT_KEYS as readonly string[]).includes(x.key)) return [`${at}: unknown effect "${x.key}"`];
+  for (const k of ['n', 'mult', 'pct', 'at', 'perLevel', 'step', 'points', 'degree', 'every'] as const) if (k in x && !num(x[k])) bad(`${k} is not a number`);
+  if (x.color !== undefined && x.color !== 'any' && !PEG_KINDS.includes(x.color)) bad(`unknown colour "${x.color}"`);
+  if (x.power !== undefined && !POWERS.includes(x.power)) bad(`unknown power "${x.power}"`);
+  switch (x.key) {
+    case 'reward': {
+      const gifts = REWARD_GIFTS[x.when as Trigger];
+      if (!gifts) { bad(`unknown trigger "${x.when}"`); break; }
+      if (!x.give || !gifts.includes(x.give)) bad(`"${x.when}" cannot give "${x.give}" (only ${gifts.join(', ')})`);
+      else if (x.give === 'charges' && !(INSTANT_OF[x.when as Trigger] ?? []).includes(x.instant ?? 'none')) bad(`"${x.when}" has no instead-of-charges "${x.instant}"`);
+      if (x.give === 'coins' && x.pct !== undefined && x.when !== 'levelWon') bad('a share of the coins is only for a won level');
+      if (x.trick !== undefined && !TRICKS.includes(x.trick)) bad(`unknown trick "${x.trick}"`);
+      if (x.kinds !== undefined && (!Array.isArray(x.kinds) || x.kinds.some((k) => !KINDS.includes(k)))) bad('kinds must name stage, elite or boss');
+      if (x.give === 'clones' && x.direction !== undefined && !['random', 'mirror', 'degree'].includes(x.direction)) bad(`unknown direction "${x.direction}"`);
+      if (x.give !== 'coins' || x.pct === undefined) { if (!num(x.n)) bad('n is missing'); }
+      break;
+    }
+    case 'pegs':
+      if (x.per !== 'level' && x.per !== 'shot') bad('per must be level or shot');
+      if (!x.color || x.color === 'any') bad('a colour is needed');
+      break;
+    case 'factor':
+      if (!x.target || !FACTOR_TARGETS.includes(x.target)) bad(`unknown target "${x.target}"`);
+      if (!num(x.mult)) bad('mult is missing');
+      if (x.target === 'trickPoints' && x.trick !== undefined && !TRICKS.includes(x.trick)) bad(`unknown trick "${x.trick}"`);
+      break;
+    case 'powerBoost':
+      if (!BOOST_POWERS.includes(x.power as never)) bad(`only ${BOOST_POWERS.join(', ')} can be strengthened`);
+      break;
+    case 'coinToss':
+      if (!num(x.pct) || x.pct! > 100 || x.pct! < -100 || (x.pct! < 0 && x.pct !== -100)) bad('pct must be −100 or 0 to 100');
+      break;
+  }
+  return out;
+}
+
+/** The problems of a whole file of this kind. */
+export function dataProblems(kind: DataKind, d: unknown): string[] {
+  const out: string[] = [];
+  if (!isObj(d)) return ['not a JSON object'];
+  if (d.format !== FORMATS[kind]) return [`format "${String(d.format)}" is not "${FORMATS[kind]}"`];
+  if (d.version !== DATA_VERSIONS[kind]) return [`version ${String(d.version)}: this build reads version ${DATA_VERSIONS[kind]}`];
+  const list = d[kind];
+  if (!Array.isArray(list) || !list.length) return [`no ${kind} in it`];
+  const effects = (x: Obj, at: string) => {
+    if (!Array.isArray(x.effects)) { out.push(`${at}: effects is not a list`); return; }
+    x.effects.forEach((e, i) => out.push(...effectProblems(e, `${at} effect ${i + 1}`)));
+  };
+  const ids = new Set<string>();
+  list.forEach((x, i) => {
+    if (!isObj(x)) { out.push(`${kind} ${i + 1}: not an object`); return; }
+    const at = String(x.id ?? x.name ?? `${kind} ${i + 1}`);
+    if (typeof x.name !== 'string' || !x.name) out.push(`${at}: no name`);
+    if (kind !== 'mastery') {
+      if (typeof x.id !== 'string' || !x.id) out.push(`${at}: no id`);
+      else if (ids.has(x.id)) out.push(`${at}: the id is there twice`); else ids.add(x.id);
+    }
+    if (kind === 'relics') {
+      if (!num(x.rarity) || (x.rarity as number) < 1 || (x.rarity as number) > 5) out.push(`${at}: rarity must be 1 to 5`);
+      if (x.fits !== undefined && x.fits !== 'charged' && !POWERS.includes(x.fits as string)) out.push(`${at}: fits "${String(x.fits)}" is no power`);
+    }
+    if (kind === 'skills' && (!num(x.branch) || !num(x.slot) || !Array.isArray(x.needs))) out.push(`${at}: branch, slot or needs missing`);
+    if (kind === 'mastery' && !num(x.bonus)) out.push(`${at}: no bonus`);
+    effects(x, at);
+  });
+  if (kind === 'skills') for (const x of list as Obj[]) for (const n of (x.needs as string[]) ?? []) if (!ids.has(n)) out.push(`${String(x.id)}: needs "${n}", which is not in the file`);
+  if (kind === 'relics' && !isObj(d.settings)) out.push('settings missing');
+  if (kind === 'skills' && !Array.isArray(d.branches)) out.push('branches missing');
+  return out;
+}
