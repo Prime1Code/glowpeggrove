@@ -7,7 +7,7 @@ An original fantasy peg-shooter for the browser. It is built with **three.js** (
 > Inspired by **Peggle** by **PopCap Games**.
 > Glowpeg Grove is a fan project and is not affiliated with or endorsed by PopCap Games or Electronic Arts. Peggle is a trademark of its owner. All art, music, levels and code here are either original or used under the licences listed in [CREDITS.md](CREDITS.md).
 
-**Trailer:** [media/trailer.mp4](media/trailer.mp4) (60 s, 1080p, recorded from in-game footage: Wildwood Run, Duel, Co-op, every level)
+**Trailer:** [media/trailer.mp4](media/trailer.mp4) (90 s, 1080p, recorded from in-game footage: the heroes and their powers, Wildwood Run, Duel, Co-op)
 
 The game is a fully static site: no server, no login, no external requests. Everything runs in the browser and progress is stored in `localStorage`.
 
