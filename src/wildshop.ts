@@ -135,7 +135,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           <h3 class="shop-h"><span>Supplies</span></h3>
           <div class="shop-svcs">
             <button class="svc" id="b-balls" ${R.coins < pBalls ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(pBalls, R.coins >= pBalls)}</button>
-            <button class="svc" id="b-seed" ${S.seed || R.coins < pSeed ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦ to keep, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(pSeed, R.coins >= pSeed)}</button>
+            <button class="svc" id="b-seed" ${S.seed || R.coins < pSeed ? 'disabled' : ''}><span class="svc-ico seed"><img src="${PEG_ART.orange}" alt=""/><svg viewBox="-12 -12 24 24"><path d="M0-11C1.2-3 3-1.2 11 0 3 1.2 1.2 3 0 11-1.2 3-3 1.2-11 0-3-1.2-1.2-3 0-11Z"/></svg></span><span class="svc-t"><b>Seed of Light</b><small>${S.seed ? 'Bought here · it waits in your Skill Tree' : '+1 ✦, one per shop'}</small></span>${S.seed ? '<span class="price plus">✓</span>' : price(pSeed, R.coins >= pSeed)}</button>
             ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < pCleanse ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(pCleanse, R.coins >= pCleanse)}</button>` : ''}
           </div>
           ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${mine.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id)!.glyph}</span><span class="svc-t"><b>${esc(relicById(id)!.name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
@@ -160,7 +160,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     })));
     const buy = (sel: string, act: () => void) => on(sel, () => confirmPick($(sel), 'Buy', act));
     buy('#b-balls', () => { if (R.coins >= pBalls) { R.coins -= pBalls; R.balls += 3; S.balls++; save(); shopScreen(); } });
-    buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; w.book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light, yours to keep'); save(); shopScreen(); } });
+    buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; w.book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light'); save(); shopScreen(); } });
     buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }

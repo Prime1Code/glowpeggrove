@@ -431,7 +431,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const names: [string, string] = me === 0 ? ['You', C.link.partner || 'Friend'] : [C.link.partner || 'Friend', 'You'];
     const extra: LevelExtras = {
       seed, mods: g.field, carry: true, relics: relicChips(R),
-      label: boss ? 'Wildwood Co-op · Boss' : `Wildwood Co-op · Progress ${g.f + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
+      label: boss ? 'Wildwood Co-op · Boss' : `Wildwood Co-op · ${g.f + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)} together!`] : [n.kind === 'elite' ? 'Elite Level · Together' : 'Together', `Reach ${fmt(g.target)} points as a team`],
     };
     c.startExtraLevel(L, g.heroes[0], 'wild', extra, (r) => (help ? helpEnd(n, g, r) : jointEnd(n, g, r)), {

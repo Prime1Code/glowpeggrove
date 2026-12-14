@@ -445,7 +445,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     const bark = again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0;
     const extra: LevelExtras = {
       seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: bark < 0 ? Math.max(1, R.balls + bark) : R.balls + bark, carry: true, relics: relicChips(R),
-      label: boss ? 'Wildwood · Boss' : `Wildwood · Progress ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
+      label: boss ? 'Wildwood · Boss' : `Wildwood · ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Level' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(levelTarget(R, n))} points`],
     };
     const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Progress ${R.progress + 1}/${R.map.length}` });
@@ -475,7 +475,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       if (gain) lines.push(`+${gain} coins`);
       const fx = runFx(R);
       lines.push(...wonRewards(R, n.kind, r.rewards));
-      if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦, yours to keep'); }
+      if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
       let picks = levelPicks(R, n.kind);
       const need = fx.n('purplePrize'), prize = fxName(R, 'purplePrize', 'Purple Prize');
