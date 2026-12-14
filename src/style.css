@@ -535,8 +535,11 @@ select {
 .toast {
   position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 10; white-space: nowrap;
   font-family: var(--display); font-size: 20px; color: #fff; text-shadow: var(--stroke-sm);
-  padding: 10px 26px 12px; border: solid transparent; border-width: 0 18px; border-image: url('/ui/plank.webp') 0 30 fill / 0 18px stretch; animation: pop 0.3s;
+  padding: 10px 26px 12px; border: solid transparent; border-width: 0 18px; border-image: url('/ui/plank.webp') 0 30 fill / 0 18px stretch; animation: toast-pop 0.3s;
 }
+/* like pop, but keeps the translateX(-50%) that centres the toast: pop's own transform would replace it, and the toast
+   would start half its width to the right and jump to the centre when the animation ends */
+@keyframes toast-pop { 0% { opacity: 0; transform: translateX(-50%) scale(0.7); } 70% { transform: translateX(-50%) scale(1.04); } 100% { opacity: 1; transform: translateX(-50%); } }
 /* the saves could not be stored: stays over every screen until saving works again or it is tapped away */
 .toast.save-fail { position: fixed; z-index: 50; white-space: normal; width: max-content; max-width: min(90vw, 640px); text-align: center; font-size: 17px; cursor: pointer; }
 
