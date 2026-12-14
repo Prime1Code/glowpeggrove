@@ -11,6 +11,13 @@ An original fantasy peg-shooter for the browser. It is built with **three.js** (
 
 The game is a fully static site: no server, no login, no external requests. Everything runs in the browser and progress is stored in `localStorage`.
 
+### Desktop app (prototype)
+
+Since build 182 `electron/` packs the game as a program for Windows and Linux (Electron, a first step towards
+Steam); see electron/README.md. It shows the same web build under the fixed address `app://glowpeg`, saves in
+`localStorage` as the browser does, starts full screen (Settings → Fullscreen switches the window and is remembered)
+and has a quit icon on the main menu. Shared links (invites, replays) point to the web version.
+
 ### Install as an app
 
 Glowpeg Grove is a Progressive Web App. It can be installed and then starts full screen from the home screen or app list, also offline.
@@ -163,6 +170,8 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - **New peg types** (used by relics, daily rules and elites): gold (250 points and coins), bomb (blasts the pegs around it), ice (two hits, 300 points), portal pairs (the ball comes out of the partner).
 - **Daily Challenge**: the same level, hero, peg layout and rule of the day for everyone (picked from the UTC date; 14 rules such as Featherfall, Gold Rush, Powder Keg, Thrift). Best score and tries per day, a day streak, and a share text. The day's best try is kept as a saved replay.
 - **Menus**: *Play* lists Hero Trail, Quick Play, Challenges, Wildwood Run and *Multiplayer* (Endless and Daily Challenge are hidden for now via `HIDDEN_MODES` in src/main.ts; their code and records stay); *Multiplayer* holds Local Duel, Local Co-op, Online Duel and Online Co-op. *Replays* sits on the main menu.
+- **Ball tube**: since build 182 the tube beside the field is wider, its caps keep the art's proportions, and the balls in it are the game ball itself (drawn once with its material and light, `publishBallPicture()` in src/render/Renderer.ts); where not all of a level's balls fit, they get smaller (down to 8 px).
+- **Pills without seams**: since build 182 buttons, the title ribbon, the score plate, the level badge and the power chip draw their art in three pieces (the middle as the background, the caps as `::before` / `::after`, overlapping by 1px) instead of a border-image, whose slices showed hairline seams where the element was scaled (button hover) or sat on a half pixel.
 - **Back arrow**: since build 138 it sits on the top-left corner of the screen's board (moved there in `h()` in src/main.ts) instead of the screen's far corner; where the board reaches the screen's edge it moves in just enough to stay in view.
 - **Screen switches**: since build 139 the darkened screen edges stay put when a menu changes (only the content fades in and the board pops in), and no scrollbar flashes while the board pops in (`popping` in `h()`); the screen keeps its scrollbar gutter on both sides so nothing shifts.
 - **Score target (Wildwood)**: since build 140 the target panel is dressed like the score plate beside it: deep indigo in a gold bevel, gold lettering, and a gold fill in a dark groove that glows brighter once the target is reached. The shrine's map card names all it offers: its reward line adds the 5% Legendary chance and the 30 coins of a pact, its danger line the price (4 balls or a curse).
