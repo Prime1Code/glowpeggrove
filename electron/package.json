@@ -4,10 +4,10 @@
   "description": "Glowpeg Grove als Desktop-App (Electron-Prototyp)",
   "main": "main.js",
   "scripts": {
-    "build-game": "npm run build --prefix ..",
+    "build-game": "node build-game.js",
     "start": "npm run build-game && electron .",
     "start:windowed": "npm run build-game && electron . --windowed",
-    "pack": "npm run build-game && electron-packager . \"Glowpeg Grove\" --platform=win32,linux --arch=x64 --out=out --overwrite --icon=icons/icon --extra-resource=../dist --ignore=^/out"
+    "pack": "npm run build-game && electron-packager . \"Glowpeg Grove\" --platform=win32,linux --arch=x64 --out=out --overwrite --icon=icons/icon --extra-resource=../dist --ignore=^/out --ignore=^/build-game\\.js"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

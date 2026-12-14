@@ -6,7 +6,7 @@ Browser; dieser Ordner ist nur die Hülle darum, als erster Schritt Richtung Ste
 ```bash
 cd electron
 npm install
-npm start              # baut das Spiel (npm run build im Projekt) und startet es im Vollbild
+npm start              # baut das Spiel (installiert beim ersten Mal auch dessen Pakete) und startet es im Vollbild
 npm run start:windowed # dasselbe im Fenster
 npm run pack           # fertige Programmordner für Windows und Linux (x64) in electron/out/
 ```
