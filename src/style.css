@@ -499,7 +499,8 @@ select {
 @keyframes pulse { 50% { transform: scale(1.08); opacity: 0.75; } }
 .credits { font-size: 15px; max-height: 56vh; overflow-y: auto; text-align: left; padding-right: 6px; }
 .credits a { color: var(--yellow); }
-.credits .homage { margin: 10px 0 4px; padding: 8px 12px 10px; border: 1px solid rgba(255, 220, 160, 0.45); border-radius: 10px; background: rgba(255, 220, 160, 0.08); }
+/* like the replay rows: a darker inset box */
+.credits .homage { margin: 10px 0 4px; padding: 8px 12px 10px; border-radius: 14px; background: rgba(60, 24, 2, 0.35); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.22); }
 .credits .homage h3 { margin-top: 2px; }
 .credits .homage p { margin: 6px 0; }
 .credits .homage .fine { font-size: 13px; color: var(--muted); }
