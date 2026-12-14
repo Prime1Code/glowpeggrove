@@ -29,6 +29,7 @@ import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { BUILD, VERSION } from './version';
+import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import {
   starsFor, recordRun, syncAchievements, addStats, countGame, type PlayMode, type RunStats, type Challenge, type Achievement,
@@ -258,6 +259,7 @@ function title() {
         <button class="ibtn" id="b-howto" title="How to play" aria-label="How to play">${ICONS.book}</button>
         <button class="ibtn" id="b-credits" title="Credits" aria-label="Credits">${ICONS.scroll}</button>
         <button class="ibtn" id="b-mute" title="Music on/off" aria-label="Music on/off">${settings.musicVolume > 0 ? ICONS.music : ICONS.musicOff}</button>
+        ${desktop() ? `<button class="ibtn" id="b-quit-app" title="Quit" aria-label="Quit">${ICONS.quit}</button>` : ''}
       </div>
       <div class="version" title="Build ${VERSION}">${VERSION}</div>
     </div>`);
@@ -269,6 +271,7 @@ function title() {
   on('#b-stats', () => statsScreen());
   on('#b-howto', () => howTo());
   on('#b-profiles', () => profilesScreen(false));
+  on('#b-quit-app', () => desktop()?.quit());
   on('#b-settings', () => settingsScreen(title));
   on('#b-credits', () => credits());
   on('#b-mute', () => {

@@ -10,6 +10,15 @@ import { goalProgress, goalLabel } from './progress';
 import type { GameView } from './GameView';
 import { chipTip, esc, isTouch, DUEL_COLORS, TUBE_LAND_MIN, TUBE_PORT, HP_TAG_MS } from './viewshared';
 
+/**
+ * Ball tube sizes from the field scale: the tube's thickness, the ball (half of it, like the glass between the
+ * walls in the art), the room beside the ball and the caps' length in the art's proportions (84 wide, caps 58).
+ */
+function tubeSizes(s: number) {
+  const thick = Math.max(20, 1.15 * s), bs = thick * 0.5;
+  return { bs, pad: (thick - bs) / 2, cap: thick * 58 / 84 };
+}
+
 export const hudMethods = {
   /** online duel: the fire button and a small label show whose turn it is */
   updateWatch(this: GameView) {
@@ -235,7 +244,10 @@ export const hudMethods = {
     }
     // the ball tube keeps its length as balls are used. Portrait: it runs along to FIRE; landscape: down to the
     // frame's bottom rail. It holds as many balls as fit.
-    const bs = Math.max(8, 0.36 * s);
+    const { bs, pad, cap } = tubeSizes(s);
+    const tube = E['h-tube'];
+    tube.style.setProperty('--pad', `${pad.toFixed(1)}px`);
+    tube.style.setProperty('--cap', `${cap.toFixed(1)}px`);
     // the run's relics (Wildwood): landscape between the ball count and the tube (the tube keeps at least its
     // minimum length), portrait under the tube; the chips get smaller where many of them would not fit
     const rl = E['h-relics'];
@@ -250,7 +262,7 @@ export const hudMethods = {
     if (rl && !port) {
       set(rl, { position: '', left: '', top: '' });
       const end = Math.min(window.innerHeight - 4, f.y + f.h + 0.38 * s);
-      fitChips(4.0 * s, end - rl.getBoundingClientRect().top - 0.25 * s - (TUBE_LAND_MIN * (bs + 3) - 3 + 60));
+      fitChips(4.0 * s, end - rl.getBoundingClientRect().top - 0.25 * s - (TUBE_LAND_MIN * (bs + 3) - 3 + 2 * cap + 8));
     }
     if (port) {
       if (rl) set(rl, { position: 'absolute' }); // out of the row before the tube is measured
@@ -259,7 +271,7 @@ export const hudMethods = {
       const t = E['h-tube'].getBoundingClientRect().left, chrome = E['h-tube'].offsetWidth;
       const end = E['h-left'].getBoundingClientRect().right - 0.2 * s;
       const run = Math.max(TUBE_PORT * (bs + 3) - 3, end - t - chrome);
-      this.tubeCap = Math.floor((run + 3) / (bs + 3));
+      this.fitTubeBalls(run, bs);
       set(E['h-tube'], { width: px(run) });
       if (rl) {
         const tr = E['h-tube'].getBoundingClientRect(), lr = E['h-left'].getBoundingClientRect();
@@ -272,12 +284,19 @@ export const hudMethods = {
       const chrome = E['h-tube'].offsetHeight; // caps and padding around the balls
       const end = Math.min(window.innerHeight - 4, f.y + f.h + 0.38 * s);
       const run = Math.max(TUBE_LAND_MIN * (bs + 3) - 3, end - t - chrome);
-      this.tubeCap = Math.floor((run + 3) / (bs + 3));
+      this.fitTubeBalls(run, bs);
       set(E['h-tube'], { width: px(bs), height: px(run) });
     }
     E['h-meter'].dataset.ticks = '';
     this.updateHud();
     this.placeWatch();
+  },
+
+  /** Balls along a tube of length `run`: full size where the balls left all fit, else smaller (down to 8px) */
+  fitTubeBalls(this: GameView, run: number, bs: number) {
+    const want = Math.max(1, this.game.ballsLeft);
+    this.tubeBall = Math.max(Math.min(8, bs), Math.min(bs, (run + 3) / want - 3));
+    this.tubeCap = Math.floor((run + 3) / (this.tubeBall + 3) + 1e-6);
   },
 
   wireRelics(this: GameView) {
@@ -334,7 +353,7 @@ export const hudMethods = {
     }
     E['h-bcount'].textContent = String(g.ballsLeft);
     const s = this.r.fieldRect.scale;
-    const bs = Math.max(8, 0.36 * s);
+    const bs = this.tubeBall || tubeSizes(s).bs;
     const shown = Math.min(g.ballsLeft, this.tubeCap);
     E['h-tube'].innerHTML = Array.from({ length: shown }, () => `<i style="width:${bs}px;height:${bs}px"></i>`).join('');
     // score tower: liquid fill + threshold gems

@@ -6,7 +6,7 @@
 // neue Version der App die alten Spielstände nicht mehr:
 //   - USER_DATA_DIR: der Ordnername unter %APPDATA% / ~/.config,
 //   - ORIGIN: app://glowpeg (Schema und Host).
-const { app, BrowserWindow, Menu, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -90,6 +90,31 @@ function keepLinksOutside(win) {
   });
 }
 
+// Vollbild oder Fenster: die Wahl gilt auch beim nächsten Start. Eigene kleine Datei neben den Spielständen, nicht
+// in localStorage: sie gehört der App, nicht dem Spiel. Fehlt sie oder ist sie unlesbar, startet die App im Vollbild.
+const windowFile = () => path.join(app.getPath('userData'), 'window.json');
+function readWindowPrefs() {
+  try {
+    const p = JSON.parse(fs.readFileSync(windowFile(), 'utf8'));
+    return { fullscreen: p?.fullscreen !== false };
+  } catch {
+    return { fullscreen: true };
+  }
+}
+function saveWindowPrefs(prefs) {
+  try {
+    const tmp = windowFile() + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(prefs));
+    fs.renameSync(tmp, windowFile());
+  } catch (err) {
+    console.error('window.json could not be written', err);
+  }
+}
+function setFullScreen(win, on) {
+  win.setFullScreen(on);
+  saveWindowPrefs({ fullscreen: on });
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -110,13 +135,15 @@ function createWindow() {
   });
   keepLinksOutside(win);
   win.once('ready-to-show', () => {
-    if (!process.argv.includes('--windowed')) win.setFullScreen(true);
+    // --windowed / --fullscreen beim Start gehen der gemerkten Wahl vor (und ändern sie nicht)
+    const full = process.argv.includes('--windowed') ? false : process.argv.includes('--fullscreen') ? true : readWindowPrefs().fullscreen;
+    if (full) win.setFullScreen(true);
     win.show();
   });
-  // F11 schaltet Vollbild um, wie im Browser.
+  // F11 schaltet Vollbild um, wie im Browser; im Spiel auch Settings → Fullscreen.
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') {
-      win.setFullScreen(!win.isFullScreen());
+      setFullScreen(win, !win.isFullScreen());
       e.preventDefault();
     }
   });
@@ -148,6 +175,14 @@ function start() {
   });
 
   app.on('window-all-closed', () => app.quit());
+
+  // Aus dem Spiel (preload.js): nur von der eigenen Seite angenommen.
+  const fromGame = (e) => (e.senderFrame?.url ?? '').startsWith(ORIGIN + '/');
+  ipcMain.on('glowpeg:quit', (e) => { if (fromGame(e)) app.quit(); });
+  ipcMain.on('glowpeg:toggle-fullscreen', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (fromGame(e) && win) setFullScreen(win, !win.isFullScreen());
+  });
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);

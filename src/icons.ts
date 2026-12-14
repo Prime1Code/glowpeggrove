@@ -10,5 +10,7 @@ export const ICONS = {
   musicOff: img('music_off'),
   back: img('prew'),
   pause: img('pause'),
+  /** quit the desktop app (title screen, only there) */
+  quit: img('close'),
   lock: '',
 };

@@ -11,7 +11,10 @@ npm run start:windowed # dasselbe im Fenster
 npm run pack           # fertige Programmordner für Windows und Linux (x64) in electron/out/
 ```
 
-F11 schaltet Vollbild um.
+Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die App merkt sich die Wahl in
+`window.json` im Speicherordner (nicht in den Spielständen); ohne die Datei startet sie im Vollbild.
+`--windowed` / `--fullscreen` beim Start gehen der gemerkten Wahl vor, ohne sie zu ändern. Beenden: das
+×-Symbol unten im Hauptmenü (nur in der App).
 
 ## Wie es aufgebaut ist
 
@@ -19,8 +22,8 @@ F11 schaltet Vollbild um.
 |---|---|
 | `main.js` | Fenster, Vollbild, liefert `dist/` über die feste Adresse `app://glowpeg/` aus, nur eine laufende App, Links nach draußen im Browser |
 | `icons/` | App-Symbol: `icon.png` (Fenster, Taskleiste) und `icon.ico` (die `.exe` unter Windows), beide aus `public/icons/icon-512.png` |
-| `preload.js` | Gibt dem Spiel `window.glowpegDesktop` mit (Adresse der Web-Version für geteilte Links) |
-| `../src/desktop.ts` | Im Spiel: `pageUrl()`, die Adresse für Einladungen und Replay-Links |
+| `preload.js` | Gibt dem Spiel `window.glowpegDesktop` mit: Adresse der Web-Version für geteilte Links, `quit()`, `toggleFullscreen()` |
+| `../src/desktop.ts` | Im Spiel: `desktop()` (die Schnittstelle oben, nur in der App), `pageUrl()` für Einladungen und Replay-Links |
 
 ## Spielstände
 

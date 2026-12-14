@@ -419,6 +419,57 @@ export class Renderer {
     this.resScale = 1;
     this.perf = { sum: 0, n: 0, holdUntil: 0, upFailed: false, lastUp: 0 };
     this.resize();
+    this.publishBallPicture();
+  }
+
+  /**
+   * The game ball as a picture for the HUD's ball tube: drawn once with the ball's own geometry, material, lights,
+   * environment and tone mapping, read back and cut round. Handed to CSS as --ball-img; without it (WebGL refused
+   * to draw or read back) the tube keeps its painted fallback ball.
+   */
+  private publishBallPicture(size = 96) {
+    const r = this.renderer;
+    const pr = r.getPixelRatio();
+    const big = Math.min(size * 2, Math.floor(r.domElement.width), Math.floor(r.domElement.height));
+    if (big < 16) return;
+    const prevViewport = r.getViewport(new THREE.Vector4()), prevScissor = r.getScissor(new THREE.Vector4());
+    const prevScissorTest = r.getScissorTest(), prevTarget = r.getRenderTarget();
+    try {
+      const scene = new THREE.Scene();
+      scene.environment = this.scene.environment;
+      scene.environmentIntensity = this.scene.environmentIntensity;
+      for (const o of this.scene.children) if (o instanceof THREE.Light) scene.add(o.clone());
+      scene.add(new THREE.Mesh(this.ballGeo, this.ballMat));
+      const cam = new THREE.OrthographicCamera(-BALL_R, BALL_R, BALL_R, -BALL_R, 0.1, 200);
+      cam.position.z = 50;
+      r.setRenderTarget(null);
+      r.setViewport(0, 0, big / pr, big / pr);
+      r.setScissor(0, 0, big / pr, big / pr);
+      r.setScissorTest(true);
+      r.render(scene, cam);
+      const gl = r.getContext(), px = new Uint8Array(big * big * 4);
+      gl.readPixels(0, 0, big, big, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const raw = document.createElement('canvas');
+      raw.width = raw.height = big;
+      const rg = raw.getContext('2d')!, img = rg.createImageData(big, big);
+      for (let y = 0; y < big; y++) img.data.set(px.subarray((big - 1 - y) * big * 4, (big - y) * big * 4), y * big * 4); // GL rows run bottom up
+      rg.putImageData(img, 0, 0);
+      const out = document.createElement('canvas');
+      out.width = out.height = size;
+      const og = out.getContext('2d')!;
+      og.beginPath();
+      og.arc(size / 2, size / 2, size / 2 - 0.5, 0, Math.PI * 2);
+      og.clip();
+      og.drawImage(raw, 0, 0, size, size);
+      document.documentElement.style.setProperty('--ball-img', `url(${out.toDataURL('image/png')})`);
+    } catch (e) {
+      console.warn('ball picture for the HUD failed', e);
+    } finally {
+      r.setScissorTest(prevScissorTest);
+      r.setScissor(prevScissor);
+      r.setViewport(prevViewport);
+      r.setRenderTarget(prevTarget);
+    }
   }
 
   /** Render resolution: the device pixel ratio, capped by quality and by a pixel budget

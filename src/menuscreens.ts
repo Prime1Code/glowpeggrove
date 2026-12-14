@@ -1,6 +1,7 @@
 // The menus' own screens: achievements, challenges, profiles, settings, statistics, heroes, how to play, credits and
 // how to install. Made by main.ts, which hands over what the screens share as `app`.
 
+import { desktop } from './desktop';
 import { COOP_LEVELS, MASTERY_MAX } from './bosses';
 import { ACED_BONUS } from './game/rules';
 import { LEVELS } from './levels';
@@ -247,6 +248,8 @@ export function createMenuScreens(app: App & CoopScreens) {
     ui.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', apply));
     $('#s-sfx').addEventListener('change', () => audio.play('note05', { volume: 0.8 }));
     on('#s-fs', () => {
+      const shell = desktop();
+      if (shell) { shell.toggleFullscreen(); return; } // the desktop app's window itself, not the page in it
       if (document.fullscreenElement) void document.exitFullscreen();
       else void document.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen not available'));
     });

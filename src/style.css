@@ -72,7 +72,7 @@ h2 {
   font-family: var(--display); font-weight: 400; color: #fff; text-align: center;
   font-size: clamp(24px, 3.6vw, 34px); letter-spacing: 0.02em; line-height: 1;
   min-width: 240px; padding: 22px 48px 26px;
-  border: solid transparent; border-width: 0 40px; border-image: url('/ui/btn_green.webp') 0 40 fill / 0 40px stretch;
+  --cap: 40px; --mid: calc(200 / 120); --capk: 5; background-image: url('/ui/btn_green.webp'); /* art 200x85, caps 40 (see .btn) */
   text-shadow: 0 2px 0 #1e1250, 2px 0 0 #1e1250, -2px 0 0 #1e1250, 0 -2px 0 #1e1250, 0 4px 0 rgba(10, 0, 40, 0.5);
 }
 h3 { font-family: var(--display); font-weight: 400; color: var(--yellow); margin: 14px 0 6px; font-size: 22px; text-shadow: var(--stroke-sm); }
@@ -94,13 +94,32 @@ h1.logo {
 .logo-wrap .divider-lg { display: none; }
 .tagline { text-align: center; color: #fff; margin: 8px 0 22px; font-size: clamp(17px, 2.2vw, 21px); text-shadow: var(--stroke-sm); }
 
+/* ---------- pills: art stretched in the middle, caps kept (buttons, title ribbon, score plate, level badge, power chip) ----------
+   Not drawn as a border-image: its three slices meet at fractional pixels, and where the element is scaled or sits
+   on a half pixel inside a filtered layer (button hover, translateX(-50%) centring), GPUs showed hairline seams
+   there (seen in the desktop app). The middle is the element's own background, clipped to the padding box so its
+   stretched caps never show; the caps are ::before / ::after, each reaching 1px over the middle, so no seam can
+   open. Each element sets the art (background-image), --cap (on-screen cap width), --mid (art width / middle
+   width) and --capk (art width / cap width). */
+.btn, h2, .hud-score, .hud-level, .power-chip {
+  border: solid transparent; border-width: 0 var(--cap); border-image: none;
+  background-color: transparent; background-repeat: no-repeat; background-position: center; background-size: calc(100% * var(--mid)) 100%;
+  background-origin: padding-box; background-clip: padding-box;
+}
+:is(.btn, h2, .hud-score, .hud-level, .power-chip)::before, :is(.btn, h2, .hud-score, .hud-level, .power-chip)::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: calc(var(--cap) + 1px); pointer-events: none;
+  background-image: inherit; background-repeat: no-repeat; background-size: calc(var(--cap) * var(--capk)) 100%;
+}
+:is(.btn, h2, .hud-score, .hud-level, .power-chip)::before { left: calc(-1 * var(--cap)); background-position: left; }
+:is(.btn, h2, .hud-score, .hud-level, .power-chip)::after { right: calc(-1 * var(--cap)); background-position: right; }
+
 /* ---------- buttons (glossy candy pills) ---------- */
 .menu { display: flex; flex-direction: column; gap: 6px; align-items: stretch; width: min(330px, 100%); }
 .btn {
   position: relative; cursor: pointer; min-width: 210px; height: 66px; padding: 0 18px 4px;
   font-family: var(--display); font-weight: 400; font-size: 25px; letter-spacing: 0.02em; color: #fff;
-  background: none; border: solid transparent; border-width: 0 34px;
-  border-image: url('/ui/btn_orange.webp') 0 40 fill / 0 34px stretch;
+  /* art 200x84, caps 40; drawn in three pieces, see "pills" below */
+  --cap: 34px; --mid: calc(200 / 120); --capk: 5; background-image: url('/ui/btn_orange.webp');
   text-shadow: 0 2px 0 #8a2e00, 2px 0 0 #8a2e00, -2px 0 0 #8a2e00, 0 -2px 0 #8a2e00, 0 4px 0 rgba(80, 20, 0, 0.45);
   filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.35));
   transition: transform 0.12s, filter 0.15s;
@@ -110,9 +129,9 @@ h1.logo {
 .btn:active { transform: scale(0.96); }
 /* touch: the same zoom while a finger taps the button (main.ts sets .tap; a sticky :hover would stay after the tap) */
 .btn.tap:not(:disabled) { transform: scale(1.05); filter: drop-shadow(0 7px 6px rgba(0, 0, 0, 0.4)) brightness(1.08); }
-.btn.secondary { border-image-source: url('/ui/btn_wood.webp'); text-shadow: 0 2px 0 #5a2a0a, 2px 0 0 #5a2a0a, -2px 0 0 #5a2a0a, 0 -2px 0 #5a2a0a, 0 4px 0 rgba(40, 14, 0, 0.45); }
-.btn.danger { border-image-source: url('/ui/btn_red.webp'); text-shadow: 0 2px 0 #7a0a0a, 2px 0 0 #7a0a0a, -2px 0 0 #7a0a0a, 0 -2px 0 #7a0a0a, 0 4px 0 rgba(60, 0, 0, 0.45); }
-.btn.small { min-width: 0; height: 48px; font-size: 18px; padding: 0 8px 3px; border-width: 0 24px; border-image-width: 0 24px; }
+.btn.secondary { background-image: url('/ui/btn_wood.webp'); text-shadow: 0 2px 0 #5a2a0a, 2px 0 0 #5a2a0a, -2px 0 0 #5a2a0a, 0 -2px 0 #5a2a0a, 0 4px 0 rgba(40, 14, 0, 0.45); }
+.btn.danger { background-image: url('/ui/btn_red.webp'); text-shadow: 0 2px 0 #7a0a0a, 2px 0 0 #7a0a0a, -2px 0 0 #7a0a0a, 0 -2px 0 #7a0a0a, 0 4px 0 rgba(60, 0, 0, 0.45); }
+.btn.small { min-width: 0; height: 48px; font-size: 18px; padding: 0 8px 3px; --cap: 24px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .foot { margin-top: 14px; font-size: 15px; color: var(--muted); text-align: center; }
@@ -211,7 +230,7 @@ select {
   --h: 60px;
   position: absolute; transform: translateX(-50%); white-space: nowrap; text-align: center; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center; padding-bottom: calc(var(--h) * 0.06);
-  border: solid transparent; border-width: 0 calc(var(--h) * 0.985); border-image: url('/hud/score_plate.webp') 0 130 fill / 0 calc(var(--h) * 0.985) stretch;
+  --cap: calc(var(--h) * 0.985); --mid: calc(640 / 380); --capk: calc(640 / 130); background-image: url('/hud/score_plate.webp'); /* art 640x132, caps 130 */
   font-family: var(--display); font-weight: 400; letter-spacing: 0.03em; line-height: 1; font-variant-numeric: tabular-nums;
   filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.45));
 }
@@ -225,7 +244,7 @@ select {
   --h: 40px;
   position: absolute; transform: translateX(-50%); white-space: nowrap; box-sizing: border-box; display: flex; align-items: center;
   font-family: var(--display); color: #eafcff; text-shadow: var(--stroke-sm); padding: 0 6px calc(var(--h) * 0.05);
-  border: solid transparent; border-width: 0 calc(var(--h) * 1.25); border-image: url('/hud/level_ribbon.webp') 0 110 fill / 0 calc(var(--h) * 1.25) stretch;
+  --cap: calc(var(--h) * 1.25); --mid: 2; --capk: 4; background-image: url('/hud/level_ribbon.webp'); /* art 440x92, caps 110 */
   filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 }
 .hero-badge { flex: none; position: relative; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); pointer-events: auto; cursor: pointer; }
@@ -246,9 +265,9 @@ select {
 .power-chip {
   box-sizing: border-box; display: flex; align-items: center; justify-content: center; white-space: nowrap; padding: 0 1.1em 0.08em; min-width: 100%;
   font-family: var(--display); color: #fff; text-shadow: var(--stroke-sm);
-  border: solid transparent; border-width: 0 0.9em; border-image: url('/hud/chip.webp') 0 38 fill / 0 0.9em stretch; padding-inline: 0.2em;
+  position: relative; --cap: 0.9em; --mid: calc(320 / 244); --capk: calc(320 / 38); background-image: url('/hud/chip.webp'); padding-inline: 0.2em; /* art 320x76, caps 38 */
 }
-.power-chip.on { color: #fff3c0; border-image-source: url('/hud/chip_on.webp'); text-shadow: 0 1.5px 0 #4a2a00, 0 0 12px rgba(255, 220, 120, 0.9); animation: chipOn 1.6s ease-in-out infinite; }
+.power-chip.on { color: #fff3c0; background-image: url('/hud/chip_on.webp'); text-shadow: 0 1.5px 0 #4a2a00, 0 0 12px rgba(255, 220, 120, 0.9); animation: chipOn 1.6s ease-in-out infinite; }
 @keyframes chipOn { 50% { filter: drop-shadow(0 0 10px rgba(255, 170, 60, 0.9)); } }
 #hud.port .power-chip { min-width: 0; }
 .ball-count {
@@ -256,13 +275,18 @@ select {
   font-family: var(--display); color: #fff; text-shadow: var(--stroke); line-height: 1;
   background: url('/hud/badge.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 }
+/* ball tube: the caps keep the art's proportions (--cap = tube width * 58 / 84, set in gamehud.ts), the balls sit in
+   the glass between its walls (--pad); art 84x300, caps 0-58 and 242-300 */
 .ball-tube {
-  display: flex; flex-direction: column-reverse; gap: 3px; padding: 4px 10px; align-items: center; justify-content: flex-start;
-  border: solid transparent; border-width: 26px 0; border-image: url('/hud/balltube.webp') 58 0 fill / 26px 0 stretch;
-  min-width: 30px; min-height: 30px; box-sizing: content-box; flex: none; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.4));
+  display: flex; flex-direction: column-reverse; gap: 3px; padding: 4px var(--pad, 10px); align-items: center; justify-content: flex-start;
+  border: solid transparent; border-width: var(--cap, 26px) 0; border-image: url('/hud/balltube.webp') 58 0 fill / var(--cap, 26px) 0 stretch;
+  box-sizing: content-box; flex: none; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.4));
 }
-.ball-tube.horiz { border-width: 0 26px; border-image: url('/hud/balltube_h.webp') 0 58 fill / 0 26px stretch; padding: 9px 4px; min-width: 30px; min-height: 0; }
-.ball-tube i { display: block; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #e3e9f2 35%, #8a93a3 75%, #444b58); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.ball-tube.horiz { border-width: 0 var(--cap, 26px); border-image: url('/hud/balltube_h.webp') 0 58 fill / 0 var(--cap, 26px) stretch; padding: var(--pad, 9px) 4px; }
+/* the balls: the game ball itself (--ball-img, rendered by the Renderer), else a painted one */
+.ball-tube i { display: block; flex: none; border-radius: 50%;
+  background: var(--ball-img, radial-gradient(circle at 35% 30%, #fff, #e3e9f2 35%, #8a93a3 75%, #444b58)) center / 100% 100% no-repeat;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 
 /* score tower: glass column, glowing liquid, crystal finial, gem markers */
 .tower { position: relative; flex: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
@@ -487,7 +511,7 @@ select {
 .install-hint .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .install-hint .txt b { font-family: var(--display); font-weight: 400; font-size: 19px; color: var(--yellow); white-space: nowrap; }
 .install-hint .txt span { font-size: 13px; color: #e8ddff; }
-.install-hint .btn.small { flex: none; height: 40px; font-size: 16px; border-width: 0 18px; border-image-width: 0 18px; padding: 0 4px 2px; }
+.install-hint .btn.small { flex: none; height: 40px; font-size: 16px; --cap: 18px; padding: 0 4px 2px; }
 .install-hint .hint-x { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
 @media (max-width: 380px) {
   .install-hint { gap: 8px; padding: 8px 10px; }
@@ -1069,7 +1093,7 @@ select {
 .ri-txt small { color: var(--muted); font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .ri-txt span { color: var(--yellow); font-size: 15px; }
 .ri-btns { display: flex; gap: 4px; flex: none; }
-.ri-btns .btn.small { height: 40px; font-size: 15px; border-width: 0 16px; border-image-width: 0 16px; padding: 0 2px 2px; }
+.ri-btns .btn.small { height: 40px; font-size: 15px; --cap: 16px; padding: 0 2px 2px; }
 @media (max-width: 560px) {
   .replay-item { flex-wrap: wrap; }
   .ri-btns { width: 100%; justify-content: flex-end; }
@@ -1240,7 +1264,7 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wm-quick .q { flex: 1; min-width: 0; line-height: 1.15; }
 .wm-quick .q b { font: 400 18px var(--display); display: block; }
 .wm-quick .q small { color: var(--muted); font-size: 12.5px; }
-.wm-quick .btn { min-width: 0; height: 46px; font-size: 18px; border-width: 0 22px; border-image-width: 0 22px; padding: 0 6px 3px; }
+.wm-quick .btn { min-width: 0; height: 46px; font-size: 18px; --cap: 22px; padding: 0 6px 3px; }
 /* a stop's info: a dialog over the map (its Play or Visit button stands in for the bar's while it is open) */
 .wm-layout.solo { grid-template-columns: minmax(0, 620px); }
 .wm-dlg .wconfirm-box { text-align: left; }

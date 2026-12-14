@@ -292,6 +292,8 @@ export class GameView {
    *  score plate, stacked when the row does not fit, and clamped to the screen. */
   duelHtml = '';
   tubeCap = 12;
+  /** ball size in the tube (px): as big as the tube allows, smaller where the level's balls would not all fit */
+  tubeBall = 0;
 
   // ---------------- input ----------------
   private onMove = (e: PointerEvent) => {
