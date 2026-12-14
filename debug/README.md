@@ -1,0 +1,48 @@
+# Net Inspector
+
+A development tool that listens in on an online room (Online Duel, Online Co-op, Wildwood Co-op) and shows its
+messages decrypted. It runs from the Vite development server only; the build contains `index.html` alone, so
+players never get it.
+
+```
+npm run dev
+# http://localhost:5173/debug/netinspector.html
+```
+
+1. Open a room in the game and copy the invite link (before the guest joins: the brokers keep no messages, so
+   the inspector only sees what is sent after it started).
+2. Paste the link into the inspector, pick the brokers, *Listen*.
+3. Send the link to the other player.
+
+With a local test broker (`server/mqtt/docker-compose.local.yml`), open both the game and the inspector with
+`?brokers=ws://localhost:9001/mqtt`; the inspector then starts with the public brokers unticked and that broker
+filled in.
+
+## What it shows
+
+- **Players**: name, host or guest, build (from their `hello`), messages, rate and traffic; running numbers
+  still missing, messages that arrived late (after later ones), nacks sent, silences (no message for more than
+  6 s, when the game shows "waiting for …"). A note appears if the two players run different builds.
+- **Brokers**: connection state, copies received, how often each delivered a message first, and the median
+  delay behind the first copy.
+- **Timeline**: one lane per player; `tk` heartbeats as ticks, `shoot`, `flip`/`spin`, `ck`, `shotEnd`/`end`
+  (diamonds), `hello`/`bye` and the rest as dots; late or resent messages ringed red, silences shaded red.
+  *Span* zooms, dragging pans (and stops *Live*), a click selects a message.
+- **Messages**: filter by player and type (`tk` hidden by default); a click shows the content as JSON and each
+  copy's arrival per broker.
+- **Export / Import**: the capture as JSON (`glowpeg-netcapture`, version 1): the decrypted messages and their
+  arrival times, never the room key. Captures contain player names: treat them like the invite link.
+
+## What it does not do
+
+- It never publishes: no `hello`, no `nack`. So it cannot ask for messages it missed, and the game never sees
+  it as a player (only MQTT CONNECT, SUBSCRIBE, PING and DISCONNECT go to the brokers).
+- It does not detect desyncs by itself: only the device whose turn it is sends its digest (`shotEnd`, `end`);
+  the watching device compares and corrects silently. A shadow simulation that replays the turn and compares
+  digests would be a later step.
+
+## Code
+
+`debug/netinspector.ts` uses the game's own `MqttConn` (src/net/mqtt.ts) and, from src/net/room.ts, `BROKERS`,
+`ROOM_CODE`, `validRoomKey`, `derive` (key and topic from the room code) and `openEnvelope` (decrypting one
+message), so it always reads the same format as the game.

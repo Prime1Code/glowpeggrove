@@ -36,6 +36,11 @@ npm run levels      # check the level files (npm run levels -- format: rewrite t
 
 All asset paths are relative (`base: './'`), so `dist/` can be served from any sub-folder or static host.
 
+**Net Inspector** (debug/netinspector.html, development server only): paste the invite link of an online room and
+it shows the room's messages decrypted, per player, on a timeline and in a list (gaps, late and resent messages,
+which broker delivered first). It only listens and never sends into the room; it is not part of the build.
+See debug/README.md. `server/mqtt/` holds Docker templates for an own MQTT broker.
+
 ## Features
 
 ### Levels

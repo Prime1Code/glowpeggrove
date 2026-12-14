@@ -12,8 +12,9 @@
 import { MqttConn, type MqttState, type Bytes } from './mqtt';
 import { b64url, unb64url } from '../base64url';
 
-/** Public MQTT brokers with secure WebSockets (the browser only needs one of them to work on both sides). */
-const BROKERS = [
+/** Public MQTT brokers with secure WebSockets (the browser only needs one of them to work on both sides).
+ *  (Exported for the Net Inspector, debug/netinspector.ts.) */
+export const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081/mqtt',
@@ -46,7 +47,8 @@ export function validRoomKey(code: string) {
   try { return unb64url(code.split('.')[0]).length === 16; } catch { return false; }
 }
 
-async function derive(code: string) {
+/** The room's AES key and MQTT topic, from the room code (also used by the Net Inspector). */
+export async function derive(code: string) {
   const [key, roomSalt] = code.split('.');
   const raw = await crypto.subtle.importKey('raw', unb64url(key), 'HKDF', false, ['deriveKey', 'deriveBits']);
   const salt = new TextEncoder().encode(roomSalt);
@@ -58,7 +60,19 @@ async function derive(code: string) {
 
 /** Anything sent through the room; `t` names the kind. */
 export type NetMsg = { t: string; [k: string]: unknown };
-type Envelope = { p: string; q: number; m: NetMsg; to?: string };
+/** One message on the wire, before encryption: sender id, sender's running number, content, addressee. */
+export type Envelope = { p: string; q: number; m: NetMsg; to?: string };
+
+/** Decrypts one message as it came from a broker (12-byte nonce, then AES-GCM), or null if it is not one of this
+ *  room's (wrong key, tampered with, not JSON). Also used by the Net Inspector. */
+export async function openEnvelope(aes: CryptoKey, data: Bytes): Promise<Envelope | null> {
+  try {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.subarray(0, 12) }, aes, data.subarray(12));
+    return JSON.parse(new TextDecoder().decode(pt)) as Envelope;
+  } catch {
+    return null;
+  }
+}
 
 interface PeerInfo { name: string; host: boolean; ver: string; joined: number }
 
@@ -164,13 +178,8 @@ export class Room {
     if (this.seenIv.has(iv)) return;
     this.seenIv.add(iv);
     if (this.seenIv.size > 30000) this.seenIv = new Set([...this.seenIv].slice(-15000));
-    let env: Envelope;
-    try {
-      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.subarray(0, 12) }, this.aes, data.subarray(12));
-      env = JSON.parse(new TextDecoder().decode(pt));
-    } catch {
-      return; // not ours, or tampered with
-    }
+    const env = await openEnvelope(this.aes, data);
+    if (!env) return; // not ours, or tampered with
     if (env.p === this.me || this.gone.has(env.p) || (env.to && env.to !== this.me)) return;
     let peer = this.peers.get(env.p);
     if (!peer) {

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Glowpeg Grove · Net Inspector</title>
+  <link rel="stylesheet" href="./netinspector.css" />
+</head>
+<body>
+  <header>
+    <h1>Net Inspector</h1>
+    <input id="link" type="text" spellcheck="false" autocomplete="off"
+      placeholder="Invite link or room code (…#join=…)" />
+    <button id="connect">Listen</button>
+    <button id="stop" disabled>Stop</button>
+    <span class="sep"></span>
+    <button id="export" disabled>Export</button>
+    <label class="button">Import<input id="import" type="file" accept=".json,application/json" hidden /></label>
+  </header>
+
+  <section id="brokerbar">
+    <div id="brokers"></div>
+    <input id="extra" type="text" spellcheck="false" placeholder="More brokers, comma separated (e.g. ws://localhost:9001/mqtt)" />
+  </section>
+
+  <div id="status" class="muted">Only listens: it never sends a message into the room, so the game does not see it.
+    Open it before the guest joins: messages sent earlier are not kept by the brokers.</div>
+
+  <section id="top">
+    <div id="peers" class="panel"><h2>Players</h2><div class="body"></div></div>
+    <div id="race" class="panel"><h2>Brokers</h2><div class="body"></div></div>
+  </section>
+
+  <section id="timeline" class="panel">
+    <h2>
+      Timeline
+      <span class="tools">
+        <label>Span <select id="span">
+          <option value="5000">5 s</option><option value="10000" selected>10 s</option>
+          <option value="30000">30 s</option><option value="60000">1 min</option>
+          <option value="300000">5 min</option><option value="0">all</option>
+        </select></label>
+        <label><input id="live" type="checkbox" checked /> Live</label>
+        <span class="legend">
+          <i style="--c: var(--tk)"></i>tk
+          <i style="--c: var(--shoot)"></i>shoot
+          <i style="--c: var(--flip)"></i>flip/spin
+          <i style="--c: var(--ck)"></i>ck
+          <i class="dia" style="--c: var(--digest)"></i>shotEnd/end
+          <i style="--c: var(--hello)"></i>hello/bye
+          <i style="--c: var(--other)"></i>other
+          <i style="--c: var(--bad)"></i>nack / late / silence
+        </span>
+      </span>
+    </h2>
+    <canvas id="canvas"></canvas>
+  </section>
+
+  <section id="bottom">
+    <div id="list" class="panel">
+      <h2>
+        Messages
+        <span class="tools">
+          <select id="fpeer"><option value="">all players</option></select>
+          <input id="fkind" type="text" placeholder="type contains…" spellcheck="false" />
+          <label><input id="ftk" type="checkbox" checked /> hide tk</label>
+          <label><input id="fhello" type="checkbox" /> hide hello</label>
+        </span>
+      </h2>
+      <div class="scroll"><table><thead><tr>
+        <th>Time</th><th>Player</th><th>#</th><th>Type</th><th>To</th><th>Bytes</th><th>First via</th><th>Copies</th><th></th>
+      </tr></thead><tbody id="rows"></tbody></table></div>
+      <div id="listinfo" class="muted"></div>
+    </div>
+    <div id="detail" class="panel"><h2>Details</h2><div class="body muted">Click a message in the list or the timeline.</div></div>
+  </section>
+
+  <script type="module" src="./netinspector.ts"></script>
+</body>
+</html>

@@ -80,6 +80,14 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Out of Balls (Dialog) | Schritt geschafft, aber 0 Bälle: 3 Bälle kaufen, gegen ein Relic tauschen oder den Lauf beenden | `outOfBalls` |
 | Run ends for both | Ohne Ball in ein Level: Lauf endet für beide | `meOut`, `friendOut` |
 
+## Entwicklung
+
+| Begriff | Bedeutung | Im Code |
+|---|---|---|
+| Net Inspector | Debug-Seite (nur Dev-Server): liest die Nachrichten eines Online-Raums per Einladungslink entschlüsselt mit, sendet selbst nie | `debug/netinspector.ts` |
+| Broker | MQTT-Server, der die verschlüsselten Nachrichten eines Raums weiterleitet (öffentliche in `BROKERS`, eigener: `server/mqtt/`) | `BROKERS`, `MqttConn` |
+| Capture (Mitschnitt) | Vom Net Inspector exportierte JSON-Datei mit den entschlüsselten Nachrichten (ohne Raumschlüssel) | `glowpeg-netcapture` |
+
 ## Spielstand und Speicher (Namen hier nie ändern ohne Zustimmung, siehe CLAUDE.md)
 
 | Schlüssel / Feld | Inhalt |
