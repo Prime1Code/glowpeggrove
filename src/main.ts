@@ -17,7 +17,7 @@ import type { EndlessScreens } from './endlessscreens';
 import type { OnlineScreens } from './onlinescreens';
 import { createWildwoodScreens } from './wildscreens';
 import { coopLevel, levelById } from './bosses';
-import { takeReplayHash, setReplayOwner, initReplays, type ReplayRecorder } from './replay';
+import { takeReplayHash, setReplayOwner, initReplays, type ReplayRecorder, type ReplayHash } from './replay';
 import type { LevelDef } from './levels';
 import { Room, validRoomKey, ROOM_CODE } from './net/room';
 import { OnlineDuel } from './net/online';
@@ -95,7 +95,7 @@ function endRecording(r: GameResult, names?: readonly string[]) {
   return lastReplay;
 }
 /** a replay link the page was opened with */
-let pendingReplay: string | null = takeReplayHash();
+let pendingReplay: ReplayHash | null = takeReplayHash();
 
 const profile = (): SaveSlot | null => (active >= 0 ? slots[active] : null);
 setSaver(() => persist());

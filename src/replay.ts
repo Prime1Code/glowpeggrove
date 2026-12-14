@@ -464,10 +464,64 @@ function legacyReplays(): StoredReplay[] {
 
 export const replayLink = (d: string) => `${location.origin}${location.pathname}#replay=${d}`;
 
-/** A replay link the page was opened with (kept until the menu can show it). */
-export function takeReplayHash() {
-  const m = location.hash.match(/^#replay=([zj][A-Za-z0-9_-]+)$/);
-  if (!m) return null;
+// ---------------- short links: the replay kept on the replay server (server/replays) ----------------
+/** The replay server; on a local dev machine another one from ?replays=<url>. */
+const REPLAY_SERVER = 'https://gpgreplays.hejapp.com';
+const replayServer = () => {
+  const q = new URLSearchParams(location.search).get('replays');
+  return q && location.hostname === 'localhost' ? q : REPLAY_SERVER;
+};
+const SHORT_ID = /^[A-Za-z0-9_-]{12}$/;
+export const shortLink = (id: string) => `${location.origin}${location.pathname}#r=${id}`;
+
+/** fetch that gives up after `ms` */
+async function fetchWithin(url: string, ms: number, init: RequestInit = {}) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(t); }
+}
+const uploads = new Map<string, Promise<string | null>>();
+/** The short id of a packed replay, uploaded once per replay and page. null where the server cannot keep it (offline,
+ *  server down or refusing): then the long link is shared, as before. */
+export function shortId(d: string): Promise<string | null> {
+  let p = uploads.get(d);
+  if (!p) {
+    p = (async () => {
+      try {
+        const res = await fetchWithin(`${replayServer()}/r`, 10000, { method: 'POST', body: d, headers: { 'Content-Type': 'text/plain' } });
+        if (!res.ok) { console.warn('replay server refused the upload:', res.status); return null; }
+        const id = ((await res.json()) as { id?: unknown })?.id;
+        return typeof id === 'string' && SHORT_ID.test(id) ? id : null;
+      } catch (e) {
+        console.warn('replay server not reached:', e);
+        return null;
+      }
+    })();
+    uploads.set(d, p);
+    void p.then((id) => { if (!id) uploads.delete(d); }); // a failed upload is tried again next time
+  }
+  return p;
+}
+/** The packed replay of a short link from the replay server: 'missing' when the server does not have it, null when
+ *  it could not be reached or sent something that is not a packed replay. */
+export async function fetchShort(id: string): Promise<string | 'missing' | null> {
+  try {
+    const res = await fetchWithin(`${replayServer()}/r/${id}`, 15000);
+    if (res.status === 404) return 'missing';
+    if (!res.ok) return null;
+    const d = (await res.text()).trim();
+    return /^[zj][A-Za-z0-9_-]+$/.test(d) ? d : null;
+  } catch (e) {
+    console.warn('replay server not reached:', e);
+    return null;
+  }
+}
+
+/** A replay link the page was opened with (kept until the menu can show it): the packed replay itself
+ *  (`#replay=…`) or the short id of one on the replay server (`#r=…`). */
+export type ReplayHash = { d: string } | { id: string };
+export function takeReplayHash(): ReplayHash | null {
+  const long = location.hash.match(/^#replay=([zj][A-Za-z0-9_-]+)$/), short = location.hash.match(/^#r=([A-Za-z0-9_-]{12})$/);
+  if (!long && !short) return null;
   history.replaceState(null, '', location.pathname + location.search);
-  return m[1];
+  return long ? { d: long[1] } : { id: short![1] };
 }

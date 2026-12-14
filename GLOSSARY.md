@@ -44,6 +44,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Duel | Zwei Spieler gegeneinander | `duel` |
 | Co-op (Bosskarten) | Zwei Spieler gegen einen Boss | `coop`, `COOP_LEVELS` |
 | Replays | Aufzeichnung eines Spiels zum Ansehen und Teilen | `replay`, `glowpeg.replays` |
+| Replay-Link, Kurzlink | Geteiltes Replay: der lange Link enthält das ganze Replay (`#replay=…`), der Kurzlink nur seine Kennung auf dem Replay-Server (`#r=…`, server/replays) | `replayLink`, `shortLink`, `shortId`, `fetchShort`, `REPLAY_SERVER` |
 | Endless, Daily Challenge | Ausgeblendet (nicht spielbar), Daten bleiben erhalten | `endless`, `daily`, `HIDDEN_MODES` |
 
 ## Wildwood

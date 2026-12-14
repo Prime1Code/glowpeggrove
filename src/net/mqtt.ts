@@ -1,5 +1,5 @@
 // A tiny MQTT 3.1.1 client over WebSocket: connect, subscribe and publish with QoS 0. That is all the
-// online duel needs from a public broker (it only relays small, end-to-end encrypted messages).
+// online modes need from a broker (it only relays small, end-to-end encrypted messages).
 
 const enc = new TextEncoder();
 export type Bytes = Uint8Array<ArrayBuffer>;

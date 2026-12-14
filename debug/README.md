@@ -15,7 +15,7 @@ npm run dev
 3. Send the link to the other player.
 
 With a local test broker (`server/mqtt/docker-compose.local.yml`), open both the game and the inspector with
-`?brokers=ws://localhost:9001/mqtt`; the inspector then starts with the public brokers unticked and that broker
+`?brokers=ws://localhost:9001/mqtt`; the inspector then starts with the brokers of `BROKERS` unticked and that broker
 filled in.
 
 ## What it shows

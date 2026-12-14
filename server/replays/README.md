@@ -2,7 +2,8 @@
 
 A small server that keeps shared replays under a short id, so a replay link can be `…/#r=<id>` (about 50
 characters) instead of the whole replay (`#replay=…`, 10–20 KB, which messengers such as WhatsApp cut off).
-The game does **not** use it yet; long `#replay=` links stay as they are.
+Since build 181 the game shares replays through it (`https://gpgreplays.hejapp.com`, `REPLAY_SERVER` in
+`src/replay.ts`); where it cannot be reached the game shares the long `#replay=` link, and long links still open.
 
 One Node file (`server.mjs`), no dependencies, no database: each replay is one file in a Docker volume. It keeps
 only what the game shares in a link today (the packed replay: inputs, header with level, mods, player names and
@@ -72,5 +73,15 @@ link data of a Wildwood level played with a Testprofil (12,049 characters), plus
   15 MB RAM when idle;
 - both compose files pass `docker compose config`.
 
-Not tested: a real nginx-proxy with the Let's Encrypt companion (certificate, `X-Real-IP` from the proxy, upload
-from the game page over `https://`), many uploads at once, the storage cap (`507`), a full disk.
+Tested against the running server `gpgreplays.hejapp.com` (December 2026) with curl: `/health` `ok`, CORS
+preflight `204`, an unknown id `404` with the CORS header, an upload from another origin `403`; the Testdaten replay
+(12,049 characters) uploaded from the game's origin gave the id `dJytqwuR9_mm` and came back byte for byte (this
+test replay stays on the server).
+
+The game (build 181) against a local copy of the server, in Chromium with a faked share menu: Share after a won
+level shares a 37-character `#r=` link; another browser with a profile opens it and plays the replay; an unknown id
+and an unreachable server show a message and go to the menu; with the server unreachable Share shares the long
+link; with the server slowed to 1.5 s a box with *Share* appears and then shares the short link.
+
+Not tested: `X-Real-IP` from the proxy, an upload from the game page on `prime1code.github.io` itself, a real
+phone's share menu, many uploads at once, the storage cap (`507`), a full disk.

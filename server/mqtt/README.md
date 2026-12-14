@@ -2,8 +2,8 @@
 
 Templates for running an own MQTT broker for the online modes (Online Duel, Online Co-op, Wildwood Co-op).
 The broker only relays the rooms' end-to-end encrypted messages (see `src/net/room.ts`): no game logic, no
-database, nothing stored on disk. The game does **not** use it yet: it still talks to the public brokers in
-`BROKERS` (`src/net/room.ts`) until the broker's address is added there.
+database, nothing stored on disk. Since build 181 the game uses it as `wss://gpgmqtt.hejapp.com/mqtt`, the only broker
+in `BROKERS` (`src/net/room.ts`): if it is down, no online match can start.
 
 | File | What |
 |---|---|
@@ -44,7 +44,12 @@ Tested in a development container (Docker 29.9.3, `eclipse-mosquitto:2`, Decembe
   `VIRTUAL_*` / `LETSENCRYPT_*` variables, a 32 MB memory limit and the 1 MB json-file log;
 - measured there: image 42.4 MB unpacked, about 3 MB RAM in use when idle.
 
-Not tested: a real nginx-proxy with the Let's Encrypt companion (certificate, WebSocket upgrade through the
+Tested against the running broker `gpgmqtt.hejapp.com` (December 2026, build 181): Let's Encrypt certificate,
+WebSocket upgrade to `/mqtt` and MQTT CONNECT answered with CONNACK, from Node and from Chromium; two of the game's
+`Room`s in two Chromium pages with only this broker found each other within a second, and 50 messages arrived
+complete and in order.
+
+Not tested before it ran: a real nginx-proxy with the Let's Encrypt companion (certificate, WebSocket upgrade through the
 proxy, `wss://` from a browser), timeouts of long idle connections through the proxy, load with many rooms.
 If connections through the proxy keep dropping, a file `vhost.d/<subdomain>` with `proxy_read_timeout 300s;`
 for nginx-proxy is the first thing to try.

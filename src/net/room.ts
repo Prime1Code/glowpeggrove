@@ -1,6 +1,6 @@
-// An online room for two players, without a server of our own.
+// An online room for two players.
 //
-// Messages go through public MQTT brokers (several at once, in case one is down). Everything is end-to-end
+// Messages go through MQTT brokers (BROKERS: since build 181 only the game's own; several at once where there are more). Everything is end-to-end
 // encrypted: the room key is a random 128-bit value that only travels in the invite link (after the '#', which
 // browsers never send to any server), together with the room's own random salt (a UUID made with the room). AES-GCM keeps the content unreadable and tamper-proof; the brokers only
 // see that someone exchanges data on a random-looking topic that is also derived from the key.
@@ -12,15 +12,17 @@
 import { MqttConn, type MqttState, type Bytes } from './mqtt';
 import { b64url, unb64url } from '../base64url';
 
-/** Public MQTT brokers with secure WebSockets (the browser only needs one of them to work on both sides).
+/** MQTT brokers with secure WebSockets (the browser only needs one of them to work on both sides). For now only the
+ *  game's own (server/mqtt); the public ones are switched off but kept, to switch them on again.
  *  (Exported for the Net Inspector, debug/netinspector.ts.) */
 export const BROKERS = [
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker.hivemq.com:8884/mqtt',
-  'wss://test.mosquitto.org:8081/mqtt',
+  'wss://gpgmqtt.hejapp.com/mqtt',
+  // 'wss://broker.emqx.io:8084/mqtt',
+  // 'wss://broker.hivemq.com:8884/mqtt',
+  // 'wss://test.mosquitto.org:8081/mqtt',
 ];
 
-/** The brokers to use: the public ones, or (only on a local dev machine) test brokers from ?brokers=a,b. */
+/** The brokers to use: BROKERS, or (only on a local dev machine) test brokers from ?brokers=a,b. */
 function brokerList() {
   const q = new URLSearchParams(location.search).get('brokers');
   return q && location.hostname === 'localhost' ? q.split(',') : BROKERS;

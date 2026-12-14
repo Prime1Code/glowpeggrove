@@ -8,8 +8,8 @@ import { heroById, heroImg } from './heroes';
 import { modDiff, mods } from './game/mods';
 import { BUILD } from './version';
 import {
-  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplayLink, replayLink, isTwoPlayer, replaysReady,
-  type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
+  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplayLink, replayLink, shortId, shortLink, fetchShort, isTwoPlayer, replaysReady,
+  type ReplayHash, type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
 } from './replay';
 import { fmt, heroMedal, type Ctx } from './screenctx';
 
@@ -54,9 +54,27 @@ export function createReplayScreens(c: Ctx) {
     on('#b-rshare', () => void idP.then((id) => { const r = id && getReplay(id); if (r) share(r); }));
   }
 
+  /** Share a replay: as a short link where the replay server keeps it, else as the long link with the whole replay. */
   async function share(r: StoredReplay, text?: string) {
-    const url = replayLink(r.d);
     const msg = text ?? (r.h.players.length > 1 ? `Watch ${whoPlayed(r.h)} on ${r.h.title} in Glowpeg Grove: ${fmt(r.h.res.score)} points!` : `Watch my ${r.h.title} run in Glowpeg Grove: ${fmt(r.h.res.score)} points!`);
+    const link = (id: string | null) => (id ? shortLink(id) : replayLink(r.d));
+    const up = shortId(r.d);
+    // the browser opens its share menu only right after a tap: wait briefly, else a second tap shares
+    const quick = await Promise.race([up, new Promise<undefined>((ok) => setTimeout(() => ok(undefined), 700))]);
+    if (quick !== undefined) return shareLink(msg, link(quick));
+    const el = document.createElement('div');
+    el.className = 'share-box';
+    el.innerHTML = `<div class="panel"><h3>Share</h3><p class="share-wait">Preparing the link…</p><div class="row"><button class="btn small" id="b-sbgo" disabled>Share</button><button class="btn small secondary" id="b-sbclose">Close</button></div></div>`;
+    c.ui.appendChild(el);
+    el.querySelector<HTMLElement>('#b-sbclose')!.onclick = () => el.remove();
+    const id = await up;
+    if (!el.isConnected) return; // closed meanwhile
+    el.querySelector('.share-wait')!.textContent = id ? 'The link is ready.' : 'The replay server cannot be reached: the link holds the whole replay and is long.';
+    const go = el.querySelector<HTMLButtonElement>('#b-sbgo')!;
+    go.disabled = false;
+    go.onclick = () => { el.remove(); void shareLink(msg, link(id)); };
+  }
+  async function shareLink(msg: string, url: string) {
     if (typeof navigator.share === 'function') {
       try { await navigator.share({ title: 'Glowpeg Grove replay', text: msg, url }); return; }
       catch (e) { if ((e as Error)?.name === 'AbortError') return; /* closed by the player: nothing more; other errors: copy instead */ }
@@ -162,7 +180,17 @@ export function createReplayScreens(c: Ctx) {
   }
 
   /** The page was opened with a replay link: show it (and keep it among the saved ones). */
-  async function openReplayLink(d: string) {
+  async function openReplayLink(link: ReplayHash) {
+    let d: string;
+    if ('id' in link) {
+      toast('Loading the replay…');
+      const got = await fetchShort(link.id);
+      if (got === null || got === 'missing') {
+        toast(got === 'missing' ? 'This replay is no longer kept on the replay server' : 'The replay server cannot be reached: try the link again later');
+        c.home(); return;
+      }
+      d = got;
+    } else d = link.d;
     const rep = await unpackReplay(d);
     if (!rep) { toast('This replay link is incomplete or broken: it may have been cut off when it was sent'); c.home(); return; }
     const id = await importReplayLink(rep, d);
