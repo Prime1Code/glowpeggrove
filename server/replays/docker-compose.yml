@@ -15,7 +15,7 @@ services:
       VIRTUAL_PORT: "8080"
       LETSENCRYPT_HOST: replays.example.org   # ← same subdomain: the companion fetches and renews its certificate
       LETSENCRYPT_EMAIL: admin@example.org    # ← your e-mail; remove the line if the companion has DEFAULT_EMAIL
-      ALLOW_ORIGINS: https://prime1code.github.io   # pages that may upload (comma-separated)
+      ALLOW_ORIGINS: https://prime1code.github.io,app://glowpeg   # pages that may upload (comma-separated); app://glowpeg = desktop app
       KEEP_DAYS: "0"                          # 0 = keep forever; e.g. 365 = remove replays not opened for a year
       MAX_TOTAL_MB: "1024"                    # all replays together; above it new uploads are refused
       UPLOADS_PER_HOUR: "60"                  # new replays per client address and hour

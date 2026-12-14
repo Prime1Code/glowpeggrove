@@ -14,7 +14,7 @@ import path from 'node:path';
 const env = (k, d) => process.env[k] ?? d;
 const PORT = Number(env('PORT', 8080));
 const DATA = env('DATA_DIR', '/data');
-const ORIGINS = env('ALLOW_ORIGINS', 'https://prime1code.github.io').split(',').map((s) => s.trim()).filter(Boolean);
+const ORIGINS = env('ALLOW_ORIGINS', 'https://prime1code.github.io,app://glowpeg').split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_BYTES = Number(env('MAX_BYTES', 65536));          // one packed replay (links are 10–20 KB today)
 const MAX_TOTAL_MB = Number(env('MAX_TOTAL_MB', 1024));     // all replays together; above it new ones are refused
 const KEEP_DAYS = Number(env('KEEP_DAYS', 0));              // 0: keep forever; else delete when not opened for so long

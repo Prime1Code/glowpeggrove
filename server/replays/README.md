@@ -34,7 +34,7 @@ link instead.
 
 | Variable | Default | What |
 |---|---|---|
-| `ALLOW_ORIGINS` | `https://prime1code.github.io` | Pages that may upload (comma-separated). Downloads are open to all |
+| `ALLOW_ORIGINS` | `https://prime1code.github.io,app://glowpeg` | Pages that may upload (comma-separated; `app://glowpeg` is the desktop app in `electron/`). Downloads are open to all |
 | `KEEP_DAYS` | `0` | `0` keeps every replay. A number of days removes replays not opened for that long (checked at start and every 6 hours) |
 | `MAX_TOTAL_MB` | `1024` | All replays together; above it new uploads are refused, nothing is removed |
 | `UPLOADS_PER_HOUR` | `60` | New replays per address and hour |

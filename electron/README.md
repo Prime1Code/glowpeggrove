@@ -18,6 +18,7 @@ F11 schaltet Vollbild um.
 | Datei | Aufgabe |
 |---|---|
 | `main.js` | Fenster, Vollbild, liefert `dist/` über die feste Adresse `app://glowpeg/` aus, nur eine laufende App, Links nach draußen im Browser |
+| `icons/` | App-Symbol: `icon.png` (Fenster, Taskleiste) und `icon.ico` (die `.exe` unter Windows), beide aus `public/icons/icon-512.png` |
 | `preload.js` | Gibt dem Spiel `window.glowpegDesktop` mit (Adresse der Web-Version für geteilte Links) |
 | `../src/desktop.ts` | Im Spiel: `pageUrl()`, die Adresse für Einladungen und Replay-Links |
 
@@ -37,12 +38,14 @@ F11 schaltet Vollbild um.
 ## Online
 
 - MQTT-Broker (Duel, Co-op): nimmt Verbindungen von `app://glowpeg` an (WebSocket-Handshake mit curl geprüft).
-- Replay-Server: lehnt `app://glowpeg` noch ab (Upload `403`, Download ohne CORS-Freigabe). Dafür muss auf dem
-  Server `ALLOW_ORIGINS` um `app://glowpeg` ergänzt werden (`server/replays`). Bis dahin gehen Kurzlinks in der App
-  nicht. Lange Replay-Links brauchen den Server nicht (in der App nicht ausprobiert).
+- Replay-Server: `app://glowpeg` steht in `server/replays` in `ALLOW_ORIGINS` (Vorgabe in `server.mjs` und
+  `docker-compose.yml`). Der laufende Server übernimmt das erst, wenn dort `ALLOW_ORIGINS` ebenso geändert und der
+  Container neu gestartet ist (`docker compose up -d`); bis dahin gehen Kurzlinks in der App nicht. Lange
+  Replay-Links brauchen den Server nicht (in der App nicht ausprobiert).
 - Geteilte Links (Einladung, Replay) zeigen auf die Web-Version `https://prime1code.github.io/glowpeggrove/`, weil
   `app://glowpeg` nur auf dem eigenen Rechner geht. Solche Links öffnen sich im Browser, nicht in der App.
 
 ## Noch nicht drin
 
-Steamworks (Erfolge, Overlay, Cloud), Controller-Steuerung, App-Symbol, Code-Signatur für Windows, macOS-Build.
+Steamworks (Erfolge, Overlay, Cloud), Controller-Steuerung, Code-Signatur für Windows, macOS-Build, Startmenü-Eintrag
+unter Linux (`.desktop`-Datei).

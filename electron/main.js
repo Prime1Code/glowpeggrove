@@ -97,6 +97,8 @@ function createWindow() {
     minWidth: 640,
     minHeight: 400,
     backgroundColor: '#000000',
+    // Fenster- und Taskleisten-Symbol (Windows, Linux); das Symbol der .exe setzt npm run pack aus icons/icon.ico
+    icon: path.join(__dirname, 'icons', 'icon.png'),
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
