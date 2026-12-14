@@ -163,7 +163,7 @@ export function createReplayScreens(c: Ctx) {
   /** The page was opened with a replay link: show it (and keep it among the saved ones). */
   async function openReplayLink(d: string) {
     const rep = await unpackReplay(d);
-    if (!rep) { toast('This replay link is broken'); c.home(); return; }
+    if (!rep) { toast('This replay link is incomplete or broken: it may have been cut off when it was sent'); c.home(); return; }
     const id = await importReplayLink(rep, d);
     const s = getReplay(id);
     if (s) void watch(s, () => replaysScreen('saved'));

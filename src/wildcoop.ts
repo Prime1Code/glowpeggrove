@@ -150,7 +150,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const C = w.co!, top = Math.min(masteryTop(), C.hi?.mo ?? -1), old = coopRunOf(w.book);
     const masteryTiers = [-1, ...MASTERY_TIERS.map((_, i) => i).filter((i) => i <= top)];
     coopNote('Wildwood Co-op', `${masteryTiers.length > 1 ? `<h3 class="shop-h"><span>Mastery</span></h3><div class="row coop-mastery">${masteryTiers.map((i) => `<button class="btn small ${i === masteryTier ? 'primary' : 'secondary'}" data-m="${i}">${i < 0 ? 'Off' : `${MASTERY_TIERS[i].name} · ${esc(MASTERY_TIERS[i].title)}`}</button>`).join('')}</div>` : ''}
-      ${old ? `<div class="run-log">Your saved co-op run${w.book.coopRun!.partner ? ` with ${esc(w.book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends when this one starts. Its Seeds of Light are yours.</div>` : ''}
+      ${old ? `<div class="run-log">Your saved co-op run${w.book.coopRun!.partner ? ` with ${esc(w.book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends when this one starts.</div>` : ''}
       ${C.hi?.has ? `<div class="run-log">${pn()} has another saved co-op run; it ends for them when they join this one.</div>` : ''}`,
       '<button class="btn primary" id="b-wcgo">Start the Run</button>');
     c.ui.querySelectorAll<HTMLElement>('.coop-mastery .btn').forEach((b) => b.addEventListener('click', () => coopSetup(+b.dataset.m!)));
@@ -176,7 +176,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const old = coopRunOf(w.book);
     if (!old) { enterRun(m); return; }
     coopNote('Wildwood Co-op', `<p class="foot" style="text-align:center">${pn()} starts a new co-op run.</p>
-      <div class="run-log">Your saved co-op run${w.book.coopRun!.partner ? ` with ${esc(w.book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends if you join. Its Seeds of Light are yours.</div>`,
+      <div class="run-log">Your saved co-op run${w.book.coopRun!.partner ? ` with ${esc(w.book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends if you join.</div>`,
       '<button class="btn primary" id="b-wcjoin">Join the new run</button>');
     on('#b-wcjoin', () => { if (w.co === C && !C.gone) enterRun(m); });
   }
