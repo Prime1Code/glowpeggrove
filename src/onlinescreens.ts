@@ -15,6 +15,7 @@ import { heroMedal } from './screenctx';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { VERSION } from './version';
+import { pageUrl } from './desktop';
 import type { App, LobbyState } from './main';
 import type { CoopScreens } from './coopscreens';
 import type { MenuScreens } from './menuscreens';
@@ -23,7 +24,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
   const { $, BG, RANDOM, RANDOM_LEVEL, backBtn, closeView, endRecording, esc, fireworks, h, heroUnlocked, joinsText, multiplayerScreen, on, pause, profile, randomCard, renderer, replays, resolveLevel, resume, revealPicks, startLevel, toast, track, ui, wildwood } = app;
   const { coopBalls, coopIsOpen, lockedCoopText, unlockCoop, recordCoop, masteryOpen, pickMastery, coopCards, coopCardHTML, coopFireworks, settingsScreen } = app;
   const myName = () => profile()?.name ?? 'Player';
-  const inviteUrl = (key: string) => `${location.origin}${location.pathname}#join=${key}`;
+  const inviteUrl = (key: string) => `${pageUrl()}#join=${key}`;
   const newLobby = (kind: 'duel' | 'coop' | 'wild' = 'duel'): LobbyState => ({
     phase: 'wait', kind, stage: kind === 'coop' ? 200 : 0, picks: [null, null], heroes: ['thistle', 'thistle'], names: [myName(), ''], round: 1, seed: 0, rid: '', rounds: [],
     pool: HEROES.filter((hr) => heroUnlocked(profile(), hr.id)).map((hr) => hr.id),

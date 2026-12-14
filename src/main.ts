@@ -180,7 +180,9 @@ function toast(msg: string) {
   ui.appendChild(t);
   setTimeout(() => t.remove(), 2200);
 }
-const BG = `${import.meta.env.BASE_URL}bg/`;
+// Als volle Adresse: url() in einer CSS-Variable (--bgimg) lösen ältere Chromium-Versionen (z. B. Electron 45,
+// Chromium 156) relativ zur CSS-Datei in assets/ auf statt zur Seite, und die Vorschaubilder fehlten dann.
+const BG = new URL(`${import.meta.env.BASE_URL}bg/`, document.baseURI).href;
 const logo = () => `<div class="logo-wrap"><div class="logo-kicker">A Tale of Light &amp; Pegs</div><h1 class="logo">Glowpeg Grove</h1><div class="divider-lg"></div></div>`;
 const backBtn = () => `<button class="ibtn back" id="b-back" title="Back" aria-label="Back">${ICONS.back}</button>`;
 

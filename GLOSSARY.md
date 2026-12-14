@@ -94,6 +94,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Net Inspector | Debug-Seite (nur Dev-Server): liest die Nachrichten eines Online-Raums per Einladungslink entschlüsselt mit, sendet selbst nie | `debug/netinspector.ts` |
 | Broker | MQTT-Server, der die verschlüsselten Nachrichten eines Raums weiterleitet (öffentliche in `BROKERS`, eigener: `server/mqtt/`) | `BROKERS`, `MqttConn` |
 | Capture (Mitschnitt) | Vom Net Inspector exportierte JSON-Datei mit den entschlüsselten Nachrichten (ohne Raumschlüssel) | `glowpeg-netcapture` |
+| Desktop-App | Das Spiel als Programm für Windows und Linux (Electron, Prototyp für Steam): zeigt den Web-Build unter der festen Adresse `app://glowpeg` | `electron/`, `window.glowpegDesktop`, `desktop()`, `pageUrl()` |
 
 ## Spielstand und Speicher (Namen hier nie ändern ohne Zustimmung, siehe CLAUDE.md)
 

@@ -14,6 +14,7 @@ import type { CloneDirection, Mods, PegColor, RewardRule } from './game/mods';
 import { BUILD } from './version';
 import { b64url, unb64url } from './base64url';
 import { readKey, writeKey } from './storage';
+import { pageUrl } from './desktop';
 import type { PlayMode } from './progress';
 
 export type ReplayMode = PlayMode;
@@ -462,7 +463,7 @@ function legacyReplays(): StoredReplay[] {
   }) : [];
 }
 
-export const replayLink = (d: string) => `${location.origin}${location.pathname}#replay=${d}`;
+export const replayLink = (d: string) => `${pageUrl()}#replay=${d}`;
 
 // ---------------- short links: the replay kept on the replay server (server/replays) ----------------
 /** The replay server; on a local dev machine another one from ?replays=<url>. */
@@ -472,7 +473,7 @@ const replayServer = () => {
   return q && location.hostname === 'localhost' ? q : REPLAY_SERVER;
 };
 const SHORT_ID = /^[A-Za-z0-9_-]{12}$/;
-export const shortLink = (id: string) => `${location.origin}${location.pathname}#r=${id}`;
+export const shortLink = (id: string) => `${pageUrl()}#r=${id}`;
 
 /** fetch that gives up after `ms` */
 async function fetchWithin(url: string, ms: number, init: RequestInit = {}) {
