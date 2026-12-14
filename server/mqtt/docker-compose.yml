@@ -1,0 +1,35 @@
+# Own MQTT broker for online matches, behind an existing nginx-proxy (jwilder / nginxproxy) with the
+# Let's Encrypt companion. Template: replace every value marked "← …" before starting.
+#
+#   cd server/mqtt && docker compose up -d
+#
+# The broker only relays end-to-end encrypted messages (see src/net/room.ts); it stores nothing.
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: glowpeg-mqtt
+    restart: unless-stopped
+    # No "ports:": the broker is reachable only through the proxy's Docker network, never directly from outside.
+    expose:
+      - "9001"
+    environment:
+      VIRTUAL_HOST: mqtt.example.org          # ← your subdomain (needs an A/AAAA record pointing to the server)
+      VIRTUAL_PORT: "9001"                    # port inside the container that nginx-proxy forwards to
+      LETSENCRYPT_HOST: mqtt.example.org      # ← same subdomain: the companion fetches and renews its certificate
+      LETSENCRYPT_EMAIL: admin@example.org    # ← your e-mail; remove the line if the companion has DEFAULT_EMAIL
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./acl:/mosquitto/config/acl:ro
+    mem_limit: 32m
+    logging:                                  # tiny logs, so start-up errors stay visible
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: nginx-proxy                         # ← name of your nginx-proxy's network (docker network ls)

@@ -1,0 +1,12 @@
+# Local test broker (development machine only), e.g. for two browser windows and the Net Inspector:
+#
+#   cd server/mqtt && docker compose -f docker-compose.local.yml up
+#   http://localhost:5173/?brokers=ws://localhost:9001/mqtt
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports:
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./acl:/mosquitto/config/acl:ro
