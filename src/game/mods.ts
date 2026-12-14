@@ -86,12 +86,16 @@ export interface Mods {
   /** a trick's points times this ('any': every trick) */
   trickMult: Partial<Record<TrickId | 'any', number>>;
 }
-export type PegColor = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'red';
+/** Every peg kind a rule can name. */
+export const PEG_KINDS = ['blue', 'orange', 'green', 'purple', 'gold', 'bomb', 'ice', 'portal', 'red'] as const;
+export type PegColor = (typeof PEG_KINDS)[number];
 interface Respawn { color: PegColor; chance: number; every: number; same: boolean }
 /** Where a ball clone flies: a random way, mirrored to the ball's flight, or `degree` degrees turned from it. */
-export type CloneDirection = 'random' | 'mirror' | 'degree';
+export const CLONE_DIRECTIONS = ['random', 'mirror', 'degree'] as const;
+export type CloneDirection = (typeof CLONE_DIRECTIONS)[number];
 /** The tricks: Long Shot, Bank Shot, Orange Rush and Whirlwind (Rush and Whirlwind count their steps from 1). */
-export type TrickId = 'longShot' | 'bankShot' | 'orangeRush' | 'whirlwind';
+export const TRICK_IDS = ['longShot', 'bankShot', 'orangeRush', 'whirlwind'] as const;
+export type TrickId = (typeof TRICK_IDS)[number];
 /** A reward inside a level. `when`:
  *  - 'bucket': a bucket catch;
  *  - 'peg': a lit peg of `color` ('any': every peg), with `at` only the at-th such peg of a shot, with `fever` false

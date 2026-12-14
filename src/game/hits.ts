@@ -4,9 +4,12 @@
 
 import { Vec2 } from 'planck';
 import { GOLD_COINS, SPECIAL_POINTS, type PegColor, type TrickId } from './mods';
-import { Peg, Ball, BALL_R, PEG_R, CANNON, ORANGE_RUSH, WHIRL_WINDOW, WHIRLWIND, mulberry32 } from './rules';
+import { Peg, Ball, BALL_R, PEG_R, CANNON, ORANGE_RUSH, WHIRL_WINDOW, WHIRLWIND, mulberry32, type GameStats } from './rules';
 import { addFeverPillars } from './field';
 import type { Game } from './Game';
+
+/** The statistic each trick counts in. */
+const TRICK_STATS: Record<TrickId, keyof GameStats> = { longShot: 'longShots', bankShot: 'bankShots', orangeRush: 'rushes', whirlwind: 'whirls' };
 
 export const hitMethods = {
   hitPeg(this: Game, peg: Peg, ball: Ball | null, chained = false) {
@@ -39,19 +42,11 @@ export const hitMethods = {
     if (ball && !chained) {
       const d = Math.hypot(peg.x - ball.lastHitX, peg.y - ball.lastHitY);
       if (ball.hasHit && d > 8.5 && peg.kind === 'orange') {
-        this.stats.longShots++;
-        const pts = this.trickBonus(25000, 'longShot');
-        this.addScore(pts);
-        this.ev.popup(`Long Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#ffe066', true);
-        this.rewards.onTrick('longShot', 1, peg, ball);
+        this.trick('longShot', 1, 25000, peg, ball, (pts) => this.ev.popup(`Long Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#ffe066', true));
       }
       // Bank shot: off a wall straight into an orange peg.
       if (ball.banked && peg.kind === 'orange') {
-        this.stats.bankShots++;
-        const pts = this.trickBonus(5000, 'bankShot');
-        this.addScore(pts);
-        this.ev.popup(`Bank Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#9fe8ff', true);
-        this.rewards.onTrick('bankShot', 1, peg, ball);
+        this.trick('bankShot', 1, 5000, peg, ball, (pts) => this.ev.popup(`Bank Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#9fe8ff', true));
       }
       ball.banked = false;
       ball.lastHitX = peg.x;
@@ -165,11 +160,7 @@ export const hitMethods = {
       const st = ORANGE_RUSH[this.rushStep];
       if (st && this.shotOrange >= st.n) {
         this.rushStep++;
-        this.stats.rushes++;
-        const pts = this.trickBonus(st.pts, 'orangeRush');
-        this.addScore(pts);
-        this.ev.trickShot(st.name, pts, peg.x, peg.y);
-        this.rewards.onTrick('orangeRush', this.rushStep, peg, ball);
+        this.trick('orangeRush', this.rushStep, st.pts, peg, ball, (pts) => this.ev.trickShot(st.name, pts, peg.x, peg.y));
       }
     }
     if (ball && !chained && !ball.fire) {
@@ -179,20 +170,20 @@ export const hitMethods = {
       const st = WHIRLWIND[this.whirlStep];
       if (st && r.length >= st.n) {
         this.whirlStep++;
-        this.stats.whirls++;
-        const pts = this.trickBonus(st.pts, 'whirlwind');
-        this.addScore(pts);
-        this.ev.trickShot(st.name, pts, peg.x, peg.y);
-        this.rewards.onTrick('whirlwind', this.whirlStep, peg, ball);
+        this.trick('whirlwind', this.whirlStep, st.pts, peg, ball, (pts) => this.ev.trickShot(st.name, pts, peg.x, peg.y));
       }
     }
   },
 
-  /** A trick's points: tricks (long shot, bank shot, orange rush, whirlwind) are easy to repeat in a duel, so there
-   *  they count a tenth; relics can raise a trick's points (Mods.trickMult). */
-  trickBonus(this: Game, pts: number, trick: TrickId) {
-    const t = this.mods.trickMult, f = (t[trick] ?? 1) * (t.any ?? 1);
-    return (this.duel && !this.coop ? pts / 10 : pts) * f;
+  /** A trick (step: Orange Rush and Whirlwind's step, from 1): counted, its points scored and shown, then its rewards.
+   *  Tricks are easy to repeat in a duel, so there they count a tenth; relics can raise a trick's points
+   *  (Mods.trickMult). */
+  trick(this: Game, trick: TrickId, step: number, base: number, peg: Peg, ball: Ball | null, show: (pts: number) => void) {
+    this.stats[TRICK_STATS[trick]]++;
+    const t = this.mods.trickMult, pts = (this.duel && !this.coop ? base / 10 : base) * (t[trick] ?? 1) * (t.any ?? 1);
+    this.addScore(pts);
+    show(pts);
+    this.rewards.onTrick(trick, step, peg, ball);
   },
 
   addScore(this: Game, pts: number) {

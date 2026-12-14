@@ -315,21 +315,25 @@ export function levelStartBalls(run: RunState, node: MapNode): RewardSum {
   if (node.kind !== 'stage' && node.kind !== 'elite' && node.kind !== 'boss') return { n: 0, names: [] };
   return runRewards(run).balls('levelStart', { elite: node.kind === 'elite' });
 }
+/** "1 ball", "3 balls". */
+export const count = (n: number, word: string) => `${n} ${word}${Math.abs(n) === 1 ? '' : 's'}`;
+/** "+1 ball", "−2 balls": what a reward adds or takes away. */
+export const gain = (n: number, word: string) => `${n < 0 ? '−' : '+'}${count(Math.abs(n), word)}`;
 /** A level of this kind is won: its rewards in this order: coins from tricks, coins, a share of the coins held (the
  *  shares summed, rounded down once), balls, then each peg kind lit in full. Returns the lines to show. */
 export function wonRewards(run: RunState, kind: NodeKind, pay: LevelPayout | undefined): string[] {
   const lines: string[] = [], rw = runRewards(run), f = { kind: kind as LevelKind };
-  for (const t of pay?.trickCoins ?? []) { run.coins += t.n; lines.push(`${t.label}: +${t.n} coins`); }
+  for (const t of pay?.trickCoins ?? []) { run.coins += t.n; lines.push(`${t.label}: ${gain(t.n, 'coin')}`); }
   const flat = rw.coins('levelWon', f);
-  if (flat.n) { run.coins += flat.n; lines.push(`${sourceName(flat, 'Relics')}: +${flat.n} coins`); }
+  if (flat.n) { run.coins += flat.n; lines.push(`${sourceName(flat, 'Relics')}: ${gain(flat.n, 'coin')}`); }
   const share = rw.coinShare('levelWon', f), k = Math.floor(run.coins * share.n / 100);
-  if (k) { run.coins += k; lines.push(`${sourceName(share, 'Relics')}: +${k} coins`); }
+  if (k) { run.coins += k; lines.push(`${sourceName(share, 'Relics')}: ${gain(k, 'coin')}`); }
   const balls = rw.balls('levelWon', f);
-  if (balls.n) { run.balls += balls.n; lines.push(`${sourceName(balls, 'Relics')}: +${balls.n} ball${balls.n > 1 ? 's' : ''}`); }
+  if (balls.n) { run.balls += balls.n; lines.push(`${sourceName(balls, 'Relics')}: ${gain(balls.n, 'ball')}`); }
   for (const color of pay?.cleared ?? []) {
     const b = rw.balls('colorCleared', { color }), c = rw.coins('colorCleared', { color });
-    if (b.n) { run.balls += b.n; lines.push(`${sourceName(b, 'Relics')}: every ${color} peg lit, +${b.n} balls`); }
-    if (c.n) { run.coins += c.n; lines.push(`${sourceName(c, 'Relics')}: every ${color} peg lit, +${c.n} coins`); }
+    if (b.n) { run.balls += b.n; lines.push(`${sourceName(b, 'Relics')}: every ${color} peg lit, ${gain(b.n, 'ball')}`); }
+    if (c.n) { run.coins += c.n; lines.push(`${sourceName(c, 'Relics')}: every ${color} peg lit, ${gain(c.n, 'coin')}`); }
   }
   return lines;
 }

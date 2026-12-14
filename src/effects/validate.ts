@@ -1,15 +1,17 @@
 // Checks a relic, skill or Mastery file (as the relic editor exports it) before it goes into src/data. Used by
 // tools/import-effects.mjs; returns the problems found (none: the file can be taken as it is).
 
-import { PEG_KINDS } from './apply';
-import { BOOST_POWERS, EFFECT_KEYS, FACTOR_TARGETS, INSTANT_OF, REWARD_GIFTS, type Effect, type Trigger } from './types';
+import { CLONE_DIRECTIONS, PEG_KINDS, TRICK_IDS } from '../game/mods';
+import { HEROES } from '../heroes';
+import { BOOST_POWERS, EFFECT_KEYS, FACTOR_TARGETS, INSTANT_OF, LEVEL_KINDS, REWARD_GIFTS, type Effect, type Trigger } from './types';
 import { DATA_VERSIONS } from './catalog';
 
 export type DataKind = keyof typeof DATA_VERSIONS;
 export const FORMATS: Record<DataKind, string> = { relics: 'glowpeg-relics', skills: 'glowpeg-skills', mastery: 'glowpeg-mastery' };
-const TRICKS = ['longShot', 'bankShot', 'orangeRush', 'whirlwind', 'any'];
-const KINDS = ['stage', 'elite', 'boss'];
-const POWERS = ['farsight', 'twinspark', 'emberball', 'rumble', 'lilypad', 'vinechain', 'starfall', 'arrow', 'shadowstep', 'flippers', 'luckyspin'];
+const TRICKS: readonly string[] = [...TRICK_IDS, 'any'];
+const KINDS: readonly string[] = LEVEL_KINDS;
+const POWERS: readonly string[] = HEROES.map((h) => h.power);
+const DIRECTIONS: readonly string[] = CLONE_DIRECTIONS;
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -22,7 +24,7 @@ export function effectProblems(e: unknown, at: string): string[] {
   const x = e as unknown as Effect, bad = (m: string) => out.push(`${at}: ${x.key}: ${m}`);
   if (!(EFFECT_KEYS as readonly string[]).includes(x.key)) return [`${at}: unknown effect "${x.key}"`];
   for (const k of ['n', 'mult', 'pct', 'at', 'perLevel', 'step', 'points', 'degree', 'every'] as const) if (k in x && !num(x[k])) bad(`${k} is not a number`);
-  if (x.color !== undefined && x.color !== 'any' && !PEG_KINDS.includes(x.color)) bad(`unknown colour "${x.color}"`);
+  if (x.color !== undefined && x.color !== 'any' && !(PEG_KINDS as readonly string[]).includes(x.color)) bad(`unknown colour "${x.color}"`);
   if (x.power !== undefined && !POWERS.includes(x.power)) bad(`unknown power "${x.power}"`);
   switch (x.key) {
     case 'reward': {
@@ -33,7 +35,7 @@ export function effectProblems(e: unknown, at: string): string[] {
       if (x.give === 'coins' && x.pct !== undefined && x.when !== 'levelWon') bad('a share of the coins is only for a won level');
       if (x.trick !== undefined && !TRICKS.includes(x.trick)) bad(`unknown trick "${x.trick}"`);
       if (x.kinds !== undefined && (!Array.isArray(x.kinds) || x.kinds.some((k) => !KINDS.includes(k)))) bad('kinds must name stage, elite or boss');
-      if (x.give === 'clones' && x.direction !== undefined && !['random', 'mirror', 'degree'].includes(x.direction)) bad(`unknown direction "${x.direction}"`);
+      if (x.give === 'clones' && x.direction !== undefined && !DIRECTIONS.includes(x.direction)) bad(`unknown direction "${x.direction}"`);
       if (x.give !== 'coins' || x.pct === undefined) { if (!num(x.n)) bad('n is missing'); }
       break;
     }

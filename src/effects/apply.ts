@@ -2,10 +2,9 @@
 // act on the run itself (rewards outside a level, shop prices, score targets, relic picks …) are read by RunRewards and
 // wildwood.ts; here they change nothing.
 
-import type { Mods, PegColor, RewardRule } from '../game/mods';
+import { PEG_KINDS, type Mods, type PegColor, type RewardRule } from '../game/mods';
 import type { BoostPower, Effect } from './types';
 
-export const PEG_KINDS: PegColor[] = ['blue', 'orange', 'green', 'purple', 'gold', 'bomb', 'ice', 'portal', 'red'];
 const isKind = (c: unknown): c is PegColor => PEG_KINDS.includes(c as PegColor);
 
 /** Peg kinds that come on every level through a field of their own. */

@@ -1,7 +1,8 @@
 // Hero powers and the links they draw between pegs: vines, buddies, starfall, arrows. Everything a power does lives
 // here, also the parts that go off later than the green peg: the charged Piercing Arrow (at the ball's first peg
-// contact), the charged Shadow Step (when a ball falls out) and Twin Spark's relic balls (on every lit peg of a kind).
-// Methods of the Game (see the end of Game.ts).
+// contact) and the charged Shadow Step (when a ball falls out). Ball clones from relics and skills (Twin Flame, Hydra,
+// Last Light) are rewards (see rewards.ts); they fly through spawnBallClones here. Methods of the Game (see the end
+// of Game.ts).
 
 import { Vec2 } from 'planck';
 import { FIELD_H, FIELD_W } from '../levels';

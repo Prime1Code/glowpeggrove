@@ -7,9 +7,34 @@ import { createServer } from 'vite';
 const page = 'editor/index.html';
 let html = readFileSync(page, 'utf8');
 const server = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
-let T;
-try { T = await server.ssrLoadModule('/src/effects/types.ts'); } finally { await server.close(); }
-const schema = { keys: T.EFFECT_KEYS, gifts: T.REWARD_GIFTS, instant: T.INSTANT_OF, factors: T.FACTOR_TARGETS, boosts: T.BOOST_POWERS };
+let T, M, H;
+try {
+  T = await server.ssrLoadModule('/src/effects/types.ts');
+  M = await server.ssrLoadModule('/src/game/mods.ts');
+  H = await server.ssrLoadModule('/src/heroes.ts');
+} finally { await server.close(); }
+const schema = { keys: T.EFFECT_KEYS, gifts: T.REWARD_GIFTS, instant: T.INSTANT_OF, factors: T.FACTOR_TARGETS, boosts: T.BOOST_POWERS,
+  pegs: M.PEG_KINDS, powers: Object.fromEntries(H.HEROES.map((h) => [h.power, h.powerName])), tricks: M.TRICK_IDS, kinds: T.LEVEL_KINDS,
+  directions: M.CLONE_DIRECTIONS };
+
+// the editor's German labels must name exactly what the game knows
+const labels = (name) => {
+  const m = html.match(new RegExp(`^const ${name}=(\\{.*\\});`, 'm'));
+  if (!m) throw new Error(`${page}: const ${name} not found`);
+  return Object.keys(Function(`return ${m[1]}`)());
+};
+const same = (name, ids) => {
+  const have = labels(name), miss = ids.filter((k) => !have.includes(k)), extra = have.filter((k) => !ids.includes(k));
+  if (miss.length || extra.length) throw new Error(`${page}: ${name} labels differ from the game: missing ${miss.join(', ') || '-'}, unknown ${extra.join(', ') || '-'}`);
+};
+same('COL', ['any', ...schema.pegs]);
+same('TRICKS', ['any', ...schema.tricks]);
+same('TRICK_EN', ['any', ...schema.tricks]);
+same('KINDS', [...schema.kinds]);
+same('DIRS', [...schema.directions]);
+same('FACT', [...schema.factors]);
+same('BOOST', [...schema.boosts]);
+same('TRIG', Object.keys(schema.gifts));
 
 const fx = html.slice(html.indexOf('const FX={'), html.indexOf('const GROUPS='));
 const known = new Set([...fx.matchAll(/^\s{2}(\w+):\{/gm)].map((m) => m[1]));

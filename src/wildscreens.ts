@@ -8,7 +8,7 @@ import { levelById } from './bosses';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import {
-  loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards,
+  loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards, gain, count,
   levelPicks, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, MASTERY_TIERS, PROGRESS_STEPS, shrineRestBalls, choiceCount,
   type WildBook, type MapNode, type LevelRecord, type RunState,
 } from './wildwood';
@@ -357,7 +357,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         if (rec) hh += `<div><span>Your score</span><b>${fmt(rec.score)}</b></div>`;
         if (rec && rec.target) hh += `<div><span>Score target then</span><span>${fmt(rec.target)} · ${rec.won ? 'reached ✦' : 'missed'}</span></div>`;
         else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(levelTarget(R, n))}</b></div>`;
-        { const b = levelStartBalls(R, n); if (b.n) hh += `<div><span>${esc(sourceName(b, 'Relics'))}</span><span>${b.n > 0 ? '+' : ''}${b.n} balls</span></div>`; }
+        { const b = levelStartBalls(R, n); if (b.n) hh += `<div><span>${esc(sourceName(b, 'Relics'))}</span><span>${gain(b.n, 'ball')}</span></div>`; }
         hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only what you pay: 4 balls or a curse' : '☠'.repeat(T.risk) || '–'}</span></div></div>`;
       }
       if (rec) hh += levelStats(rec);
@@ -496,7 +496,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       const w2 = runRewards(R).balls('levelLost');
       R.balls = Math.max(1, w2.n);
       wind = true;
-      lines.push(`${sourceName(w2, 'Second Wind')}: you carry on with ${R.balls} balls`);
+      lines.push(`${sourceName(w2, 'Second Wind')}: you carry on with ${count(R.balls, 'ball')}`);
     }
     // the level's score and numbers stay with the run (the map shows them); an unexpected value there is kept aside
     // under another key rather than overwritten

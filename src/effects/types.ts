@@ -14,7 +14,8 @@ export type Gift = 'balls' | 'coins' | 'charges' | 'points' | 'clones';
 /** What heroes whose power goes off at once get instead of power charges. */
 export type Instant = 'points' | 'green' | 'none';
 /** The kinds of level a won level counts as. */
-export type LevelKind = 'stage' | 'elite' | 'boss';
+export const LEVEL_KINDS = ['stage', 'elite', 'boss'] as const;
+export type LevelKind = (typeof LEVEL_KINDS)[number];
 /** What a factor changes. */
 export type FactorTarget = 'pegPoints' | 'trickPoints' | 'bucketSpeed' | 'bucketScale' | 'gravity' | 'shopPrices' | 'scoreTarget'
   | 'rumbleRadius' | 'eliteShields' | 'bossHp' | 'redChance';
