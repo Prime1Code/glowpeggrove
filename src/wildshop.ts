@@ -220,8 +220,11 @@ export function createWildShop(w: WildCore & CoopLate) {
       const id = el.dataset.id!;
       if (el.dataset.locked === 'true') { toast(`${c.joinsText(id)} of the Hero Trail.`); return; }
       if (id === R.hero) return;
-      if (id === R.hero2) R.hero2 = R.hero;
-      R.hero = id; save(); toast(`${heroById(id).name} joins the trek`); shrineScreen(riteDone);
+      confirmPick(el, 'Swap', () => {
+        if (id === R.hero) return;
+        if (id === R.hero2) R.hero2 = R.hero;
+        R.hero = id; save(); toast(`${heroById(id).name} joins the trek`); shrineScreen(riteDone);
+      });
     }));
   }
 
