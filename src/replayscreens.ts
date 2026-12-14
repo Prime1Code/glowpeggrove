@@ -58,7 +58,8 @@ export function createReplayScreens(c: Ctx) {
     const url = replayLink(r.d);
     const msg = text ?? (r.h.players.length > 1 ? `Watch ${whoPlayed(r.h)} on ${r.h.title} in Glowpeg Grove: ${fmt(r.h.res.score)} points!` : `Watch my ${r.h.title} run in Glowpeg Grove: ${fmt(r.h.res.score)} points!`);
     if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: 'Glowpeg Grove replay', text: msg, url }); return; } catch { /* cancelled: copy instead */ }
+      try { await navigator.share({ title: 'Glowpeg Grove replay', text: msg, url }); return; }
+      catch (e) { if ((e as Error)?.name === 'AbortError') return; /* closed by the player: nothing more; other errors: copy instead */ }
     }
     try { await navigator.clipboard.writeText(`${msg}\n${url}`); toast('Replay link copied'); }
     catch { shareBox(`${msg}\n${url}`); }
