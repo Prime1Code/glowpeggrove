@@ -27,7 +27,7 @@ export function levelRule(e: Effect): RewardRule | null {
   if (e.when === 'peg') {
     r.color = e.color ?? 'any';
     if (e.at) r.at = Math.max(1, e.at);
-    if (e.fever === false) r.fever = false;
+    if (e.finale === false) r.finale = false;
   }
   if (e.when === 'trick') { r.trick = e.trick ?? 'any'; if (e.step && e.step > 1) r.step = e.step; }
   if (e.perLevel) r.perLevel = e.perLevel;

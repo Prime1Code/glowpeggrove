@@ -13,7 +13,7 @@ import SKILL_DATA from '../data/skills.json';
 import MASTERY_DATA from '../data/mastery.json';
 
 /** The data versions this build reads (the importer refuses others). */
-export const DATA_VERSIONS = { relics: 3, skills: 2, mastery: 1 } as const;
+export const DATA_VERSIONS = { relics: 4, skills: 2, mastery: 1 } as const;
 
 // ---------------- relics ----------------
 interface RelicAvail {

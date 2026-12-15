@@ -98,8 +98,8 @@ export const TRICK_IDS = ['longShot', 'bankShot', 'orangeRush', 'whirlwind'] as 
 export type TrickId = (typeof TRICK_IDS)[number];
 /** A reward inside a level. `when`:
  *  - 'bucket': a bucket catch;
- *  - 'peg': a lit peg of `color` ('any': every peg), with `at` only the at-th such peg of a shot, with `fever` false
- *    not during the Grand Finale (saved name `fever`, Extreme Fever until build 183);
+ *  - 'peg': a lit peg of `color` ('any': every peg), with `at` only the at-th such peg of a shot, with `finale` false
+ *    not during the Grand Finale;
  *  - 'trick': a trick (`trick`, 'any': every one), Orange Rush and Whirlwind from step `step` on;
  *  - 'lastBall': the level's last ball (not a clone, not a power) on the first peg it lights.
  *  `perLevel`: at most this many times a level; `power`: only for heroes with that power.
@@ -111,7 +111,7 @@ export interface RewardRule {
   color?: PegColor | 'any';
   at?: number;
   perLevel?: number;
-  fever?: boolean;
+  finale?: boolean;
   trick?: TrickId | 'any';
   step?: number;
   power?: string;

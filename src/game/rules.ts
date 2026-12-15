@@ -113,10 +113,6 @@ export interface Ball {
 export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number; /** skill calls made so far */ turn: number; /** its skills in this fight's order */ abilities: BossAbility[] }
 
 export type GameState = 'aim' | 'shot' | 'clearing' | 'finale' | 'won' | 'lost';
-/** A game state as digests carry it (replays, online): the Grand Finale keeps its saved name 'fever' (Extreme Fever
- *  until build 183), so older replays still compare equal and the saved format stays the same. */
-export type SavedState = Exclude<GameState, 'finale'> | 'fever';
-export const savedState = (s: GameState): SavedState => (s === 'finale' ? 'fever' : s);
 
 export interface GameEvents {
   pegHit(peg: Peg, points: number, hitIndex: number): void;
@@ -250,9 +246,9 @@ export type NetEvent =
 export type WireKin = { time: number; bucket: [number, number, number, number]; pegs: number[][]; lag?: number };
 /** Everything a turn decides, to check both devices agree (and to fix the watcher if not). */
 export type Digest = {
-  sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: SavedState;
-  /** the Grand Finale has started (saved name 'fever') */
-  fever: boolean;
+  sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: GameState;
+  /** the Grand Finale has started */
+  finale: boolean;
   /** solo games (replays): the player's own values */
   solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; coins: number };
   /** boss hit points, pegs that wear a shield */

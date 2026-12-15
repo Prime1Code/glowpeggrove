@@ -8,7 +8,7 @@
 
 import { Game } from './game/Game';
 import { pegPose } from './game/field';
-import { DT, type Digest, type SavedState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/rules';
+import { DT, type Digest, type GameState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/rules';
 import { HEROES, type PowerId } from './heroes';
 import type { CloneDirection, Mods, PegColor, RewardRule } from './game/mods';
 import { BUILD } from './version';
@@ -73,8 +73,7 @@ type Entry = [number, string, ...unknown[]];
 export interface Replay { h: ReplayHeader; m: Entry[] }
 
 // ---------------- compact encoding ----------------
-/** saved states, by their saved names (the Grand Finale is 'fever') */
-const STATES: SavedState[] = ['aim', 'shot', 'clearing', 'fever', 'won', 'lost'];
+const STATES: GameState[] = ['aim', 'shot', 'clearing', 'finale', 'won', 'lost'];
 const POWERS = [...new Set(HEROES.map((h) => h.power))];
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 
@@ -117,12 +116,12 @@ function renameOld(o: Rec): Rec {
 }
 /** Replays from before version 99 (solo only) kept a digest as a list of values. */
 function decDigestV1(g: Game, a: unknown[]): Digest {
-  const [score, balls, charges, spun, coins, boss, state, fever, lit, removed, broken, shielded, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
+  const [score, balls, charges, spun, coins, boss, state, finale, lit, removed, broken, shielded, stats] = a as [number, number, number, number, number, number, number, number, string, string, string, string, number[]];
   const keys = Object.keys(g.stats);
   const st = Object.fromEntries(keys.map((k, i) => [k, stats[i] ?? 0])) as Game['stats'];
   // (the same key order as Game.digest(): the two are compared as JSON)
   return {
-    sides: [], lit: unbits(lit), removed: unbits(removed), broken: unbits(broken), state: STATES[state], fever: !!fever,
+    sides: [], lit: unbits(lit), removed: unbits(removed), broken: unbits(broken), state: STATES[state], finale: !!finale,
     solo: { score, balls, charges, spun: spun >= 0 ? (POWERS[spun] as PowerId) : null, stats: st, coins },
     ...(boss >= 0 ? { boss } : {}), shielded: unbits(shielded),
   };
@@ -416,7 +415,7 @@ export function newModNames(m: OldMods): Partial<Mods> {
     ...(lastLight || lastSplit ? [{ when: 'lastBall' as const, perLevel: 1, give: 'clones' as const, n: 1, direction: 'mirror' as const, label: 'Last Light!' }] : []),
     ...clones.map((x): RewardRule => ({ when: 'peg', color: x.color, ...(x.at ? { at: x.at } : {}), ...(x.power ? { power: x.power } : {}), give: 'clones', n: x.n,
       direction: x.direction, ...(x.direction === 'degree' ? { degree: x.degree ?? 0 } : {}), label: x.label })),
-    ...(chargeOnHit ?? []).map((x): RewardRule => ({ when: 'peg', color: x.color, fever: false, give: 'charges', n: x.n })),
+    ...(chargeOnHit ?? []).map((x): RewardRule => ({ when: 'peg', color: x.color, finale: false, give: 'charges', n: x.n })),
     ...(echo ? [{ when: 'peg' as const, color: 'green' as const, perLevel: 1, give: 'charges' as const, n: 1, instant: 'points' as const, points: echoPoints ?? 2500, label: 'Echo: +1 charge' }] : []),
     ...(bucketCharge ? [{ when: 'bucket' as const, give: 'charges' as const, n: bucketCharge, instant: 'points' as const, points: bucketCharge * (chargePoints ?? 2500) }] : []),
     ...(goldCoins ? [{ when: 'peg' as const, color: 'gold' as const, give: 'coins' as const, n: goldCoins }] : []),
