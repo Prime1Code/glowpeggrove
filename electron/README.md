@@ -22,6 +22,7 @@ Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die 
 |---|---|
 | `main.js` | Fenster, Vollbild, liefert `dist/` über die feste Adresse `app://glowpeg/` aus, nur eine laufende App, Links nach draußen im Browser |
 | `icons/` | App-Symbol: `icon.png` (Fenster, Taskleiste) und `icon.ico` (die `.exe` unter Windows), beide aus `public/icons/icon-512.png` |
+| `pack.mjs` | `npm run pack`: packt die Hülle und den Web-Build in `resources/app.asar` und setzt die Fuses (siehe unten) |
 | `preload.js` | Gibt dem Spiel `window.glowpegDesktop` mit: Adresse der Web-Version für geteilte Links, `quit()`, `toggleFullscreen()` |
 | `../src/desktop.ts` | Im Spiel: `desktop()` (die Schnittstelle oben, nur in der App), `pageUrl()` für Einladungen und Replay-Links |
 
@@ -37,6 +38,17 @@ Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die 
 - Nur eine App läuft zugleich (ein zweiter Start holt das offene Fenster nach vorn), damit sich zwei Fenster nicht
   denselben Speicher teilen. Beim Beenden wird `localStorage` vorher auf die Platte geschrieben.
 - Wie im Browser bleibt ein laufendes Level nur mit „Save“ im Pausenmenü erhalten, nicht beim Schließen des Fensters.
+
+## Dateien in der fertigen App
+
+- Der Web-Build liegt nicht offen im Programmordner, sondern mit der Hülle in der einen Datei
+  `resources/app.asar` (Ordner `game/` darin). Das versteckt die Dateien, verschlüsselt sie aber nicht: mit
+  `@electron/asar` lässt sich das Archiv auspacken. Die Web-Version liefert dieselben Dateien ohnehin aus.
+- Fuses (Schalter in der Programmdatei, gesetzt von `pack.mjs`): die App lädt nur aus `app.asar` und prüft
+  beim Start dessen Prüfsumme; `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` und `--inspect` sind abgeschaltet.
+- Die Prüfsumme prüft Electron nur unter Windows (und macOS), nicht unter Linux: dort startet auch ein
+  verändertes Archiv. Unter Windows steht die Prüfsumme in der `.exe` (Ressource `INTEGRITY`).
+- Wird die `.exe` später signiert, dann nach `npm run pack` (die Fuses ändern die Datei).
 
 ## Online
 

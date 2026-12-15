@@ -27,9 +27,10 @@ if (!app.requestSingleInstanceLock()) {
   start();
 }
 
-/** Wo der Web-Build liegt: in der fertigen App unter resources/dist, beim Entwickeln im dist/ des Projekts. */
+/** Wo der Web-Build liegt: in der fertigen App im Archiv resources/app.asar unter game/ (pack.mjs), beim
+ * Entwickeln im dist/ des Projekts. Electrons fs liest Dateien im Archiv wie gewöhnliche. */
 function gameDir() {
-  return app.isPackaged ? path.join(process.resourcesPath, 'dist') : path.resolve(__dirname, '..', 'dist');
+  return app.isPackaged ? path.join(app.getAppPath(), 'game') : path.resolve(__dirname, '..', 'dist');
 }
 
 const MIME = {
