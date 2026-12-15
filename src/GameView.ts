@@ -708,7 +708,9 @@ export class GameView {
     if (this.challenge && !this.ended && ++this.chalTick % 10 === 0) this.checkChallenge();
     if (g.state === 'aim' && this.els['h-fire']?.classList.contains('flip')) { this.els['h-fire'].classList.remove('flip'); this.els['h-fire'].textContent = 'FIRE'; }
     const extended = g.chargePower === 'farsight' && g.powerCharges > 0;
-    const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended) && !this.watching && !g.fogged;
+    // watching a replay, the Far Sight path is part of the shot the player saw (the replay moves the aim as recorded);
+    // the plain guide is a setting of whoever watches and stays off there, as for any other watched shot
+    const showGuide = g.state === 'aim' && !g.fogged && (this.watching ? extended && !!this.extra.replay : this.settings.aimGuide || extended);
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
   }
 

@@ -33,24 +33,118 @@ export const lilyFrag = /* glsl */ `
 precision highp float;
 varying vec2 vUv; uniform float uTime; uniform float uAlpha;
 ${noiseGLSL}
+// One pad, seen flat on the water: u is the pad's own space (radius 1), r and a its polar form.
+// Returns the colour in rgb and the cover in a.
+vec4 pad(vec2 u, float id, float seed){
+  float r = length(u), a = atan(u.y, u.x);
+  // the notch: a narrow wedge from the rim to the centre, turned a little per pad
+  float na = -1.35 + (seed - .5) * 1.4;
+  float da = abs(mod(a - na + 3.14159, 6.28318) - 3.14159);
+  float notch = smoothstep(.06, .0, da * r - .02 - .05 * r);
+  // a slightly wavy rim
+  float edge = 1. + .025 * sin(a * 7. + seed * 9.) + .02 * sin(a * 13. + seed * 4.);
+  float d = r - edge;
+  float cover = smoothstep(.035, -.005, d) * (1. - notch * step(.06, r));
+  if (cover <= 0.) return vec4(0.);
+  // deep green at the rim, brighter and warmer towards the heart, lit from above (the back of the pad)
+  vec3 deep = vec3(.05, .32, .15), mid = vec3(.16, .58, .22), light = vec3(.52, .86, .30);
+  float lift = clamp(.55 + .45 * u.y, 0., 1.);
+  vec3 c = mix(deep, mid, smoothstep(1.05, .35, r));
+  c = mix(c, light, smoothstep(.55, .0, r) * .55);
+  c *= .78 + .38 * lift;
+  c *= .9 + .2 * vnoise(u * 5. + seed * 17.);
+  // veins: thin bright rays from the heart, fading towards the rim
+  float vk = 15.;
+  float vein = abs(fract(a * vk / 6.28318 + seed) - .5);
+  float vw = .07 + .1 * r;
+  c += vec3(.35, .55, .18) * smoothstep(vw, .0, vein) * smoothstep(.06, .2, r) * smoothstep(.95, .4, r) * .45;
+  // the heart of the pad
+  c = mix(c, vec3(.75, .92, .4), smoothstep(.09, .0, r) * .8);
+  // a raised rim: a light lip just inside a dark outline (the outline matches the pegs' cartoon look)
+  float lip = smoothstep(-.17, -.07, d) * smoothstep(.0, -.05, d);
+  c = mix(c, vec3(.55, .9, .38) * (.75 + .35 * lift), lip * .55);
+  float ink = smoothstep(-.075, -.01, d);
+  float inkNotch = notch > .0 ? smoothstep(.0, .5, notch) : 0.;
+  c = mix(c, vec3(.02, .14, .07), max(ink, inkNotch * step(.06, r)) * .85);
+  // gloss: a soft wet highlight up and to the left
+  float gl = length((u - vec2(-.38, .42)) * vec2(1., 1.8));
+  c += vec3(.75, 1., .8) * smoothstep(.42, .0, gl) * .32 * (1. - ink);
+  return vec4(c, cover);
+}
+// A lotus flower on a pad: pink petals with pale tips around a golden heart (u: flower space, radius 1).
+vec4 lotus(vec2 u, float t){
+  float r = length(u), a = atan(u.y, u.x);
+  float pet = .62 + .38 * pow(abs(cos(a * 3. + .5)), .6);
+  float pet2 = .5 + .4 * pow(abs(cos(a * 3. + 1.55)), .6);
+  float back = smoothstep(.04, -.02, r - pet);
+  float front = smoothstep(.04, -.02, r - pet2 * .82);
+  if (back + front <= 0.) return vec4(0.);
+  vec3 pink = vec3(1., .42, .68), pale = vec3(1., .88, .94);
+  vec3 c = mix(pink * .78, mix(pink, pale, smoothstep(.35, .95, r / pet)), back);
+  vec3 f = mix(pink * 1.05, pale, smoothstep(.3, .82, r / (pet2 * .82)));
+  c = mix(c, f, front);
+  // a fine dark line between the petals
+  c *= .82 + .18 * smoothstep(.0, .25, abs(cos(a * 3. + .5)));
+  // golden heart, softly pulsing
+  float h = smoothstep(.24, .14, r);
+  c = mix(c, vec3(1., .82, .25) * (1.05 + .15 * sin(t * 3.)), h);
+  // outline
+  c = mix(c, vec3(.35, .06, .2), smoothstep(-.06, .02, r - pet) * back * (1. - front));
+  return vec4(c, max(back, front));
+}
 void main(){
-  vec2 p = vec2(vUv.x*20., (vUv.y-.5)*1.2);
-  float id = floor(p.x/2.5); vec2 q = vec2(mod(p.x,2.5)-1.25, p.y);
-  q.y += sin(uTime*2.+id)*.04;
-  float pad = smoothstep(.05,.0, length(q*vec2(1.,2.2))-1.15);
-  float notch = step(.0,q.x)*step(abs(q.y), q.x*.25);
-  pad *= 1.-notch;
-  vec3 c = mix(vec3(.15,.55,.25), vec3(.45,.9,.45), vnoise(q*4.)*.5+.5*(1.-length(q)));
-  float vein = smoothstep(.03,.0,abs(fract(atan(q.y,q.x)*1.6)-.5)-.45);
-  c += vein*.15;
-  float flower = smoothstep(.25,.15,length(q-vec2(-.4,.05)))*step(.5,hash11(id));
-  c = mix(c, vec3(1.,.7,.85)*1.3, flower);
-  float glow = exp(-abs(p.y)*4.)*.4;
-  vec4 o = vec4(c, pad);
-  o.rgb += vec3(.4,1.,.6)*glow*(1.-pad); o.a = max(o.a, glow*.6);
+  // field units: x across the field (0..20), y up from the plane's middle (-.4 .. .4)
+  vec2 w = vec2(vUv.x * 20., (vUv.y - .5) * .8);
+  vec4 o = vec4(0.);
+  // a soft glow of magic water along the line where the pads float
+  float water = exp(-abs(w.y - .03) * 9.);
+  float shimmer = .75 + .25 * sin(w.x * 2.3 - uTime * 1.7) * sin(w.x * .9 + uTime * 1.1);
+  vec3 wc = vec3(.25, .95, .75);
+  o.rgb = wc; o.a = water * .42 * shimmer;
+  // pads: one per 2.5 field units, checked against both neighbours so their rims can overlap
+  float cell = 2.5;
+  float base = floor(w.x / cell);
+  for (int k = -1; k <= 1; k++) {
+    float id = base + float(k);
+    if (id < 0. || id > 7.) continue;
+    float seed = hash11(id * 7.31 + 1.7);
+    float cx = (id + .5) * cell + (seed - .5) * .35 + sin(uTime * .8 + id * 1.9) * .04;
+    float cy = .07 + sin(uTime * 1.6 + id * 2.3) * .025;
+    float size = 1.02 + (hash11(id * 3.17 + 4.1) - .5) * .16;
+    vec2 rad = vec2(1.12, .3) * size;
+    vec2 q = w - vec2(cx, cy);
+    // ripples: thin rings spreading out from each pad on the water
+    float rt = fract(uTime * .35 + seed);
+    float rr = length(q / (rad * (1.05 + rt * .45)));
+    float ring = smoothstep(.05, .0, abs(rr - 1.)) * (1. - rt) * (1. - rt) * .4;
+    o.rgb = mix(o.rgb, vec3(.7, 1., .9), ring * (1. - o.a * .5)); o.a = max(o.a, ring);
+    // shadow on the water just below the pad
+    float sh = smoothstep(1.25, .7, length((q - vec2(.0, -.05)) / rad));
+    o.rgb = mix(o.rgb, vec3(.0, .08, .05), sh * .5); o.a = max(o.a, sh * .45);
+    // a slight tilt with the bob
+    float tilt = sin(uTime * 1.3 + id * 1.1) * .05;
+    vec2 u = q / rad; u.y += u.x * tilt;
+    vec4 pd = pad(u, id, seed);
+    o.rgb = mix(o.rgb, pd.rgb, pd.a); o.a = max(o.a, pd.a);
+    // every other pad or so carries a lotus near its heart
+    if (seed > .42) {
+      vec2 fc = vec2(cx + (hash11(id * 5.7) - .5) * .5, cy + .07);
+      vec2 fu = (w - fc) / vec2(.3, .2);
+      vec4 fl = lotus(fu, uTime + id);
+      o.rgb = mix(o.rgb, fl.rgb, fl.a); o.a = max(o.a, fl.a);
+    }
+  }
+  // a few fireflies of light dancing over the pads
+  vec2 sp = vec2(w.x * 2., w.y * 6. - uTime * .6);
+  vec2 cid = floor(sp); vec2 f = fract(sp) - .5;
+  vec2 h = hash22(cid);
+  float tw = .5 + .5 * sin(uTime * 4. + h.x * 30.);
+  float spark = smoothstep(.09, .0, length(f - (h - .5) * .6)) * step(.86, h.y) * tw * smoothstep(.4, .1, abs(w.y - .1));
+  o.rgb = mix(o.rgb, vec3(.85, 1., .75), spark); o.a = max(o.a, spark);
   o.a *= uAlpha;
-  if (o.a<.01) discard;
-  gl_FragColor = o;
+  if (o.a < .01) discard;
+  // the colours above are sRGB; the output pass converts from linear, so without this they came out pale
+  gl_FragColor = vec4(pow(o.rgb, vec3(2.2)), o.a);
 }`;
 
 // ---------------- Fever bowls ----------------
