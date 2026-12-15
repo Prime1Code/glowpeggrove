@@ -44,10 +44,10 @@ Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die 
 - Der Web-Build liegt nicht offen im Programmordner, sondern mit der Hülle in der einen Datei
   `resources/app.asar` (Ordner `game/` darin). Das versteckt die Dateien, verschlüsselt sie aber nicht: mit
   `@electron/asar` lässt sich das Archiv auspacken. Die Web-Version liefert dieselben Dateien ohnehin aus.
-- Fuses (Schalter in der Programmdatei, gesetzt von `pack.mjs`): die App lädt nur aus `app.asar` und prüft
-  beim Start dessen Prüfsumme; `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` und `--inspect` sind abgeschaltet.
-- Die Prüfsumme prüft Electron nur unter Windows (und macOS), nicht unter Linux: dort startet auch ein
-  verändertes Archiv. Unter Windows steht die Prüfsumme in der `.exe` (Ressource `INTEGRITY`).
+- Fuses (Schalter in der Programmdatei, gesetzt von `pack.mjs`): die App lädt nur aus `app.asar`;
+  `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` und `--inspect` sind abgeschaltet.
+- Kein Schutz gegen Veränderung: die Prüfsumme des Archivs beim Start ist aus (Electron prüft sie unter Linux
+  nicht, unter Windows war sie ungetestet). Ein verändertes `app.asar` wird geladen. Alternativen offen.
 - Wird die `.exe` später signiert, dann nach `npm run pack` (die Fuses ändern die Datei).
 
 ## Online

@@ -2,11 +2,12 @@
 //
 // 1. Der Web-Build (../dist) kommt mit der Hülle in die eine Archivdatei resources/app.asar (Ordner game/),
 //    nicht mehr offen als resources/dist.
-// 2. Fuses (Schalter in der Electron-Programmdatei): die App lädt nur aus app.asar und prüft dessen
-//    Prüfsumme beim Start (Windows; die Prüfsumme setzt @electron/packager in die .exe). Wege, fremden Code
-//    einzuschleusen (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect), sind abgeschaltet.
+// 2. Fuses (Schalter in der Electron-Programmdatei): die App lädt nur aus app.asar; Wege, fremden Code
+//    einzuschleusen (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect), sind abgeschaltet. Die Prüfsumme des
+//    Archivs beim Start (EnableEmbeddedAsarIntegrityValidation) ist bewusst aus: unter Linux prüft Electron
+//    sie nicht, und unter Windows wurde sie nicht getestet.
 //
-// Das versteckt die Dateien und schützt sie gegen Veränderung, es verschlüsselt sie nicht: app.asar lässt sich
+// Das versteckt die Dateien, es verschlüsselt sie nicht und schützt sie nicht gegen Veränderung: app.asar lässt sich
 // mit @electron/asar auspacken.
 import { packager } from '@electron/packager';
 import { flipFuses, FuseVersion, FuseV1Options } from '@electron/fuses';
@@ -42,7 +43,7 @@ for (const dir of apps) {
     [FuseV1Options.RunAsNode]: false,
     [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
     [FuseV1Options.EnableNodeCliInspectArguments]: false,
-    [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
+    [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
     [FuseV1Options.OnlyLoadAppFromAsar]: true,
     [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
   });
