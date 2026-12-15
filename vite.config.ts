@@ -21,7 +21,7 @@ function pwa(): Plugin {
       };
       walk(outDir);
       const precache = files
-        .filter((f) => f !== 'sw.js' && !f.startsWith('audio/music/') && !f.endsWith('.woff'))
+        .filter((f) => f !== 'sw.js' && !f.startsWith('audio/music/') && !f.startsWith('trailer/') && !f.endsWith('.woff'))
         .sort();
       const hash = createHash('sha256');
       for (const f of precache) hash.update(f).update(readFileSync(join(outDir, f)));

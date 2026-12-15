@@ -113,6 +113,9 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
+  // the trailer page (trailer/, added by the Pages workflow) is not part of the game: never cached, and its
+  // page must never be stored as the game's offline index.html
+  if (req.url.startsWith(abs('trailer/'))) return;
   if (req.mode === 'navigate') e.respondWith(page(req));
   else if (req.url.includes('/audio/music/')) e.respondWith(music(req));
   else e.respondWith(asset(req));

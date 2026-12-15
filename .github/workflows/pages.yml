@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # the trailer page: not part of the game build (no precache, the service worker leaves trailer/ alone)
+      - run: mkdir -p dist/trailer && cp trailer/index.html trailer/poster.jpg dist/trailer/ && cp media/trailer.mp4 dist/trailer/trailer.mp4
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
