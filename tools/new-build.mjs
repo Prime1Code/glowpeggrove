@@ -13,10 +13,13 @@
 //
 //   node tools/new-build.mjs <web|desktop> ["what the build brings"]
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const { missingPackages } = createRequire(import.meta.url)('./missing-packages.cjs');
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION_FILE = join(ROOT, 'src', 'version.ts');
@@ -30,16 +33,18 @@ const banner = (text) => console.log(`\n${LINE}\n  ${text}\n${LINE}`);
 const fail = (msg) => { banner(`ABBRUCH: ${msg}`); process.exit(1); };
 if (kind !== 'web' && kind !== 'desktop') fail('erst "web" oder "desktop" angeben (node tools/new-build.mjs web|desktop).');
 
-// Only npm goes through the shell (Windows starts npm.cmd no other way); its arguments have no spaces. git runs
-// without a shell, so the commit message reaches it as one argument, spaces and all.
+// Only npm goes through the shell (Windows starts npm.cmd no other way), as one command line (its arguments have no
+// spaces; passing them separately with a shell is deprecated, DEP0190). git runs without a shell, so the commit
+// message reaches it as one argument, spaces and all.
 const WIN = process.platform === 'win32';
 const npm = WIN ? 'npm.cmd' : 'npm';
-const opts = (cmd, cwd) => ({ cwd, shell: WIN && cmd === npm });
+const spawn = (cmd, cmdArgs, o) => (WIN && cmd === npm ? spawnSync([cmd, ...cmdArgs].join(' '), { ...o, shell: true }) : spawnSync(cmd, cmdArgs, o));
+const opts = (cwd) => ({ cwd });
 /** Runs a command; returns its exit code (output goes straight to the console). */
-const run = (cmd, cmdArgs, cwd = ROOT) => spawnSync(cmd, cmdArgs, { ...opts(cmd, cwd), stdio: 'inherit' }).status ?? 1;
+const run = (cmd, cmdArgs, cwd = ROOT) => spawn(cmd, cmdArgs, { ...opts(cwd), stdio: 'inherit' }).status ?? 1;
 /** Runs a command and returns its output (trimmed), or null if it failed. */
 const read = (cmd, cmdArgs) => {
-  const r = spawnSync(cmd, cmdArgs, { ...opts(cmd, ROOT), encoding: 'utf8' });
+  const r = spawn(cmd, cmdArgs, { ...opts(ROOT), encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trimEnd() : null;
 };
 
@@ -58,14 +63,22 @@ const ask = async (q) => {
 const yes = async (q) => /^(j|ja|y|yes)$/i.test(await ask(`${q} (j/n) `));
 
 /** Builds the game (browser: dist/; desktop: dist/ and the program folders in electron/out/). Whether it worked. */
+/** Installs the packages of `dir` when one is missing or has another version than package-lock.json (not only when
+ *  node_modules is missing: after a pull with a new package it is there but incomplete). Whether that worked. */
+function packagesReady(dir, label) {
+  const miss = missingPackages(dir);
+  if (!miss.length) return true;
+  console.log(`\nPakete ${label} fehlen oder sind veraltet: ${miss.join(', ')}. npm ci ...`);
+  return run(npm, ['ci'], dir) === 0;
+}
 function build() {
+  if (!packagesReady(ROOT, 'des Spiels')) return false;
   if (kind === 'web') {
-    if (!existsSync(join(ROOT, 'node_modules'))) { console.log('\nPakete fehlen: npm ci ...'); if (run(npm, ['ci']) !== 0) return false; }
     console.log('\nBaue die Browser-Version (dist/) ...');
     return run(npm, ['run', 'build']) === 0;
   }
   const el = join(ROOT, 'electron');
-  if (!existsSync(join(el, 'node_modules'))) { console.log('\nPakete der Desktop-App fehlen: npm install in electron/ ...'); if (run(npm, ['install'], el) !== 0) return false; }
+  if (!packagesReady(el, 'der Desktop-App')) return false;
   console.log('\nBaue die Desktop-App (dist/ und electron/out/) ...');
   return run(npm, ['run', 'pack'], el) === 0;
 }
