@@ -565,8 +565,10 @@ select {
   --w: 800px;
   position: absolute; left: 50%; top: 34%; width: var(--w); aspect-ratio: 1200 / 300; transform: translate(-50%, -50%);
   pointer-events: none; animation: fbIn 3.3s cubic-bezier(.2, 1.3, .4, 1) forwards;
+  /* its own layer and blend group: the text no longer flickers ("LEVEL CLEAR!" in the desktop app) */
+  will-change: transform, opacity; isolation: isolate;
 }
-.fbanner .plate { position: absolute; inset: 0; background: url('/hud/finale_banner.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55)); overflow: hidden; }
+.fbanner .plate { position: absolute; inset: 0; background: url('/hud/finale_banner.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55)); overflow: hidden; isolation: isolate; }
 .fbanner.clear .plate { background-image: url('/hud/clear_banner.webp'); }
 .fbanner.clear .plate span { background: linear-gradient(180deg, #ffffff 0%, #fff2a0 40%, #ffc23a 75%, #ff9a20 100%); -webkit-background-clip: text; background-clip: text; animation: none; filter: drop-shadow(0 3px 0 #08302c) drop-shadow(0 0 2px #08302c) drop-shadow(0 0 2px #08302c); }
 .fbanner .plate span {
@@ -576,7 +578,7 @@ select {
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: rainbowMove 1.6s linear infinite;
   filter: drop-shadow(0 3px 0 #3a0820) drop-shadow(0 0 2px #3a0820) drop-shadow(0 0 2px #3a0820);
 }
-.fbanner .shine { position: absolute; top: 18%; bottom: 6%; width: 18%; left: -30%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent); mix-blend-mode: overlay; animation: shine 1.4s 0.35s ease-in-out 2; }
+.fbanner .shine { position: absolute; top: 18%; bottom: 6%; width: 18%; left: -30%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.3), transparent); animation: shine 1.4s 0.35s ease-in-out 2; }
 @keyframes shine { to { left: 120%; } }
 .fbanner .rays {
   position: absolute; left: 50%; top: 50%; width: calc(var(--w) * 1.25); aspect-ratio: 1; transform: translate(-50%, -50%);

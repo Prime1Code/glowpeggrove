@@ -230,7 +230,17 @@ function wireInstallHint() {
   });
 }
 
+/** Fallback: a main menu never shows a level still running behind it. The way here should have closed the level;
+ *  if one is still open, it is closed now (backdrop back to the menu painting) and the console says from where. */
+function noLevelBehind(menu: string) {
+  if (!view) return;
+  console.warn(`${menu}: a level was still open behind the menu (ended: ${view.ended}, paused: ${view.paused}); closed now`);
+  levelHooks = null;
+  closeView(true);
+}
+
 function title() {
+  noLevelBehind('title');
   reloadIfUpdated(); // a new version arrived during the last level: switch to it now
   audio.playMenu();
   const p = profile();
@@ -290,6 +300,7 @@ const HIDDEN_MODES = { endless: true, daily: true };
 
 /** Play: every game mode on one screen. */
 function modesScreen() {
+  noLevelBehind('Play');
   const item = (id: string, name: string, desc: string, primary = false) =>
     `<button class="btn ${primary ? 'primary' : ''}" id="${id}">${name}</button><small class="mode-desc">${desc}</small>`;
   h(`<div class="screen">
@@ -318,6 +329,7 @@ function modesScreen() {
 
 /** Multiplayer: the two-player modes, on one device or online. */
 function multiplayerScreen() {
+  noLevelBehind('Multiplayer');
   const item = (id: string, name: string, desc: string, primary = false) =>
     `<button class="btn ${primary ? 'primary' : ''}" id="${id}">${name}</button><small class="mode-desc">${desc}</small>`;
   h(`<div class="screen">
@@ -341,6 +353,7 @@ function multiplayerScreen() {
 }
 
 function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
+  noLevelBehind('level select');
   mode = m;
   const p = profile()!;
   const cards = LEVELS.map((L, i) => {
@@ -949,5 +962,5 @@ onInstallChange(() => {
   if (slot) { slot.innerHTML = installHintWanted() ? installHintHTML() : ''; wireInstallHint(); }
 });
 
-if (import.meta.env.DEV) { (window as any).__start = startLevel; (window as any).__audio = audio; (window as any).__results = results; }
+if (import.meta.env.DEV) { (window as any).__menus = { title, modesScreen, multiplayerScreen, levelSelect }; (window as any).__start = startLevel; (window as any).__audio = audio; (window as any).__results = results; }
 splash();
