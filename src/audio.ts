@@ -1,5 +1,5 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
-// Music: Kevin MacLeod (incompetech.com, CC-BY 4.0); fever: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
+// Music: Kevin MacLeod (incompetech.com, CC-BY 4.0); Grand Finale: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
 
 import { MUSIC, PLAYLIST, TITLE_MUSIC, type MusicName } from './music';
 
@@ -21,7 +21,7 @@ class AudioManager {
   musicVolume = 0.6;
   sfxVolume = 0.8;
   private duck = 1;
-  // The fever ode plays through Web Audio: it starts without a user gesture (mid-shot), which mobile
+  // The Grand Finale ode plays through Web Audio: it starts without a user gesture (mid-shot), which mobile
   // browsers refuse for a fresh <audio> element, but an AudioContext unlocked earlier may play any time.
   private odeBuf: AudioBuffer | null = null;
   private odeSrc: AudioBufferSourceNode | null = null;
@@ -32,7 +32,7 @@ class AudioManager {
   private elGain = new WeakMap<HTMLAudioElement, GainNode>();
   private rel = new WeakMap<HTMLAudioElement, number>();
   private lastPlay = new Map<string, number>();
-  /** last level / menu track started (the fever ode does not count), so a shuffle never repeats it */
+  /** last level / menu track started (the Grand Finale ode does not count), so a shuffle never repeats it */
   private lastTrack: MusicName | null = null;
   private context: 'menu' | 'level' = 'menu';
   /** last title track the menu started, so the menu takes them in turn */
@@ -225,7 +225,7 @@ class AudioManager {
     if (this.musicEl) { this.musicEl.pause(); this.musicEl = null; this.musicName = null; }
   }
 
-  /** Lower music temporarily (e.g. during the fever finale). */
+  /** Lower music temporarily (e.g. during the Grand Finale). */
   setDuck(v: number) {
     if (this.musicName === 'ode') v = 1;
     this.duck = v;

@@ -18,8 +18,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Noclip (Fallback) | Ein Ball, der zu lange nichts Neues trifft, fällt durch alle Pegs nach unten | `ball.noclip` |
 | Ball clone (Ballklon) | Ein zusätzlicher Ball, der von einem Ball abfliegt (von einem Peg, wenn eine Kraft den Peg getroffen hat), mit dem Tempo des Balls. Richtung `random` (zufällig), `mirror` (gespiegelt zur Flugrichtung) oder `degree` (um so viele Grad gedreht). Machen: Twin Spark, Last Light, Hydra, Twin Flame. | `ball.clone`, `spawnBallClones`, Belohnung mit `give: 'clones'` | |
 | Bucket | Der wandernde Eimer unten; ein Fang gibt einen Freiball | `bucket` |
-| Extreme Fever | Startet mit dem letzten orangen Peg; der Ball fällt in eine Bowl | `feverActive` |
-| Bowl | Die Bonusschalen unten während Extreme Fever (bis 100K) | `bowl` |
+| Grand Finale | Startet mit dem letzten orangen Peg (im Boss-Level mit dem Fall des Bosses); der Ball fällt in eine Bowl, dazu die „Ode an die Freude“ (bis Build 183 „Extreme Fever“). Gespeichert heißt es weiter `fever`: das Feld `fever` einer Belohnung (Relics, Replays) und in Replays und Online-Nachrichten `fever` und der Zustand `'fever'` (`SavedState`, `savedState`) | `finaleActive`, `startFinale`, Zustand `'finale'`, `FINALE_BOWLS` |
+| Bowl | Die Bonusschalen unten während des Grand Finale (bis 100K) | `bowl`, `FINALE_BOWLS` |
 | Sound `'spring'` | Ein Federgeräusch (Bucket-Fang, Seerose, Raketen, Münzwurf). Hat nichts mit dem Shrine zu tun, der bis Build 158 „Spring“ hieß | `audio.play('spring')` |
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
 | Twin Spark | Kraft von Lumi: ein grüner Peg schickt einen Ball clone ab, gespiegelt | `'twinspark'` |

@@ -11,7 +11,7 @@ interface RunResult {
   hero: string;
   won: boolean;
   score: number;
-  /** every peg was hit before the fever celebration */
+  /** every peg was hit before the Grand Finale */
   aced: boolean;
   stats: RunStats;
   challenge?: { id: string; done: boolean };
@@ -78,7 +78,7 @@ export const CHALLENGES: Challenge[] = [
   { id: 'power', name: 'Power Surge', desc: 'Trigger your hero power 4 times.', level: 5, hero: 'mossbeard', goal: 'powers', n: 4 },
   { id: 'free', name: 'Free Spirit', desc: 'Earn 3 free balls.', level: 3, hero: 'grumble', goal: 'freeBalls', n: 3 },
   { id: 'sprint', name: 'Eight Ball Sprint', desc: 'Clear the level with only 8 balls.', level: 1, hero: 'lumi', balls: 8, goal: 'win', n: 1 },
-  { id: 'jackpot', name: 'Jackpot!', desc: 'Clear the level and land the fever ball in the 100K bowl.', level: 0, hero: 'thistle', goal: 'jackpot', n: 1 },
+  { id: 'jackpot', name: 'Jackpot!', desc: 'Clear the level and land the Grand Finale ball in the 100K bowl.', level: 0, hero: 'thistle', goal: 'jackpot', n: 1 },
   { id: 'cascade', name: 'Cascade', desc: 'Hit 10 pegs with a single ball in the falls.', level: 6, hero: 'lumi', goal: 'combo', n: 10 },
   { id: 'cloudhop', name: 'Cloud Hopper', desc: 'Catch 2 balls in the moving bucket.', level: 7, hero: 'grumble', goal: 'bucket', n: 2 },
   { id: 'heart', name: 'Crystal Heart', desc: 'Hit the purple peg twice.', level: 8, hero: 'ember', goal: 'purple', n: 2 },
@@ -156,7 +156,7 @@ const SIGNATURE: Omit<Achievement, 'level'>[] = [
 
 const levelAch: Achievement[] = LEVELS.flatMap((_, i) => [
   { id: `sweep-${i}`, level: i, name: 'Aced', desc: `Hit every peg in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.aced },
-  { id: `jackpot-${i}`, level: i, name: 'Jackpot', desc: `Land the fever ball in the 100K bowl in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.stats.bowl >= 100000 },
+  { id: `jackpot-${i}`, level: i, name: 'Jackpot', desc: `Land the Grand Finale ball in the 100K bowl in ${lv(i)}.`, check: (_p: SaveSlot, r: RunResult) => won(r, i) && r.stats.bowl >= 100000 },
   { ...SIGNATURE[i], level: i },
 ]);
 

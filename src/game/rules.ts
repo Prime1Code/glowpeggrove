@@ -112,7 +112,11 @@ export interface Ball {
 /** A boss on the field: its peg, its kind, hit points, rage thirds reached, last hit and rages still due. */
 export interface Boss { peg: Peg; def: BossDef; hp: number; max: number; phase: number; flash: number; rage: number; /** skill calls made so far */ turn: number; /** its skills in this fight's order */ abilities: BossAbility[] }
 
-export type GameState = 'aim' | 'shot' | 'clearing' | 'fever' | 'won' | 'lost';
+export type GameState = 'aim' | 'shot' | 'clearing' | 'finale' | 'won' | 'lost';
+/** A game state as digests carry it (replays, online): the Grand Finale keeps its saved name 'fever' (Extreme Fever
+ *  until build 183), so older replays still compare equal and the saved format stays the same. */
+export type SavedState = Exclude<GameState, 'finale'> | 'fever';
+export const savedState = (s: GameState): SavedState => (s === 'finale' ? 'fever' : s);
 
 export interface GameEvents {
   pegHit(peg: Peg, points: number, hitIndex: number): void;
@@ -121,8 +125,8 @@ export interface GameEvents {
   freeBall(reason: string, x: number, y: number): void;
   power(id: PowerId, x: number, y: number): void;
   popup(text: string, x: number, y: number, color: string, big?: boolean): void;
-  extremeFever(peg: Peg): void;
-  feverBowl(points: number, bowlIndex: number): void;
+  grandFinale(peg: Peg): void;
+  finaleBowl(points: number, bowlIndex: number): void;
   /** a trick (Orange Rush, Whirlwind ...) */
   trickShot(name: string, points: number, x: number, y: number): void;
   slowMo(on: boolean, x: number, y: number): void;
@@ -143,7 +147,7 @@ export interface GameEvents {
   redSpin?(index: number, x: number, y: number): void;
   /** a red peg's mod takes effect: for the turn now starting */
   modStart?(mod: RedMod): void;
-  /** Every peg was hit before the fever celebration: bonus points. */
+  /** Every peg was hit before the Grand Finale: bonus points. */
   acedBonus(points: number): void;
   /** level cleared with only a few balls: the Sharpshooter bonus */
   sharpshooter(points: number, shots: number): void;
@@ -179,7 +183,7 @@ export const BUCKET_HALF = 2.1;
 export const BUCKET_MAX_V = 6;
 /** Size of the launcher sprites; the barrel's muzzle sits 1.5 * LAUNCHER_SCALE from the pivot. */
 export const LAUNCHER_SCALE = 1.15;
-export const FEVER_BOWLS = [10000, 25000, 100000, 25000, 10000];
+export const FINALE_BOWLS = [10000, 25000, 100000, 25000, 10000];
 /** Captain Brine's flippers: tapering paddles in the bottom corners, pivot right on the side wall (so no ball can
  *  rest in a pocket next to it); angles of the left one (the right is mirrored). Height and length are worked out per
  *  level (see flipperGeom) so the paddles never cover a peg, not even at the top of their swing. */
@@ -208,7 +212,7 @@ export const WHIRLWIND = [
 ];
 /** Length of the plain aim guide (field units; the field is 20 × 15). */
 export const GUIDE_LEN = 5;
-/** Bonus for hitting every peg before the fever celebration lights the rest. */
+/** Bonus for hitting every peg before the Grand Finale lights the rest. */
 export const ACED_BONUS = 50000;
 /** Vine Chain: each peg the ball hits sprouts 2 to 4 vines (at random) */
 /** Rumble Burst: pegs this close to the green peg light up (relics scale it, `Mods.rumbleRadius`) */
@@ -246,7 +250,9 @@ export type NetEvent =
 export type WireKin = { time: number; bucket: [number, number, number, number]; pegs: number[][]; lag?: number };
 /** Everything a turn decides, to check both devices agree (and to fix the watcher if not). */
 export type Digest = {
-  sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: GameState; fever: boolean;
+  sides: DuelSide[]; lit: number[]; removed: number[]; broken: number[]; state: SavedState;
+  /** the Grand Finale has started (saved name 'fever') */
+  fever: boolean;
   /** solo games (replays): the player's own values */
   solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; coins: number };
   /** boss hit points, pegs that wear a shield */

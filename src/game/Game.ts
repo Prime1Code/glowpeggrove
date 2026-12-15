@@ -5,7 +5,7 @@ import type { LevelSnapshot } from '../storage';
 import { mods as fullMods, type Mods } from './mods';
 import {
   RedMod, RED_GOOD, GIANT_R, BIG_BUCKET_HALF, SMALL_BUCKET_HALF, RACING, CHARGED_POWERS, Peg, Ball, Boss, GameState, GameEvents, BALL_R, FIRE_R,
-  PEG_R, LinkKind, CANNON, AIM_MAX, LAUNCH_SPEED, BUCKET_HALF, LAUNCHER_SCALE, FEVER_BOWLS, FlipperGeom, LuckyOutcome, MAX_FLIPS, ACED_BONUS,
+  PEG_R, LinkKind, CANNON, AIM_MAX, LAUNCH_SPEED, BUCKET_HALF, LAUNCHER_SCALE, FINALE_BOWLS, FlipperGeom, LuckyOutcome, MAX_FLIPS, ACED_BONUS,
   SHARPSHOOTER, DT, mulberry32, KinState, NetEvent, WireKin, NetLink, Tag, newStats, GameStats, DuelSide, FIELD_MODS,
 } from './rules';
 import { withMorePegs, playablePegs, flipperGeom, bucketTargetX, pegPose, addLily, makeBall, pull, lagStep, drive, multiplierFor } from './field';
@@ -42,7 +42,7 @@ export class Game {
   timeScale = 1;
   /** fraction of a physics step elapsed since the last one, for render interpolation */
   interp = 0;
-  feverHold = 0;
+  finaleHold = 0;
   bucketPrevX = FIELD_W / 2;
   /** interpolated draw position of a ball */
   ballDrawPos(b: Ball) {
@@ -78,8 +78,8 @@ export class Game {
   slowMoActive = false;
   slowMoTarget: Peg | null = null;
   freeBallThresholdsHit = 0;
-  feverActive = false;
-  feverBowlHit = -1;
+  finaleActive = false;
+  finaleBowlHit = -1;
   /** Shadow Step: returns left in this shot without using a charge (a relic, `Mods.shadowRepeat`) */
   shadowFree = 0;
   /** the rewards of the player at the table (Mods.rewards): their counts this level */
@@ -89,7 +89,7 @@ export class Game {
   stats: GameStats = newStats();
   /** Duel mode: two players take turns on one field (null in every other mode) */
   duel: { sides: DuelSide[]; turn: number } | null = null;
-  /** every peg was hit before the fever celebration lit the rest */
+  /** every peg was hit before the Grand Finale lit the rest */
   aced = false;
   /** Balls still to be cashed in after a won level (GameView animates the tally). */
   ballBonusLeft = 0;
@@ -470,7 +470,7 @@ export class Game {
   }
   /** Flippers are visible while up, and at the cannon when the coming shot has them (never as a mere picture mid-shot). */
   get flippersVisible() {
-    return !this.feverActive && (this.flipperBodies.length > 0 || (this.state === 'aim' && this.chargePower === 'flippers' && this.powerCharges > 0));
+    return !this.finaleActive && (this.flipperBodies.length > 0 || (this.state === 'aim' && this.chargePower === 'flippers' && this.powerCharges > 0));
   }
   /** Current angle of the left flipper (the right one mirrors it). */
   get flipperAngle() {
@@ -596,7 +596,7 @@ export class Game {
 
   /** Advance simulation by real dt seconds. */
   update(realDt: number) {
-    this.feverHold = Math.max(0, this.feverHold - realDt);
+    this.finaleHold = Math.max(0, this.finaleHold - realDt);
     const net = this.net, watching = !!net?.watching;
     if (watching !== this.wasWatching) { this.wasWatching = watching; this.acc = 0; }
     if (this.spinHold > 0) {
@@ -607,7 +607,7 @@ export class Game {
         else { this.spinHold = 0; this.report({ t: 'spin', s: this.step }); this.finishSpin(); }
       }
     }
-    const target = this.spinHold > 0 ? 0.02 : this.slowMoActive ? 0.09 : this.feverHold > 0 ? 0.22 : 1;
+    const target = this.spinHold > 0 ? 0.02 : this.slowMoActive ? 0.09 : this.finaleHold > 0 ? 0.22 : 1;
     this.timeScale += (target - this.timeScale) * Math.min(1, realDt * 8);
     if (net && watching) {
       // replay: step to where the shooter was a moment ago (its pace already includes slow motion and the wheel)
@@ -673,7 +673,7 @@ export class Game {
     const movers: [PegDef, Body][] = [];
     for (const p of this.pegs) if (p.def.motion && p.body) movers.push([p.def, p.body]);
     this.bossLag = lagStep(this.bossLag, this.mod === 'stun');
-    drive(this.time, this.bucketBody, movers, this.feverActive, this.bucketMin(this.flippersVisible), this.bucketSpeed, this.bossLag, this.bucketOff);
+    drive(this.time, this.bucketBody, movers, this.finaleActive, this.bucketMin(this.flippersVisible), this.bucketSpeed, this.bossLag, this.bucketOff);
     if (this.flipperBodies.length) this.driveFlippers();
     this.world.step(DT, 8, 3);
     this.bucketX = this.bucketBody.getPosition().x;
@@ -744,16 +744,16 @@ export class Game {
       if (pos.y < -1.2) {
         ball.alive = false;
         this.ev.ballOut(pos.x);
-        if (this.feverActive && this.feverBowlHit < 0 && (!this.duel || this.coop)) {
+        if (this.finaleActive && this.finaleBowlHit < 0 && (!this.duel || this.coop)) {
           const bowl = Math.max(0, Math.min(4, Math.floor((pos.x / FIELD_W) * 5)));
-          this.feverBowlHit = bowl;
-          this.score += FEVER_BOWLS[bowl];
-          this.stats.bowl = FEVER_BOWLS[bowl];
-          this.ev.feverBowl(FEVER_BOWLS[bowl], bowl);
+          this.finaleBowlHit = bowl;
+          this.score += FINALE_BOWLS[bowl];
+          this.stats.bowl = FINALE_BOWLS[bowl];
+          this.ev.finaleBowl(FINALE_BOWLS[bowl], bowl);
         }
       }
       // Slow-mo: approaching the final orange peg
-      const last = this.feverActive || !this.settingsSlowMo ? null : this.finisher();
+      const last = this.finaleActive || !this.settingsSlowMo ? null : this.finisher();
       if (last) {
         const dx = last.x - pos.x, dy = last.y - pos.y;
         const d = Math.hypot(dx, dy);
@@ -767,7 +767,7 @@ export class Game {
 
     // the shot is over once every ball is gone AND every delayed chain (vines, rumble, starfall, arrow) and
     // the lucky wheel have played out: pegs they light later would otherwise stay lit on the field
-    if ((this.state === 'shot' || this.state === 'fever') && this.balls.length === 0 && this.chainQueue.length === 0 && !this.spinPending && !this.redPending) {
+    if ((this.state === 'shot' || this.state === 'finale') && this.balls.length === 0 && this.chainQueue.length === 0 && !this.spinPending && !this.redPending) {
       this.shotEndTimer += DT;
       if (this.shotEndTimer > 0.15) {
         this.shotEndTimer = 0;
@@ -779,7 +779,7 @@ export class Game {
     // (only worked out when someone listens: an online watcher or a replay being recorded)
     if (!this.net?.watching && (this.net || this.tap)) {
       if (this.shotEnded) this.report({ t: 'shotEnd', s: this.step, d: this.digest() });
-      else if ((this.state === 'shot' || this.state === 'fever') && this.step % 12 === 0) this.report({ t: 'ck', s: this.step, ...this.checkpoint() });
+      else if ((this.state === 'shot' || this.state === 'finale') && this.step % 12 === 0) this.report({ t: 'ck', s: this.step, ...this.checkpoint() });
     }
     this.shotEnded = false;
   }
@@ -823,7 +823,7 @@ export class Game {
       this.ev.freeBall(f.reason, f.x, f.y);
     }
     this.pendingFreeBalls.length = 0;
-    if (this.feverActive) {
+    if (this.finaleActive) {
       this.aced = this.pegs.every((p) => p.removed || p.lit);
       if (this.aced && !this.duel) {
         // Aced: not a single peg was left for the celebration (the bonus is kept in stats.perfect, the saved name)

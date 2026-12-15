@@ -116,7 +116,7 @@ export const redWheelMethods = {
   /** The red peg moves on every turn (until both have been hit); never on a peg of another colour. */
   pickRed(this: Game) {
     for (const p of this.pegs) if (p.kind === 'red' && !p.lit) p.kind = 'blue';
-    if (this.redLeft <= 0 || this.feverActive) return;
+    if (this.redLeft <= 0 || this.finaleActive) return;
     const blues = this.pegs.filter((p) => p.kind === 'blue' && !p.removed && !p.lit && !p.def.boss);
     if (blues.length) blues[Math.floor(this.rng() * blues.length)].kind = 'red';
   },

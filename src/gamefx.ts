@@ -1,5 +1,5 @@
 // Effects on top of the field: score popups, banners, power sparks and intros, cash-in of the last ball, coin flip,
-// red and lucky wheels, flashes, jackpots and fever rockets. Methods of the GameView (see the end of GameView.ts).
+// red and lucky wheels, flashes, jackpots and Grand Finale rockets. Methods of the GameView (see the end of GameView.ts).
 
 import { LUCKY_WHEEL, redMod } from './game/rules';
 import { heroImg, powerName } from './heroes';
@@ -214,8 +214,8 @@ export const fxMethods = {
     setTimeout(() => el.remove(), 2700);
   },
 
-  /** Ornate ribbon banner with light rays (fever start / level clear). */
-  feverBanner(this: GameView, text: string, kind: 'fever' | 'clear' = 'fever') {
+  /** Ornate ribbon banner with light rays (Grand Finale start / level clear). */
+  ribbonBanner(this: GameView, text: string, kind: 'finale' | 'clear' = 'finale') {
     const el = document.createElement('div');
     el.className = `fbanner ${kind}`;
     const sparks = Array.from({ length: 14 }, (_, i) => `<i class="sp" style="--a:${(i / 14) * 360}deg;--d:${0.2 + Math.random() * 0.5}s;--r:${0.8 + Math.random() * 0.5}"></i>`).join('');

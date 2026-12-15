@@ -186,7 +186,7 @@ const FX={
       if(w==='levelStart')L.push(F('elite','nur auf Elite-Levels','bool',false,{omit:false}));
       if(w==='levelWon')L.push(F('kinds','nur auf (nichts = alle)','kinds',[],{omit:[]}));
       if(w==='colorCleared')L.push(F('color','Farbe','color','green'));
-      if(w==='peg')L.push(F('color','Farbe','colorAny','any'),F('at','nur der X-te solche Treffer im Schuss (0 = jeder)','int',0,{omit:0}),F('fever','zählt auch im Extreme Fever','bool',true,{omit:true}));
+      if(w==='peg')L.push(F('color','Farbe','colorAny','any'),F('at','nur der X-te solche Treffer im Schuss (0 = jeder)','int',0,{omit:0}),F('fever','zählt auch im Grand Finale','bool',true,{omit:true}));
       if(w==='trick'){L.push(F('trick','Trick','sel','any',{o:ents(TRICKS)}));if(['any','orangeRush','whirlwind'].includes(e.trick??'any'))L.push(F('step','Orange Rush / Whirlwind ab Stufe','int',1,{omit:1}))}
       if(IN_LEVEL.includes(w))L.push(F('perLevel','höchstens X-mal pro Level (0 = immer)','int',0,{omit:0}),F('power','nur mit Kraft','power','',{omit:''}));
       const gifts=SCHEMA.gifts[w]||[];L.push(F('give','gib','sel',gifts[0],{o:gifts.map(x=>[x,GIFT[x]])}));
@@ -199,7 +199,7 @@ const FX={
       if(IN_LEVEL.includes(w))L.push(F('label','Text im Spiel (leer = Standard)','text',g==='clones'?'Ball Clone!':'',{omit:''}));
       return L},
     t:e=>{const c=[TRIG[e.when]];
-      if(e.when==='peg')c.push(COL[e.color]?.[0]+(e.at?` (${e.at}. im Schuss)`:'')+(e.fever===false?', nicht im Fever':''));
+      if(e.when==='peg')c.push(COL[e.color]?.[0]+(e.at?` (${e.at}. im Schuss)`:'')+(e.fever===false?', nicht im Grand Finale':''));
       if(e.when==='trick')c.push(TRICKS[e.trick||'any']+(e.step>1?` ab Stufe ${e.step}`:''));
       if(e.when==='colorCleared')c.push(COL[e.color]?.[0]);
       if(e.when==='levelStart'&&e.elite)c.push('(Elite)');

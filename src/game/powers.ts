@@ -90,7 +90,7 @@ export const powerMethods = {
    *  makes one charge do it more than once in the same shot (`Mods.shadowRepeat`). True when it did. */
   shadowStep(this: Game, ball: Ball, x: number, vel: Vec2): boolean {
     const y = ball.body.getPosition().y;
-    if (!(y < -0.6 && !this.feverActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0))) return false;
+    if (!(y < -0.6 && !this.finaleActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0))) return false;
     if (this.shadowFree > 0) this.shadowFree--;
     else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
     const nx = Math.max(1, Math.min(FIELD_W - 1, x));

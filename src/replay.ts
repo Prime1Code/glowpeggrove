@@ -8,7 +8,7 @@
 
 import { Game } from './game/Game';
 import { pegPose } from './game/field';
-import { DT, type Digest, type GameState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/rules';
+import { DT, type Digest, type SavedState, type GameStats, type NetEvent, type NetLink, type WireKin } from './game/rules';
 import { HEROES, type PowerId } from './heroes';
 import type { CloneDirection, Mods, PegColor, RewardRule } from './game/mods';
 import { BUILD } from './version';
@@ -57,7 +57,7 @@ export interface ReplayHeader {
 /** Replays recorded before version 99 had one player (`name`, `hero`) and are read as such. */
 type ReplayHeaderV1 = Omit<ReplayHeader, 'v' | 'players'> & { v: 1; name: string; hero: string };
 function upgradeHeader(h: ReplayHeader | ReplayHeaderV1): ReplayHeader {
-  // older names: the Adventure is the Hero Trail since version 124; the level was 'lv' and a fever bowl 'bin' before 126
+  // older names: the Adventure is the Hero Trail since version 124; the level was 'lv' and a Grand Finale bowl 'bin' before 126
   if ((h.mode as string) === 'adventure') h = { ...h, mode: 'herotrail' };
   const old = h as unknown as Rec;
   if ('lv' in old) { const { lv, ...rest } = old; h = { ...rest, stage: lv } as unknown as typeof h; }
@@ -73,7 +73,8 @@ type Entry = [number, string, ...unknown[]];
 export interface Replay { h: ReplayHeader; m: Entry[] }
 
 // ---------------- compact encoding ----------------
-const STATES: GameState[] = ['aim', 'shot', 'clearing', 'fever', 'won', 'lost'];
+/** saved states, by their saved names (the Grand Finale is 'fever') */
+const STATES: SavedState[] = ['aim', 'shot', 'clearing', 'fever', 'won', 'lost'];
 const POWERS = [...new Set(HEROES.map((h) => h.power))];
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 
@@ -104,7 +105,7 @@ function decDigest(g: Game, a: unknown): Digest {
   return renameOld(o) as unknown as Digest;
 }
 // Digests of older replays use the code's earlier names: coins were 'motes', a shielded peg list was 'armor' and a
-// game's fever bowl was 'bin' (stats). They are renamed in place, so the key order (compared as JSON) stays the same.
+// game's Grand Finale bowl was 'bin' (stats). They are renamed in place, so the key order (compared as JSON) stays the same.
 type Rec = Record<string, unknown>;
 const renameKeys = (o: Rec, names: Record<string, string>): Rec => Object.fromEntries(Object.entries(o).map(([k, v]) => [names[k] ?? k, v]));
 const statsNow = (s: unknown) => (s && typeof s === 'object' ? renameKeys(s as Rec, { bin: 'bowl' }) : s);

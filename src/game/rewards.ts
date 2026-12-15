@@ -32,10 +32,10 @@ export class LevelRewards {
   /** A new shot: the `at` counts start again. */
   newShot() { this.shotCount = []; }
 
-  /** Rule i may go off (its power, Extreme Fever, its count per level); `go` counts it as gone off. */
+  /** Rule i may go off (its power, the Grand Finale, its count per level); `go` counts it as gone off. */
   private open(r: RewardRule, i: number) {
     if (r.power && r.power !== this.g.hero.power) return false;
-    if (r.fever === false && this.g.feverActive) return false;
+    if (r.fever === false && this.g.finaleActive) return false;
     return !(r.perLevel && (this.times[i] ?? 0) >= r.perLevel);
   }
   private go(i: number) { this.times[i] = (this.times[i] ?? 0) + 1; }

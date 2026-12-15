@@ -1,5 +1,5 @@
 // Music tracks, the level playlist and the hero themes. All by Kevin MacLeod (incompetech.com, CC-BY 4.0),
-// except the fever ode (Beethoven 9/IV, Horenstein 1956, public domain). See CREDITS.md.
+// except the Grand Finale ode (Beethoven 9/IV, Horenstein 1956, public domain). See CREDITS.md.
 // Picked to sound alike: playful acoustic / orchestral pieces (celesta, flutes, strings, harp, glockenspiel,
 // woodwinds), feel mostly bouncy, bright, humorous or mystical. Playback lives in audio.ts.
 
@@ -29,7 +29,7 @@ export const MUSIC = {
   amok: 'amok', // Run Amok
   calltoadventure: 'calltoadventure', // Call to Adventure
   sergio: 'sergio', // Sergio's Magic Dustbin
-  ode: 'ode', // Extreme Fever: Ode to Joy
+  ode: 'ode', // Grand Finale: Ode to Joy
 } as const;
 export type MusicName = keyof typeof MUSIC;
 

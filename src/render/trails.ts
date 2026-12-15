@@ -7,7 +7,7 @@ import { PATH_MAX } from './materials';
 import type { Renderer } from './Renderer';
 
 export const trailMethods = {
-  /** Extreme Fever rainbow trail for ball `i`: the last 0.4 s of its flight as a tapering ribbon
+  /** Grand Finale rainbow trail for ball `i`: the last 0.4 s of its flight as a tapering ribbon
    *  whose colours cycle along it (null clears and hides it). */
   updateTrail(this: Renderer, i: number, p: { x: number; y: number } | null, t: number) {
     const MAX = 64;

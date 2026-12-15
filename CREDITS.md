@@ -69,7 +69,7 @@ given a short fade-out (2.5 s) and re-encoded at 96 kbit/s; the 9 tracks added i
 | calltoadventure.mp3 | "Call to Adventure" | hero theme: Fennick the Elf Ranger, level playlist |
 | sergio.mp3 | "Sergio's Magic Dustbin" | hero theme: Ember the Flame Sprite, level playlist |
 
-### Extreme Fever: ode.mp3 (Public Domain)
+### Grand Finale: ode.mp3 (Public Domain)
 
 Excerpt ("Freude, schöner Götterfunken", full chorus) from L. v. Beethoven, Symphony No. 9, 4th movement.
 Recording: Pro Musica Orchester & Chor Wien, Jascha Horenstein, 1956. Marked Public Domain
@@ -85,7 +85,7 @@ flame and air noise), mixed with a synthetic plate reverb:
 - Peg hits `note00`–`note15`: C major pentatonic C4–C7, each note from the nearest harp, marimba,
   upright piano (and, up high, glockenspiel) sample, so nothing is pitched far from its recording.
 - Wall tap: log drum. Slow-mo swell: suspended cymbal and timpani rolls. Gong: gong and timpani.
-  Rumble: bass drum, timpani, cymbal. Fever bucket and fireworks: glockenspiel glissandi, sleigh bells,
+  Rumble: bass drum, timpani, cymbal. Grand Finale bowls and fireworks: glockenspiel glissandi, sleigh bells,
   timpani, bass drum. UI and shot: marimba and harp. Free ball, power, win and fail: piano, harp, bell tree.
   Shield splinter `ice`: a high xylophone flam (G6, C7) over a light shard tinkle from a glass-break
   recording (Miscellania), with a soft attack and the same plate reverb as the peg chimes (`tools/icecrack.py`).

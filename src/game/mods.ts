@@ -99,7 +99,7 @@ export type TrickId = (typeof TRICK_IDS)[number];
 /** A reward inside a level. `when`:
  *  - 'bucket': a bucket catch;
  *  - 'peg': a lit peg of `color` ('any': every peg), with `at` only the at-th such peg of a shot, with `fever` false
- *    not during Extreme Fever;
+ *    not during the Grand Finale (saved name `fever`, Extreme Fever until build 183);
  *  - 'trick': a trick (`trick`, 'any': every one), Orange Rush and Whirlwind from step `step` on;
  *  - 'lastBall': the level's last ball (not a clone, not a power) on the first peg it lights.
  *  `perLevel`: at most this many times a level; `power`: only for heroes with that power.

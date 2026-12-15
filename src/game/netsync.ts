@@ -3,7 +3,7 @@
 
 import { Vec2 } from 'planck';
 import { type BossAbility } from '../levels';
-import { RedMod, CANNON, KinState, NetEvent, WireKin, Digest } from './rules';
+import { RedMod, CANNON, KinState, NetEvent, WireKin, Digest, savedState } from './rules';
 import type { Game } from './Game';
 
 export const netSyncMethods = {
@@ -57,8 +57,8 @@ export const netSyncMethods = {
       lit: this.pegs.filter((p) => p.lit && !p.removed).map((p) => p.id),
       removed: this.pegs.filter((p) => p.removed).map((p) => p.id),
       broken: this.pegs.filter((p) => p.shielded && !p.shield).map((p) => p.id),
-      state: this.state,
-      fever: this.feverActive,
+      state: savedState(this.state),
+      fever: this.finaleActive,
       ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, stats: { ...this.stats }, coins: this.coins } }),
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
@@ -120,14 +120,14 @@ export const netSyncMethods = {
 
   /** Watcher: the shot is over where the shooter says so (if the replay still has a ball in play, it ends now). */
   remoteShotEnd(this: Game, d: Digest) {
-    if (this.state === 'shot' || this.state === 'fever') {
+    if (this.state === 'shot' || this.state === 'finale') {
       for (const b of this.balls) { b.alive = false; if (b.body) this.world.destroyBody(b.body); }
       this.balls = [];
       this.chainQueue = [];
       if (this.redPending) { this.nextMod = this.redPending.mod; this.redPending = null; }
       this.spinPending = null;
       this.spinHold = 0;
-      if (d.fever && !this.feverActive) this.feverActive = true;
+      if (d.fever && !this.finaleActive) this.finaleActive = true;
       this.endShot();
     }
     if (this.applyDigest(d)) this.ev.resynced?.();
