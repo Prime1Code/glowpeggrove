@@ -11,6 +11,9 @@ npm run start:windowed # dasselbe im Fenster
 npm run pack           # fertige Programmordner für Windows und Linux (x64) in electron/out/
 ```
 
+Ein neuer Build mit neuer Version (Version +1, Commit, Push auf master): `build-desktop.sh` bzw. `build-desktop.bat` im
+Projektordner.
+
 Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die App merkt sich die Wahl in
 `window.json` im Speicherordner (nicht in den Spielständen); ohne die Datei startet sie im Vollbild.
 `--windowed` / `--fullscreen` beim Start gehen der gemerkten Wahl vor, ohne sie zu ändern. Beenden: das
