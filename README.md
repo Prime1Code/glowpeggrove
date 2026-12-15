@@ -18,6 +18,11 @@ Steam); see electron/README.md. It shows the same web build under the fixed addr
 `localStorage` as the browser does, starts full screen (Settings → Fullscreen switches the window and is remembered)
 and has a quit icon on the main menu. Shared links (invites, replays) point to the web version.
 
+Since build 190 the program folders (`npm run pack`, `build-desktop`) hold the web build inside the one archive
+`resources/app.asar` instead of an open `resources/dist` folder (hidden, not encrypted), and Electron's fuses let
+the app load only from that archive and switch off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`. The
+archive's checksum is not checked at start (Electron does not check it on Linux; untested on Windows).
+
 ### Install as an app
 
 Glowpeg Grove is a Progressive Web App. It can be installed and then starts full screen from the home screen or app list, also offline.
