@@ -29,7 +29,9 @@ Since build 191 the desktop app has the game's version: BUILD from `src/version.
 GitHub entry. There is also a macOS build (universal: Intel and Apple Silicon, ad-hoc signed, not notarized); it can
 only be built on a Mac, so GitHub builds it: Actions → "Desktop-App bauen" builds Windows, Linux and macOS on every new
 build on master and offers them as downloads. Linux now also comes as `.tar.gz`, which keeps the execute permissions
-even when built on Windows.
+even when built on Windows. On Linux the app is started by the script `Glowpeg Grove` (the program itself is
+`glowpeg-grove-bin`): where the system does not allow Chromium's sandbox (Ubuntu from 24.04, the Steam Linux Runtime),
+Electron would abort at once, so only there the script starts it without the sandbox.
 
 ### Install as an app
 

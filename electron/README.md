@@ -34,7 +34,7 @@ Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die 
 |---|---|
 | `main.js` | Fenster, Vollbild, liefert `dist/` über die feste Adresse `app://glowpeg/` aus, nur eine laufende App, Links nach draußen im Browser |
 | `icons/` | App-Symbol: `icon.png` (Fenster, Taskleiste, Linux), `icon.ico` (die `.exe` unter Windows) und `icon.icns` (macOS), alle aus `public/icons/icon-512.png` |
-| `pack.mjs` | `npm run pack`: packt die Hülle und den Web-Build in `resources/app.asar` und setzt die Fuses (siehe unten) |
+| `pack.mjs` | `npm run pack`: packt die Hülle und den Web-Build in `resources/app.asar`, setzt Version, Hersteller und die Fuses (siehe unten), Linux-Start-Skript und `.tar.gz`, auf dem Mac Signatur und `.zip` |
 | `preload.js` | Gibt dem Spiel `window.glowpegDesktop` mit: Adresse der Web-Version für geteilte Links, `quit()`, `toggleFullscreen()` |
 | `../src/desktop.ts` | Im Spiel: `desktop()` (die Schnittstelle oben, nur in der App), `pageUrl()` für Einladungen und Replay-Links |
 
@@ -78,6 +78,13 @@ Steamworks (Erfolge, Overlay, Cloud), Controller-Steuerung, Code-Signatur für W
 ein Apple-Entwicklerkonto; bis dahin warnt macOS beim ersten Start einer heruntergeladenen App), Startmenü-Eintrag
 unter Linux (`.desktop`-Datei).
 
-Ungeprüft: die Windows- und die macOS-App wurden hier nie gestartet (nur gebaut und ihre Details gelesen); unter Linux
-ist offen, ob Chromiums Sandbox überall startet (manche Systeme, z. B. Ubuntu ab 24.04, sperren sie ohne
-`--no-sandbox` oder ein root-eigenes `chrome-sandbox` mit Setuid-Bit).
+Ungeprüft: die Windows-App wurde nie gestartet (nur gebaut und ihre Details gelesen).
+
+## Linux: Start-Skript und Sandbox
+
+Gestartet wird das Skript `Glowpeg Grove`; das Programm selbst heißt `glowpeg-grove-bin`. Chromiums Sandbox braucht
+unprivilegierte User-Namespaces oder ein `chrome-sandbox`, das root gehört und das Setuid-Bit hat. Ubuntu ab 24.04 (per
+AppArmor) und die Steam Linux Runtime erlauben keins von beiden; dort bricht Electron sofort ab ("The SUID sandbox
+helper binary was found, but is not configured correctly"), noch bevor `main.js` läuft. Das Skript prüft das vorher
+und startet nur dann (und als root) mit `--no-sandbox`. Die Seiten der App kommen alle aus `app.asar`; fremde Links
+öffnen im Browser.

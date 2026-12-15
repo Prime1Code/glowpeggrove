@@ -12,13 +12,15 @@
 // 4. Fuses (Schalter in der Electron-Programmdatei): die App lädt nur aus app.asar; Wege, fremden Code
 //    einzuschleusen (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect), sind abgeschaltet. Die Prüfsumme des
 //    Archivs beim Start (EnableEmbeddedAsarIntegrityValidation) ist bewusst aus.
-// 5. Linux: das .tar.gz hält die Ausführrechte fest (Programm, chrome-sandbox, chrome_crashpad_handler, .so), auch
-//    wenn unter Windows gebaut wird, wo der Ordner sie verliert. Unter Linux also das .tar.gz weitergeben.
+// 5. Linux: gestartet wird das Skript "Glowpeg Grove" (LINUX_START unten), das Programm selbst heißt
+//    glowpeg-grove-bin. Das .tar.gz hält die Ausführrechte fest (Skript, Programm, chrome-sandbox,
+//    chrome_crashpad_handler, .so), auch wenn unter Windows gebaut wird, wo der Ordner sie verliert. Unter Linux also
+//    das .tar.gz weitergeben.
 //
 // Das versteckt die Dateien, es verschlüsselt sie nicht: app.asar lässt sich mit @electron/asar auspacken.
 import { packager } from '@electron/packager';
 import { flipFuses, FuseVersion, FuseV1Options } from '@electron/fuses';
-import { cpSync, existsSync, lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -28,6 +30,22 @@ import { gzipSync } from 'node:zlib';
 const NAME = 'Glowpeg Grove';
 const COMPANY = 'MaxIt Studios';
 const COPYRIGHT = `© ${new Date().getFullYear()} ${COMPANY}`;
+const LINUX_BIN = 'glowpeg-grove-bin';
+// Chromiums Sandbox braucht unter Linux unprivilegierte User-Namespaces oder ein chrome-sandbox, das root gehört und
+// das Setuid-Bit hat. Manche Systeme erlauben keins von beiden (Ubuntu ab 24.04 sperrt die Namespaces per AppArmor,
+// ebenso die Steam Linux Runtime); dann bricht Electron sofort mit "The SUID sandbox helper binary was found, but is
+// not configured correctly" ab, noch bevor main.js läuft. Nur in diesem Fall startet das Skript ohne Sandbox.
+const LINUX_START = `#!/bin/sh
+# Startet Glowpeg Grove. Ohne Sandbox nur, wenn das System sie nicht zulässt (siehe electron/pack.mjs).
+here=$(dirname "$(readlink -f "$0")")
+bin="$here/${LINUX_BIN}"
+sandbox="$here/chrome-sandbox"
+# als root lässt Chromium sich nur ohne Sandbox starten
+if [ "$(id -u)" = 0 ]; then exec "$bin" --no-sandbox "$@"; fi
+if [ -u "$sandbox" ] && [ "$(stat -c %u "$sandbox" 2>/dev/null)" = 0 ]; then exec "$bin" "$@"; fi
+if command -v unshare >/dev/null 2>&1 && unshare -Ur true >/dev/null 2>&1; then exec "$bin" "$@"; fi
+exec "$bin" --no-sandbox "$@"
+`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -87,11 +105,14 @@ const run = (cmd, args, cwd) => {
 };
 
 for (const [platform, arch] of targets) {
-  const [dir] = await packager({ ...common, platform, arch });
+  const [dir] = await packager({ ...common, platform, arch, ...(platform === 'linux' ? { executableName: LINUX_BIN } : {}) });
   if (platform === 'win32') {
     await flipFuses(path.join(dir, `${NAME}.exe`), fuses);
   } else if (platform === 'linux') {
-    await flipFuses(path.join(dir, NAME), fuses);
+    await flipFuses(path.join(dir, LINUX_BIN), fuses);
+    const start = path.join(dir, NAME);
+    writeFileSync(start, LINUX_START);
+    chmodSync(start, 0o755);
     const tgz = `${dir}.tar.gz`;
     writeFileSync(tgz, gzipSync(tarOf(dir)));
     console.log(`Linux-Archiv: ${tgz}`);
@@ -113,7 +134,7 @@ for (const [platform, arch] of targets) {
 /** A tar archive (ustar) of `dir`, under its folder name. Modes are set here, not read from the disk: Windows keeps
  *  no execute bit, and a Linux program without one does not start. */
 function tarOf(dir) {
-  const isExec = (name) => name === NAME || name === 'chrome-sandbox' || name === 'chrome_crashpad_handler' || /\.so(\.\d+)*$/.test(name);
+  const isExec = (name) => name === NAME || name === LINUX_BIN || name === 'chrome-sandbox' || name === 'chrome_crashpad_handler' || /\.so(\.\d+)*$/.test(name);
   const mtime = Math.floor(Date.now() / 1000);
   const blocks = [];
   const header = (full, size, mode, type) => {

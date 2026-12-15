@@ -30,8 +30,8 @@ jobs:
           - os: macos-latest # macOS (universal: Intel und Apple Silicon)
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -51,12 +51,13 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq xvfb
           mkdir -p /tmp/probe && tar -xzf "electron/out/Glowpeg Grove-linux-x64.tar.gz" -C /tmp/probe
           cd "/tmp/probe/Glowpeg Grove-linux-x64"
-          ls -l "Glowpeg Grove" chrome-sandbox chrome_crashpad_handler
-          xvfb-run -a "./Glowpeg Grove" --windowed > /tmp/probe/log.txt 2>&1 & pid=$!
+          ls -l "Glowpeg Grove" glowpeg-grove-bin chrome-sandbox chrome_crashpad_handler
+          echo "AppArmor sperrt User-Namespaces: $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo unbekannt)"
+          xvfb-run -a "./Glowpeg Grove" --windowed > /tmp/probe/log.txt 2>&1 &
           sleep 20
           cat /tmp/probe/log.txt
-          pgrep -f "Glowpeg Grove-linux-x64/Glowpeg Grove" > /dev/null || { echo "Programm läuft nicht mehr"; exit 1; }
-          pkill -f "Glowpeg Grove-linux-x64/Glowpeg Grove" || true
+          ps -eo args | grep "[g]lowpeg-grove-bin" | grep -v -- "--type=" || { echo "Programm läuft nicht mehr"; exit 1; }
+          pkill -f glowpeg-grove-bin || true
       - name: Probestart macOS
         if: runner.os == 'macOS'
         run: |
@@ -70,18 +71,18 @@ jobs:
           kill -0 $pid || { echo "Programm läuft nicht mehr"; exit 1; }
           kill $pid || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: runner.os == 'Linux'
         with:
           name: Glowpeg Grove-win32-x64
           path: electron/out/Glowpeg Grove-win32-x64/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: runner.os == 'Linux'
         with:
           name: Glowpeg Grove-linux-x64
           path: electron/out/Glowpeg Grove-linux-x64.tar.gz
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: runner.os == 'macOS'
         with:
           name: Glowpeg Grove-darwin-universal
