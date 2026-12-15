@@ -115,8 +115,8 @@ export const fieldViewMethods = {
         }
         if (Math.random() < 0.8) this.emit(p.x, p.y, 1, '#ffe080', { speed: 3, life: 0.55, size: 0.18, grav: 3, drag: 1, shape: 1 });
       }
-      this.updateTrail(i, g.feverActive ? p : null, t);
-      if (g.feverActive) {
+      this.updateTrail(i, g.finaleActive ? p : null, t);
+      if (g.finaleActive) {
         // rainbow sparkles spraying off the trail, their hue running through the colours
         for (let k = 0; k < 2; k++) {
           this.rainbowCol.setHSL((t * 0.9 + k * 0.5 + Math.random() * 0.15) % 1, 1, 0.66);
@@ -181,7 +181,7 @@ export const fieldViewMethods = {
     this.shadowFx = Math.max(0, this.shadowFx - dt * 1.4);
 
     // bucket
-    this.bucket.visible = !g.feverActive;
+    this.bucket.visible = !g.finaleActive;
     this.bucket.position.set(g.bucketDrawX, BUCKET_Y + 0.05, 0.2);
     // Big Bucket: wider (eases there and back)
     this.bucket.scale.x += (g.bucketHalf / BUCKET_HALF - this.bucket.scale.x) * Math.min(1, dt * 6);

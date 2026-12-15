@@ -4,7 +4,7 @@
 import { World, Vec2, Circle, Box, Edge, Polygon, type Body } from 'planck';
 import { FIELD_H, FIELD_W, type LevelDef, type PegDef } from '../levels';
 import {
-  MAGNET, BALL_R, PEG_R, BRICK_T, CANNON, BUCKET_TOP, BUCKET_HALF, BUCKET_MAX_V, FEVER_BOWLS, FLIPPER, FlipperGeom, DT, Tag,
+  MAGNET, BALL_R, PEG_R, BRICK_T, CANNON, BUCKET_TOP, BUCKET_HALF, BUCKET_MAX_V, FINALE_BOWLS, FLIPPER, FlipperGeom, DT, Tag,
 } from './rules';
 
 const moreMemo = new Map<LevelDef, Map<number, LevelDef>>();
@@ -194,13 +194,13 @@ export function addWalls(world: World) {
   walls.createFixture(new Edge(new Vec2(0, FIELD_H + 0.6), new Vec2(FIELD_W, FIELD_H + 0.6)), wf);
 }
 
-/** Solid pillars between the five fever bowls (matching the drawn gold pillars), so a ball
+/** Solid pillars between the five Grand Finale bowls (matching the drawn gold pillars), so a ball
  *  that drops into a bowl stays in it and the bowl it falls through is the one that scores. */
-export function addFeverPillars(world: World) {
+export function addFinalePillars(world: World) {
   const body = world.createBody();
   const fd = { restitution: 0.5, friction: 0.05, userData: { type: 'wall' } as Tag };
-  for (let k = 1; k < FEVER_BOWLS.length; k++) {
-    const x = k * (FIELD_W / FEVER_BOWLS.length), top = 1.85, bottom = -3;
+  for (let k = 1; k < FINALE_BOWLS.length; k++) {
+    const x = k * (FIELD_W / FINALE_BOWLS.length), top = 1.85, bottom = -3;
     body.createFixture(new Box(0.15, (top - bottom) / 2, new Vec2(x, (top + bottom) / 2), 0), fd);
     body.createFixture(new Circle(new Vec2(x, top), 0.18), fd);
   }
@@ -276,11 +276,11 @@ export function lagStep(lag: number, stunned: boolean) {
   return stunned ? lag + DT : lag > 0 ? Math.max(0, lag - 2 * DT) : 0;
 }
 
-export function drive(time: number, bucket: Body, movers: [PegDef, Body][], fever: boolean, bucketMin = 0, speed = 1, lag = 0, off = 0) {
+export function drive(time: number, bucket: Body, movers: [PegDef, Body][], finale: boolean, bucketMin = 0, speed = 1, lag = 0, off = 0) {
   const bt = time * speed + off;
   const bx = bucketMin > 0 ? bucketTargetX(bt, bucketMin) : bucketTargetX(bt);
   const bp = bucket.getPosition();
-  if (fever) {
+  if (finale) {
     if (bp.y > -5) bucket.setTransform(new Vec2(bx, -10), 0);
     bucket.setLinearVelocity(new Vec2(0, 0));
   } else bucket.setLinearVelocity(new Vec2(Math.max(-BUCKET_MAX_V, Math.min(BUCKET_MAX_V, (bx - bp.x) / DT)), 0));

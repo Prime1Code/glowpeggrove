@@ -32,7 +32,7 @@ export class Renderer {
   private paintAspect = 1.6;
   private paintExposure = 0.7;
   private paintExposureTarget = 0.7;
-  private bgMat: THREE.ShaderMaterial; // overlay effects (fireflies, rays, fever)
+  private bgMat: THREE.ShaderMaterial; // overlay effects (fireflies, rays, Grand Finale)
   private bgMesh: THREE.Mesh;
   private panelMat: THREE.ShaderMaterial;
   private frameGroup = new THREE.Group();
@@ -56,7 +56,7 @@ export class Renderer {
   shadowTex = shadowTexture();
   glowTex = glowTexture();
   ballMeshes: { ball: THREE.Mesh; glow: THREE.Sprite; shadow: THREE.Mesh; px: number; py: number }[] = [];
-  /** Extreme Fever: a short animated rainbow ribbon behind each ball */
+  /** Grand Finale: a short animated rainbow ribbon behind each ball */
   trails: { mesh: THREE.Mesh; geo: THREE.BufferGeometry; hist: { x: number; y: number; t: number }[] }[] = [];
   trailMat: THREE.ShaderMaterial | null = null;
   rainbowCol = new THREE.Color();
@@ -112,7 +112,7 @@ export class Renderer {
   private zoom = 1;
   get camZoom() { return this.zoom; }
   zoomTarget = 1;
-  private feverFollow = false;
+  private finaleFollow = false;
   private focus = new THREE.Vector2(FIELD_W / 2, FIELD_H / 2);
   focusTarget = new THREE.Vector2(FIELD_W / 2, FIELD_H / 2);
   shock = new THREE.Vector4(0, 0, 0, 0);
@@ -120,8 +120,8 @@ export class Renderer {
   private viewH = 18;
   baseCenter = new THREE.Vector2(FIELD_W / 2, FIELD_H / 2);
   private game: Game | null = null;
-  private fever = 0;
-  feverTarget = 0;
+  private finale = 0;
+  finaleTarget = 0;
   lilyAlpha = 0;
   /** links already drawn: a count would miss new ones when old ones fade in the same frame */
   seenLinks = new WeakSet<object>();
@@ -160,7 +160,7 @@ export class Renderer {
       uniforms: {
         uMap: { value: null }, uUvRect: { value: new THREE.Vector4(0.5, 0.5, 1, 1) }, uCam: { value: new THREE.Vector4() },
         uField: { value: new THREE.Vector4() }, uTint: { value: new THREE.Color(0.625, 0.625, 0.625) },
-        uExposure: { value: 0.7 }, uFieldDim: { value: 0.3 }, uTime: { value: 0 }, uFever: { value: 0 },
+        uExposure: { value: 0.7 }, uFieldDim: { value: 0.3 }, uTime: { value: 0 }, uFinale: { value: 0 },
       },
     });
     this.paintMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.paintMat);
@@ -169,11 +169,11 @@ export class Renderer {
     this.paintMesh.frustumCulled = false;
     this.scene.add(this.paintMesh);
 
-    // shader overlay on top of the painting (fireflies, light shafts, fever rays)
+    // shader overlay on top of the painting (fireflies, light shafts, Grand Finale rays)
     this.bgMat = new THREE.ShaderMaterial({
       vertexShader: S.bgVert, fragmentShader: S.overlayFrag, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
       uniforms: {
-        uTime: { value: 0 }, uAccent: { value: new THREE.Color() }, uVariant: { value: 0 }, uFever: { value: 0 }, uBounds: { value: new THREE.Vector4() },
+        uTime: { value: 0 }, uAccent: { value: new THREE.Color() }, uVariant: { value: 0 }, uFinale: { value: 0 }, uBounds: { value: new THREE.Vector4() },
       },
     });
     this.bgMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.bgMat);
@@ -186,7 +186,7 @@ export class Renderer {
     const pw = FIELD_W, ph = FIELD_H + 0.6, pad = 0.9;
     this.panelMat = new THREE.ShaderMaterial({
       vertexShader: S.simpleVert, fragmentShader: S.panelFrag, transparent: true, depthWrite: false,
-      uniforms: { uSize: { value: new THREE.Vector2(pw, ph) }, uPad: { value: new THREE.Vector2(pad, pad) }, uTime: { value: 0 }, uFever: { value: 0 } },
+      uniforms: { uSize: { value: new THREE.Vector2(pw, ph) }, uPad: { value: new THREE.Vector2(pad, pad) }, uTime: { value: 0 }, uFinale: { value: 0 } },
     });
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(pw + pad * 2, ph + pad * 2), this.panelMat);
     panel.position.set(FIELD_W / 2, FIELD_H / 2 + 0.3, -10);
@@ -273,7 +273,7 @@ export class Renderer {
       this.flipMats = [rim, gold, wood, stripe];
     }
 
-    // fever bowls: five enamel bowls in the catch bowl's style, gold pillars between them,
+    // Grand Finale bowls: five enamel bowls in the catch bowl's style, gold pillars between them,
     // light beams rising behind (shader)
     const RIM = 1.2, BH = 4.2;
     this.bowlsMat = new THREE.ShaderMaterial({ vertexShader: S.simpleVert, fragmentShader: S.bowlsFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uHit: { value: -1 }, uAlpha: { value: 0 }, uSize: { value: new THREE.Vector2(FIELD_W, BH) } } });
@@ -389,7 +389,7 @@ export class Renderer {
     this.post = new ShaderPass({
       uniforms: {
         tDiffuse: { value: null }, uTime: { value: 0 }, uShock: { value: this.shock }, uAberr: { value: 0 },
-        uVignette: { value: 0.6 }, uFever: { value: 0 }, uSlow: { value: 0 }, uAspect: { value: new THREE.Vector2(1, 1) },
+        uVignette: { value: 0.6 }, uFinale: { value: 0 }, uSlow: { value: 0 }, uAspect: { value: new THREE.Vector2(1, 1) },
       },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: S.postFrag,
@@ -534,7 +534,7 @@ export class Renderer {
     (u.uAccent.value as THREE.Color).setRGB(...t.accent);
     u.uVariant.value = t.variant;
     this.accent.setRGB(...t.accent);
-    this.fever = this.feverTarget = 0;
+    this.finale = this.finaleTarget = 0;
     this.bowls.visible = this.bowlGroup.visible = false;
     this.bowlsMat.uniforms.uHit.value = -1;
     this.bowlHitT = -1;
@@ -563,7 +563,7 @@ export class Renderer {
     this.setBackdrop('menu', [1, 0.9, 0.75], 0.72);
     this.bgMat.uniforms.uVariant.value = 0;
     (this.bgMat.uniforms.uAccent.value as THREE.Color).setRGB(1, 0.85, 0.6);
-    this.fever = this.feverTarget = 0;
+    this.finale = this.finaleTarget = 0;
     this.particles.length = 0;
   }
 
@@ -616,7 +616,7 @@ export class Renderer {
 
   bucketFlash() { this.bucketGlow = 1.5; }
 
-  feverBowlHit(i: number) { this.bowlsMat.uniforms.uHit.value = i; this.bowlHitT = 0; }
+  finaleBowlHit(i: number) { this.bowlsMat.uniforms.uHit.value = i; this.bowlHitT = 0; }
 
   // ---------- frame ----------
 
@@ -626,11 +626,11 @@ export class Renderer {
     const t = this.time;
 
     // camera
-    // after the winning hit the camera stays close and rides along with the ball down to the fever buckets
-    const follow = !!g && g.feverActive && g.balls.length > 0 && !g.slowMoActive;
+    // after the winning hit the camera stays close and rides along with the ball down to the Grand Finale bowls
+    const follow = !!g && g.finaleActive && g.balls.length > 0 && !g.slowMoActive;
     if (follow) this.zoomTarget = 2.1;
-    else if (this.feverFollow) this.zoomTarget = 1;
-    this.feverFollow = follow;
+    else if (this.finaleFollow) this.zoomTarget = 1;
+    this.finaleFollow = follow;
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * (follow ? 2.5 : 4));
     if (follow) {
       const b = g!.ballDrawPos(g!.balls[0]);
@@ -679,19 +679,19 @@ export class Renderer {
     this.paintExposure += (this.paintExposureTarget - this.paintExposure) * Math.min(1, dt * 3);
     pu0.uExposure.value = this.paintExposure;
     pu0.uTime.value = t;
-    pu0.uFever.value = this.fever;
+    pu0.uFinale.value = this.finale;
     this.bgMesh.position.set(fx, fy, -30);
     this.bgMesh.scale.set(hw * 2 + 1, hh * 2 + 1, 1);
     const bu = this.bgMat.uniforms;
     bu.uTime.value = t;
     (bu.uBounds.value as THREE.Vector4).set(fx - hw, fy - hh, fx + hw, fy + hh);
-    this.fever += (this.feverTarget - this.fever) * Math.min(1, dt * 2);
-    bu.uFever.value = this.fever;
+    this.finale += (this.finaleTarget - this.finale) * Math.min(1, dt * 2);
+    bu.uFinale.value = this.finale;
     this.panelMat.uniforms.uTime.value = t;
-    this.panelMat.uniforms.uFever.value = this.fever;
+    this.panelMat.uniforms.uFinale.value = this.finale;
 
     for (const m of [this.lilyMat, this.bowlsMat, this.guideMat, this.pathMat, this.fireMat, this.arrowMat]) m.uniforms.uTime.value = t;
-    this.bowlsMat.uniforms.uAlpha.value = this.fever;
+    this.bowlsMat.uniforms.uAlpha.value = this.finale;
     if (this.bowlGroup.visible) {
       // bowls rise into place one after another, then bob gently; the hit bowl jumps and glows
       this.bowlsIn += dt;
@@ -717,7 +717,7 @@ export class Renderer {
         p.position.y = -0.42 + (165 / (460 / 3.55)) * kk;
       });
     }
-    if (this.bowls.visible && this.fever > 0.5) {
+    if (this.bowls.visible && this.finale > 0.5) {
       // motes of light drift up out of the chalices
       const BC = ['#5fe0ff', '#c88aff', '#ffd45a', '#c88aff', '#5fe0ff'];
       for (let i = 0; i < 5; i++) if (Math.random() < dt * (i === 2 ? 14 : 8)) {
@@ -783,9 +783,9 @@ export class Renderer {
       this.shock.z += dt * 0.9;
       if (this.shock.z > 1.2) this.shock.w = 0;
     }
-    pu.uFever.value = this.fever;
+    pu.uFinale.value = this.finale;
     pu.uSlow.value = (this.zoom - 1) / 1.1;
-    pu.uAberr.value = this.shake * 1.5 + this.fever * 0.4;
+    pu.uAberr.value = this.shake * 1.5 + this.finale * 0.4;
 
     this.composer.render(dt);
   }

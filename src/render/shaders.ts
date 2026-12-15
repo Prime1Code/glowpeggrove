@@ -147,8 +147,8 @@ void main(){
   gl_FragColor = vec4(pow(o.rgb, vec3(2.2)), o.a);
 }`;
 
-// ---------------- Fever bowls ----------------
-// Light beams rising out of the five fever bowls (the bowls themselves are sprites). Additive.
+// ---------------- Grand Finale bowls ----------------
+// Light beams rising out of the five Grand Finale bowls (the bowls themselves are sprites). Additive.
 export const bowlsFrag = /* glsl */ `
 precision highp float;
 varying vec2 vUv; uniform float uTime; uniform float uHit; uniform float uAlpha; uniform vec2 uSize;
@@ -224,7 +224,7 @@ void main(){ float d = length(vec2(vSide, vAlong)); // the end cap is round
   tint = mix(tint, vec3(1.), .18);
   vec3 c = mix(tint*.95, mix(tint, vec3(1.), .35), core);
   gl_FragColor = vec4(c, clamp(core*.95 + halo*.42, 0., 1.)); }`;
-/** Extreme Fever ball trail: rainbow colours that run along the ribbon, fading to the tail. */
+/** Grand Finale ball trail: rainbow colours that run along the ribbon, fading to the tail. */
 export const trailVert = /* glsl */ `
 attribute float aSide; attribute float aT; varying float vSide; varying float vT;
 void main(){ vSide = aSide; vT = aT; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
@@ -253,7 +253,7 @@ export const postFrag = /* glsl */ `
 precision highp float;
 uniform sampler2D tDiffuse; varying vec2 vUv;
 uniform float uTime; uniform vec4 uShock; // xy center (uv), z age, w strength
-uniform float uAberr; uniform float uVignette; uniform float uFever; uniform float uSlow; uniform vec2 uAspect;
+uniform float uAberr; uniform float uVignette; uniform float uFinale; uniform float uSlow; uniform vec2 uAspect;
 ${rainbowGLSL}
 void main(){
   vec2 uv = vUv;
@@ -274,8 +274,8 @@ void main(){
   float lum = dot(col, vec3(.299,.587,.114));
   float edge = smoothstep(.2,.75,length(cc*uAspect/uAspect.x));
   col = mix(col, vec3(lum)*vec3(1.05,1.,.95), uSlow*edge*.7);
-  // fever: rainbow sheen
-  col += rainbow(uv.x+uv.y+uTime*.3)*uFever*.07;
+  // Grand Finale: rainbow sheen
+  col += rainbow(uv.x+uv.y+uTime*.3)*uFinale*.07;
   // vignette
   col *= 1. - uVignette*dot(cc*1.2,cc*1.2);
   gl_FragColor = vec4(col,1.);
@@ -285,7 +285,7 @@ void main(){
 export const overlayFrag = /* glsl */ `
 precision highp float;
 varying vec2 vUv; varying vec2 vWorld;
-uniform float uTime; uniform vec3 uAccent; uniform float uVariant; uniform float uFever; uniform vec4 uBounds;
+uniform float uTime; uniform vec3 uAccent; uniform float uVariant; uniform float uFinale; uniform vec4 uBounds;
 ${noiseGLSL}
 ${rainbowGLSL}
 void main(){
@@ -311,12 +311,12 @@ void main(){
     vec3 c = abs(uVariant-2.)<.5 ? vec3(1.,.45,.1)*1.6 : abs(uVariant-5.)<.5 ? vec3(.5,.8,1.)*1.4 : snow ? vec3(1.)*1.1 : abs(uVariant-7.)<.5 ? uAccent*1.5 : mix(uAccent, vec3(1.,1.,.8), .5);
     col += c*s*.5;
   }
-  // fever rainbow rays
-  if (uFever > 0.) {
+  // Grand Finale rainbow rays
+  if (uFinale > 0.) {
     vec2 c = w - vec2(10., 18.);
     float a = atan(c.y, c.x);
     float rays = pow(.5+.5*sin(a*18.+t*2.5), 3.);
-    col += rainbow(a*.5+t*.15)*rays*uFever*.45;
+    col += rainbow(a*.5+t*.15)*rays*uFinale*.45;
   }
   gl_FragColor = vec4(col, 1.);
 }`;
@@ -334,7 +334,7 @@ uniform vec4 uUvRect;   // centre.xy, size.xy of the visible window in image uv
 uniform vec4 uCam;      // camera world rect x0,y0,x1,y1
 uniform vec4 uField;    // field world rect x0,y0,x1,y1 (0 size = none)
 uniform vec3 uTint;
-uniform float uExposure; uniform float uFieldDim; uniform float uTime; uniform float uFever;
+uniform float uExposure; uniform float uFieldDim; uniform float uTime; uniform float uFinale;
 ${noiseGLSL}
 ${sdRoundBoxGLSL}
 vec3 grade(vec3 c){
@@ -365,7 +365,7 @@ void main(){
   // canvas grain
   // vignette
   vec2 v = vUv-.5; c *= 1. - dot(v,v)*.6;
-  c = mix(c, c*vec3(1.08,1.02,1.12) + vec3(.02,.01,.03), uFever*.6);
+  c = mix(c, c*vec3(1.08,1.02,1.12) + vec3(.02,.01,.03), uFinale*.6);
   gl_FragColor = vec4(c, 1.);
 }`;
 
@@ -373,7 +373,7 @@ void main(){
 export const panelFrag = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-uniform vec2 uSize; uniform vec2 uPad; uniform float uTime; uniform float uFever;
+uniform vec2 uSize; uniform vec2 uPad; uniform float uTime; uniform float uFinale;
 ${sdRoundBoxGLSL}
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 // Enamel-and-gold frame matching the launcher: violet enamel band between two
@@ -421,7 +421,7 @@ void main(){
     sc = mix(sc, vec3(.13,.07,.17), smoothstep(aa, -aa, abs(r - R) - .02) + smoothstep(aa, -aa, abs(r - R*.68) - .015));
     c = mix(c, sc, setting); a = max(a, setting);
   }
-  c = mix(c, c*vec3(1.1,1.05,1.2), uFever);
+  c = mix(c, c*vec3(1.1,1.05,1.2), uFinale);
   // soft shadows: outside the frame and just inside the field
   float sh = smoothstep(W + .45, W, d) * step(W, d) * .5 + smoothstep(-.35, 0., d) * step(d, 0.) * .35;
   vec4 col = vec4(vec3(0.), sh);

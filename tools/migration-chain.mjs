@@ -382,7 +382,7 @@ async function main() {
     const want = { scoreMult: 1.2, rewards: [
       { when: 'lastBall', perLevel: 1, give: 'clones', n: 1, direction: 'mirror', label: 'Last Light!' },
       { when: 'peg', color: 'green', power: 'twinspark', give: 'clones', n: 3, direction: 'degree', degree: 30, label: 'Twin Flame!' },
-      { when: 'peg', color: 'orange', fever: false, give: 'charges', n: 1 },
+      { when: 'peg', color: 'orange', finale: false, give: 'charges', n: 1 },
       { when: 'peg', color: 'green', perLevel: 1, give: 'charges', n: 1, instant: 'points', points: 4000, label: 'Echo: +1 charge' },
       { when: 'bucket', give: 'charges', n: 2, instant: 'points', points: 6000 },
       { when: 'peg', color: 'gold', give: 'coins', n: 5 }] };

@@ -794,9 +794,9 @@ function results(r: GameResult) {
   const happy = chal ? chalDone : r.won;
   // only announce a hero the first time a level introduces them
   const nextHero = !chal && r.won && i + 1 < LEVELS.length && !LEVELS.slice(0, i + 1).some((l) => l.heroId === LEVELS[i + 1].heroId) ? heroById(LEVELS[i + 1].heroId) : null;
-  const finale = !chal && r.won && i === LEVELS.length - 1;
+  const allDone = !chal && r.won && i === LEVELS.length - 1;
   const hero = heroById(currentHero);
-  const ribbon = chal ? (chalDone ? 'Challenge Complete!' : 'Challenge Failed') : r.won ? (finale ? 'Grove Saved!' : 'Level Cleared!') : 'So Close!';
+  const ribbon = chal ? (chalDone ? 'Challenge Complete!' : 'Challenge Failed') : r.won ? (allDone ? 'Grove Saved!' : 'Level Cleared!') : 'So Close!';
   const starsRow = chal ? `<div class="chal-goal ${chalDone ? 'ok' : ''}"><b>${esc(chal.name)}</b><span>${esc(chal.desc)}</span></div>`
     : `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < starCount ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(L.stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>`;
   const achHtml = achUnlocked(fresh);
@@ -822,7 +822,7 @@ function results(r: GameResult) {
         </div>
         ${achHtml}
         ${nextHero && mode === 'herotrail' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
-        ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} levels. Try for higher scores in Quick Play!</p>` : ''}
+        ${allDone ? `<p class="all-done">You've conquered all ${LEVELS.length} levels. Try for higher scores in Quick Play!</p>` : ''}
         ${replays.replayRowHTML()}
         <div class="row">
           ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.herotrail.unlocked) ? '<button class="btn primary" id="b-next">Next Level</button>' : ''}
@@ -847,7 +847,7 @@ function results(r: GameResult) {
   const backToResults = () => { closeView(true); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail'); };
   const resMode = mode;
   replays.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
-  // the fever ode belongs to the level just played: leaving the results returns to the menu music
+  // the Grand Finale ode belongs to the level just played: leaving the results returns to the menu music
   on('#b-next', () => { closeView(); mode === 'herotrail' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
   on('#b-menu', () => {

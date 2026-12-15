@@ -34,8 +34,8 @@ export interface Effect {
   at?: number;
   /** peg, lastBall, bucket, trick: at most this many times a level */
   perLevel?: number;
-  /** peg: also during Extreme Fever (default yes) */
-  fever?: boolean;
+  /** peg: also during the Grand Finale (default yes) */
+  finale?: boolean;
   /** trick: which one ('any': every one), Orange Rush and Whirlwind from this step on */
   trick?: TrickId | 'any';
   step?: number;

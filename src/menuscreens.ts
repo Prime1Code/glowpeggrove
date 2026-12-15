@@ -331,7 +331,7 @@ export function createMenuScreens(app: App & CoopScreens) {
         <ul>
           <li><b>Aim</b> with the mouse or by dragging, <b>shoot</b> with a click or FIRE (keys: ←/→, Space).</li>
           <li>Hit every <b>orange peg</b> to clear the level. The <b>bucket</b> catches you a free ball.</li>
-          <li>The last orange peg starts <b>Extreme Fever</b>: land in a bowl for bonus points.</li>
+          <li>The last orange peg starts the <b>Grand Finale</b>: land in a bowl for bonus points.</li>
         </ul>
         <ul class="howto-pegs">
           <li><img src="${PEG_ART.orange}" alt=""/><span><b>Orange</b>: hit them all to win.</span></li>
@@ -365,7 +365,7 @@ export function createMenuScreens(app: App & CoopScreens) {
           <h3>Music</h3>
           <ul>
             <li>"Divertimento K131", "Monkeys Spinning Monkeys", "Dance of the Sugar Plum Fairy", "Glitter Blast", "March of the Spoons", "Teddy Bear Waltz", "Frost Waltz (Alternate)", "Fairytale Waltz", "Hall of the Mountain King", "Merry Go", "Carefree", "Fluffing a Duck", "Sneaky Snitch", "Scheming Weasel (faster version)", "Galway", "Adventures in Adventureland", "Enchanted Valley", "Aquarium", "Industrious Ferret", "Dreamy Flashback", "Marty Gots a Plan", "Run Amok", "Call to Adventure", "Sergio's Magic Dustbin" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License</li>
-            <li>Extreme Fever: Beethoven, Symphony No. 9 (“Freude, schöner Götterfunken”), Pro Musica Orchester &amp; Chor Wien, J. Horenstein, 1956 – Public Domain (archive.org)</li>
+            <li>Grand Finale: Beethoven, Symphony No. 9 (“Freude, schöner Götterfunken”), Pro Musica Orchester &amp; Chor Wien, J. Horenstein, 1956 – Public Domain (archive.org)</li>
           </ul>
           <h3>Sound effects (CC0)</h3>
           <ul>
