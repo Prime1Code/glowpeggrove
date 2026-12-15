@@ -3,7 +3,8 @@
 //   0. master with the newest state from GitHub (run from another branch with no open changes: it switches to
 //      master; that branch is not part of the build until it is merged into master),
 //   1. is there anything new since the last build (the last commit that changed src/version.ts)? Commits since then
-//      or open changes: a new version. Nothing: "KEINE NEUE VERSION", the script ends and changes nothing,
+//      or open changes: a new version. Nothing: "KEINE NEUE VERSION", the game is still built (with the number it
+//      has), but nothing is committed or pushed,
 //   2. BUILD in src/version.ts goes up by one,
 //   3. the game is built (browser: dist/; desktop: dist/ and the program folders in electron/out/),
 //      if that fails, src/version.ts gets its old number back and nothing is committed,
@@ -56,6 +57,20 @@ const ask = async (q) => {
 };
 const yes = async (q) => /^(j|ja|y|yes)$/i.test(await ask(`${q} (j/n) `));
 
+/** Builds the game (browser: dist/; desktop: dist/ and the program folders in electron/out/). Whether it worked. */
+function build() {
+  if (kind === 'web') {
+    if (!existsSync(join(ROOT, 'node_modules'))) { console.log('\nPakete fehlen: npm ci ...'); if (run(npm, ['ci']) !== 0) return false; }
+    console.log('\nBaue die Browser-Version (dist/) ...');
+    return run(npm, ['run', 'build']) === 0;
+  }
+  const el = join(ROOT, 'electron');
+  if (!existsSync(join(el, 'node_modules'))) { console.log('\nPakete der Desktop-App fehlen: npm install in electron/ ...'); if (run(npm, ['install'], el) !== 0) return false; }
+  console.log('\nBaue die Desktop-App (dist/ und electron/out/) ...');
+  return run(npm, ['run', 'pack'], el) === 0;
+}
+const where = kind === 'web' ? 'dist/' : 'electron/out/';
+
 try {
   console.log(`Neuer Build (${kind === 'web' ? 'Browser' : 'Desktop-App'}), gebaut und verglichen wird master.`);
 
@@ -85,8 +100,9 @@ try {
   console.log(`\nLetzter Build auf master: ${old} (Commit ${lastBuild}).`);
   if (!commits && !open) {
     banner(`KEINE NEUE VERSION: seit Build ${old} hat sich auf master nichts geändert.`);
-    console.log('Nichts gebaut, nichts committet, nichts gepusht.');
-    console.log('Nur bauen ohne neue Version: npm run build (Browser) bzw. npm run pack in electron/ (Desktop).');
+    console.log(`Gebaut wird trotzdem, mit der Nummer ${old}; nichts committet, nichts gepusht.`);
+    if (!build()) fail(`der Build ist fehlgeschlagen. Keine neue Version, nichts geändert.`);
+    banner(`GEBAUT ohne neue Version: Build ${old} in ${where}`);
     process.exit(0);
   }
   banner(`NEUE VERSION: Build ${old} -> ${next}`);
@@ -107,16 +123,7 @@ try {
   const restore = (why) => { writeFileSync(VERSION_FILE, source); fail(`${why} Keine neue Version: src/version.ts steht wieder auf ${old}, nichts committet.`); };
 
   // ---------- 3. build ----------
-  if (kind === 'web') {
-    if (!existsSync(join(ROOT, 'node_modules'))) { console.log('\nPakete fehlen: npm ci ...'); if (run(npm, ['ci']) !== 0) restore('npm ci ist fehlgeschlagen.'); }
-    console.log('\nBaue die Browser-Version (dist/) ...');
-    if (run(npm, ['run', 'build']) !== 0) restore('der Build ist fehlgeschlagen.');
-  } else {
-    const el = join(ROOT, 'electron');
-    if (!existsSync(join(el, 'node_modules'))) { console.log('\nPakete der Desktop-App fehlen: npm install in electron/ ...'); if (run(npm, ['install'], el) !== 0) restore('npm install in electron/ ist fehlgeschlagen.'); }
-    console.log('\nBaue die Desktop-App (dist/ und electron/out/) ...');
-    if (run(npm, ['run', 'pack'], el) !== 0) restore('der Build der Desktop-App ist fehlgeschlagen.');
-  }
+  if (!build()) restore('der Build ist fehlgeschlagen.');
 
   // ---------- 4. commit ----------
   if (run('git', ['add', '-A']) !== 0) restore('git add ist fehlgeschlagen.');
@@ -129,9 +136,8 @@ try {
   // ---------- 5. push onto master ----------
   console.log('Push nach GitHub (origin master) ...');
   if (run('git', ['push', '-u', 'origin', 'master']) !== 0) fail(`Push auf master fehlgeschlagen. Der Commit "Build ${next}" ist lokal da; später erneut: git push origin master`);
-  banner(`NEUE VERSION Build ${next} ist auf master (GitHub).`);
+  banner(`NEUE VERSION Build ${next} ist auf master (GitHub), gebaut in ${where}`);
   console.log('GitHub Pages baut und veröffentlicht die Browser-Version jetzt (Actions → "Deploy to GitHub Pages").');
-  if (kind === 'desktop') console.log('Die Programmordner liegen in electron/out/.');
 } finally {
   rl.close();
 }
