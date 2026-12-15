@@ -8,8 +8,17 @@ cd electron
 npm install
 npm start              # baut das Spiel (installiert beim ersten Mal auch dessen Pakete) und startet es im Vollbild
 npm run start:windowed # dasselbe im Fenster
-npm run pack           # fertige Programmordner für Windows und Linux (x64) in electron/out/
+npm run pack           # fertige Programme in electron/out/: Windows, Linux (Ordner und .tar.gz), auf einem Mac auch macOS
 ```
+
+macOS baut nur ein Mac (die App muss mit `codesign` signiert werden). Ohne Mac baut GitHub alle drei: Actions →
+„Desktop-App bauen“ läuft bei jedem neuen Build auf master (und per Hand mit „Run workflow“), startet jedes Programm
+einmal zur Probe und bietet es unter „Artifacts“ zum Herunterladen an.
+
+Version und Details: die App hat die Version des Spiels, BUILD aus `src/version.ts` als `<BUILD>.0.0`
+(`tools/desktop-version.cjs`). `build-web` und `build-desktop` erhöhen beide zusammen; `npm run pack` gleicht
+`package.json` an, falls sie abweicht. Hersteller und Copyright: MaxIt Studios (Details der `.exe`, Info.plist unter
+macOS).
 
 Ein neuer Build mit neuer Version (Version +1, Commit, Push auf master): `build-desktop.sh` bzw. `build-desktop.bat` im
 Projektordner.
@@ -24,7 +33,7 @@ Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die 
 | Datei | Aufgabe |
 |---|---|
 | `main.js` | Fenster, Vollbild, liefert `dist/` über die feste Adresse `app://glowpeg/` aus, nur eine laufende App, Links nach draußen im Browser |
-| `icons/` | App-Symbol: `icon.png` (Fenster, Taskleiste) und `icon.ico` (die `.exe` unter Windows), beide aus `public/icons/icon-512.png` |
+| `icons/` | App-Symbol: `icon.png` (Fenster, Taskleiste, Linux), `icon.ico` (die `.exe` unter Windows) und `icon.icns` (macOS), alle aus `public/icons/icon-512.png` |
 | `pack.mjs` | `npm run pack`: packt die Hülle und den Web-Build in `resources/app.asar` und setzt die Fuses (siehe unten) |
 | `preload.js` | Gibt dem Spiel `window.glowpegDesktop` mit: Adresse der Web-Version für geteilte Links, `quit()`, `toggleFullscreen()` |
 | `../src/desktop.ts` | Im Spiel: `desktop()` (die Schnittstelle oben, nur in der App), `pageUrl()` für Einladungen und Replay-Links |
@@ -65,5 +74,10 @@ Vollbild oder Fenster: im Spiel unter Settings → Fullscreen oder mit F11. Die 
 
 ## Noch nicht drin
 
-Steamworks (Erfolge, Overlay, Cloud), Controller-Steuerung, Code-Signatur für Windows, macOS-Build, Startmenü-Eintrag
+Steamworks (Erfolge, Overlay, Cloud), Controller-Steuerung, Code-Signatur für Windows, Notarisierung für macOS (braucht
+ein Apple-Entwicklerkonto; bis dahin warnt macOS beim ersten Start einer heruntergeladenen App), Startmenü-Eintrag
 unter Linux (`.desktop`-Datei).
+
+Ungeprüft: die Windows- und die macOS-App wurden hier nie gestartet (nur gebaut und ihre Details gelesen); unter Linux
+ist offen, ob Chromiums Sandbox überall startet (manche Systeme, z. B. Ubuntu ab 24.04, sperren sie ohne
+`--no-sandbox` oder ein root-eigenes `chrome-sandbox` mit Setuid-Bit).

@@ -1,0 +1,89 @@
+name: Desktop-App bauen
+
+# Baut die Desktop-App (electron/pack.mjs) für Windows, Linux und macOS. macOS nur hier (oder auf einem Mac): das
+# Programm muss mit codesign signiert werden. Die fertigen Programme liegen danach beim Lauf unter "Artifacts".
+# Läuft bei jedem neuen Build auf master (src/version.ts ändert sich), bei Änderungen an der Desktop-App auf jedem
+# Branch, und per Hand (Actions → "Desktop-App bauen" → "Run workflow").
+on:
+  push:
+    paths:
+      - 'src/version.ts'
+      - 'electron/**'
+      - 'tools/desktop-version.cjs'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest # Windows und Linux
+          - os: macos-latest # macOS (universal: Intel und Apple Silicon)
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            electron/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: electron
+      - run: npm run pack
+        working-directory: electron
+
+      # Probestart: läuft das gepackte Programm nach 20 Sekunden noch, ist es mindestens gestartet.
+      - name: Probestart Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb
+          mkdir -p /tmp/probe && tar -xzf "electron/out/Glowpeg Grove-linux-x64.tar.gz" -C /tmp/probe
+          cd "/tmp/probe/Glowpeg Grove-linux-x64"
+          ls -l "Glowpeg Grove" chrome-sandbox chrome_crashpad_handler
+          xvfb-run -a "./Glowpeg Grove" --windowed > /tmp/probe/log.txt 2>&1 & pid=$!
+          sleep 20
+          cat /tmp/probe/log.txt
+          pgrep -f "Glowpeg Grove-linux-x64/Glowpeg Grove" > /dev/null || { echo "Programm läuft nicht mehr"; exit 1; }
+          pkill -f "Glowpeg Grove-linux-x64/Glowpeg Grove" || true
+      - name: Probestart macOS
+        if: runner.os == 'macOS'
+        run: |
+          app="electron/out/Glowpeg Grove-darwin-universal/Glowpeg Grove.app"
+          lipo -archs "$app/Contents/MacOS/Glowpeg Grove"
+          codesign -dv "$app" 2>&1
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :NSHumanReadableCopyright' "$app/Contents/Info.plist"
+          "$app/Contents/MacOS/Glowpeg Grove" --windowed > /tmp/log.txt 2>&1 & pid=$!
+          sleep 20
+          cat /tmp/log.txt
+          kill -0 $pid || { echo "Programm läuft nicht mehr"; exit 1; }
+          kill $pid || true
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: Glowpeg Grove-win32-x64
+          path: electron/out/Glowpeg Grove-win32-x64/
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: Glowpeg Grove-linux-x64
+          path: electron/out/Glowpeg Grove-linux-x64.tar.gz
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: Glowpeg Grove-darwin-universal
+          path: electron/out/Glowpeg Grove-darwin-universal.zip
+          compression-level: 0

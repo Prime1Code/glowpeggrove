@@ -5,9 +5,10 @@
 //   1. is there anything new since the last build (the last commit that changed src/version.ts)? Commits since then
 //      or open changes: a new version. Nothing: "KEINE NEUE VERSION", the game is still built (with the number it
 //      has), but nothing is committed or pushed,
-//   2. BUILD in src/version.ts goes up by one,
+//   2. BUILD in src/version.ts goes up by one, and the desktop app's version with it (electron/package.json and
+//      package-lock.json: "<BUILD>.0.0", tools/desktop-version.cjs), for web and desktop builds alike,
 //   3. the game is built (browser: dist/; desktop: dist/ and the program folders in electron/out/),
-//      if that fails, src/version.ts gets its old number back and nothing is committed,
+//      if that fails, src/version.ts and the electron files get their old number back and nothing is committed,
 //   4. commit "Build N: <what it brings>" with all changes of the working tree,
 //   5. push onto master on GitHub (GitHub Pages then publishes the browser version).
 //
@@ -19,7 +20,9 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-const { missingPackages } = createRequire(import.meta.url)('./missing-packages.cjs');
+const req = createRequire(import.meta.url);
+const { missingPackages } = req('./missing-packages.cjs');
+const { syncDesktopVersion } = req('./desktop-version.cjs');
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION_FILE = join(ROOT, 'src', 'version.ts');
@@ -62,7 +65,6 @@ const ask = async (q) => {
 };
 const yes = async (q) => /^(j|ja|y|yes)$/i.test(await ask(`${q} (j/n) `));
 
-/** Builds the game (browser: dist/; desktop: dist/ and the program folders in electron/out/). Whether it worked. */
 /** Installs the packages of `dir` when one is missing or has another version than package-lock.json (not only when
  *  node_modules is missing: after a pull with a new package it is there but incomplete). Whether that worked. */
 function packagesReady(dir, label) {
@@ -71,6 +73,7 @@ function packagesReady(dir, label) {
   console.log(`\nPakete ${label} fehlen oder sind veraltet: ${miss.join(', ')}. npm ci ...`);
   return run(npm, ['ci'], dir) === 0;
 }
+/** Builds the game (browser: dist/; desktop: dist/ and the program folders in electron/out/). Whether it worked. */
 function build() {
   if (!packagesReady(ROOT, 'des Spiels')) return false;
   if (kind === 'web') {
@@ -132,8 +135,19 @@ try {
   if (!text) fail('ohne Beschreibung kein Commit. Keine neue Version, nichts geändert.');
 
   // ---------- 2. version ----------
+  const ELECTRON_FILES = ['package.json', 'package-lock.json'].map((f) => join(ROOT, 'electron', f));
+  const electronBefore = ELECTRON_FILES.map((f) => readFileSync(f, 'utf8'));
+  const restore = (why) => {
+    writeFileSync(VERSION_FILE, source);
+    ELECTRON_FILES.forEach((f, i) => writeFileSync(f, electronBefore[i]));
+    fail(`${why} Keine neue Version: src/version.ts und electron/package.json stehen wieder auf ${old}, nichts committet.`);
+  };
   writeFileSync(VERSION_FILE, source.replace(`export const BUILD = ${old};`, `export const BUILD = ${next};`));
-  const restore = (why) => { writeFileSync(VERSION_FILE, source); fail(`${why} Keine neue Version: src/version.ts steht wieder auf ${old}, nichts committet.`); };
+  try {
+    console.log(`Version der Desktop-App: ${syncDesktopVersion(ROOT).version}`);
+  } catch (e) {
+    restore(`die Version der Desktop-App ließ sich nicht setzen (${e.message}).`);
+  }
 
   // ---------- 3. build ----------
   if (!build()) restore('der Build ist fehlgeschlagen.');

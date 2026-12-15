@@ -1,51 +1,162 @@
-// Baut die fertigen Programmordner (Windows und Linux, x64) in electron/out/.
+// Baut die fertigen Programme in electron/out/:
+//   Windows x64:  Glowpeg Grove-win32-x64/            (Ordner mit Glowpeg Grove.exe)
+//   Linux x64:    Glowpeg Grove-linux-x64/ und Glowpeg Grove-linux-x64.tar.gz
+//   macOS:        Glowpeg Grove-darwin-universal/ und Glowpeg Grove-darwin-universal.zip (Intel und Apple Silicon)
+//                 nur auf einem Mac (das Programm muss mit codesign signiert werden, das gibt es nur dort). Sonst baut
+//                 es GitHub (.github/workflows/desktop.yml), zusammen mit Windows und Linux.
 //
-// 1. Der Web-Build (../dist) kommt mit der Hülle in die eine Archivdatei resources/app.asar (Ordner game/),
-//    nicht mehr offen als resources/dist.
-// 2. Fuses (Schalter in der Electron-Programmdatei): die App lädt nur aus app.asar; Wege, fremden Code
+// 1. Version: BUILD aus src/version.ts als "<BUILD>.0.0" (tools/desktop-version.cjs); electron/package.json wird
+//    angeglichen, falls es abweicht. In den Programmdetails: Windows Dateiversion <BUILD>.0.0.0, macOS Info.plist.
+// 2. Hersteller und Copyright: MaxIt Studios (Windows: Details der .exe; macOS: Info.plist).
+// 3. Der Web-Build (../dist) kommt mit der Hülle in die eine Archivdatei resources/app.asar (Ordner game/).
+// 4. Fuses (Schalter in der Electron-Programmdatei): die App lädt nur aus app.asar; Wege, fremden Code
 //    einzuschleusen (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect), sind abgeschaltet. Die Prüfsumme des
-//    Archivs beim Start (EnableEmbeddedAsarIntegrityValidation) ist bewusst aus: unter Linux prüft Electron
-//    sie nicht, und unter Windows wurde sie nicht getestet.
+//    Archivs beim Start (EnableEmbeddedAsarIntegrityValidation) ist bewusst aus.
+// 5. Linux: das .tar.gz hält die Ausführrechte fest (Programm, chrome-sandbox, chrome_crashpad_handler, .so), auch
+//    wenn unter Windows gebaut wird, wo der Ordner sie verliert. Unter Linux also das .tar.gz weitergeben.
 //
-// Das versteckt die Dateien, es verschlüsselt sie nicht und schützt sie nicht gegen Veränderung: app.asar lässt sich
-// mit @electron/asar auspacken.
+// Das versteckt die Dateien, es verschlüsselt sie nicht: app.asar lässt sich mit @electron/asar auspacken.
 import { packager } from '@electron/packager';
 import { flipFuses, FuseVersion, FuseV1Options } from '@electron/fuses';
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const NAME = 'Glowpeg Grove';
+const COMPANY = 'MaxIt Studios';
+const COPYRIGHT = `© ${new Date().getFullYear()} ${COMPANY}`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dist = path.resolve(here, '..', 'dist');
-if (!existsSync(path.join(dist, 'index.html'))) {
-  console.error(`Kein Web-Build in ${dist}: zuerst "npm run build-game".`);
-  process.exit(1);
-}
+const root = path.resolve(here, '..');
+const dist = path.join(root, 'dist');
+const out = path.join(here, 'out');
+const fail = (msg) => { console.error(msg); process.exit(1); };
+if (!existsSync(path.join(dist, 'index.html'))) fail(`Kein Web-Build in ${dist}: zuerst "npm run build-game".`);
 
-const apps = await packager({
+// ---------- Version ----------
+const { syncDesktopVersion } = createRequire(import.meta.url)('../tools/desktop-version.cjs');
+const { version, changed } = syncDesktopVersion(root);
+if (changed) console.log(`electron/package.json auf ${version} gesetzt (wie BUILD in src/version.ts).`);
+console.log(`Version ${version}, ${COPYRIGHT}`);
+
+const onMac = process.platform === 'darwin';
+const targets = [['win32', 'x64'], ['linux', 'x64'], ...(onMac ? [['darwin', 'universal']] : [])];
+if (!onMac) console.log('macOS wird hier nicht gebaut (nur auf einem Mac oder auf GitHub: Actions → "Desktop-App bauen").');
+
+const common = {
   dir: here,
-  name: 'Glowpeg Grove',
-  platform: ['win32', 'linux'],
-  arch: 'x64',
-  out: path.join(here, 'out'),
+  name: NAME,
+  out,
   overwrite: true,
-  icon: path.join(here, 'icons', 'icon'),
+  icon: path.join(here, 'icons', 'icon'), // .ico (Windows), .icns (macOS); Linux nimmt das Fenster-Icon aus main.js
   asar: true,
+  appVersion: version,
+  buildVersion: version,
+  appCopyright: COPYRIGHT,
+  win32metadata: {
+    CompanyName: COMPANY,
+    ProductName: NAME,
+    FileDescription: NAME,
+    InternalName: NAME,
+    OriginalFilename: `${NAME}.exe`,
+  },
+  appBundleId: 'com.maxitstudios.glowpeggrove',
+  appCategoryType: 'public.app-category.games',
   ignore: [/^\/out($|\/)/, /^\/game($|\/)/, /^\/build-game\.js$/, /^\/pack\.mjs$/, /^\/README\.md$/],
   // der Web-Build kommt als game/ zur Hülle, bevor beides zu app.asar gepackt wird
   afterCopy: [({ buildPath }) => cpSync(dist, path.join(buildPath, 'game'), { recursive: true })],
-});
+};
 
-for (const dir of apps) {
-  const exe = path.join(dir, dir.includes('win32') ? 'Glowpeg Grove.exe' : 'Glowpeg Grove');
-  await flipFuses(exe, {
-    version: FuseVersion.V1,
-    [FuseV1Options.RunAsNode]: false,
-    [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
-    [FuseV1Options.EnableNodeCliInspectArguments]: false,
-    [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
-    [FuseV1Options.OnlyLoadAppFromAsar]: true,
-    [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
-  });
-  console.log(`Fuses gesetzt: ${exe}`);
+const fuses = {
+  version: FuseVersion.V1,
+  [FuseV1Options.RunAsNode]: false,
+  [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+  [FuseV1Options.EnableNodeCliInspectArguments]: false,
+  [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
+  [FuseV1Options.OnlyLoadAppFromAsar]: true,
+  [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
+};
+
+/** Runs a command; stops the whole build if it fails. */
+const run = (cmd, args, cwd) => {
+  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
+  if (r.status !== 0) fail(`${cmd} ${args.join(' ')} ist fehlgeschlagen.`);
+};
+
+for (const [platform, arch] of targets) {
+  const [dir] = await packager({ ...common, platform, arch });
+  if (platform === 'win32') {
+    await flipFuses(path.join(dir, `${NAME}.exe`), fuses);
+  } else if (platform === 'linux') {
+    await flipFuses(path.join(dir, NAME), fuses);
+    const tgz = `${dir}.tar.gz`;
+    writeFileSync(tgz, gzipSync(tarOf(dir)));
+    console.log(`Linux-Archiv: ${tgz}`);
+  } else {
+    // macOS: nach den Fuses stimmt die Signatur nicht mehr; ohne Signatur startet die App auf Apple Silicon gar nicht.
+    // "-" ist eine Ad-hoc-Signatur (ohne Apple-Entwicklerkonto, nicht notarisiert).
+    const appDir = path.join(dir, `${NAME}.app`);
+    await flipFuses(path.join(appDir, 'Contents', 'MacOS', NAME), fuses);
+    run('codesign', ['--force', '--deep', '--sign', '-', appDir]);
+    run('codesign', ['--verify', '--deep', '--strict', appDir]);
+    const zip = `${dir}.zip`;
+    rmSync(zip, { force: true });
+    run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appDir, zip]); // hält Symlinks und Rechte fest
+    console.log(`macOS-Archiv: ${zip}`);
+  }
+  console.log(`Fertig: ${dir}`);
+}
+
+/** A tar archive (ustar) of `dir`, under its folder name. Modes are set here, not read from the disk: Windows keeps
+ *  no execute bit, and a Linux program without one does not start. */
+function tarOf(dir) {
+  const isExec = (name) => name === NAME || name === 'chrome-sandbox' || name === 'chrome_crashpad_handler' || /\.so(\.\d+)*$/.test(name);
+  const mtime = Math.floor(Date.now() / 1000);
+  const blocks = [];
+  const header = (full, size, mode, type) => {
+    let name = full, prefix = '';
+    if (Buffer.byteLength(name) > 100) {
+      const cut = name.lastIndexOf('/', name.endsWith('/') ? name.length - 2 : name.length - 1);
+      prefix = name.slice(0, cut); name = name.slice(cut + 1);
+      if (cut < 0 || Buffer.byteLength(name) > 100 || Buffer.byteLength(prefix) > 155) fail(`Pfad zu lang fürs tar-Archiv: ${full}`);
+    }
+    const h = Buffer.alloc(512);
+    const put = (s, at, len) => h.write(s, at, len, 'utf8');
+    const oct = (n, len) => n.toString(8).padStart(len - 1, '0') + '\0';
+    put(name, 0, 100);
+    put(oct(mode, 8), 100, 8);
+    put(oct(0, 8), 108, 8); // uid
+    put(oct(0, 8), 116, 8); // gid
+    put(oct(size, 12), 124, 12);
+    put(oct(mtime, 12), 136, 12);
+    put(' '.repeat(8), 148, 8); // checksum: counted as spaces, filled in below
+    put(type, 156, 1);
+    put('ustar\0', 257, 6);
+    put('00', 263, 2);
+    put(prefix, 345, 155);
+    let sum = 0;
+    for (const b of h) sum += b;
+    put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8);
+    blocks.push(h);
+  };
+  const walk = (abs, rel) => {
+    header(`${rel}/`, 0, 0o755, '5');
+    for (const name of readdirSync(abs).sort()) {
+      const a = path.join(abs, name), r = `${rel}/${name}`;
+      const st = lstatSync(a);
+      if (st.isDirectory()) walk(a, r);
+      else if (st.isFile()) {
+        const data = readFileSync(a);
+        header(r, data.length, isExec(name) ? 0o755 : 0o644, '0');
+        blocks.push(data);
+        if (data.length % 512) blocks.push(Buffer.alloc(512 - (data.length % 512)));
+      } else fail(`Unerwartete Datei (kein Ordner, keine normale Datei) im Linux-Build: ${a}`);
+    }
+  };
+  walk(dir, path.basename(dir));
+  blocks.push(Buffer.alloc(1024)); // end of archive
+  return Buffer.concat(blocks);
 }

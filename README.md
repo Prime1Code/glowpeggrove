@@ -23,6 +23,14 @@ Since build 190 the program folders (`npm run pack`, `build-desktop`) hold the w
 the app load only from that archive and switch off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`. The
 archive's checksum is not checked at start (Electron does not check it on Linux; untested on Windows).
 
+Since build 191 the desktop app has the game's version: BUILD from `src/version.ts` as `<BUILD>.0.0` in
+`electron/package.json` and in the program's details (Windows: file version, macOS: Info.plist); `build-web` and
+`build-desktop` raise both together. Publisher and copyright in the details are MaxIt Studios instead of Electron's
+GitHub entry. There is also a macOS build (universal: Intel and Apple Silicon, ad-hoc signed, not notarized); it can
+only be built on a Mac, so GitHub builds it: Actions → "Desktop-App bauen" builds Windows, Linux and macOS on every new
+build on master and offers them as downloads. Linux now also comes as `.tar.gz`, which keeps the execute permissions
+even when built on Windows.
+
 ### Install as an app
 
 Glowpeg Grove is a Progressive Web App. It can be installed and then starts full screen from the home screen or app list, also offline.

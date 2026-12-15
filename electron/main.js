@@ -186,7 +186,9 @@ function start() {
   });
 
   app.whenReady().then(() => {
-    Menu.setApplicationMenu(null);
+    // Windows/Linux: keine Menüleiste. macOS braucht ein Menü, sonst gehen Cmd+Q, Cmd+H und Kopieren/Einfügen
+    // (Namensfeld, Online-Eingaben) nicht; die Leiste oben gehört dort zum System.
+    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     protocol.handle(SCHEME, serve);
     if (!fs.existsSync(path.join(gameDir(), 'index.html'))) {
       console.error(`Kein Web-Build in ${gameDir()}: zuerst im Projektordner "npm run build" ausführen.`);
