@@ -230,7 +230,17 @@ function wireInstallHint() {
   });
 }
 
+/** Fallback: a main menu never shows a level still running behind it. The way here should have closed the level;
+ *  if one is still open, it is closed now (backdrop back to the menu painting) and the console says from where. */
+function noLevelBehind(menu: string) {
+  if (!view) return;
+  console.warn(`${menu}: a level was still open behind the menu (ended: ${view.ended}, paused: ${view.paused}); closed now`);
+  levelHooks = null;
+  closeView(true);
+}
+
 function title() {
+  noLevelBehind('title');
   reloadIfUpdated(); // a new version arrived during the last level: switch to it now
   audio.playMenu();
   const p = profile();
@@ -290,6 +300,7 @@ const HIDDEN_MODES = { endless: true, daily: true };
 
 /** Play: every game mode on one screen. */
 function modesScreen() {
+  noLevelBehind('Play');
   const item = (id: string, name: string, desc: string, primary = false) =>
     `<button class="btn ${primary ? 'primary' : ''}" id="${id}">${name}</button><small class="mode-desc">${desc}</small>`;
   h(`<div class="screen">
@@ -318,6 +329,7 @@ function modesScreen() {
 
 /** Multiplayer: the two-player modes, on one device or online. */
 function multiplayerScreen() {
+  noLevelBehind('Multiplayer');
   const item = (id: string, name: string, desc: string, primary = false) =>
     `<button class="btn ${primary ? 'primary' : ''}" id="${id}">${name}</button><small class="mode-desc">${desc}</small>`;
   h(`<div class="screen">
@@ -341,6 +353,7 @@ function multiplayerScreen() {
 }
 
 function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
+  noLevelBehind('level select');
   mode = m;
   const p = profile()!;
   const cards = LEVELS.map((L, i) => {
@@ -794,9 +807,9 @@ function results(r: GameResult) {
   const happy = chal ? chalDone : r.won;
   // only announce a hero the first time a level introduces them
   const nextHero = !chal && r.won && i + 1 < LEVELS.length && !LEVELS.slice(0, i + 1).some((l) => l.heroId === LEVELS[i + 1].heroId) ? heroById(LEVELS[i + 1].heroId) : null;
-  const finale = !chal && r.won && i === LEVELS.length - 1;
+  const allDone = !chal && r.won && i === LEVELS.length - 1;
   const hero = heroById(currentHero);
-  const ribbon = chal ? (chalDone ? 'Challenge Complete!' : 'Challenge Failed') : r.won ? (finale ? 'Grove Saved!' : 'Level Cleared!') : 'So Close!';
+  const ribbon = chal ? (chalDone ? 'Challenge Complete!' : 'Challenge Failed') : r.won ? (allDone ? 'Grove Saved!' : 'Level Cleared!') : 'So Close!';
   const starsRow = chal ? `<div class="chal-goal ${chalDone ? 'ok' : ''}"><b>${esc(chal.name)}</b><span>${esc(chal.desc)}</span></div>`
     : `<div class="stars-row">${[0, 1, 2].map((k) => `<div class="star-slot"><i class="star ${k < starCount ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${(L.stars[k] / 1000).toLocaleString()}K</small></div>`).join('')}</div>`;
   const achHtml = achUnlocked(fresh);
@@ -822,7 +835,7 @@ function results(r: GameResult) {
         </div>
         ${achHtml}
         ${nextHero && mode === 'herotrail' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
-        ${finale ? `<p class="finale">You've conquered all ${LEVELS.length} levels. Try for higher scores in Quick Play!</p>` : ''}
+        ${allDone ? `<p class="all-done">You've conquered all ${LEVELS.length} levels. Try for higher scores in Quick Play!</p>` : ''}
         ${replays.replayRowHTML()}
         <div class="row">
           ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.herotrail.unlocked) ? '<button class="btn primary" id="b-next">Next Level</button>' : ''}
@@ -847,7 +860,7 @@ function results(r: GameResult) {
   const backToResults = () => { closeView(true); if (chal) challengesScreen(); else levelSelect(mode === 'quick' ? 'quick' : 'herotrail'); };
   const resMode = mode;
   replays.wireReplayRow(replayId, () => { mode = resMode; backToResults(); });
-  // the fever ode belongs to the level just played: leaving the results returns to the menu music
+  // the Grand Finale ode belongs to the level just played: leaving the results returns to the menu music
   on('#b-next', () => { closeView(); mode === 'herotrail' ? levelIntro(i + 1, LEVELS[i + 1].heroId) : heroPick(i + 1); });
   on('#b-retry', () => startLevel(i, currentHero, mode, undefined, chal ?? undefined));
   on('#b-menu', () => {
@@ -949,5 +962,5 @@ onInstallChange(() => {
   if (slot) { slot.innerHTML = installHintWanted() ? installHintHTML() : ''; wireInstallHint(); }
 });
 
-if (import.meta.env.DEV) { (window as any).__start = startLevel; (window as any).__audio = audio; (window as any).__results = results; }
+if (import.meta.env.DEV) { (window as any).__menus = { title, modesScreen, multiplayerScreen, levelSelect }; (window as any).__start = startLevel; (window as any).__audio = audio; (window as any).__results = results; }
 splash();

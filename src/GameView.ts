@@ -92,7 +92,7 @@ interface GameViewCallbacks {
   powerIntro?(heroId: string): boolean;
   /** a replay: leave it */
   onReplayExit?(): void;
-  /** a boss level: the boss fell (the fever starts) */
+  /** a boss level: the boss fell (the Grand Finale starts) */
   bossDown?(): void;
 }
 
@@ -145,8 +145,8 @@ export class GameView {
       },
       power: (id, x, y) => this.onPower(id, x, y),
       popup: (text, x, y, color, big) => this.popup(text, x, y, color, big),
-      extremeFever: (peg) => this.onFever(peg),
-      feverBowl: (pts, bowl) => this.onFeverBowl(pts, bowl),
+      grandFinale: (peg) => this.onFinale(peg),
+      finaleBowl: (pts, bowl) => this.onFinaleBowl(pts, bowl),
       trickShot: (name, pts, x, y) => this.onTrickShot(name, pts, x, y),
       coinFlip: (win, clover) => this.coinFlip(win, clover),
       slowMo: (on, x, y) => {
@@ -184,7 +184,7 @@ export class GameView {
       acedBonus: (pts) => {
         setTimeout(() => {
           if (this.ended) return;
-          this.feverBanner('ACED!', 'clear');
+          this.ribbonBanner('ACED!', 'clear');
           const f = this.r.fieldRect;
           this.jackpot(`+${pts.toLocaleString()}`, FIELD_W / 2, true, f.y + f.h * 0.5);
           audio.play('bowl', { volume: 0.8 });
@@ -196,7 +196,7 @@ export class GameView {
         // after the Aced banner when both happen
         setTimeout(() => {
           if (this.ended) return;
-          this.feverBanner(shots === 1 ? 'ONE-BALL WONDER!' : `SHARPSHOOTER · ${shots} BALLS`, 'clear');
+          this.ribbonBanner(shots === 1 ? 'ONE-BALL WONDER!' : `SHARPSHOOTER · ${shots} BALLS`, 'clear');
           const f = this.r.fieldRect;
           this.jackpot(`+${pts.toLocaleString()}`, FIELD_W / 2, true, f.y + f.h * 0.5);
           audio.play('bowl', { volume: 0.8, rate: 1.15 });
@@ -341,7 +341,7 @@ export class GameView {
   /** While a ball is in play and the flippers are up, every press swings them. */
   flipping() {
     const g = this.game;
-    return (g.state === 'shot' || g.state === 'fever') && g.flippersOn && g.flipperBodies.length > 0;
+    return (g.state === 'shot' || g.state === 'finale') && g.flippersOn && g.flipperBodies.length > 0;
   }
   private onResize = () => {
     this.hideTip();
@@ -393,7 +393,7 @@ export class GameView {
     if (pts) this.popup(`+${pts.toLocaleString()}`, x, y + 0.6, '#ffd0a0');
     if (hp <= 0) {
       // the last boss standing: the big banner; one of two: a word that the other one is still there
-      if (this.game.bossHp <= 0) this.feverBanner(`${B.def.name.replace(/^The /, '').toUpperCase()} FALLS!`, 'clear');
+      if (this.game.bossHp <= 0) this.ribbonBanner(`${B.def.name.replace(/^The /, '').toUpperCase()} FALLS!`, 'clear');
       else this.banner(`${esc(B.def.name)} falls!`, `${esc(this.game.boss!.def.name)} still stands`, true, 'rage');
       this.r.firework(B.peg.x, B.peg.y);
       this.r.shockwave(B.peg.x, B.peg.y, 3);
@@ -426,7 +426,7 @@ export class GameView {
   /** Orange Rush / Whirlwind: a banner, the bonus over the peg and a burst of sparkles. */
   private onTrickShot(name: string, pts: number, x: number, y: number) {
     const whirl = /Whirl|Tornado|Hurricane/.test(name);
-    // its own slot above the centre banners (multiplier, fever); a newer trick replaces it
+    // its own slot above the centre banners (multiplier, Grand Finale); a newer trick replaces it
     this.fx.querySelector('.banner.trick')?.remove();
     const el = document.createElement('div');
     el.className = 'banner rainbow trick';
@@ -497,13 +497,13 @@ export class GameView {
     this.updateHud();
   }
 
-  private onFever(peg: Peg) {
-    // Extreme Fever: the choir bursts into "Freude, schöner Götterfunken".
+  private onFinale(peg: Peg) {
+    // Grand Finale: the choir bursts into "Freude, schöner Götterfunken".
     audio.play('gong', { volume: 0.6 });
     audio.playMusic('ode', 250);
-    this.feverBanner('EXTREME FEVER!');
+    this.ribbonBanner('GRAND FINALE!');
     if (this.game.boss && this.game.boss.hp <= 0) this.cb.bossDown?.();
-    this.r.setFever(true, !this.game.duel || this.game.coop); // a duel has no fever bowls (co-op does)
+    this.r.setFinale(true, !this.game.duel || this.game.coop); // a duel has no Grand Finale bowls (co-op does)
     this.r.shockwave(peg.x, peg.y, 2);
     this.r.addShake(0.9);
     this.r.firework(peg.x, peg.y);
@@ -512,11 +512,11 @@ export class GameView {
     this.bowlLabels = [];
   }
 
-  private onFeverBowl(pts: number, bowl: number) {
+  private onFinaleBowl(pts: number, bowl: number) {
     // the jackpot moment: flash, shockwave, gold fountain, rockets out of the bowl, a giant score
     audio.play('bowl', { volume: 0.9 });
     audio.play('gem', { volume: 0.6, rate: 0.7 });
-    this.r.feverBowlHit(bowl);
+    this.r.finaleBowlHit(bowl);
     this.updateHud();
     const x = (bowl + 0.5) * (FIELD_W / 5);
     const big = pts >= 100000;
@@ -574,11 +574,11 @@ export class GameView {
     if (this.game.targetMet) {
       // a Wildwood level ends as soon as its target is reached
       this.winTimer = 3.2;
-      this.feverBanner('TARGET REACHED!', 'clear');
+      this.ribbonBanner('TARGET REACHED!', 'clear');
       this.flash(0.4);
     }
     const aced = this.game.pegs.every((p) => p.removed || p.lit);
-    if (this.game.feverBowlHit >= 0) setTimeout(() => { if (!this.ended && !this.challengeDone) this.feverBanner('LEVEL CLEAR!', 'clear'); }, 1300);
+    if (this.game.finaleBowlHit >= 0) setTimeout(() => { if (!this.ended && !this.challengeDone) this.ribbonBanner('LEVEL CLEAR!', 'clear'); }, 1300);
     if (this.game.pegs.filter((p) => !p.removed).length > 0) {
       // celebratory peg pops
       this.game.pegs.forEach((p, i) => {
@@ -678,7 +678,7 @@ export class GameView {
         if (this.fireworksLeft > 0 && this.fireworkT <= 0) {
           this.fireworksLeft--;
           this.fireworkT = 0.22;
-          if (this.game.feverBowlHit >= 0 && this.fireworksLeft % 2 === 0) this.launchRocket((Math.floor(Math.random() * 5) + 0.5) * (FIELD_W / 5));
+          if (this.game.finaleBowlHit >= 0 && this.fireworksLeft % 2 === 0) this.launchRocket((Math.floor(Math.random() * 5) + 0.5) * (FIELD_W / 5));
           else {
             this.r.firework(2 + Math.random() * (FIELD_W - 4), 7 + Math.random() * 7);
             audio.play(Math.random() < 0.5 ? 'firework1' : 'firework2', { volume: 0.45, rate: 0.9 + Math.random() * 0.3, minGap: 0.05 });
@@ -708,7 +708,9 @@ export class GameView {
     if (this.challenge && !this.ended && ++this.chalTick % 10 === 0) this.checkChallenge();
     if (g.state === 'aim' && this.els['h-fire']?.classList.contains('flip')) { this.els['h-fire'].classList.remove('flip'); this.els['h-fire'].textContent = 'FIRE'; }
     const extended = g.chargePower === 'farsight' && g.powerCharges > 0;
-    const showGuide = g.state === 'aim' && (this.settings.aimGuide || extended) && !this.watching && !g.fogged;
+    // watching a replay, the Far Sight path is part of the shot the player saw (the replay moves the aim as recorded);
+    // the plain guide is a setting of whoever watches and stays off there, as for any other watched shot
+    const showGuide = g.state === 'aim' && !g.fogged && (this.watching ? extended && !!this.extra.replay : this.settings.aimGuide || extended);
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
   }
 

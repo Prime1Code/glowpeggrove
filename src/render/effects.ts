@@ -1,4 +1,4 @@
-// Effects: screen shake, shock waves, particles and fireworks, slow motion and fever, the hero beside the cannon,
+// Effects: screen shake, shock waves, particles and fireworks, slow motion and the Grand Finale, the hero beside the cannon,
 // the ball in the cannon, arrows, Shadow Step and portals. Methods of the Renderer (see the end of Renderer.ts).
 
 import * as THREE from 'three';
@@ -172,8 +172,8 @@ export const effectMethods = {
     this.focusTarget.set(on ? x : this.baseCenter.x, on ? y : this.baseCenter.y);
   },
 
-  setFever(this: Renderer, on: boolean, bowls = true) {
-    this.feverTarget = on ? 1 : 0;
+  setFinale(this: Renderer, on: boolean, bowls = true) {
+    this.finaleTarget = on ? 1 : 0;
     if (on && bowls && !this.bowls.visible) this.bowlsIn = 0;
     this.bowls.visible = this.bowlGroup.visible = on && bowls;
   },

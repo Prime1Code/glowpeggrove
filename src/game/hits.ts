@@ -1,11 +1,11 @@
-// A peg is hit: its points, lighting it, specials (gold, bomb, ice, portal), Extreme Fever, tricks, the rewards for
+// A peg is hit: its points, lighting it, specials (gold, bomb, ice, portal), the Grand Finale, tricks, the rewards for
 // lit pegs and tricks (see rewards.ts), and the
 // pegs that change colour every turn. Methods of the Game (see the end of Game.ts).
 
 import { Vec2 } from 'planck';
 import { GOLD_COINS, SPECIAL_POINTS, type PegColor, type TrickId } from './mods';
 import { Peg, Ball, BALL_R, PEG_R, CANNON, ORANGE_RUSH, WHIRL_WINDOW, WHIRLWIND, mulberry32, type GameStats } from './rules';
-import { addFeverPillars } from './field';
+import { addFinalePillars } from './field';
 import type { Game } from './Game';
 
 /** The statistic each trick counts in. */
@@ -80,23 +80,23 @@ export const hitMethods = {
       this.ev.popup('Combo spark!', peg.x, peg.y + 1.1, '#e7a6ff', true);
       this.damageBoss(near, 1, B.x, B.y);
     }
-    // Last orange lit → Extreme Fever finale (a boss level: the bosses going down do that)
-    if (!this.bosses.length && peg.kind === 'orange' && this.orangeLeft === 0) this.startFever(peg);
+    // Last orange lit → Grand Finale (a boss level: the bosses going down do that)
+    if (!this.bosses.length && peg.kind === 'orange' && this.orangeLeft === 0) this.startFinale(peg);
   },
 
-  /** Extreme Fever: the level is won as soon as this shot is over. */
-  startFever(this: Game, peg: Peg) {
-    if (this.feverActive) return;
+  /** Grand Finale: the level is won as soon as this shot is over. */
+  startFinale(this: Game, peg: Peg) {
+    if (this.finaleActive) return;
     {
-      this.feverActive = true;
-      this.state = 'fever';
+      this.finaleActive = true;
+      this.state = 'finale';
       this.setSlowMo(false);
-      this.feverHold = 0.8; // linger in slow motion for a moment after the winning hit
-      if (!this.duel || this.coop) this.postStep.push(() => addFeverPillars(this.world)); // no bowls in a duel (co-op has them)
+      this.finaleHold = 0.8; // linger in slow motion for a moment after the winning hit
+      if (!this.duel || this.coop) this.postStep.push(() => addFinalePillars(this.world)); // no bowls in a duel (co-op has them)
       // the flippers fold away so the ball can drop into the bowls
       if (this.flippersOn || this.flipperBodies.length) this.postStep.push(() => this.removeFlippers());
       if (this.chargePower === 'flippers') this.powerCharges = 0;
-      this.ev.extremeFever(peg);
+      this.ev.grandFinale(peg);
     }
   },
 
@@ -154,7 +154,7 @@ export const hitMethods = {
 
   /** Tricks: Orange Rush (many oranges in one shot) and Whirlwind (many ball hits in a blink). */
   trickShots(this: Game, peg: Peg, ball: Ball | null, chained: boolean) {
-    if (this.feverActive) return;
+    if (this.finaleActive) return;
     if (peg.kind === 'orange') {
       this.shotOrange++;
       const st = ORANGE_RUSH[this.rushStep];
@@ -210,7 +210,7 @@ export const hitMethods = {
     const M = this.mods;
     const has = (o: Partial<Record<string, number>>) => Object.values(o).some((n) => n && n > 0);
     if (!M.respawn.length && !has(M.shotPegs) && !(this.shotIndex === 0 && has(M.stagePegs))) return;
-    if (this.feverActive) return;
+    if (this.finaleActive) return;
     const r = mulberry32(((this.seed ^ 0x51ed270b) + this.shotIndex * 7919) >>> 0);
     const any = <T>(list: T[]) => list[Math.floor(r() * list.length)];
     // gold, bomb, ice and portal pegs only on round pegs (their art is round)

@@ -477,7 +477,7 @@ select {
 .res-card .unlock { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 10px; color: var(--text); font-size: 17px; }
 .res-card .unlock img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 3px solid #f0c45a; background: #2a1450; animation: bump 1.2s ease infinite; }
 .res-card .unlock b { color: #ffd45a; }
-.res-card .finale { color: var(--text); }
+.res-card .all-done { color: var(--text); }
 .res-card .row { justify-content: center; }
 .newbest {
   position: absolute; right: calc(-10px - var(--bw)); top: calc(118px - var(--bw)); z-index: 2; padding: 8px 14px; font-family: var(--display); font-size: 19px; line-height: 1; color: #fff;
@@ -535,8 +535,11 @@ select {
 .toast {
   position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 10; white-space: nowrap;
   font-family: var(--display); font-size: 20px; color: #fff; text-shadow: var(--stroke-sm);
-  padding: 10px 26px 12px; border: solid transparent; border-width: 0 18px; border-image: url('/ui/plank.webp') 0 30 fill / 0 18px stretch; animation: pop 0.3s;
+  padding: 10px 26px 12px; border: solid transparent; border-width: 0 18px; border-image: url('/ui/plank.webp') 0 30 fill / 0 18px stretch; animation: toast-pop 0.3s;
 }
+/* like pop, but keeps the translateX(-50%) that centres the toast: pop's own transform would replace it, and the toast
+   would start half its width to the right and jump to the centre when the animation ends */
+@keyframes toast-pop { 0% { opacity: 0; transform: translateX(-50%) scale(0.7); } 70% { transform: translateX(-50%) scale(1.04); } 100% { opacity: 1; transform: translateX(-50%); } }
 /* the saves could not be stored: stays over every screen until saving works again or it is tapped away */
 .toast.save-fail { position: fixed; z-index: 50; white-space: normal; width: max-content; max-width: min(90vw, 640px); text-align: center; font-size: 17px; cursor: pointer; }
 
@@ -557,13 +560,15 @@ select {
   h2 { font-size: 22px; top: -66px; }
 }
 
-/* ---------- fever finale ---------- */
+/* ---------- Grand Finale ---------- */
 .fbanner {
   --w: 800px;
   position: absolute; left: 50%; top: 34%; width: var(--w); aspect-ratio: 1200 / 300; transform: translate(-50%, -50%);
   pointer-events: none; animation: fbIn 3.3s cubic-bezier(.2, 1.3, .4, 1) forwards;
+  /* its own layer and blend group: the text no longer flickers ("LEVEL CLEAR!" in the desktop app) */
+  will-change: transform, opacity; isolation: isolate;
 }
-.fbanner .plate { position: absolute; inset: 0; background: url('/hud/fever_banner.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55)); overflow: hidden; }
+.fbanner .plate { position: absolute; inset: 0; background: url('/hud/finale_banner.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55)); overflow: hidden; isolation: isolate; }
 .fbanner.clear .plate { background-image: url('/hud/clear_banner.webp'); }
 .fbanner.clear .plate span { background: linear-gradient(180deg, #ffffff 0%, #fff2a0 40%, #ffc23a 75%, #ff9a20 100%); -webkit-background-clip: text; background-clip: text; animation: none; filter: drop-shadow(0 3px 0 #08302c) drop-shadow(0 0 2px #08302c) drop-shadow(0 0 2px #08302c); }
 .fbanner .plate span {
@@ -573,7 +578,7 @@ select {
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: rainbowMove 1.6s linear infinite;
   filter: drop-shadow(0 3px 0 #3a0820) drop-shadow(0 0 2px #3a0820) drop-shadow(0 0 2px #3a0820);
 }
-.fbanner .shine { position: absolute; top: 18%; bottom: 6%; width: 18%; left: -30%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent); mix-blend-mode: overlay; animation: shine 1.4s 0.35s ease-in-out 2; }
+.fbanner .shine { position: absolute; top: 18%; bottom: 6%; width: 18%; left: -30%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.3), transparent); animation: shine 1.4s 0.35s ease-in-out 2; }
 @keyframes shine { to { left: 120%; } }
 .fbanner .rays {
   position: absolute; left: 50%; top: 50%; width: calc(var(--w) * 1.25); aspect-ratio: 1; transform: translate(-50%, -50%);

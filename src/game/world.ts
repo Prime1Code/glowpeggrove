@@ -83,11 +83,11 @@ export const worldMethods = {
   },
 
   shotFlippers(this: Game) {
-    return !this.feverActive && this.chargePower === 'flippers' && this.powerCharges > 0;
+    return !this.finaleActive && this.chargePower === 'flippers' && this.powerCharges > 0;
   },
 
   previewKey(this: Game) {
-    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.chargePower}|${this.feverActive}|${this.mod}|${this.pegs.filter((p) => p.kind === 'orange').length}`;
+    return `${this.shotIndex}|${this.pegs.filter((p) => p.removed).length}|${this.lilyActive}|${this.powerCharges}|${this.chargePower}|${this.finaleActive}|${this.mod}|${this.pegs.filter((p) => p.kind === 'orange').length}`;
   },
 
   /**
@@ -137,7 +137,7 @@ export const worldMethods = {
       t += DT;
       stepNo = i;
       lag = lagStep(lag, stunned);
-      drive(t, ws.bucket, ws.movers, this.feverActive, this.bucketMin(ws.flippers.length > 0), this.bucketSpeed, lag, this.bucketOff);
+      drive(t, ws.bucket, ws.movers, this.finaleActive, this.bucketMin(ws.flippers.length > 0), this.bucketSpeed, lag, this.bucketOff);
       ws.world.step(DT, 8, 3);
       if (magnet) pull(ball, this.magnetTargets(ws.bodies));
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }

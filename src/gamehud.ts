@@ -445,7 +445,7 @@ export const hudMethods = {
       this.challengeEndT = 2.6;
       this.els['h-level'].classList.add('done');
       audio.play('win', { volume: 0.35 });
-      this.feverBanner('CHALLENGE COMPLETE!', 'clear');
+      this.ribbonBanner('CHALLENGE COMPLETE!', 'clear');
       this.flash(0.4);
     }
   },

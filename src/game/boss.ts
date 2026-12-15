@@ -49,8 +49,8 @@ export const bossMethods = {
     this.addScore(pts);
     this.ev.bossHit?.(dmg, B.hp, B.max, x, y, pts, this.bosses.indexOf(B));
     if (B.hp <= 0) {
-      // the last boss standing falls: fever; one of several: it leaves the field
-      if (this.bossHp <= 0) this.startFever(B.peg);
+      // the last boss standing falls: Grand Finale; one of several: it leaves the field
+      if (this.bossHp <= 0) this.startFinale(B.peg);
       else this.removePeg(B.peg);
       return;
     }
@@ -115,7 +115,7 @@ export const bossMethods = {
    */
   pegWave(this: Game) {
     // (co-op boss maps only: a Wildwood boss plays as it does alone)
-    if (!this.coop || this.sideMods || this.feverActive || !this.bosses.some((b) => b.hp > 0)) return;
+    if (!this.coop || this.sideMods || this.finaleActive || !this.bosses.some((b) => b.hp > 0)) return;
     const field = this.pegs.filter((p) => !p.def.boss);
     if (field.filter((p) => !p.removed).length >= WAVE_BELOW * field.length) return;
     const list = this.shuffle(field.filter((p) => p.removed && !p.def.motion && !p.body)).slice(0, Math.ceil(WAVE_SIZE * field.length));

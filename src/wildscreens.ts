@@ -279,7 +279,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       ['Bucket catches', fmt(v('bucket'))], ['Coin tosses won', fmt(v('coinWins'))], ['Bonus peg', v('purple') ? 'lit' : '–'],
       ['Green pegs', `${fmt(v('greens'))} / ${fmt(v('greenTotal'))}`], ['Powers used', fmt(v('powers'))], ['Gold coins', fmt(rec.coins ?? 0)],
     ];
-    const extra: [string, number][] = [['Fever bowl', v('bowl')], ['Ball bonus', v('ballBonus')], ['Aced', v('perfect')], ['Sharpshooter', v('sharpshooter')],
+    const extra: [string, number][] = [['Finale bowl', v('bowl')], ['Ball bonus', v('ballBonus')], ['Aced', v('perfect')], ['Sharpshooter', v('sharpshooter')],
       ['Shields broken', v('shields')], ['Gold pegs', v('gold')], ['Bombs', v('bombs')], ['Boss damage', v('boss')], ['Orange rushes', v('rushes')], ['Whirlwinds', v('whirls')]];
     for (const [k, x] of extra) if (x) rows.push([k, fmt(x)]);
     return `<h4 class="wm-sh">Level stats</h4><div class="wm-stats">${rows.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>`;

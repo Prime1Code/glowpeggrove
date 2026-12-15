@@ -1,6 +1,6 @@
 {
  "format": "glowpeg-relics",
- "version": 3,
+ "version": 4,
  "basedOnBuild": 176,
  "settings": {
   "weights": {
@@ -1304,7 +1304,7 @@
      "key": "reward",
      "when": "peg",
      "color": "green",
-     "fever": false,
+     "finale": false,
      "give": "charges",
      "n": 1,
      "instant": "none"
@@ -1336,7 +1336,7 @@
      "key": "reward",
      "when": "peg",
      "color": "green",
-     "fever": false,
+     "finale": false,
      "give": "charges",
      "n": 2,
      "instant": "none"
@@ -1368,7 +1368,7 @@
      "key": "reward",
      "when": "peg",
      "color": "green",
-     "fever": false,
+     "finale": false,
      "give": "charges",
      "n": 3,
      "instant": "none"
@@ -1400,7 +1400,7 @@
      "key": "reward",
      "when": "peg",
      "color": "purple",
-     "fever": false,
+     "finale": false,
      "give": "charges",
      "n": 1,
      "instant": "none"
@@ -1432,7 +1432,7 @@
      "key": "reward",
      "when": "peg",
      "color": "purple",
-     "fever": false,
+     "finale": false,
      "give": "charges",
      "n": 2,
      "instant": "none"
@@ -1464,7 +1464,7 @@
      "key": "reward",
      "when": "peg",
      "color": "purple",
-     "fever": false,
+     "finale": false,
      "give": "charges",
      "n": 3,
      "instant": "none"

@@ -191,7 +191,7 @@ export function createCoopScreens(app: App & DuelScreens) {
   }
   /** Local co-op: the map a defeated boss opened (unlocked the moment the boss fell, shown on the results). */
   let localOpened: { level: number; def: LevelDef } | null = null;
-  /** A co-op boss fell (the fever starts): the next map opens right away, for both players online, so a
+  /** A co-op boss fell (the Grand Finale starts): the next map opens right away, for both players online, so a
    *  connection lost during the celebration cannot cost it. */
   function coopBossDown(level: number) {
     if (level < 200) return; // Wildwood bosses are no co-op maps
