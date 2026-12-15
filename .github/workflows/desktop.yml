@@ -30,10 +30,10 @@ jobs:
           - os: macos-latest # macOS (universal: Intel und Apple Silicon)
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: .nvmrc # Node 26 (LTS), wie überall im Projekt
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -71,18 +71,18 @@ jobs:
           kill -0 $pid || { echo "Programm läuft nicht mehr"; exit 1; }
           kill $pid || true
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
           name: Glowpeg Grove-win32-x64
           path: electron/out/Glowpeg Grove-win32-x64/
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
           name: Glowpeg Grove-linux-x64
           path: electron/out/Glowpeg Grove-linux-x64.tar.gz
           compression-level: 0
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'macOS'
         with:
           name: Glowpeg Grove-darwin-universal

@@ -4,7 +4,7 @@ Ein Fenster mit eigenem Chromium, das den fertigen Web-Build (`dist/`) zeigt. Da
 Browser; dieser Ordner ist nur die Hülle darum, als erster Schritt Richtung Steam.
 
 ```bash
-cd electron
+cd electron            # braucht Node 26 (.nvmrc im Projektordner)
 npm install
 npm start              # baut das Spiel (installiert beim ersten Mal auch dessen Pakete) und startet es im Vollbild
 npm run start:windowed # dasselbe im Fenster

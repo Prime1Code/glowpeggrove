@@ -6,6 +6,8 @@ const path = require('node:path');
 const { missingPackages } = require('../tools/missing-packages.cjs');
 
 const root = path.resolve(__dirname, '..');
+const want = Number(require('node:fs').readFileSync(path.join(root, '.nvmrc'), 'utf8').trim());
+if (Number(process.versions.node.split('.')[0]) < want) console.warn(`Achtung: hier läuft Node ${process.versions.node}, das Projekt baut mit Node ${want} (.nvmrc).`);
 // eine Befehlszeile über die Shell (Windows startet npm.cmd nur so; Argumente einzeln mit Shell: DEP0190)
 const run = (args) => {
   const r = spawnSync(`npm ${args.join(' ')}`, { cwd: root, stdio: 'inherit', shell: true });

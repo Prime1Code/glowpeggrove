@@ -35,6 +35,10 @@ const LINE = '='.repeat(64);
 const banner = (text) => console.log(`\n${LINE}\n  ${text}\n${LINE}`);
 const fail = (msg) => { banner(`ABBRUCH: ${msg}`); process.exit(1); };
 if (kind !== 'web' && kind !== 'desktop') fail('erst "web" oder "desktop" angeben (node tools/new-build.mjs web|desktop).');
+// Gebaut wird mit derselben Node-Version wie auf GitHub (.nvmrc), sonst wäre der Build hier ein anderer als dort.
+const NODE = Number(readFileSync(join(ROOT, '.nvmrc'), 'utf8').trim());
+const nodeHere = Number(process.versions.node.split('.')[0]);
+if (nodeHere < NODE) fail(`hier läuft Node ${process.versions.node}, gebaut wird mit Node ${NODE} (LTS, steht in .nvmrc). Node ${NODE} installieren (https://nodejs.org), dann erneut. Nichts geändert.`);
 
 // Only npm goes through the shell (Windows starts npm.cmd no other way), as one command line (its arguments have no
 // spaces; passing them separately with a shell is deprecated, DEP0190). git runs without a shell, so the commit

@@ -45,6 +45,12 @@ Glowpeg Grove is a Progressive Web App. It can be installed and then starts full
 
 ## Development
 
+Since build 192 the project builds with Node 26 (LTS), named once in `.nvmrc`: the GitHub workflows (browser version
+on GitHub Pages, desktop app) read it from there, `package.json` asks for it (`engines`), and `build-web` /
+`build-desktop` stop with a message before changing anything if an older Node runs. The workflows use the current
+GitHub actions (checkout and setup-node v7, upload-artifact v7, configure-pages v6, upload-pages-artifact v5,
+deploy-pages v5), which run on Node 24 instead of the retired Node 20.
+
 ```bash
 npm install
 npm run dev      # development server

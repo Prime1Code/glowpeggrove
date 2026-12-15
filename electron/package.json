@@ -1,6 +1,6 @@
 {
   "name": "glowpeg-grove-desktop",
-  "version": "191.0.0",
+  "version": "192.0.0",
   "description": "Glowpeg Grove als Desktop-App (Electron-Prototyp)",
   "author": "MaxIt Studios",
   "main": "main.js",
@@ -9,6 +9,9 @@
     "start": "npm run build-game && electron .",
     "start:windowed": "npm run build-game && electron . --windowed",
     "pack": "npm run build-game && node pack.mjs"
+  },
+  "engines": {
+    "node": ">=26"
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
