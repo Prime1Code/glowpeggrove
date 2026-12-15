@@ -691,7 +691,8 @@ select {
 @keyframes tallyDone { 30% { transform: translate(-50%, -50%) scale(1.15); } 100% { transform: translate(-50%, -50%) scale(1.05); } }
 .bonus-ball {
   position: absolute; transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%; z-index: 3;
-  background: radial-gradient(circle at 35% 30%, #fff, #e3e9f2 35%, #8a93a3 75%, #444b58);
+  /* the same ball as in the tube: the rendered game ball (--ball-img), else the painted one */
+  background: var(--ball-img, radial-gradient(circle at 35% 30%, #fff, #e3e9f2 35%, #8a93a3 75%, #444b58)) center / 100% 100% no-repeat;
   box-shadow: 0 0 12px 4px rgba(255, 240, 180, 0.8);
   animation: bonusFly 0.45s cubic-bezier(.5, -0.4, .7, 1) forwards;
 }
