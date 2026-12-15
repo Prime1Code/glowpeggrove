@@ -41,3 +41,11 @@ Ein Spielstand des Spielers darf nie verloren gehen. Diese Regeln gelten für je
 6. **Nur behaupten, was getestet wurde.** Beim Bericht genau sagen, welche Fälle geprüft wurden und welche nicht.
    Nie „in allen Versionen geprüft“ schreiben, wenn nicht die ganze Kette getestet wurde.
 7. Testdaten immer als „Testprofil / Testdaten“ kennzeichnen, nie als Daten des Nutzers ausgeben.
+
+## Veröffentlichen
+
+- **Jeder Push oder Merge auf `master` ist eine neue Version**, ohne dass der Nutzer es dazusagen muss:
+  1. `BUILD` in `src/version.ts` um eins erhöhen,
+  2. in der README Einträge „since build N“ für die Änderungen dieser Version,
+  3. Commit „Build N: …“ (kurz, was die Version bringt),
+  4. auf den Arbeitsbranch und auf `master` pushen (GitHub).
