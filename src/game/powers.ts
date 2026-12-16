@@ -7,7 +7,7 @@
 import { Vec2 } from 'planck';
 import { FIELD_H, FIELD_W } from '../levels';
 import type { PowerId } from '../heroes';
-import { Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS } from './rules';
+import { Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS, CHARGED_POWERS, type Spot } from './rules';
 import type { Game } from './Game';
 import type { CloneDirection } from './mods';
 
@@ -36,7 +36,7 @@ export const powerMethods = {
   },
 
   /** Starfall: shooting stars strike a handful of unlit pegs, at least two orange ones if any are left. */
-  starfall(this: Game, peg: Peg) {
+  starfall(this: Game, peg: Spot) {
     const open = this.pegs.filter((p) => !p.removed && !p.lit && p !== peg);
     const pick: Peg[] = [];
     const take = (list: Peg[], n: number) => {
@@ -106,7 +106,7 @@ export const powerMethods = {
    *  upwards at least 3), or turned `degree` degrees from it. A peg lit without a ball (by a power) sends them off from
    *  the peg, as if a ball flew straight up at 6. The random ways come from the seeded random numbers, so replays
    *  agree. Twin Spark, Last Light, Hydra and Twin Flame all use this. */
-  spawnBallClones(this: Game, peg: Peg, ball: Ball | null, n: number, direction: CloneDirection, degree = 0) {
+  spawnBallClones(this: Game, peg: Spot, ball: Ball | null, n: number, direction: CloneDirection, degree = 0) {
     const v = ball ? ball.body.getLinearVelocity() : { x: 0, y: 6 }, pos = ball ? ball.body.getPosition() : peg;
     const x = pos.x, y = pos.y, speed = Math.hypot(v.x, v.y), heading = Math.atan2(v.y, v.x);
     for (let k = 0; k < n; k++) {
@@ -123,18 +123,59 @@ export const powerMethods = {
     this.stats.powers++;
     const p = this.hero.power;
     this.ev.power(p, peg.x, peg.y);
-    if (p === 'luckyspin') {
-      // the wheel decides now; the result is applied once it has stopped turning
-      const i = Math.floor(this.rng() * LUCKY_WHEEL.length);
-      this.spinPending = { outcome: LUCKY_WHEEL[i], peg, ball };
-      this.spinHold = 2.1;
-      this.ev.luckySpin(i, peg.x, peg.y);
-      return;
-    }
+    if (p === 'luckyspin') { this.luckySpins(peg, ball, 1); return; }
     this.applyPower(p, peg, ball);
   },
 
-  applyPower(this: Game, p: PowerId, peg: Peg, ball: Ball | null) {
+  /** Lucky Spin: the wheel turns `n` times at `at`, one spin after the other (a green peg: once; a reward that gives
+   *  Roxy power charges: once per charge). A spin asked for while the wheel still turns waits for it. */
+  luckySpins(this: Game, at: Spot, ball: Ball | null, n: number) {
+    for (let k = 0; k < n; k++) this.spinQueue.push({ at, ball });
+    this.nextSpin();
+  },
+
+  /** The next waiting spin starts, if the wheel is free: it decides now; the result is applied once it has stopped
+   *  turning (finishSpin, which starts the spin after it). */
+  nextSpin(this: Game) {
+    if (this.spinPending || !this.spinQueue.length) return;
+    const { at, ball } = this.spinQueue.shift()!;
+    const i = Math.floor(this.rng() * LUCKY_WHEEL.length);
+    this.spinPending = { outcome: LUCKY_WHEEL[i], peg: at, ball };
+    this.spinHold = 2.1;
+    this.ev.luckySpin(i, at.x, at.y);
+  },
+
+  /** Lucky Spin won a charged power. Another power that still has charges keeps them: the new one waits in line
+   *  (spunChain), in the order the spins were won, and takes over once the charges before it are used up. With no
+   *  line, the same power as the one in use just gets more charges; so does the last one in line. */
+  spinCharged(this: Game, outcome: PowerId, at: Spot, ball: Ball | null) {
+    const holding = this.spunPower !== null && this.spunPower !== outcome && CHARGED_POWERS.includes(this.spunPower) && this.powerCharges > 0;
+    if (!holding && !this.spunChain.length) {
+      if (this.spunPower !== outcome) { this.powerCharges = 0; this.spunPower = outcome; }
+      this.applyPower(outcome, at, ball);
+      return;
+    }
+    // work out what the power gives on its own, then put it in line
+    const keep = { spun: this.spunPower, n: this.powerCharges };
+    this.spunPower = outcome; this.powerCharges = 0;
+    this.applyPower(outcome, at, ball);
+    const n = this.powerCharges;
+    this.spunPower = keep.spun; this.powerCharges = keep.n;
+    if (n <= 0) return;
+    const last = this.spunChain[this.spunChain.length - 1];
+    if (last?.power === outcome) last.n += n; else this.spunChain.push({ power: outcome, n });
+  },
+
+  /** A shot is over: once the power in use has no charge left, the next one in line (spunChain) takes over. */
+  nextSpun(this: Game) {
+    if (!this.spunChain.length) return;
+    if (this.powerCharges > 0 && this.spunPower !== null && CHARGED_POWERS.includes(this.spunPower)) return;
+    const next = this.spunChain.shift()!;
+    this.spunPower = next.power;
+    this.powerCharges = next.n;
+  },
+
+  applyPower(this: Game, p: PowerId, peg: Spot, ball: Ball | null) {
     switch (p) {
       case 'farsight':
         this.powerCharges += 3;

@@ -59,7 +59,7 @@ export const netSyncMethods = {
       broken: this.pegs.filter((p) => p.shielded && !p.shield).map((p) => p.id),
       state: this.state,
       finale: this.finaleActive,
-      ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, stats: { ...this.stats }, coins: this.coins } }),
+      ...(this.duel ? {} : { solo: { score: this.score, balls: this.ballsLeft, charges: this.powerCharges, spun: this.spunPower, ...(this.spunChain.length ? { chain: this.spunChain.map((c) => ({ ...c })) } : {}), stats: { ...this.stats }, coins: this.coins } }),
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       shielded: this.pegs.filter((p) => p.shielded).map((p) => p.id),
@@ -107,7 +107,7 @@ export const netSyncMethods = {
     else if (this.boss && d.boss !== undefined) this.boss.hp = d.boss;
     if (d.solo) {
       const o = d.solo;
-      this.score = o.score; this.ballsLeft = o.balls; this.powerCharges = o.charges; this.spunPower = o.spun; this.stats = { ...o.stats }; this.coins = o.coins;
+      this.score = o.score; this.ballsLeft = o.balls; this.powerCharges = o.charges; this.spunPower = o.spun; this.spunChain = o.chain ? o.chain.map((c) => ({ ...c })) : []; this.stats = { ...o.stats }; this.coins = o.coins;
     }
     if (this.duel) {
       const turn = this.duel.turn;
@@ -126,6 +126,7 @@ export const netSyncMethods = {
       this.chainQueue = [];
       if (this.redPending) { this.nextMod = this.redPending.mod; this.redPending = null; }
       this.spinPending = null;
+      this.spinQueue = [];
       this.spinHold = 0;
       if (d.finale && !this.finaleActive) this.finaleActive = true;
       this.endShot();

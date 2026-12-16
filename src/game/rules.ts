@@ -187,6 +187,8 @@ export const FLIPPER = { px: 0, r0: 0.3, r1: 0.14, rest: -0.12, up: 0.36 };
 export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bucket keeps its centre this far from the walls */ bucketMin: number };
 /** Lucky Spin wheel, clockwise from the top. */
 export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
+/** A place on the field (a peg, or where the bucket caught a ball): where a Lucky Spin starts and its power goes off. */
+export interface Spot { x: number; y: number }
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers'];
 export const LUCKY_JACKPOT = 25000;
 /** Brine's flippers swing at most this many times per shot. */
@@ -250,7 +252,7 @@ export type Digest = {
   /** the Grand Finale has started */
   finale: boolean;
   /** solo games (replays): the player's own values */
-  solo?: { score: number; balls: number; charges: number; spun: PowerId | null; stats: GameStats; coins: number };
+  solo?: { score: number; balls: number; charges: number; spun: PowerId | null; chain?: { power: PowerId; n: number }[]; stats: GameStats; coins: number };
   /** boss hit points, pegs that wear a shield */
   boss?: number; shielded?: number[];
   /** each boss's hit points (a level with more than one boss) */
@@ -302,6 +304,8 @@ export interface DuelSide {
   balls: number;
   charges: number;
   spun: PowerId | null;
+  /** Lucky Spin: charged powers waiting their turn (Game.spunChain), only while there are any */
+  chain?: { power: PowerId; n: number }[];
   lily: boolean;
   stats: GameStats;
   /** Wildwood co-op: coins this player picked up */

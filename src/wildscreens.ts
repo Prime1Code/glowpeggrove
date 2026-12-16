@@ -11,6 +11,7 @@ import {
   loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards, gain, count,
   levelPicks, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, MASTERY_TIERS, PROGRESS_STEPS, shrineRestBalls, choiceCount,
   type WildBook, type MapNode, type LevelRecord, type RunState,
+  runSeed,
 } from './wildwood';
 import { WildMap, SEASONS, seasonOf, NODE_ART, PEG_ART } from './wildview';
 import { closeOn, confetti, fmt, heroMedal, type Ctx } from './screenctx';
@@ -56,6 +57,10 @@ export interface WildCore {
   run(): RunState;
   save(): void;
   wildMenu(): void;
+  /** the book's numbers (Seeds of Light, wins, best progress) as the Wildwood menu shows them */
+  bookStats(mastery?: boolean): string;
+  /** the Relic Collection; `back` leads back to where it was opened */
+  relicCollection(back?: () => void): void;
   startRun(): void;
   leaveTree(): void;
   wildHeroPick(first?: string): void;
@@ -89,22 +94,27 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   /** Wildwood co-op (null: playing alone) */
   let co: CoopState | null = null;
 
-  function wildMenu() {
-    book = loadWild(me());
-    const R = book.run;
+  /** The book's numbers at the top of the Wildwood menu (alone and in co-op): Seeds of Light, wins, best progress. */
+  function bookStats(mastery = true) {
     // steps cleared: the save keeps the step a run reached (the boss counts as reached even when it won), so a won run
     // stands for all of them and otherwise the step the best run ended on was not cleared
     const bestDone = book.wins > 0 ? PROGRESS_STEPS : Math.max(0, Math.min(PROGRESS_STEPS - 1, book.bestProgress - 1));
+    return `<div class="daily-stats">
+            <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
+            <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
+            <div><b>${bestDone ? `${bestDone}/${PROGRESS_STEPS}` : '–'}</b><small>Best progress</small></div>
+            ${mastery && (book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY_TIERS[book.mastery!].name}</b><small>${MASTERY_TIERS[book.mastery!].title} · new runs</small></div>` : ''}
+          </div>`;
+  }
+
+  function wildMenu() {
+    book = loadWild(me());
+    const R = book.run;
     h(`<div class="screen">
         ${c.backBtn()}
         <div class="panel wild-panel" style="max-width:600px">
           <h2>Wildwood Run</h2>
-          <div class="daily-stats">
-            <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
-            <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
-            <div><b>${bestDone ? `${bestDone}/${PROGRESS_STEPS}` : '–'}</b><small>Best progress</small></div>
-            ${(book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY_TIERS[book.mastery!].name}</b><small>${MASTERY_TIERS[book.mastery!].title} · new runs</small></div>` : ''}
-          </div>
+          ${bookStats()}
           <div class="menu" style="margin:14px auto 0">
             ${R ? `<button class="btn primary" id="b-wcont">Continue</button><small class="mode-desc">Progress ${Math.max(1, R.progress + 1)}/${R.map.length} · ${R.balls} balls</small>` : ''}
             <button class="btn ${R ? 'secondary' : 'primary'}" id="b-wnew">${R ? 'Abandon &amp; Start New' : 'New Run'}</button>
@@ -113,7 +123,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         </div></div>`);
     on('#b-back', c.modes);
     on('#b-wcont', () => resumeRun());
-    on('#b-wcoll', relicCollection);
+    on('#b-wcoll', () => relicCollection());
     on('#b-wnew', () => {
       const b = $('#b-wnew');
       if (book.run && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Sure? The run is lost'; return; }
@@ -123,7 +133,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   }
 
   /** Every relic owned so far: the tiers of one relic share a row (tiers not found yet stay dim), single relics get a row each. */
-  function relicCollection() {
+  function relicCollection(back: () => void = wildMenu) {
     const found = new Set(foundRelics(book));
     const known = RELICS;
     const rows: Relic[][] = [];
@@ -145,7 +155,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
           ${rows.length ? `<div class="coll-rows">${rows.map((row) => `<div class="coll-row${row.length > 1 ? ' fam' : ''}">${row.map(card).join('')}</div>`).join('')}</div>`
             : '<p class="foot" style="text-align:center">No relics yet. Pick one on a run and it shows up here.</p>'}
         </div></div>`);
-    on('#b-back', wildMenu);
+    on('#b-back', back);
   }
 
   /** A new run starts in the Skill Tree: skills (and the mastery tier) are chosen before the hero sets out. */
@@ -444,7 +454,8 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     const boss = n.kind === 'boss';
     const bark = again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0;
     const extra: LevelExtras = {
-      seed: (R.seed + R.progress * 7919 + R.node * 104729) % 1e9, mods: runMods(R, n), balls: bark < 0 ? Math.max(1, R.balls + bark) : R.balls + bark, carry: true, relics: relicChips(R),
+      // every start of a level (a try again too) lays out its pegs anew: orange, green and the other colours at random
+      seed: runSeed(), mods: runMods(R, n), balls: bark < 0 ? Math.max(1, R.balls + bark) : R.balls + bark, carry: true, relics: relicChips(R),
       label: boss ? 'Wildwood · Boss' : `Wildwood · ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Level' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(levelTarget(R, n))} points`],
     };
@@ -553,7 +564,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   // The shop and shrine, Wildwood Co-op and the Skill Tree are made in files of their own. They get what they share
   // with these screens as `w`: the state through getters and setters, the rest as it is.
   const w = {
-    $, bossName, c, curseChip, esc, h, leaveTree, levelEnd, mapScreen, me, nodeName, on, playNode, relicChip, relicChips, resumeRun, run, runBar, save, startRun, toast, wildHeroPick, wildMenu, wireChips,
+    $, bossName, c, curseChip, esc, h, leaveTree, levelEnd, mapScreen, me, nodeName, on, playNode, relicChip, relicChips, resumeRun, run, runBar, save, startRun, toast, wildHeroPick, wildMenu, wireChips, bookStats, relicCollection,
     get book() { return book; }, set book(v: WildBook) { book = v; },
     get co() { return co; }, set co(v: CoopState | null) { co = v; },
     get again() { return again; }, set again(v: string | null) { again = v; },

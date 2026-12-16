@@ -6,7 +6,7 @@ import { mods as fullMods, type Mods } from './mods';
 import {
   RedMod, RED_GOOD, GIANT_R, BIG_BUCKET_HALF, SMALL_BUCKET_HALF, RACING, CHARGED_POWERS, Peg, Ball, Boss, GameState, GameEvents, BALL_R, FIRE_R,
   PEG_R, LinkKind, CANNON, AIM_MAX, LAUNCH_SPEED, BUCKET_HALF, LAUNCHER_SCALE, FINALE_BOWLS, FlipperGeom, LuckyOutcome, MAX_FLIPS, ACED_BONUS,
-  SHARPSHOOTER, DT, mulberry32, KinState, NetEvent, WireKin, NetLink, Tag, newStats, GameStats, DuelSide, FIELD_MODS,
+  SHARPSHOOTER, DT, mulberry32, KinState, NetEvent, WireKin, NetLink, Tag, newStats, GameStats, DuelSide, FIELD_MODS, Spot,
 } from './rules';
 import { withMorePegs, playablePegs, flipperGeom, bucketTargetX, pegPose, addLily, makeBall, pull, lagStep, drive, multiplierFor } from './field';
 import { bossMethods, bossSkills } from './boss';
@@ -58,6 +58,9 @@ export class Game {
   powerCharges = 0; // generic charge counter per hero
   /** Lucky Spin: the power the charges currently belong to (null = the hero's own power) */
   spunPower: PowerId | null = null;
+  /** Lucky Spin: charged powers won while another one still had charges, in the order they were won. Each takes over
+   *  once the charges before it are used up (see nextSpun); kept only in the level, never saved */
+  spunChain: { power: PowerId; n: number }[] = [];
   /** the power that `powerCharges` counts */
   get chargePower(): PowerId { return this.spunPower ?? this.hero.power; }
   /** flippers are up for the current shot */
@@ -71,7 +74,9 @@ export class Game {
   flipsLeft = MAX_FLIPS;
   /** Lucky Spin: real seconds the wheel still turns (the game nearly stands still meanwhile) */
   spinHold = 0;
-  spinPending: { outcome: LuckyOutcome; peg: Peg; ball: Ball | null } | null = null;
+  spinPending: { outcome: LuckyOutcome; peg: Spot; ball: Ball | null } | null = null;
+  /** Lucky Spin: spins still to come, one after another once the wheel has stopped (a reward can give several) */
+  spinQueue: { at: Spot; ball: Ball | null }[] = [];
   /** Endless mode: balls left after a cleared level carry over instead of being cashed in */
   carryBalls = false;
   activePowerShot: PowerId | null = null;
@@ -292,6 +297,7 @@ export class Game {
     const d = this.duel!, s = d.sides[d.turn];
     s.score = this.score; s.balls = this.ballsLeft; s.charges = this.powerCharges;
     s.spun = this.spunPower; s.lily = this.lilyActive; s.stats = this.stats;
+    if (this.spunChain.length) s.chain = this.spunChain.map((c) => ({ ...c })); else delete s.chain;
     if (this.sideMods) s.coins = this.coins;
   }
   loadSide(i: number) {
@@ -300,6 +306,7 @@ export class Game {
     this.hero = heroById(s.heroId);
     this.score = s.score; this.ballsLeft = s.balls; this.powerCharges = s.charges;
     this.spunPower = s.spun; this.stats = s.stats;
+    this.spunChain = s.chain ? s.chain.map((c) => ({ ...c })) : [];
     this.rewards = this.sideRewards[i];
     if (this.sideMods) { this.mods = this.sideMods[i]; this.coins = s.coins ?? 0; }
     // a lily pad or flippers belong to the player who charged them
@@ -804,6 +811,7 @@ export class Game {
   endShot() {
     this.setSlowMo(false);
     this.activePowerShot = null;
+    this.nextSpun();
     if (this.lilyActive && this.powerCharges <= 0) this.removeLily();
     if (this.flippersOn && !(this.chargePower === 'flippers' && this.powerCharges > 0)) this.removeFlippers();
     // Honeycomb (Wildwood relic): the shot pays a share of its own points again

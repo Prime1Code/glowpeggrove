@@ -22,6 +22,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Bowl | Die Bonusschalen unten während des Grand Finale (bis 100K) | `bowl`, `FINALE_BOWLS` |
 | Sound `'spring'` | Ein Federgeräusch (Bucket-Fang, Seerose, Raketen, Münzwurf). Hat nichts mit dem Shrine zu tun, der bis Build 158 „Spring“ hieß | `audio.play('spring')` |
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
+| Lucky Spin (Glücksrad) | Kraft von Roxy: das Rad landet auf einer anderen Kraft, einem Freiball oder dem Jackpot. Eine Ladung aus einer Belohnung ist für Roxy ein Spin; mehrere Spins laufen nacheinander (Spin-Warteschlange). Gewonnene Kräfte mit Ladungen warten in der Reihenfolge, in der sie gewonnen wurden (Ladungs-Reihe), nur im Level, nie gespeichert | `'luckyspin'`, `luckySpins`, `spinQueue`, `spunPower`, `spunChain`, `nextSpun` |
 | Twin Spark | Kraft von Lumi: ein grüner Peg schickt einen Ball clone ab, gespiegelt | `'twinspark'` |
 | Target (Score Target) | Punkteziel eines Levels | `target`, `levelTarget` |
 | Stars | Sterne eines Levels nach Punkten | `stars`, `starsFor` |
@@ -86,6 +87,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Help (helfen) | Mitspielen bei einem Schritt, den man schon hinter sich hat. Kein eigener UI-Text: der Helfer sieht „Join“ | `help`, `helpEnd` |
 | Out of Balls (Dialog) | Schritt geschafft, aber 0 Bälle: 3 Bälle kaufen, gegen ein Relic tauschen oder den Lauf beenden | `outOfBalls` |
 | Run ends for both | Ohne Ball in ein Level: Lauf endet für beide | `meOut`, `friendOut` |
+| Co-op-Menü | Was beide nach dem Beitreten sehen: eigene Seeds of Light, Siege, bester Fortschritt, Relic Collection; der Host wählt die Mastery und startet mit *New Run*. Ein Co-op-Lauf beginnt immer neu (seit Build 197), Verlassen beendet ihn | `coopMenu` |
 
 ## Entwicklung
 

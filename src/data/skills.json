@@ -1,7 +1,7 @@
 {
  "format": "glowpeg-skills",
  "version": 2,
- "basedOnBuild": 176,
+ "basedOnBuild": 197,
  "branches": [
   {
    "name": "Deep Pockets",
@@ -563,7 +563,7 @@
   {
    "id": "echo",
    "name": "Echo",
-   "desc": "Once per level a green peg gives your hero one charge more (heroes whose power goes off at once: 5,000 points).",
+   "desc": "Once per level a green peg gives your hero one charge more (Roxy: one more spin of the wheel of fortune; other heroes whose power goes off at once: 5,000 points).",
    "cost": 14,
    "branch": 3,
    "slot": 2,
@@ -655,7 +655,7 @@
   {
    "id": "deepwell",
    "name": "Deep Well",
-   "desc": "A bucket catch also gives your hero a power charge (heroes whose power goes off at once: 2,500 points).",
+   "desc": "A bucket catch also gives your hero a power charge (Roxy: a spin of the wheel of fortune; other heroes whose power goes off at once: 2,500 points).",
    "cost": 16,
    "branch": 3,
    "slot": 6,

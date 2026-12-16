@@ -101,16 +101,16 @@ export const redWheelMethods = {
     if (outcome === 'freeball') {
       this.pendingFreeBalls.push({ reason: 'Lucky Spin!', x: peg.x, y: peg.y });
       this.ev.popup('Free Ball!', peg.x, peg.y + 0.7, '#ffe066', true);
-      return;
-    }
-    if (outcome === 'jackpot') {
+    } else if (outcome === 'jackpot') {
       this.addScore(LUCKY_JACKPOT);
       this.ev.popup(`Jackpot! +${LUCKY_JACKPOT.toLocaleString('en-US')}`, peg.x, peg.y + 0.7, '#ffe066', true);
-      return;
+    } else {
+      this.ev.power(outcome, peg.x, peg.y);
+      if (CHARGED_POWERS.includes(outcome)) this.spinCharged(outcome, peg, ball);
+      else this.applyPower(outcome, peg, ball);
     }
-    if (CHARGED_POWERS.includes(outcome) && this.spunPower !== outcome) { this.powerCharges = 0; this.spunPower = outcome; }
-    this.ev.power(outcome, peg.x, peg.y);
-    this.applyPower(outcome, peg, ball);
+    // a reward gave more than one spin: the next one starts now
+    this.nextSpin();
   },
 
   /** The red peg moves on every turn (until both have been hit); never on a peg of another colour. */

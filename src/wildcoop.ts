@@ -19,8 +19,12 @@ import type { WildShop } from './wildshop';
 // Wildwood co-op: what the two devices tell each other
 /** waiting at a stop to play it together: `inv` names the invitation (a friend who declined it answers with that
  *  name), `help`: this player is already through the step and only lends the friend a hand */
-interface CoopReady { f: number; i: number; hero: string; balls: number; mods: Partial<Mods>; target: number; inv?: string; help?: boolean }
-interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number }
+/** `rs`: this player's build lays out a level played together from the seed the host sends with it (CoopGo.seed),
+ *  so a try again gets new colours; a build without it works the seed out from the run and the stop. */
+interface CoopReady { f: number; i: number; hero: string; balls: number; mods: Partial<Mods>; target: number; inv?: string; help?: boolean; rs?: 1 }
+/** `seed`: the level's seed, drawn anew by the host for every start; only sent when both players' builds read it
+ *  (both ready messages carry `rs`), otherwise both work it out from the run and the stop, as before. */
+interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number; seed?: number }
 interface CoopPartner { f: number; i: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null; out: boolean }
 export interface CoopState {
   link: CoopLink;
@@ -51,7 +55,7 @@ export interface CoopState {
 }
 
 export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string, lit?: string | null): void }) {
-  const { $, bossName, c, esc, h, levelEnd, mapScreen, me, nodeName, on, playNode, relicChips, resumeRun, run, save, toast, wireChips } = w;
+  const { $, bossName, c, esc, h, levelEnd, mapScreen, me, nodeName, on, playNode, relicChips, resumeRun, run, save, toast, wireChips, bookStats, relicCollection } = w;
   const { price, rewardScreen, endRun } = w;
   // made after these screens, so called through `w`
   const wildTree = (sel?: string, lit?: string | null) => w.wildTree(sel, lit);
@@ -103,7 +107,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
   function coopLeaveAsk() {
     const box = document.createElement('div');
     box.className = 'screen wconfirm';
-    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><h2>Leave the room?</h2><p class="foot" style="text-align:center">${coopHere() ? `Your co-op run is saved: open a room with ${pn()} again to carry on.` : 'The co-op run has not started yet.'}</p>
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><h2>Leave the room?</h2><p class="foot" style="text-align:center">${coopHere() ? 'Co-op runs cannot be continued: leaving ends this run. Its Seeds of Light are counted, your Skill Tree stays.' : 'The co-op run has not started yet.'}</p>
       <div class="row"><button class="btn primary wc-ok">Leave Room</button><button class="btn secondary wc-no">Stay</button></div></div>`;
     c.ui.appendChild(box);
     box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', () => box.remove());
@@ -112,6 +116,9 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
   function coopLeaveNow(msg?: string) {
     const C = w.co;
     if (!C) return;
+    // co-op runs cannot be continued: leaving ends this player's run, its Seeds of Light are counted now (as when a
+    // run is abandoned; the Skill Tree and the seeds already found stay)
+    if (coopHere()) endRun(false, true);
     C.link.leave(msg);
   }
 
@@ -119,7 +126,9 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
   function coopSend() {
     const C = w.co;
     if (!C) return;
-    if (!C.id) { C.link.send({ t: 'whi', has: coopRunOf(w.book) ? w.book.coopRun!.id : null, mo: masteryTop() }); return; }
+    // a co-op run always starts anew (it cannot be made sure the same friend comes back): no saved run is offered, so a
+    // host with an older build does not carry one on either
+    if (!C.id) { C.link.send({ t: 'whi', has: null, mo: masteryTop() }); return; }
     if (C.final) { C.link.send({ t: 'wst', id: C.id, ...C.final, st: 'over', ok: C.final.ok }); return; }
     const R = coopHere(), K = R ? w.book.coopRun! : null;
     C.link.send({ t: 'wst', id: C.id, f: R ? R.progress : -2, i: R ? R.node : -1, ok: K?.ok ?? [], st: C.st, hero: R?.hero, balls: R?.balls, ready: C.ready, ch: K?.ch ?? null, dec: C.dec[C.dec.length - 1] ?? null });
@@ -130,34 +139,37 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const C = w.co;
     if (!C || (C.st === 'over' && !C.id)) return;
     if (m.t === 'whi') {
+      const first = !C.hi;
       C.hi = { has: typeof m.has === 'string' ? m.has : null, mo: num(m.mo, -1) };
-      if (C.link.host) { if (C.wrun) C.link.send(C.wrun); else if (!C.setup) hostDecide(); }
+      if (C.link.host) { if (C.wrun) C.link.send(C.wrun); else if (!C.setup) coopMenu(-1); }
+      else if (first && !C.setup && C.st === 'hi') coopMenu(-1);
     } else if (m.t === 'wrun') { if (!C.link.host) guestRun(m); }
     else if (m.t === 'wst') coopStatus(m);
     else if (m.t === 'wgo') { if (!C.link.host) jointGo(m as unknown as CoopGo); }
     else if (m.t === 'wno') jointAbort(String(m.rid));
   }
 
-  /** Host: the same saved run on both sides goes on; anything else starts a new run. */
-  function hostDecide() {
-    const C = w.co!, mine = coopRunOf(w.book) ? w.book.coopRun!.id : null;
-    C.setup = true;
-    if (mine && C.hi?.has === mine) { const m = { t: 'wrun', id: mine, cont: true }; C.wrun = m; C.link.send(m); enterRun(m); return; }
-    coopSetup(-1);
-  }
-  /** Host: a new co-op run, at a mastery tier both players have opened. */
-  function coopSetup(masteryTier: number) {
-    const C = w.co!, top = Math.min(masteryTop(), C.hi?.mo ?? -1), old = coopRunOf(w.book);
+  /** The co-op menu, once both players are in the room: like the Wildwood menu alone (this player's Seeds of Light,
+   *  wins and best progress, the Relic Collection), but a co-op run always starts anew. The host chooses the mastery
+   *  tier (one both have opened) and starts the run; the guest waits for it. Skills come from each player's own Skill
+   *  Tree, the same as alone: it opens when the run starts, and on the map during it. */
+  function coopMenu(masteryTier: number) {
+    const C = w.co!, host = C.link.host, top = Math.min(masteryTop(), C.hi?.mo ?? -1), old = coopRunOf(w.book);
     const masteryTiers = [-1, ...MASTERY_TIERS.map((_, i) => i).filter((i) => i <= top)];
-    coopNote('Wildwood Co-op', `${masteryTiers.length > 1 ? `<h3 class="shop-h"><span>Mastery</span></h3><div class="row coop-mastery">${masteryTiers.map((i) => `<button class="btn small ${i === masteryTier ? 'primary' : 'secondary'}" data-m="${i}">${i < 0 ? 'Off' : `${MASTERY_TIERS[i].name} · ${esc(MASTERY_TIERS[i].title)}`}</button>`).join('')}</div>` : ''}
-      ${old ? `<div class="run-log">Your saved co-op run${w.book.coopRun!.partner ? ` with ${esc(w.book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends when this one starts.</div>` : ''}
-      ${C.hi?.has ? `<div class="run-log">${pn()} has another saved co-op run; it ends for them when they join this one.</div>` : ''}`,
-      '<button class="btn primary" id="b-wcgo">Start the Run</button>');
-    c.ui.querySelectorAll<HTMLElement>('.coop-mastery .btn').forEach((b) => b.addEventListener('click', () => coopSetup(+b.dataset.m!)));
+    coopNote('Wildwood Co-op', `${bookStats(false)}
+      ${!host ? `<p class="lobby-wait">Waiting for ${pn()} to start a new run…</p>`
+        : masteryTiers.length > 1 ? `<h3 class="shop-h"><span>Mastery</span></h3><div class="row coop-mastery">${masteryTiers.map((i) => `<button class="btn small ${i === masteryTier ? 'primary' : 'secondary'}" data-m="${i}">${i < 0 ? 'Off' : `${MASTERY_TIERS[i].name} · ${esc(MASTERY_TIERS[i].title)}`}</button>`).join('')}</div>` : ''}
+      ${old ? `<div class="run-log">Your unfinished co-op run${w.book.coopRun!.partner ? ` with ${esc(w.book.coopRun!.partner)}` : ''} (Progress ${Math.max(1, old.progress + 1)}) ends when the new one starts. Co-op runs cannot be continued.</div>` : ''}`,
+      `${host ? '<button class="btn primary" id="b-wcgo">New Run</button>' : ''}<button class="btn secondary" id="b-wccoll">Relic Collection</button>`);
+    c.ui.querySelectorAll<HTMLElement>('.coop-mastery .btn').forEach((b) => b.addEventListener('click', () => coopMenu(+b.dataset.m!)));
+    // back from the collection: to this menu, unless the run has started meanwhile (the guest is then in it already)
+    on('#b-wccoll', () => relicCollection(() => { if (w.co === C && !C.id && !C.setup) coopMenu(masteryTier); }));
+    if (!host) return;
     on('#b-wcgo', () => {
       const b = $('#b-wcgo');
       if (old && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Sure? Your old co-op run ends'; return; }
-      if (!w.co || w.co.gone) return;
+      if (!w.co || w.co.gone || C.setup) return;
+      C.setup = true;
       const m = { t: 'wrun', id: Math.random().toString(36).slice(2, 12), cont: false, seed: runSeed(), mastery: masteryTier };
       w.co.wrun = m;
       w.co.link.send(m);
@@ -168,8 +180,9 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
   function guestRun(m: NetMsg) {
     const C = w.co!, id = String(m.id);
     if (C.id === id || C.setup) return;
+    // a host with an older build carrying on a saved run: co-op runs always start anew now
     if (m.cont) {
-      if (coopRunOf(w.book) && w.book.coopRun!.id === id) { C.setup = true; enterRun(m); }
+      coopNote('Wildwood Co-op', `<p class="foot" style="text-align:center">${pn()} wants to carry on an old co-op run. Co-op runs always start anew now: ${pn()} needs to update the game (reload it), then open a room again.</p>`);
       return;
     }
     C.setup = true;
@@ -180,10 +193,9 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       '<button class="btn primary" id="b-wcjoin">Join the new run</button>');
     on('#b-wcjoin', () => { if (w.co === C && !C.gone) enterRun(m); });
   }
-  /** Both: into the run, a saved one (to where it stands) or a new one (Skill Tree, then the hero). */
+  /** Both: into a new run (Skill Tree, then the hero). */
   function enterRun(m: NetMsg) {
     const C = w.co!, id = String(m.id);
-    if (m.cont) { C.id = id; coopSend(); resumeRun(); return; }
     // another saved co-op run ends first (its Seeds of Light are counted, nothing else is lost)
     if (coopRunOf(w.book) && w.book.coopRun!.id !== id) endRun(false, true);
     C.id = id;
@@ -202,7 +214,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     C.p = {
       f: num(m.f, -2), i: num(m.i, -1), ok, done: ok.length - 1, st: String(m.st ?? ''),
       hero: typeof m.hero === 'string' && HEROES.some((x) => x.id === m.hero) ? m.hero : undefined, balls: num(m.balls, 0),
-      ready: rd && typeof rd.hero === 'string' && HEROES.some((x) => x.id === rd.hero) ? { f: num(rd.f, -9), i: num(rd.i, -9), hero: rd.hero, balls: Math.max(1, num(rd.balls, 1)), mods: objOrNull(rd.mods) ?? {}, target: num(rd.target, 0), inv: typeof rd.inv === 'string' ? rd.inv.slice(0, 16) : undefined, help: rd.help === true } : null,
+      ready: rd && typeof rd.hero === 'string' && HEROES.some((x) => x.id === rd.hero) ? { f: num(rd.f, -9), i: num(rd.i, -9), hero: rd.hero, balls: Math.max(1, num(rd.balls, 1)), mods: objOrNull(rd.mods) ?? {}, target: num(rd.target, 0), inv: typeof rd.inv === 'string' ? rd.inv.slice(0, 16) : undefined, help: rd.help === true, rs: rd.rs === 1 ? 1 : undefined } : null,
       ch: ch ? { f: num(ch.f, -9), choices: strs(ch.choices) } : null, dec: typeof m.dec === 'string' ? m.dec.slice(0, 16) : null, out: m.out === true,
     };
     coopTick();
@@ -346,7 +358,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const C = w.co!, R = run(), bark = w.again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0;
     const f = help ? help.f : R.progress, i = help ? help.i : R.node;
     const inv = invite ? Math.random().toString(36).slice(2, 10) : undefined;
-    C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? levelTarget(R, n) : 0, inv, help: help ? true : undefined };
+    C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? levelTarget(R, n) : 0, inv, help: help ? true : undefined, rs: 1 };
     coopSt('wait');
     let shown = '';
     const back = () => { if (w.co !== C) return; C.ready = null; if (help) mapScreen(); else coopEnter(n); };
@@ -410,6 +422,8 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const target = a.target || b.target ? Math.round(((a.target + b.target) * 0.8) / 500) * 500 : 0;
     field.target = target;
     const g: CoopGo = { rid: Math.random().toString(36).slice(2, 10), f: a.f, i: a.i, heroes: [a.hero, b.hero], balls: [a.balls, b.balls], mods: [a.mods, b.mods], field, target };
+    // every start of the level (a try again too) gets new colours, if the friend's build reads the seed sent with it
+    if (a.rs === 1 && b.rs === 1) g.seed = runSeed();
     C.link.send({ t: 'wgo', ...g });
     jointGo(g);
   }
@@ -427,7 +441,9 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     // lending a hand on a step already done: this player's own stop stays as it is
     if (!help) { R.playing = true; save(); }
     const n = R.map[g.f][g.i], L = levelById(n.stage), me = C.link.host ? 0 : 1, boss = n.kind === 'boss';
-    const seed = (R.seed + g.f * 7919 + g.i * 104729) % 1e9;
+    // the host's seed for this start; without one (a host with an older build, or a friend's build that does not read
+    // it) the seed both players work out from the run and the stop
+    const seed = Number.isInteger(g.seed) && g.seed! >= 0 && g.seed! < 1e9 ? g.seed! : (R.seed + g.f * 7919 + g.i * 104729) % 1e9;
     const names: [string, string] = me === 0 ? ['You', C.link.partner || 'Friend'] : [C.link.partner || 'Friend', 'You'];
     const extra: LevelExtras = {
       seed, mods: g.field, carry: true, relics: relicChips(R),
@@ -495,10 +511,10 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     if (C.st === 'joint') c.leaveLevel();
     if (['joint', 'wait', 'choose', 'hi', 'setup', 'over'].includes(C.st) || !coopHere()) {
       if (C.st === 'over') { toast(`${C.link.partner || 'Your friend'} left the room`); return; }
-      coopNote('Wildwood Co-op', `<p class="foot" style="text-align:center">${pn()} has left the room.${coopHere() ? ` Your co-op run is saved: open a room with ${pn()} again to carry on.` : ''}</p>`);
+      coopNote('Wildwood Co-op', `<p class="foot" style="text-align:center">${pn()} has left the room.${coopHere() ? ' Co-op runs cannot be continued: leave the room to end this run (its Seeds of Light are counted).' : ''}</p>`);
       return;
     }
-    toast(`${C.link.partner || 'Your friend'} left the room. Your co-op run is saved.`);
+    toast(`${C.link.partner || 'Your friend'} left the room.`);
     C.onP?.();
   }
 

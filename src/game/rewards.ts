@@ -85,7 +85,10 @@ export class LevelRewards {
     const g = this.g, n = r.n;
     switch (r.give) {
       case 'charges':
-        if (CHARGED_POWERS.includes(g.chargePower)) {
+        // Roxy: a power charge is a spin of the wheel of fortune (several spins one after the other)
+        if (g.hero.power === 'luckyspin') {
+          if (n > 0) { g.luckySpins({ x, y }, ball, n); g.ev.popup(r.label ?? `+${n} spin${n === 1 ? '' : 's'}`, x, y + 1.5, CHARGE_COLOR, true); }
+        } else if (CHARGED_POWERS.includes(g.chargePower)) {
           g.powerCharges += n;
           g.ev.popup(r.label ?? `+${n} charge${n === 1 ? '' : 's'}`, x, y + 1.5, CHARGE_COLOR, true);
         } else if (r.instant === 'points' && r.points) g.addScore(r.points);
