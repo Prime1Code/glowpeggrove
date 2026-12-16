@@ -15,6 +15,7 @@ import { MAX_PARTICLES, BASE, Particle, shadowTexture, glowTexture, shieldTextur
 import { meshMethods } from './meshes';
 import { effectMethods } from './effects';
 import { trailMethods } from './trails';
+import type { Mote, TrailId } from './trailfx';
 import { fieldViewMethods } from './fieldview';
 import { addMethods } from '../methods';
 
@@ -57,8 +58,14 @@ export class Renderer {
   glowTex = glowTexture();
   ballMeshes: { ball: THREE.Mesh; glow: THREE.Sprite; shadow: THREE.Mesh; px: number; py: number }[] = [];
   /** Grand Finale: a short animated rainbow ribbon behind each ball */
-  trails: { mesh: THREE.Mesh; geo: THREE.BufferGeometry; hist: { x: number; y: number; t: number }[] }[] = [];
-  trailMat: THREE.ShaderMaterial | null = null;
+  trails: { mesh: THREE.Mesh; geo: THREE.BufferGeometry; hist: { x: number; y: number; t: number; s: number }[]; style: string | null }[] = [];
+  trailMats = new Map<string, THREE.ShaderMaterial>();
+  /** the ball trail the player wears (src/balltrails.ts; null: none), set when a game starts */
+  ballTrail: TrailId = 'standard';
+  motes: Mote[] = [];
+  motePts: THREE.Points | null = null;
+  moteStyle: TrailId | null = null;
+  moteAcc = 0;
   rainbowCol = new THREE.Color();
   // the ball waiting in the muzzle, dressed up when a hero power is charged for this shot
   loaded!: { ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.ShaderMaterial };
@@ -100,7 +107,7 @@ export class Renderer {
   private guideMat: THREE.ShaderMaterial;
   particles: Particle[] = [];
   private pGeo: THREE.BufferGeometry;
-  private pMat: THREE.ShaderMaterial;
+  pMat: THREE.ShaderMaterial;
   private pPos: Float32Array;
   private pCol: Float32Array;
   private pSize: Float32Array;

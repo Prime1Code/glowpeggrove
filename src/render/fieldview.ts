@@ -82,6 +82,7 @@ export const fieldViewMethods = {
       this.scene.add(ball, glow, shadow);
       this.ballMeshes.push({ ball, glow, shadow, px: NaN, py: NaN });
     }
+    const moteBalls: { x: number; y: number; vx: number; vy: number; d: number }[] = [];
     this.ballMeshes.forEach((m, i) => {
       const b = g.balls[i];
       m.ball.visible = m.shadow.visible = !!b;
@@ -115,7 +116,9 @@ export const fieldViewMethods = {
         }
         if (Math.random() < 0.8) this.emit(p.x, p.y, 1, '#ffe080', { speed: 3, life: 0.55, size: 0.18, grav: 3, drag: 1, shape: 1 });
       }
-      this.updateTrail(i, g.finaleActive ? p : null, t);
+      // the Grand Finale's rainbow; else the ball trail the player wears (its motes: below, for all balls together)
+      this.updateTrail(i, p, t, g.finaleActive ? 'finale' : this.ballTrail);
+      if (!g.finaleActive && this.ballTrail && !Number.isNaN(m.px)) moteBalls.push({ x: p.x, y: p.y, vx: (p.x - m.px) / Math.max(dt, 1e-3), vy: (p.y - m.py) / Math.max(dt, 1e-3), d: Math.min(1, Math.hypot(p.x - m.px, p.y - m.py)) });
       if (g.finaleActive) {
         // rainbow sparkles spraying off the trail, their hue running through the colours
         for (let k = 0; k < 2; k++) {
@@ -130,10 +133,12 @@ export const fieldViewMethods = {
         if (Math.random() < 0.4) this.emit(p.x, p.y, 1, '#f0e0ff', { speed: 2, life: 0.4, size: 0.14, grav: 0, drag: 2, shape: 1 });
       }
       if (b.clone) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
-      else if (!b.fire && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
+      // the Spark Trail (Mastery I): the sparks every ball had up to build 202, a little bigger and denser
+      else if (!b.fire && this.ballTrail === 'spark' && !g.finaleActive) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.38, size: 0.27, grav: 0, shape: 0 });
       m.px = p.x; m.py = p.y;
     });
     for (let i = g.balls.length; i < this.ballMeshes.length; i++) { this.ballMeshes[i].px = this.ballMeshes[i].py = NaN; this.updateTrail(i, null, t); }
+    this.updateMotes(g.finaleActive ? null : this.ballTrail, moteBalls, t, dt);
     this.updateLoadedBall(g, t);
     this.updateArrows(g);
     this.updatePortals(t);

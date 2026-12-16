@@ -1575,3 +1575,10 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .howto-pegs { list-style: none; padding-left: 0 !important; }
 .howto-pegs li { display: flex; align-items: center; gap: 10px; }
 .howto-pegs img { width: 30px; height: 30px; flex: none; }
+
+/* settings: the ball trails (Standard and one per Mastery tier won), locked ones grey with a lock */
+.trail-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 300px; }
+.trail-chip { position: relative; width: 42px; height: 42px; font-size: 22px; border-radius: 11px; }
+.trail-chip.on { box-shadow: inset 0 0 0 3px #ffd35a, 0 0 12px rgba(255, 211, 90, 0.85); }
+.trail-chip.locked { filter: grayscale(1) brightness(0.55); }
+.trail-chip.locked::after { content: ''; position: absolute; inset: 9px; background: url('/ui/lock.webp') center / contain no-repeat; filter: invert(1) drop-shadow(0 1px 2px #000); }

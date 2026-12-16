@@ -31,6 +31,7 @@ import { ICONS } from './icons';
 import { BUILD, VERSION } from './version';
 import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
+import { wornTrail } from './balltrails';
 import {
   starsFor, recordRun, syncAchievements, addStats, countGame, type PlayMode, type RunStats, type Challenge, type Achievement,
 } from './progress';
@@ -536,6 +537,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     }
     extra.record = recording ?? undefined;
   }
+  renderer.ballTrail = wornTrail(settings.ballTrail, profile());
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
@@ -572,6 +574,7 @@ function startExtraLevel(L: LevelDef, heroId: string, m: LevelMode, extra: Level
   view?.destroy();
   ui.innerHTML = '';
   renderer.setTheme(L);
+  renderer.ballTrail = wornTrail(settings.ballTrail, profile());
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),

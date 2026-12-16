@@ -7,6 +7,8 @@ import { ACED_BONUS } from './game/rules';
 import { LEVELS } from './levels';
 import { PEG_ART } from './wildview';
 import { loadWild, PROGRESS_STEPS } from './wildwood';
+import { BALL_TRAILS, STANDARD_TRAIL, trailsOpen, trailUnlockText, wornTrail } from './balltrails';
+import { chipTip } from './viewshared';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import { installMode } from './pwa';
@@ -218,13 +220,48 @@ export function createMenuScreens(app: App & CoopScreens) {
           <select id="s-fpsLimit"><option value="30">30 FPS (saves battery)</option><option value="60">60 FPS</option><option value="120">120 FPS</option></select>
           ${tog('showFps', 'Show frame rate (FPS)')}
           <label>Fullscreen</label><button class="btn small secondary" id="s-fs">Toggle</button>
+          <label>Ball trail</label><div class="trail-chips" id="s-trails"></div>
         </div>
         <div class="row" style="margin-top:18px"><button class="btn primary" id="b-done">Done</button></div>
       </div></div>`);
     $<HTMLSelectElement>('#s-quality').value = s.quality;
     $<HTMLSelectElement>('#s-fpsLimit').value = String(s.fpsLimit);
+    // ball trails: Standard and one per Mastery tier won; a locked one shows what unlocks it (as relic chips do)
+    const p = profile(), open = trailsOpen(p);
+    const trailChips = () => {
+      const worn = wornTrail(app.settings.ballTrail, p);
+      $('#s-trails').innerHTML = [STANDARD_TRAIL, ...BALL_TRAILS].map((t, k) => {
+        const i = k - 1, locked = i >= open, label = i < 0 ? 'Standard' : `Mastery ${['I', 'II', 'III', 'IV', 'V'][i]}${locked ? ' · Locked' : ''}`;
+        const desc = locked ? trailUnlockText(i) : t.desc;
+        return `<button type="button" class="relic trail-chip ${locked ? 'locked' : ''} ${t.id === worn ? 'on' : ''}" data-id="${t.id}" data-locked="${locked}"
+          aria-label="${esc(`${t.name}: ${desc}`)}" aria-pressed="${t.id === worn}" data-tip="r${i < 0 ? 1 : i + 1}" data-name="${esc(t.name)}" data-label="${esc(label)}" data-desc="${esc(desc)}">${t.glyph}</button>`;
+      }).join('');
+    };
+    trailChips();
+    let tip: HTMLElement | null = null;
+    const hideTip = () => { tip?.remove(); tip = null; };
+    const showTip = (el: HTMLElement) => { hideTip(); tip = chipTip(el, ui); };
+    const hover = matchMedia('(hover: hover) and (pointer: fine)');
+    $('#s-trails').addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('.trail-chip');
+      if (!el) return;
+      if (el.dataset.locked !== 'true') {
+        app.settings = { ...app.settings, ballTrail: el.dataset.id };
+        saveSettings(app.settings);
+        renderer.ballTrail = wornTrail(app.settings.ballTrail, p);
+        trailChips();
+        audio.play('note05', { volume: 0.6 });
+      }
+      const now = $('#s-trails').querySelector<HTMLElement>(`[data-id="${el.dataset.id}"]`);
+      if (now) showTip(now);
+    });
+    $('#s-trails').addEventListener('mouseover', (e) => { const el = (e.target as HTMLElement).closest<HTMLElement>('.trail-chip'); if (el && hover.matches) showTip(el); });
+    $('#s-trails').addEventListener('mouseleave', () => { if (hover.matches) hideTip(); });
+    const away = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.trail-chip')) hideTip(); };
+    document.addEventListener('pointerdown', away, true);
     const apply = () => {
       app.settings = {
+        ...app.settings, // what this screen does not show (the install hint, the ball trail) stays
         musicVolume: Number($<HTMLInputElement>('#s-music').value),
         musicLast: Number($<HTMLInputElement>('#s-music').value) || app.settings.musicLast,
         sfxVolume: Number($<HTMLInputElement>('#s-sfx').value),
@@ -253,7 +290,7 @@ export function createMenuScreens(app: App & CoopScreens) {
       if (document.fullscreenElement) void document.exitFullscreen();
       else void document.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen not available'));
     });
-    on('#b-done', back);
+    on('#b-done', () => { hideTip(); document.removeEventListener('pointerdown', away, true); back(); });
   }
 
   /** The best scores the playable modes keep in the save, read afresh each time: Hero Trail and Quick Play (per level),

@@ -5,54 +5,151 @@ import * as S from './shaders';
 import { BALL_R } from '../game/rules';
 import { PATH_MAX } from './materials';
 import type { Renderer } from './Renderer';
+import { TRAIL_FX, ballTrailVert, trailPointVert, spawnMote, stepMotes, type TrailId } from './trailfx';
+
+/** a ball trail's ribbon runs through this many points per stored one */
+const SUB = 4;
+/** The trail shaders pick their colours as on a web page (sRGB); the game draws in linear light and turns the frame
+ *  into sRGB at the end (OutputPass). So each one's colour goes into linear light first, else it comes out pale. */
+const linear = (frag: string) => frag.replace('void main(){', 'void trailMain(){') + `
+void main(){ trailMain(); float a = gl_FragColor.a;
+  if (a > 0.) gl_FragColor.rgb = pow(max(gl_FragColor.rgb/a, 0.), vec3(2.2))*a; }`;
 
 export const trailMethods = {
-  /** Grand Finale rainbow trail for ball `i`: the last 0.4 s of its flight as a tapering ribbon
-   *  whose colours cycle along it (null clears and hides it). */
-  updateTrail(this: Renderer, i: number, p: { x: number; y: number } | null, t: number) {
-    const MAX = 64;
-    if (!this.trailMat) {
-      this.trailMat = new THREE.ShaderMaterial({ vertexShader: S.trailVert, fragmentShader: S.trailFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } } });
-    }
+  /** The trail behind ball `i`: `style` 'finale' is the Grand Finale's rainbow (the last 0.4 s of the flight), a trail
+   *  id one of the ball trails Mastery unlocks (src/render/trailfx.ts), null none (clears and hides it). */
+  updateTrail(this: Renderer, i: number, p: { x: number; y: number } | null, t: number, style: 'finale' | TrailId | null = 'finale') {
+    const MAX = 96;
     while (this.trails.length <= i) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 2 * 3), 3));
-      geo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(MAX * 2).map((_, k) => (k % 2 ? 1 : -1)), 1));
-      geo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(MAX * 2), 1));
+      // a ball trail's ribbon is drawn through 4 points per stored one (smoothed, see below)
+      const V = MAX * SUB;
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 2 * 3), 3));
+      geo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(V * 2).map((_, k) => (k % 2 ? 1 : -1)), 1));
+      geo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(V * 2), 1));
+      geo.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(V * 2), 1));
       const idx: number[] = [];
-      for (let k = 0; k < MAX - 1; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      for (let k = 0; k < V - 1; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       geo.setIndex(idx);
-      const mesh = new THREE.Mesh(geo, this.trailMat);
+      const mesh = new THREE.Mesh(geo, this.trailMaterial('finale'));
       mesh.renderOrder = 4; mesh.frustumCulled = false; mesh.position.z = 0.5; mesh.visible = false;
       this.scene.add(mesh);
-      this.trails.push({ mesh, geo, hist: [] });
+      this.trails.push({ mesh, geo, hist: [], style: null });
     }
     const tr = this.trails[i];
-    if (!p) { tr.hist.length = 0; tr.mesh.visible = false; return; }
+    // (the Spark Trail has no ribbon: its sparks are the field's own particles)
+    if (!p || !style || style === 'spark') { tr.hist.length = 0; tr.mesh.visible = false; return; }
+    if (tr.style !== style) { tr.hist.length = 0; tr.style = style; tr.mesh.material = this.trailMaterial(style); }
+    const fx = style === 'finale' ? null : TRAIL_FX[style], life = fx ? fx.life : 0.4;
     const h = tr.hist;
     // a jump (shadow step, a new ball in this slot) starts a fresh trail
     if (h.length && Math.hypot(h[0].x - p.x, h[0].y - p.y) > 2) h.length = 0;
-    if (!h.length || Math.hypot(h[0].x - p.x, h[0].y - p.y) > 0.02) h.unshift({ x: p.x, y: p.y, t });
+    const d = h.length ? Math.hypot(h[0].x - p.x, h[0].y - p.y) : 0;
+    if (!h.length || d > 0.02) h.unshift({ x: p.x, y: p.y, t, s: (h[0]?.s ?? 0) + d });
     else h[0].t = t;
-    while (h.length > MAX || (h.length > 1 && t - h[h.length - 1].t > 0.4)) h.pop();
+    while (h.length > MAX || (h.length > 1 && t - h[h.length - 1].t > life)) h.pop();
     tr.mesh.visible = h.length > 1;
     if (h.length < 2) return;
-    this.trailMat.uniforms.uTime.value = t;
+    (tr.mesh.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
     const pos = tr.geo.getAttribute('position') as THREE.BufferAttribute, at = tr.geo.getAttribute('aT') as THREE.BufferAttribute;
-    const n = h.length;
-    for (let k = 0; k < n; k++) {
-      const a = h[Math.max(0, k - 1)], b = h[Math.min(n - 1, k + 1)];
-      let tx = b.x - a.x, ty = b.y - a.y;
-      const l = Math.hypot(tx, ty) || 1;
-      tx /= l; ty /= l;
-      const f = k / (n - 1), w = BALL_R * 0.85 * Math.pow(1 - f, 0.6);
-      pos.setXYZ(k * 2, h[k].x + ty * w, h[k].y - tx * w, 0);
-      pos.setXYZ(k * 2 + 1, h[k].x - ty * w, h[k].y + tx * w, 0);
-      at.setX(k * 2, f); at.setX(k * 2 + 1, f);
+    const as = tr.geo.getAttribute('aS') as THREE.BufferAttribute;
+    if (!fx) {
+      // the Grand Finale's rainbow, as it always was
+      const n = h.length;
+      for (let k = 0; k < n; k++) {
+        const a = h[Math.max(0, k - 1)], b = h[Math.min(n - 1, k + 1)];
+        let tx = b.x - a.x, ty = b.y - a.y;
+        const l = Math.hypot(tx, ty) || 1;
+        tx /= l; ty /= l;
+        const f = k / (n - 1), w = BALL_R * 0.85 * Math.pow(1 - f, 0.6);
+        pos.setXYZ(k * 2, h[k].x + ty * w, h[k].y - tx * w, 0);
+        pos.setXYZ(k * 2 + 1, h[k].x - ty * w, h[k].y + tx * w, 0);
+        at.setX(k * 2, f); at.setX(k * 2 + 1, f);
+      }
+      tr.geo.setDrawRange(0, (n - 1) * 6);
+    } else {
+      // a ball trail: the stored points (one per frame) joined by a Catmull-Rom curve, so the ribbon bends smoothly
+      // instead of in corners; it is as wide as the trail says, narrowing with age, rounded off under the ball
+      const pts: { x: number; y: number; t: number; s: number }[] = [];
+      const n = h.length, H = (k: number) => h[Math.max(0, Math.min(n - 1, k))];
+      for (let k = 0; k < n - 1; k++) {
+        const p0 = H(k - 1), p1 = H(k), p2 = H(k + 1), p3 = H(k + 2);
+        for (let j = 0; j < SUB; j++) {
+          const u = j / SUB, u2 = u * u, u3 = u2 * u;
+          const cr = (a: number, b: number, c: number, e: number) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u2 + (3 * b - a - 3 * c + e) * u3);
+          pts.push({ x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y), t: p1.t + (p2.t - p1.t) * u, s: p1.s + (p2.s - p1.s) * u });
+        }
+      }
+      pts.push(h[n - 1]);
+      const m = pts.length, head = h[0].s;
+      for (let k = 0; k < m; k++) {
+        const a = pts[Math.max(0, k - 1)], b = pts[Math.min(m - 1, k + 1)];
+        let tx = b.x - a.x, ty = b.y - a.y;
+        const l = Math.hypot(tx, ty) || 1;
+        tx /= l; ty /= l;
+        const age = Math.min(1, Math.max(0, (t - pts[k].t) / life));
+        const w = fx.halfW * Math.pow(1 - age, fx.pow) * Math.sqrt(Math.min(1, (head - pts[k].s) / (fx.halfW * 1.4) + 0.12));
+        pos.setXYZ(k * 2, pts[k].x + ty * w, pts[k].y - tx * w, 0);
+        pos.setXYZ(k * 2 + 1, pts[k].x - ty * w, pts[k].y + tx * w, 0);
+        at.setX(k * 2, age); at.setX(k * 2 + 1, age);
+        as.setX(k * 2, pts[k].s); as.setX(k * 2 + 1, pts[k].s);
+      }
+      tr.geo.setDrawRange(0, (m - 1) * 6);
+      as.needsUpdate = true;
     }
-    tr.geo.setDrawRange(0, (n - 1) * 6);
     pos.needsUpdate = true;
     at.needsUpdate = true;
+  },
+
+  /** The material of a trail style (made once each). */
+  trailMaterial(this: Renderer, style: 'finale' | TrailId): THREE.ShaderMaterial {
+    let m = this.trailMats.get(style);
+    if (!m) {
+      m = style === 'finale'
+        ? new THREE.ShaderMaterial({ vertexShader: S.trailVert, fragmentShader: S.trailFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } } })
+        : new THREE.ShaderMaterial({ vertexShader: ballTrailVert, fragmentShader: linear(TRAIL_FX[style].ribbon), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: { value: 0 } } });
+      this.trailMats.set(style, m);
+    }
+    return m;
+  },
+
+  /** A ball trail's motes (petals, gold dust, stars …): shed along the flight of every ball wearing `style`, moved on
+   *  and drawn as points with the trail's own shader. `balls` are this frame's ball spots and speeds. */
+  updateMotes(this: Renderer, style: TrailId | null, balls: { x: number; y: number; vx: number; vy: number; d: number }[], t: number, dt: number) {
+    const MAX = 600;
+    if (!this.motePts) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      for (const a of ['aSize', 'aAge', 'aSeed', 'aRot']) geo.setAttribute(a, new THREE.BufferAttribute(new Float32Array(MAX), 1).setUsage(THREE.DynamicDrawUsage));
+      const pts = new THREE.Points(geo, new THREE.ShaderMaterial());
+      pts.frustumCulled = false; pts.renderOrder = 5; pts.position.z = 0.55;
+      this.scene.add(pts);
+      this.motePts = pts;
+    }
+    const P = this.motePts;
+    if (style && TRAIL_FX[style].rate > 0 && this.settings.quality !== 'low') {
+      if (this.moteStyle !== style) {
+        this.motes.length = 0; this.moteStyle = style; this.moteAcc = 0;
+        P.material = new THREE.ShaderMaterial({ vertexShader: trailPointVert, fragmentShader: linear(TRAIL_FX[style].mote), transparent: true, depthWrite: false, depthTest: false,
+          blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: { value: 0 }, uScale: { value: 1 } } });
+      }
+      for (const b of balls) {
+        this.moteAcc += b.d * TRAIL_FX[style].rate;
+        while (this.moteAcc >= 1) { this.moteAcc -= 1; if (this.motes.length < MAX) this.motes.push(spawnMote(style, b.x, b.y, b.vx, b.vy)); }
+      }
+    } else if (!this.motes.length) { P.visible = false; return; }
+    stepMotes(this.motes, dt, t);
+    P.visible = this.motes.length > 0;
+    if (!P.visible) return;
+    const mat = P.material as THREE.ShaderMaterial;
+    mat.uniforms.uTime.value = t; mat.uniforms.uScale.value = this.pMat.uniforms.uScale.value;
+    const g = P.geometry, pos = g.getAttribute('position') as THREE.BufferAttribute;
+    const sz = g.getAttribute('aSize') as THREE.BufferAttribute, ag = g.getAttribute('aAge') as THREE.BufferAttribute;
+    const sd = g.getAttribute('aSeed') as THREE.BufferAttribute, rt = g.getAttribute('aRot') as THREE.BufferAttribute;
+    this.motes.forEach((q, k) => { pos.setXYZ(k, q.x, q.y, 0); sz.setX(k, q.size); ag.setX(k, q.age); sd.setX(k, q.seed); rt.setX(k, q.rot); });
+    for (const a of [pos, sz, ag, sd, rt]) a.needsUpdate = true;
+    g.setDrawRange(0, this.motes.length);
   },
 
   /** Far Sight path: a ribbon of constant width along the predicted path (null hides it). */

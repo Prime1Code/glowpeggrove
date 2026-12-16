@@ -19,6 +19,9 @@ export interface Settings {
   fpsLimit: 30 | 60 | 120;
   /** when the start screen's install hint was last closed (ms) */
   installHint?: number;
+  /** the ball trail chosen (src/balltrails.ts; none: the Standard trail). Worn only while the active profile has it
+   *  unlocked; a trail this build does not know stays stored as it is. */
+  ballTrail?: string;
 }
 
 export const defaultSettings: Settings = {
