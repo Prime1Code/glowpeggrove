@@ -1,6 +1,6 @@
 {
  "format": "glowpeg-relics",
- "version": 6,
+ "version": 7,
  "basedOnBuild": 197,
  "settings": {
   "weights": {
@@ -897,7 +897,7 @@
    "name": "Spark Pouch I",
    "glyph": "✨",
    "rarity": 2,
-   "desc": "Start every level with a power charge.",
+   "desc": "Start every level with a power charge (Roxy: one more green peg in every level).",
    "family": "sparkpouch",
    "tier": 1,
    "fits": "charged",
@@ -918,7 +918,7 @@
      "when": "levelStart",
      "give": "charges",
      "n": 1,
-     "instant": "none"
+     "instant": "green"
     }
    ]
   },
@@ -927,7 +927,7 @@
    "name": "Spark Pouch II",
    "glyph": "✨",
    "rarity": 3,
-   "desc": "Start every level with two power charges.",
+   "desc": "Start every level with two power charges (Roxy: two more green pegs in every level).",
    "family": "sparkpouch",
    "tier": 2,
    "fits": "charged",
@@ -948,7 +948,7 @@
      "when": "levelStart",
      "give": "charges",
      "n": 2,
-     "instant": "none"
+     "instant": "green"
     }
    ]
   },
@@ -1287,7 +1287,7 @@
    "name": "Lasting Spell I",
    "glyph": "⏳",
    "rarity": 2,
-   "desc": "Every time your hero's power goes off it lasts one more shot.",
+   "desc": "Every time your hero's power goes off it lasts one more shot (Roxy: when her wheel gives a power that keeps charges).",
    "family": "lasting",
    "tier": 1,
    "fits": "charged",
@@ -1305,8 +1305,7 @@
    "effects": [
     {
      "key": "reward",
-     "when": "peg",
-     "color": "green",
+     "when": "power",
      "finale": false,
      "give": "charges",
      "n": 1,
@@ -1319,7 +1318,7 @@
    "name": "Lasting Spell II",
    "glyph": "⏳",
    "rarity": 3,
-   "desc": "Every time your hero's power goes off it lasts 2 more shots.",
+   "desc": "Every time your hero's power goes off it lasts 2 more shots (Roxy: when her wheel gives a power that keeps charges).",
    "family": "lasting",
    "tier": 2,
    "fits": "charged",
@@ -1337,8 +1336,7 @@
    "effects": [
     {
      "key": "reward",
-     "when": "peg",
-     "color": "green",
+     "when": "power",
      "finale": false,
      "give": "charges",
      "n": 2,
@@ -1351,7 +1349,7 @@
    "name": "Lasting Spell III",
    "glyph": "⏳",
    "rarity": 4,
-   "desc": "Every time your hero's power goes off it lasts 3 more shots.",
+   "desc": "Every time your hero's power goes off it lasts 3 more shots (Roxy: when her wheel gives a power that keeps charges).",
    "family": "lasting",
    "tier": 3,
    "fits": "charged",
@@ -1369,8 +1367,7 @@
    "effects": [
     {
      "key": "reward",
-     "when": "peg",
-     "color": "green",
+     "when": "power",
      "finale": false,
      "give": "charges",
      "n": 3,
@@ -1383,7 +1380,7 @@
    "name": "Power Crystal I",
    "glyph": "🔷",
    "rarity": 2,
-   "desc": "Every purple bonus peg you light has a 50% chance to give your hero a power charge.",
+   "desc": "Every purple bonus peg you light has a 50% chance to give your hero a power charge (Roxy: a spin of the wheel).",
    "family": "powercrystal",
    "tier": 1,
    "fits": "charged",
@@ -1416,7 +1413,7 @@
    "name": "Power Crystal II",
    "glyph": "🔷",
    "rarity": 3,
-   "desc": "Every purple bonus peg you light has a 75% chance to give your hero a power charge.",
+   "desc": "Every purple bonus peg you light has a 75% chance to give your hero a power charge (Roxy: a spin of the wheel).",
    "family": "powercrystal",
    "tier": 2,
    "fits": "charged",
@@ -1449,7 +1446,7 @@
    "name": "Power Crystal III",
    "glyph": "🔷",
    "rarity": 4,
-   "desc": "Every purple bonus peg you light gives your hero a power charge.",
+   "desc": "Every purple bonus peg you light gives your hero a power charge (Roxy: a spin of the wheel).",
    "family": "powercrystal",
    "tier": 3,
    "fits": "charged",
@@ -2160,7 +2157,7 @@
    "name": "Spark Wick I",
    "glyph": "🕯️",
    "rarity": 3,
-   "desc": "Every 4th shot gives your hero a power charge (for the shots after it).",
+   "desc": "Every 4th shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
    "family": "sparkwick",
    "tier": 1,
    "fits": "charged",
@@ -2191,7 +2188,7 @@
    "name": "Spark Wick II",
    "glyph": "🕯️",
    "rarity": 4,
-   "desc": "Every 3rd shot gives your hero a power charge (for the shots after it).",
+   "desc": "Every 3rd shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
    "family": "sparkwick",
    "tier": 2,
    "fits": "charged",
@@ -2222,7 +2219,7 @@
    "name": "Spark Wick III",
    "glyph": "🕯️",
    "rarity": 5,
-   "desc": "Every 2nd shot gives your hero a power charge (for the shots after it).",
+   "desc": "Every 2nd shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
    "family": "sparkwick",
    "tier": 3,
    "fits": "charged",

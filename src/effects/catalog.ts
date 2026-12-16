@@ -15,7 +15,7 @@ import MASTERY_DATA from '../data/mastery.json';
 /** The data versions this build reads (the importer refuses others). */
 /** Version 5 / 3 / 2 (build 200): rewards inside a level may have `chance` and `every`, and the trigger 'shot'.
  *  Version 6 / 4 / 3 (build 201): the trigger 'power', balls inside a level, a second gift (`orGive`); no `power` in effects. */
-export const DATA_VERSIONS = { relics: 6, skills: 4, mastery: 3 } as const;
+export const DATA_VERSIONS = { relics: 7, skills: 4, mastery: 3 } as const;
 
 // ---------------- relics ----------------
 interface RelicAvail {
@@ -46,9 +46,10 @@ export interface Relic {
 }
 type RelicJson = Omit<Relic, 'fits' | 'rarity'> & { rarity: number; fits?: string };
 
-const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
-/** who a relic is for: heroes with charges ('charged'), or one power by its id. Roxy (Lucky Spin) is offered the
- *  relics of every power on her wheel: they count while the wheel has given her that power. */
+const charged = (p: PowerId) => CHARGED_POWERS.includes(p) || p === 'luckyspin';
+/** who a relic is for: heroes with charges ('charged'; Roxy too: a charge is a spin of her wheel), or one power by
+ *  its id. Roxy (Lucky Spin) is offered the relics of every power on her wheel: they count while the wheel has given
+ *  her that power. */
 const fitsOf = (f: string) => (f === 'charged' ? charged : (p: PowerId) => p === f || (p === 'luckyspin' && (LUCKY_WHEEL as string[]).includes(f)));
 
 export const RELIC_SETTINGS = RELIC_DATA.settings as { weights: { normal: number[]; rare: number[] }; prices: number[]; legend: { stage: number; shrine: number } };

@@ -29,6 +29,7 @@ export function levelRule(e: Effect): RewardRule | null {
     if (e.at) r.at = Math.max(1, e.at);
     if (e.finale === false) r.finale = false;
   }
+  if (e.when === 'power' && e.finale === false) r.finale = false;
   if (e.when === 'trick') { r.trick = e.trick ?? 'any'; if (e.step && e.step > 1) r.step = e.step; }
   if (e.perLevel) r.perLevel = e.perLevel;
   if (e.every && e.every > 1) r.every = Math.floor(e.every);

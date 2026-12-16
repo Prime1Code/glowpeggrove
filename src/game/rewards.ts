@@ -54,7 +54,9 @@ export class LevelRewards {
 
   /** Rule i may count this trigger (its power, the Grand Finale). */
   private open(r: RewardRule) {
-    if (r.power && !powerFits(r.power, this.g.chargePower)) return false;
+    // Roxy: a rule for powers with charges is always open (her charge is a spin of the wheel, see give)
+    const roxy = r.power === 'charged' && this.g.hero.power === 'luckyspin';
+    if (r.power && !roxy && !powerFits(r.power, this.g.chargePower)) return false;
     return !(r.finale === false && this.g.finaleActive);
   }
   /** Rule i's trigger came (it passed every other check): counted, then its n-th (`every`), its count per level and its

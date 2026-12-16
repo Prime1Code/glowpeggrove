@@ -91,7 +91,8 @@ function runSources(run: RunState): EffectSource[] {
 function relicEffects(r: Relic, power: PowerId): Effect[] {
   const f = r.fitsPower, list = r.effects ?? [];
   if (!f) return list;
-  const own = f === 'charged' ? charged(power) : power === f;
+  // Roxy counts as a hero with charges: her charge is a spin of the wheel
+  const own = f === 'charged' ? charged(power) || power === 'luckyspin' : power === f;
   return list.flatMap((e) => {
     if (e.key !== 'reward') return [e];
     if ((LEVEL_TRIGGERS as readonly string[]).includes(e.when as string)) return [{ ...e, power: f }];

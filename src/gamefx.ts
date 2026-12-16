@@ -254,8 +254,8 @@ export const fxMethods = {
 
   /** Lucky Spin: a wheel of fortune spins in over the field and stops on the outcome. */
   luckyWheel(this: GameView, index: number, x: number, y: number) {
-    const COLS = ['#ff6a5a', '#ffd45a', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a', '#5affd0', '#ff7ab8', '#b8e86a', '#6ab0ff'];
-    const SHORT: Record<string, string> = { twinspark: 'Twin Spark', rumble: 'Rumble', starfall: 'Starfall', farsight: 'Far Sight', arrow: 'Arrow', emberball: 'Emberball', vinechain: 'Vines', flippers: 'Flippers', freeball: 'Free Ball', jackpot: '25K!' };
+    const COLS = ['#ff6a5a', '#ffd45a', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a', '#5affd0', '#ff7ab8', '#b8e86a', '#6ab0ff', '#d0a8ff'];
+    const SHORT: Record<string, string> = { twinspark: 'Twin Spark', rumble: 'Rumble', starfall: 'Starfall', farsight: 'Far Sight', arrow: 'Arrow', emberball: 'Emberball', vinechain: 'Vines', flippers: 'Flippers', shadowstep: 'Shadow Step', freeball: 'Free Ball', jackpot: '25K!' };
     const label = (o: string) => o === 'freeball' ? 'Free Ball!' : o === 'jackpot' ? 'Jackpot!' : powerName(o as never);
     this.wheel(LUCKY_WHEEL.map((o) => SHORT[o] ?? o), LUCKY_WHEEL.map((_, k) => COLS[k % COLS.length]), index, label(LUCKY_WHEEL[index]), 'Lucky Spin', '');
     this.r.emit(x, y, 30, '#ffd45a', { speed: 5, life: 0.8, shape: 1 });
