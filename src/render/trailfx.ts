@@ -24,7 +24,7 @@ varying float vAge; varying float vSeed; varying float vRot; varying float vPx;
 void main(){ vAge = aAge; vSeed = aSeed; vRot = aRot; vPx = aSize*uScale; gl_PointSize = vPx;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
-export type TrailId = 'standard' | 'spark' | 'bloom' | 'gold' | 'aurora' | 'star';
+export type TrailId = 'standard' | 'firefly' | 'bloom' | 'gold' | 'aurora' | 'star';
 export interface TrailFx {
   /** half width (field units), how fast it narrows to the tail, how long a piece of it lasts (s) */
   halfW: number; pow: number; life: number;
@@ -33,18 +33,33 @@ export interface TrailFx {
   rate: number;
 }
 export const TRAIL_FX: Record<TrailId, TrailFx> = {
-  // the Standard trail every ball wears: plain on purpose, a slim, soft ribbon of warm white, nothing shed
-  standard: { halfW: 0.12, pow: 0.8, life: 0.36, rate: 0,
+  // the Standard trail every ball wears: the sparks every ball has had all along (the field's own particles, see
+  // fieldview.ts), no ribbon
+  standard: { halfW: 0, pow: 1, life: 0, rate: 0, ribbon: '', mote: '' },
+  // Mastery I: a fine thread of lime light pulsing along; fireflies stay in the air behind the ball, rise slowly and
+  // blink, each in its own rhythm
+  firefly: { halfW: 0.11, pow: 0.7, life: 0.45, rate: 1.5,
     ribbon: HEAD + RIB + /* glsl */ `
 void main(){
   float r = min(1., abs(vSide)), f = 1.-vT;
-  vec3 col = mix(vec3(1., .99, .95), vec3(1., .93, .8), smoothstep(.1, .9, vT));
-  float a = edgeA(r)*f*f*.6;
-  gl_FragColor = vec4(col*a, a);
+  vec3 col = mix(vec3(.93, 1., .62), vec3(.55, .95, .45), smoothstep(.05, .6, vT));
+  col = mix(col, vec3(.3, .8, .62), smoothstep(.6, 1., vT));
+  float pulse = .75 + .25*sin(vS*3. - uTime*3.5);
+  col = mix(col, vec3(1.), .2 + .4*(1.-smoothstep(0., .2, vT)));
+  float a = edgeA(r)*f*.8*pulse;
+  gl_FragColor = vec4(col*a, a*.85);
 }`,
-    mote: '' },
-  // Mastery I: the sparks every ball had up to build 202 (drawn by the field's own particles, see fieldview.ts), no ribbon
-  spark: { halfW: 0, pow: 1, life: 0, rate: 0, ribbon: '', mote: '' },
+    mote: HEAD + /* glsl */ `
+varying float vAge; varying float vSeed; varying float vRot; varying float vPx;
+void main(){ vec2 p = gl_PointCoord*2.-1.; float d = dot(p, p);
+  float px = 2./vPx;
+  float blink = smoothstep(-.2, .9, sin(uTime*(2.2 + vSeed*2.) + vSeed*40.));
+  float fade = smoothstep(0., .1, vAge)*smoothstep(1., .6, vAge);
+  float core = exp(-d/(px*px*6. + .02));
+  float halo = exp(-d*4.)*.8;
+  float a = (core + halo*blink)*fade*(.35 + .65*blink);
+  vec3 col = mix(vec3(.85, 1., .3), vec3(1., 1., .88), core);
+  gl_FragColor = vec4(col*a, a*.35); }` },
   bloom: { halfW: 0.18, pow: 0.65, life: 0.55, rate: 1.6,
     ribbon: HEAD + RIB + /* glsl */ `
 void main(){
@@ -164,8 +179,9 @@ export function spawnMote(id: TrailId, x: number, y: number, vx: number, vy: num
   const R = Math.random, a = R() * Math.PI * 2, o = R() * TRAIL_FX[id].halfW * 0.9;
   const q: Mote = { x: x + Math.cos(a) * o, y: y + Math.sin(a) * o, vx: 0, vy: 0, age: 0, life: 1, size: 0.15, seed: R(), rot: R() * 6.28, vr: 0, drag: 2, g: 0, sway: 0 };
   switch (id) {
-    case 'standard': case 'spark': return q;
-    case 'bloom': return Object.assign(q, { life: 1.3 + R() * 0.8, size: (24 + R() * 12) / 55, vx: vx * 0.1 + (R() - 0.5) * 0.8, vy: vy * 0.05, g: -0.9, drag: 1.6, sway: 2.2, vr: (R() - 0.5) * 4 });
+    case 'standard': return q;
+    case 'firefly': return Object.assign(q, { life: 1.3 + R() * 0.7, size: (13 + R() * 8) / 55, vx: (R() - 0.5) * 0.5, vy: 0.15 + R() * 0.3, drag: 1.2, sway: 0.8 });
+    case 'bloom': return Object.assign(q, { life: 1.3 + R() * 0.8, size: (10 + R() * 5) / 55, vx: vx * 0.1 + (R() - 0.5) * 0.8, vy: vy * 0.05, g: -0.9, drag: 1.6, sway: 2.2, vr: (R() - 0.5) * 4 });
     case 'gold': return Object.assign(q, { life: 0.8 + R() * 0.6, size: (12 + R() * 14) / 55, vx: (R() - 0.5) * 0.5, vy: (R() - 0.5) * 0.3, g: -0.7, drag: 2.5 });
     case 'aurora': return Object.assign(q, { life: 0.9 + R() * 0.6, size: (6 + R() * 5) / 55, vx: (R() - 0.5) * 0.3, vy: 0.4 + R() * 0.4 });
     case 'star': return Object.assign(q, { life: 0.55 + R() * 0.45, size: ((R() < 0.22 ? 26 : 12) + R() * 10) / 55, vx: (R() - 0.5) * 0.5 - vx * 0.04, vy: (R() - 0.5) * 0.5 - vy * 0.04, rot: R() < 0.5 ? 0 : 0.785, drag: 3 });

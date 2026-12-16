@@ -37,8 +37,8 @@ export const trailMethods = {
       this.trails.push({ mesh, geo, hist: [], style: null });
     }
     const tr = this.trails[i];
-    // (the Spark Trail has no ribbon: its sparks are the field's own particles)
-    if (!p || !style || style === 'spark') { tr.hist.length = 0; tr.mesh.visible = false; return; }
+    // (the Standard trail has no ribbon: its sparks are the field's own particles)
+    if (!p || !style || style === 'standard') { tr.hist.length = 0; tr.mesh.visible = false; return; }
     if (tr.style !== style) { tr.hist.length = 0; tr.style = style; tr.mesh.material = this.trailMaterial(style); }
     const fx = style === 'finale' ? null : TRAIL_FX[style], life = fx ? fx.life : 0.4;
     const h = tr.hist;

@@ -133,8 +133,8 @@ export const fieldViewMethods = {
         if (Math.random() < 0.4) this.emit(p.x, p.y, 1, '#f0e0ff', { speed: 2, life: 0.4, size: 0.14, grav: 0, drag: 2, shape: 1 });
       }
       if (b.clone) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
-      // the Spark Trail (Mastery I): the sparks every ball had up to build 202, a little bigger and denser
-      else if (!b.fire && this.ballTrail === 'spark' && !g.finaleActive) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.38, size: 0.27, grav: 0, shape: 0 });
+      // the Standard trail: the sparks every ball has had all along (in the Grand Finale every ball has them)
+      else if (!b.fire && (this.ballTrail === 'standard' || g.finaleActive) && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
       m.px = p.x; m.py = p.y;
     });
     for (let i = g.balls.length; i < this.ballMeshes.length; i++) { this.ballMeshes[i].px = this.ballMeshes[i].py = NaN; this.updateTrail(i, null, t); }

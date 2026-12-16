@@ -83,6 +83,13 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Skill Tree / Skill | Dauerhafte Verbesserungen (z. B. Shrine Blessing: Rast am Shrine gibt 3 Bälle mehr) | `tree`, `SKILLS` |
 | Last Light | Skill: einmal pro Level schickt der letzte Ball beim ersten Peg einen Ball clone ab, gespiegelt. | Belohnung `lastBall` mit `perLevel: 1`, `give: 'clones'`, `direction: 'mirror'` |
 | Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines), Daten in `src/data/mastery.json`. Gespeichert heißt sie weiter `mastery` | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
+| Ball-Trail | Die Spur hinter den eigenen Bällen, in den Einstellungen gewählt (*Ball trail*). Nur auf dem eigenen Gerät zu sehen, im Grand Finale bleibt der Regenbogen. Gespeichert in den Einstellungen als `ballTrail` | `BALL_TRAILS`, `wornTrail` (src/balltrails.ts), `TRAIL_FX` (src/render/trailfx.ts), `renderer.ballTrail` |
+| Standard (Ball-Trail) | Die eisblauen Funken, die jeder Ball schon immer hat | `'standard'`, `STANDARD_TRAIL` |
+| Glühwürmchen / Firefly | Ball-Trail für Mastery I: lindgrüner Lichtfaden, Glühwürmchen schweben auf und blinken | `'firefly'` |
+| Blütenhauch / Blossom Drift | Ball-Trail für Mastery II: rosa Seidenband, kleine Blütenblätter sinken zu Boden | `'bloom'` |
+| Sonnengold / Sungold | Ball-Trail für Mastery III: goldenes Band mit Goldstaub | `'gold'` |
+| Nordlicht / Aurora Veil | Ball-Trail für Mastery IV: breites Polarlicht-Band | `'aurora'` |
+| Sternenschweif / Starlight Comet | Ball-Trail für Mastery V: der Regenbogen des Grand Finale mit Sternen | `'star'` |
 | Try Again | Alle Orangen weg, Ziel verfehlt: Level noch einmal mit den übrigen Bällen | `retry` |
 
 ## Wildwood Co-op

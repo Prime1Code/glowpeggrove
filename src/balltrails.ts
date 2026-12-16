@@ -7,7 +7,7 @@ import type { TrailId } from './render/trailfx';
 
 export interface BallTrail { id: TrailId; name: string; glyph: string; desc: string }
 export const BALL_TRAILS: BallTrail[] = [
-  { id: 'spark', name: 'Spark Trail', glyph: '💫', desc: 'A stream of soft pale-blue sparks behind the ball.' },
+  { id: 'firefly', name: 'Firefly', glyph: '💫', desc: 'A fine thread of lime light. Fireflies stay in the air behind the ball, rise slowly and blink.' },
   { id: 'bloom', name: 'Blossom Drift', glyph: '🌸', desc: 'A silky ribbon from blossom pink through rose to lilac. Petals come loose, tumble and sink.' },
   { id: 'gold', name: 'Sungold', glyph: '✨', desc: 'A ribbon of gold deepening to amber, a satin sheen sweeping over it, gold dust trickling behind.' },
   { id: 'aurora', name: 'Aurora Veil', glyph: '🌌', desc: 'A broad ribbon like the northern lights: teal through blue to violet, with a pink hem and waving rays.' },
@@ -22,7 +22,7 @@ export function trailsOpen(p: SaveSlot | null): number {
 /** what unlocks trail i, for its locked chip */
 export const trailUnlockText = (i: number) => `Win Mastery ${['I', 'II', 'III', 'IV', 'V'][i]}${MASTERY_TIERS[i]?.title ? ` (${MASTERY_TIERS[i].title})` : ''} in a Wildwood run to unlock this ball trail.`;
 /** the trail every ball wears unless another is chosen */
-export const STANDARD_TRAIL: BallTrail = { id: 'standard', name: 'Standard', glyph: '⚪', desc: 'A slim, soft ribbon of warm white.' };
+export const STANDARD_TRAIL: BallTrail = { id: 'standard', name: 'Standard', glyph: '⚪', desc: 'Soft pale-blue sparks behind the ball, as every ball has always had.' };
 /** The trail the balls wear: the one chosen in the settings if this profile has unlocked it; else (none chosen, or one
  *  not or no longer open, such as one unlocked in another profile) the Standard trail. */
 export function wornTrail(choice: string | undefined, p: SaveSlot | null): TrailId {
