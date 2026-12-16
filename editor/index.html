@@ -73,7 +73,7 @@ textarea{width:100%;min-height:220px;font:13px/1.4 ui-monospace,Menlo,Consolas,m
 .chk{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
 .chk label{display:flex!important;align-items:center;gap:6px;color:var(--text)!important;font-size:14px!important}
 .chk input[type=checkbox]{width:20px;height:20px;accent-color:var(--rim)}
-.tier{font:400 12px 'Lilita One',sans-serif;color:var(--rim);border:1px solid var(--rim);border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:2px}
+.tier{font:400 12px 'Lilita One',sans-serif;color:var(--rim);border:1px solid var(--rim);border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:2px;white-space:nowrap;display:inline-block}
 .dlg h3{font-size:16px;color:var(--rim)}
 .box{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
 .tabsband{padding-bottom:0!important;background:var(--deep)}
@@ -204,7 +204,7 @@ const FX={
       if(e.when==='colorCleared')c.push(COL[e.color]?.[0]);
       if(e.when==='levelStart'&&e.elite)c.push('(Elite)');
       if(e.when==='levelWon'&&e.kinds?.length)c.push('('+e.kinds.map(k=>KINDS[k]).join('/')+')');
-      if(e.perLevel)c.push(`max. ${e.perLevel}×/Level`);if(e.power)c.push('nur '+(POWERS[e.power]||e.power));
+      if(e.perLevel)c.push(`max. ${e.perLevel}×/Level`);if(e.power)c.push('(wirkt nur mit '+(POWERS[e.power]||e.power)+')');
       const n=+e.n,g={balls:`${n>=0?'+':''}${n} Bälle`,coins:e.pct!==undefined?`+${+e.pct} % Münzen`:`+${n} Münzen`,points:`+${n.toLocaleString('de')} Punkte`,
         charges:`+${n} Ladung${n===1?'':'en'}`+(e.instant==='points'?` (sonst ${(+e.points).toLocaleString('de')} P.)`:e.instant==='green'?' (sonst grüner Peg)':''),clones:`${n} Klon${n===1?'':'e'} ${dirText(e)}`}[e.give];
       return `${c.join(' ')} → ${g}`},
@@ -334,7 +334,7 @@ function board(){
     const sub=k===5?'nur über Legendary-Chance':`${S.settings.prices[k]} Münzen`;
     return `<section class="col" data-r="${k}" style="--c:${RC[k]}"><div class="colh"><h2>${RN[k]} · ${list.length}</h2><span>${sub}</span></div><div class="cards">${list.map(r=>{const av=availText(r);return `
       <div class="card" draggable="true" tabindex="0" data-id="${esc(r.id)}" style="--c:${RC[r.rarity]}"><span class="g">${esc(r.glyph)}</span><b>${esc(r.name)}${r.family?`<span class="tier">Stufe ${ROM[r.tier]||r.tier}</span>`:''}</b>
-      <small>${r.effects.map(e=>esc(fxText(e))).join(' · ')||'–'}${r.fits?` · nur ${fitsName(r.fits)}`:''}${av?` · ${esc(av)}`:''}</small>
+      <small>${r.effects.map(e=>esc(fxText(e))).join(' · ')||'–'}${r.fits?` · angeboten nur für ${fitsName(r.fits)}`:''}${av?` · ${esc(av)}`:''}</small>
       <div class="row"><button class="mv" data-mv="-1" aria-label="eine Seltenheit niedriger" ${k===1?'disabled':''}>◀</button><span>${flags(r)}</span><button class="mv" data-mv="1" aria-label="eine Seltenheit höher" ${k===5?'disabled':''}>▶</button></div></div>`}).join('')}</div></section>`}).join('');
   odds();diff();
 }
