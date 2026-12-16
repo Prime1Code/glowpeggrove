@@ -45,6 +45,9 @@ Glowpeg Grove is a Progressive Web App. It can be installed and then starts full
 
 ## Development
 
+Since build 193 the remaining balls that fly into the Ball Bonus after a won level look like the balls in the tube
+(the rendered game ball, `--ball-img`), not like the old painted white ball.
+
 Since build 192 the project builds with Node 26 (LTS), named once in `.nvmrc`: the GitHub workflows (browser version
 on GitHub Pages, desktop app) read it from there, `package.json` asks for it (`engines`), and `build-web` /
 `build-desktop` stop with a message before changing anything if an older Node runs. The workflows use the current
