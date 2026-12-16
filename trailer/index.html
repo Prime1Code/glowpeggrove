@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glowpeg Grove – Trailer</title>
+<meta name="description" content="Trailer of Glowpeg Grove, a free fantasy peg-shooter: 11 heroes, the roguelike Wildwood Run, online duels and co-op. Play free in your browser.">
+<meta property="og:title" content="Glowpeg Grove – Trailer">
+<meta property="og:description" content="A free fantasy peg-shooter: 11 heroes, a roguelike mode, online duels and co-op. Play in your browser or as an app for Windows, macOS and Linux.">
+<meta property="og:type" content="video.other">
+<meta property="og:image" content="https://prime1code.github.io/glowpeggrove/trailer/poster.jpg">
+<meta property="og:video" content="https://prime1code.github.io/glowpeggrove/trailer/trailer.mp4">
+<meta property="og:url" content="https://prime1code.github.io/glowpeggrove/trailer/">
+<meta property="og:video:type" content="video/mp4">
+<link rel="icon" href="../icons/icon-192.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    padding: 24px 16px 32px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff8e6;
+    background: radial-gradient(ellipse at 50% 0%, #3a1a6e 0%, #1a0b36 55%, #0d0620 100%); }
+  h1 { margin: 0; font-size: clamp(32px, 6vw, 64px); line-height: 1.05; letter-spacing: .01em; text-align: center;
+    background: linear-gradient(180deg, #fffbe0 0%, #ffe25a 40%, #ffad1a 75%, #ff7d10 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 0 #4a1c02); }
+  .kick { margin: 0 0 -10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 14px; color: #cdb8ff; }
+  .frame { width: min(1200px, 100%); border-radius: 14px; padding: 6px; background: linear-gradient(135deg, #ffd23a, #ff8a1a); box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+  video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; }
+  .play { display: inline-block; padding: 14px 34px; border-radius: 40px; font-weight: 900; font-size: 20px; letter-spacing: .03em; text-decoration: none;
+    color: #3a1400; background: linear-gradient(180deg, #ffe25a, #ffad1a); box-shadow: 0 5px 0 #a24e06, 0 10px 24px rgba(0,0,0,.45); }
+  .play:hover { filter: brightness(1.08); }
+  p { margin: 0; text-align: center; max-width: 760px; line-height: 1.5; }
+  .small { font-size: 13px; color: rgba(255,248,230,.65); }
+  .small a { color: #ffd23a; }
+</style>
+</head>
+<body>
+  <p class="kick">Official trailer</p>
+  <h1>Glowpeg Grove</h1>
+  <div class="frame">
+    <video src="trailer.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video>
+  </div>
+  <p>A free fantasy peg-shooter: 11 heroes with their own powers, the roguelike Wildwood Run, online duels and co-op.
+     Play in your browser, on your phone, or as an app for Windows, macOS and Linux.</p>
+  <a class="play" href="../">Play free in your browser</a>
+  <p class="small">Music: “Adventures in Adventureland” by Kevin MacLeod (incompetech.com),
+     <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · “Ode to Joy” (Beethoven, Symphony No. 9, 4th movement):
+     Pro Musica Orchester &amp; Chor Wien, Jascha Horenstein, 1956, public domain.<br>
+     Inspired by Peggle by PopCap Games. Glowpeg Grove is a fan project and is not affiliated with or endorsed by
+     PopCap Games or Electronic Arts. Peggle is a trademark of its owner. ·
+     <a href="https://github.com/Prime1Code/glowpeggrove">Source on GitHub</a></p>
+<script>
+  // An offline worker from build 193 or older can keep this page as the game's offline start page (it stores every
+  // page it loads). Shown anywhere but trailer/, say so instead of a broken trailer; the next online start fixes it.
+  if (!/\/trailer\/(index\.html)?$/.test(location.pathname)) {
+    document.body.innerHTML = '<h1>Glowpeg Grove</h1><p>The game needs one online start to update its offline copy. ' +
+      'Please connect to the internet and try again. Your progress is safe on this device.</p>' +
+      '<a class="play" href="" onclick="location.reload(); return false">Try again</a>';
+  }
+</script>
+</body>
+</html>

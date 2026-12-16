@@ -7,7 +7,7 @@ An original fantasy peg-shooter for the browser. It is built with **three.js** (
 > Inspired by **Peggle** by **PopCap Games**.
 > Glowpeg Grove is a fan project and is not affiliated with or endorsed by PopCap Games or Electronic Arts. Peggle is a trademark of its owner. All art, music, levels and code here are either original or used under the licences listed in [CREDITS.md](CREDITS.md).
 
-**Trailer:** [media/trailer.mp4](media/trailer.mp4) (2:11, 1080p, recorded from in-game footage: all 11 heroes and their powers, Wildwood Run with skills, Mastery Tiers, relics and a boss, Online Duel on two devices, local Duel and Co-op, all 34 levels; music: "Adventures in Adventureland")
+**Trailer:** [watch online](https://prime1code.github.io/glowpeggrove/trailer/) · [media/trailer.mp4](media/trailer.mp4) (2:11, 1080p, recorded from in-game footage: all 11 heroes and their powers, Wildwood Run with skills, Mastery Tiers, relics and a boss, Online Duel on two devices, local Duel and Co-op, all 34 levels; music: "Adventures in Adventureland"). Since build 194 the trailer shows the Grand Finale under its current name (boss, Lily Leap and finale scenes re-recorded) and its end card names the apps for Windows, macOS and Linux.
 
 The game is a fully static site: no server, no login, no external requests. Everything runs in the browser and progress is stored in `localStorage`.
 
@@ -296,6 +296,8 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 The build also writes `dist/sw.js` (from `pwa/sw.js`, see the `glowpeg-pwa` plugin in `vite.config.ts`) with the list of files to cache offline. The app manifest and icons are in `public/`.
 It needs **Settings → Pages → Source** set to **GitHub Actions**. That is already done for this repository.
 
+Since build 194 the workflow also publishes the trailer page at https://prime1code.github.io/glowpeggrove/trailer/: `trailer/index.html` and `trailer/poster.jpg` from the repository and `media/trailer.mp4` as `trailer/trailer.mp4`, copied into `dist/trailer/` after the game build. The page is not part of the game: it is not in the offline file list, and the service worker leaves every request under `trailer/` to the network, so the trailer page is never stored as the game's offline start page. A service worker from build 193 or older does not know this yet and stores the trailer page as the offline start page when it is the first page a player opens after the deploy. The new worker, which the same visit installs, replaces the whole offline cache (in a local test about 15 s later); if the player goes offline before that, the trailer page, opened anywhere but `trailer/`, shows only a note to start the game online once, and the next online start puts the game back. The save in `localStorage` is not touched by any of this.
+
 ## Code layout
 
 - `src/game/Game.ts`: one level's game: turns, shots, scoring and its state. Its other parts live next to it:
@@ -332,5 +334,6 @@ It needs **Settings → Pages → Source** set to **GitHub Actions**. That is al
 - `src/audio.ts`, `src/storage.ts`: audio manager, settings and save slots
 - `src/music.ts`: the music tracks, the level playlist, the title music and the hero themes
 - `src/pwa.ts`, `pwa/sw.js`: app install prompt and the offline service worker
+- `trailer/`: the trailer page (index.html, poster), published by the Pages workflow next to the game, not part of the game build
 
 See [CREDITS.md](CREDITS.md) for asset licences.
