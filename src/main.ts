@@ -32,6 +32,7 @@ import { BUILD, VERSION } from './version';
 import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import { wornTrail } from './balltrails';
+import { keepScreenOn } from './wakelock';
 import {
   starsFor, recordRun, syncAchievements, addStats, countGame, type PlayMode, type RunStats, type Challenge, type Achievement,
 } from './progress';
@@ -537,7 +538,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     }
     extra.record = recording ?? undefined;
   }
-  renderer.ballTrail = wornTrail(settings.ballTrail, profile());
+  renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
@@ -574,7 +575,7 @@ function startExtraLevel(L: LevelDef, heroId: string, m: LevelMode, extra: Level
   view?.destroy();
   ui.innerHTML = '';
   renderer.setTheme(L);
-  renderer.ballTrail = wornTrail(settings.ballTrail, profile());
+  renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
@@ -959,6 +960,8 @@ document.addEventListener('visibilitychange', () => {
 
 // an update never reloads the page in the middle of a level or while in an online room
 initPWA(() => !view && !net);
+// the screen stays on while the game is open (a phone would otherwise dim and darken it after its idle time)
+keepScreenOn();
 onInstallChange(() => {
   // the browser may announce its own install bar a moment after the start screen appears (then ours goes)
   const slot = ui.querySelector<HTMLElement>('#install-slot');

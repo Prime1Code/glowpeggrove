@@ -1,6 +1,7 @@
 // Ball trails: one for each Mastery tier won in Wildwood (tier I unlocks the first, …), worn on the player's balls in
-// every mode. Chosen in the settings (`ballTrail`); without one, or with one not unlocked, the balls wear the Standard
-// trail. The trails' look is in src/render/trailfx.ts.
+// every mode. Chosen in the settings and kept in the profile's save (`SaveSlot.ballTrail`, since build 204; build 203
+// kept it in the settings, `Settings.ballTrail`, which is still read for a profile without a choice of its own); without
+// one, or with one not unlocked, the balls wear the Standard trail. The trails' look is in src/render/trailfx.ts.
 import type { SaveSlot } from './storage';
 import { loadWild, MASTERY_TIERS } from './wildwood';
 import type { TrailId } from './render/trailfx';
@@ -15,17 +16,20 @@ export const BALL_TRAILS: BallTrail[] = [
 ];
 /** how many trails a profile has unlocked: one per Mastery tier won (none without a profile) */
 export function trailsOpen(p: SaveSlot | null): number {
-  if (!p) return 0;
-  const won = loadWild(p).masteryWon;
+  return p ? trailsFor(loadWild(p).masteryWon) : 0;
+}
+/** how many trails `masteryWon` (the highest Mastery tier won, 0 = Mastery I) unlocks */
+export function trailsFor(won: unknown): number {
   return typeof won === 'number' && Number.isFinite(won) ? Math.max(0, Math.min(BALL_TRAILS.length, Math.floor(won) + 1)) : 0;
 }
 /** what unlocks trail i, for its locked chip */
 export const trailUnlockText = (i: number) => `Win Mastery ${['I', 'II', 'III', 'IV', 'V'][i]}${MASTERY_TIERS[i]?.title ? ` (${MASTERY_TIERS[i].title})` : ''} in a Wildwood run to unlock this ball trail.`;
 /** the trail every ball wears unless another is chosen */
 export const STANDARD_TRAIL: BallTrail = { id: 'standard', name: 'Standard', glyph: '⚪', desc: 'Soft pale-blue sparks behind the ball, as every ball has always had.' };
-/** The trail the balls wear: the one chosen in the settings if this profile has unlocked it; else (none chosen, or one
- *  not or no longer open, such as one unlocked in another profile) the Standard trail. */
-export function wornTrail(choice: string | undefined, p: SaveSlot | null): TrailId {
+/** The trail the balls wear: the one this profile chose (or, without a choice of its own, the one build 203 kept in the
+ *  settings, `legacy`) if the profile has unlocked it; else (none chosen, or one not or no longer open) the Standard trail. */
+export function wornTrail(p: SaveSlot | null, legacy?: string): TrailId {
+  const choice = typeof p?.ballTrail === 'string' ? p.ballTrail : legacy;
   const i = BALL_TRAILS.findIndex((t) => t.id === choice);
   return i >= 0 && i < trailsOpen(p) ? BALL_TRAILS[i].id : STANDARD_TRAIL.id;
 }

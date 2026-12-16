@@ -1165,11 +1165,22 @@ select {
 .ct-head b { font: 400 18px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
 .ct-head .ware-rar { margin-left: auto; font-size: 11px; }
 .chip-tip p { margin: 6px 0 0; font-size: 14px; line-height: 1.35; }
+/* a longer tooltip (the coins, the mastery tiers in the run bar): wider, but never wider than the screen */
+.chip-tip.wide { max-width: min(400px, calc(100vw - 16px)); }
+.ct-glyph img { display: block; width: 24px; height: 24px; }
+.ct-head .ware-rar:empty { display: none; }
+.chip-tip p b { font-weight: 700; color: #ffd76a; }
+.chip-tip.mastery { border-color: #ff9a80; }
+.chip-tip.mastery::after { border-color: #ff9a80; }
+.chip-tip.mastery .ware-rar { background: #ff9a80; color: #3a0a08; }
 .chip-tip.curse { border-color: #e070c0; }
 .chip-tip.curse::after { border-color: #e070c0; }
 .chip-tip.curse .ware-rar { background: #e070c0; color: #3a0a2a; }
 @keyframes tipIn { from { opacity: 0; translate: 0 4px; } }
 .run-log { margin: 6px 0 10px; padding: 6px 10px; border-radius: 12px; background: rgba(79, 224, 74, 0.14); color: #d8ffcc; font-size: 15px; text-align: center; }
+.run-log.trail-new { background: rgba(185, 140, 255, 0.18); color: #f0e4ff; box-shadow: inset 0 0 0 1px rgba(240, 196, 90, 0.55); }
+.run-log.trail-new b { color: #ffd76a; }
+.run-log .tn-glyph { font-size: 18px; vertical-align: -2px; }
 
 .coop-hp { margin: 6px auto 4px; max-width: 360px; text-align: center; }
 .coop-hp-bar { height: 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 2px #b8955a; overflow: hidden; }
@@ -1233,7 +1244,7 @@ select {
 .rb-swap:disabled { cursor: default; }
 .rb-swap:disabled::after { display: none; }
 .qm { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #f0c45a; background: #3a2208; color: var(--yellow); font: 400 13px var(--display); cursor: pointer; padding: 0; margin-left: 4px; vertical-align: 2px; }
-.rb-mastery { display: inline-flex; align-items: center; gap: 4px; font: 400 15px var(--display); color: #ffb0a0; text-shadow: var(--stroke-sm); }
+.rb-mastery { cursor: help; display: inline-flex; align-items: center; gap: 4px; font: 400 15px var(--display); color: #ffb0a0; text-shadow: var(--stroke-sm); }
 .run-bar .rb-mastery img { width: 22px; height: 22px; border: 0; border-radius: 0; }
 button.relic { border: 0; padding: 0; cursor: pointer; }
 

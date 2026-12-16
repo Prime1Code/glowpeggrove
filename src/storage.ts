@@ -19,8 +19,8 @@ export interface Settings {
   fpsLimit: 30 | 60 | 120;
   /** when the start screen's install hint was last closed (ms) */
   installHint?: number;
-  /** the ball trail chosen (src/balltrails.ts; none: the Standard trail). Worn only while the active profile has it
-   *  unlocked; a trail this build does not know stays stored as it is. */
+  /** the ball trail chosen in build 203, before the choice moved into the save (`SaveSlot.ballTrail`). Only
+   *  read, never written any more: a profile that has not chosen a trail of its own wears this one if it has it unlocked. */
   ballTrail?: string;
 }
 
@@ -104,6 +104,10 @@ export interface SaveSlot {
   stats: Totals;
   /** one-time hints already shown: hero id -> time their power was first explained */
   seen: { powers: Record<string, number> };
+  /** the ball trail this profile chose in the settings (src/balltrails.ts; since build 204, optional: without it the
+   *  Standard trail, or the one chosen in the settings of build 203). Worn only while the profile has it unlocked; a
+   *  trail this build does not know stays stored as it is. Older builds keep the field (they write the save back as read). */
+  ballTrail?: string;
 }
 
 interface Totals {

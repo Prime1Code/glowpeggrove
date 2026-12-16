@@ -14,7 +14,7 @@ import { audio } from './audio';
 import { installMode } from './pwa';
 import { totalStars, syncAchievements, MODE_NAMES, ACHIEVEMENTS, CHALLENGES, challengeById, type Challenge, type Achievement } from './progress';
 import {
-  saveSettings, newSlot, exportSlot, importSlotFile, SLOT_COUNT, totalScore, unreadSlot, releaseSlot, type SaveSlot, type Settings,
+  saveSettings, saveProfile, newSlot, exportSlot, importSlotFile, SLOT_COUNT, totalScore, unreadSlot, releaseSlot, type SaveSlot, type Settings,
 } from './storage';
 import { findRestorable, type Restorable } from './restore';
 import type { App } from './main';
@@ -229,7 +229,7 @@ export function createMenuScreens(app: App & CoopScreens) {
     // ball trails: Standard and one per Mastery tier won; a locked one shows what unlocks it (as relic chips do)
     const p = profile(), open = trailsOpen(p);
     const trailChips = () => {
-      const worn = wornTrail(app.settings.ballTrail, p);
+      const worn = wornTrail(p, app.settings.ballTrail);
       $('#s-trails').innerHTML = [STANDARD_TRAIL, ...BALL_TRAILS].map((t, k) => {
         const i = k - 1, locked = i >= open, label = i < 0 ? 'Standard' : `Mastery ${['I', 'II', 'III', 'IV', 'V'][i]}${locked ? ' · Locked' : ''}`;
         const desc = locked ? trailUnlockText(i) : t.desc;
@@ -245,10 +245,11 @@ export function createMenuScreens(app: App & CoopScreens) {
     $('#s-trails').addEventListener('click', (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('.trail-chip');
       if (!el) return;
-      if (el.dataset.locked !== 'true') {
-        app.settings = { ...app.settings, ballTrail: el.dataset.id };
-        saveSettings(app.settings);
-        renderer.ballTrail = wornTrail(app.settings.ballTrail, p);
+      if (el.dataset.locked !== 'true' && p) {
+        // the choice goes into the profile's save (the settings' old choice is left as it is)
+        p.ballTrail = el.dataset.id;
+        saveProfile();
+        renderer.ballTrail = wornTrail(p, app.settings.ballTrail);
         trailChips();
         audio.play('note05', { volume: 0.6 });
       }
@@ -261,7 +262,7 @@ export function createMenuScreens(app: App & CoopScreens) {
     document.addEventListener('pointerdown', away, true);
     const apply = () => {
       app.settings = {
-        ...app.settings, // what this screen does not show (the install hint, the ball trail) stays
+        ...app.settings, // what this screen does not show (the install hint, build 203's ball trail) stays
         musicVolume: Number($<HTMLInputElement>('#s-music').value),
         musicLast: Number($<HTMLInputElement>('#s-music').value) || app.settings.musicLast,
         sfxVolume: Number($<HTMLInputElement>('#s-sfx').value),

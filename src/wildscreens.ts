@@ -233,8 +233,10 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
       <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
-      <span class="rb-pill gold" id="rb-coins" title="Coins"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
-      ${masteryTier >= 0 ? `<span class="rb-mastery" title="${esc(MASTERY_TIERS.slice(0, masteryTier + 1).map((t) => `${t.title}: ${t.desc}`).join(' · '))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY_TIERS[masteryTier].name}</span>` : ''}
+      <span class="rb-pill gold" id="rb-coins" data-tip="coins" data-wide data-name="Coins" data-img="${PEG_ART.gold}" data-desc="${esc(COINS_HELP)}"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
+      ${masteryTier >= 0 ? `<span class="rb-mastery" tabindex="0" role="button" aria-label="${esc(`${MASTERY_TIERS[masteryTier].name}: ${MASTERY_TIERS.slice(0, masteryTier + 1).map((t) => `${t.title}: ${t.desc}`).join(' ')}`)}"
+        data-tip="mastery" data-wide data-name="${esc(MASTERY_TIERS[masteryTier].name)}" data-label="This run" data-img="${PEG_ART.red}"
+        data-desc="${esc(MASTERY_TIERS.slice(0, masteryTier + 1).map((t, k) => `${['I', 'II', 'III', 'IV', 'V'][k] ?? k + 1} · ${t.title}:|${t.desc}`).join('\n'))}"><img src="${PEG_ART.red}" alt=""/>${MASTERY_TIERS[masteryTier].name}</span>` : ''}
       ${R.shards ? `<span class="rb-pill" title="${esc(fxName(R, 'purplePrize', 'Purple Prize'))}: ${runFx(R).n('purplePrize') || 3} shards make a relic"><img class="ico-peg" src="${PEG_ART.purple}" alt=""/><b>${R.shards}</b><small>/${runFx(R).n('purplePrize') || 3} shards</small></span>` : ''}
       <span class="rb-progress" title="Progress ${step} of ${N}"><span><small class="rb-pw">Progress</small> <b>${step}</b><small>/${N}</small></span><span class="pips">${pips}</span></span>
       <span class="rb-relics">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</span></div>`;
@@ -257,19 +259,20 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     tip = chipTip(el, c.ui); tipFor = el;
   };
   const hover = matchMedia('(hover: hover) and (pointer: fine)');
-  document.addEventListener('pointerdown', (e) => { if (tip && !(e.target as HTMLElement).closest?.('.relic')) hideTip(); }, true);
+  document.addEventListener('pointerdown', (e) => { if (tip && !(e.target as HTMLElement).closest?.('[data-tip]')) hideTip(); }, true);
   addEventListener('resize', hideTip);
   document.addEventListener('scroll', hideTip, true);
   function wireChips() {
     tip = tipFor = null; // a new screen: the old tooltip went with the old one
-    c.ui.querySelectorAll<HTMLElement>('.relic[data-tip]').forEach((el) => {
+    // relic and curse chips, and in the run bar the coins and the mastery tier: a tooltip on hover, tap or keyboard focus
+    c.ui.querySelectorAll<HTMLElement>('.relic[data-tip], .run-bar [data-tip]').forEach((el) => {
       el.addEventListener('click', (e) => { e.stopPropagation(); if (tipFor === el && !hover.matches) hideTip(); else showTip(el); });
       el.addEventListener('mouseenter', () => { if (hover.matches) showTip(el); });
       el.addEventListener('mouseleave', () => { if (hover.matches && tipFor === el) hideTip(); });
-      el.addEventListener('focus', () => { if (el.matches(':focus-visible')) showTip(el); });
-      el.addEventListener('blur', () => { if (tipFor === el) hideTip(); });
+      // focusin/focusout: also when the focus is on a button inside (the coins' ?)
+      el.addEventListener('focusin', (e) => { if ((e.target as HTMLElement).matches(':focus-visible')) showTip(el); });
+      el.addEventListener('focusout', () => { if (tipFor === el) hideTip(); });
     });
-    on('#rb-coins', () => toast(COINS_HELP));
   }
 
   let wmap: WildMap | null = null;

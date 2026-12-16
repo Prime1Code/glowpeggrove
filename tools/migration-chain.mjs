@@ -32,6 +32,7 @@ const CHAIN = [
   { rev: '17b40af', what: 'build 159: structure 6 (shrine), backups' },
   { rev: '0d9c52f', what: 'build 160: Quick Play copies taken out' },
   { rev: 'a601f82', what: 'build 161: Level instead of Stage in the code' },
+  { rev: 'e42567e', what: 'build 203: ball trail chosen in the settings' },
   { rev: null, what: 'working tree' },
 ];
 
@@ -408,11 +409,41 @@ async function main() {
     check('replay link from 175: kept with rewards, the others still there', all.length === 3 && !!got && eq(got.h.mods, { rewards: [{ when: 'peg', color: 'gold', give: 'coins', n: 2 }] }) && !!gotU && eq(gotU.h.mods, got.h.mods), JSON.stringify(got?.h.mods));
   }
 
+  // 3f. build 204: the ball trail is kept in the profile's save (SaveSlot.ballTrail, optional, structure 6 stays);
+  //     build 203 kept it in the settings, still read for a profile without a choice of its own
+  {
+    const S = newest.storage, T = await newest.server.ssrLoadModule('/src/balltrails.ts');
+    const prof = (name, trail, won) => { const s = S.newSlot(name); s.wild = { masteryWon: won }; if (trail !== undefined) s.ballTrail = trail; return s; };
+    // Testprofil H chose Sungold (Mastery III won), I chose nothing (Mastery II won), J chose a trail no build knows yet
+    const slots = [prof('Testprofil H', 'gold', 2), prof('Testprofil I', undefined, 1), prof('Testprofil J', 'nova', 4)];
+    globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 0, slots })], ['glowpeg.settings', JSON.stringify({ musicVolume: 0.4, ballTrail: 'bloom' })]]);
+    await start(newest, null);
+    let o = parse('glowpeg.saves');
+    check('ball trail: kept in the save by the newest build', o.slots[0].ballTrail === 'gold' && o.slots[2].ballTrail === 'nova' && !('ballTrail' in o.slots[1]));
+    check('ball trail: structure stays 6', o.slots.every((x) => x.v === 6));
+    check('ball trail: build 203\'s choice in the settings left as it was', parse('glowpeg.settings').ballTrail === 'bloom');
+    const L = (i) => S.loadSlot(JSON.parse(JSON.stringify(o.slots[i])));
+    check('ball trail: worn from the save, not the settings', T.wornTrail(L(0), 'bloom') === 'gold');
+    check('ball trail: no choice of its own: build 203\'s settings choice (unlocked)', T.wornTrail(L(1), 'bloom') === 'bloom');
+    check('ball trail: no choice anywhere: Standard', T.wornTrail(L(1), undefined) === 'standard');
+    check('ball trail: an unknown trail: Standard, but kept stored', T.wornTrail(L(2), 'bloom') === 'standard' && L(2).ballTrail === 'nova');
+    check('ball trail: a trail not unlocked: Standard', T.wornTrail({ ...L(1), ballTrail: 'aurora' }, undefined) === 'standard');
+    check('ball trail: export and import keep it', S.loadSlot(JSON.parse(JSON.stringify(L(0)))).ballTrail === 'gold');
+    // back to build 203 (a player going back a version) and forward again: the field stays
+    await start(await build('e42567e'), 'e42567e');
+    o = parse('glowpeg.saves');
+    check('ball trail: build 203 writes the save back with the field', o.slots[0].ballTrail === 'gold' && o.slots[2].ballTrail === 'nova');
+    await start(newest, null);
+    o = parse('glowpeg.saves');
+    check('ball trail: 204 -> 203 -> 204 keeps it', o.slots[0].ballTrail === 'gold' && o.slots[2].ballTrail === 'nova' && o.active === 0);
+    check('ball trail: unlock count from the save (H: 3, I: 2, J: 5)', T.trailsOpen(L(0)) === 3 && T.trailsOpen(L(1)) === 2 && T.trailsOpen(L(2)) === 5);
+  }
+
   for (const m of servers.values()) await m.server.close();
   rmSync(work, { recursive: true, force: true });
   console.log(results.join('\n'));
   const n = results.filter((r) => /^\s+(ok|FAIL)/.test(r)).length;
-  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to G).`);
+  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to J).`);
   process.exit(failures ? 1 : 0);
 }
 main().catch((e) => { console.error(e); rmSync(work, { recursive: true, force: true }); process.exit(1); });
