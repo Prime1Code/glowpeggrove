@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
       # the trailer page: not part of the game build (no precache, the service worker leaves trailer/ alone)
       - run: mkdir -p dist/trailer && cp trailer/index.html trailer/poster.jpg dist/trailer/ && cp media/trailer.mp4 dist/trailer/trailer.mp4
+      # the relic editor (one page, its data built in by npm run editor): not part of the game build either
+      - run: mkdir -p dist/editor && cp editor/index.html dist/editor/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

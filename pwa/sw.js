@@ -113,9 +113,11 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
-  // the trailer page (trailer/, added by the Pages workflow) is not part of the game: never cached, and its
-  // page must never be stored as the game's offline index.html
-  if (req.url.startsWith(abs('trailer/'))) return;
+  // the trailer page and the relic editor (trailer/, editor/, added by the Pages workflow) are not part of the
+  // game: never cached, and their pages must never be stored as the game's offline index.html
+  // (also without the closing slash: GitHub Pages redirects that to the page, which must not be stored either)
+  const path = req.url.slice(scope.length).split(/[?#]/)[0];
+  if (/^(trailer|editor)(\/|$)/.test(path)) return;
   if (req.mode === 'navigate') e.respondWith(page(req));
   else if (req.url.includes('/audio/music/')) e.respondWith(music(req));
   else e.respondWith(asset(req));
