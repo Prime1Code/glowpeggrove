@@ -180,7 +180,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
             const locked = !c.heroUnlocked(hr.id);
             return `<div class="hero-card ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}"><img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : esc(hr.name)}</b><small>${locked ? c.joinsText(hr.id) : esc(hr.title)}</small><span class="pw">${locked ? '???' : esc(hr.powerName)}</span></div></div>`;
           }).join('')}</div>
-          <div class="foot">Unlock more heroes on the Hero Trail.</div>
+          ${open.length < heroes.length ? '<div class="foot">Unlock more heroes on the Hero Trail.</div>' : ''}
         </div></div>`);
     on('#b-back', first ? () => wildHeroPick() : co ? () => wildTree() : startRun);
     c.ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) => el.addEventListener('click', () => {
