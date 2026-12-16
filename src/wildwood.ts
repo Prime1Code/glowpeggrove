@@ -10,7 +10,7 @@ import { CHARGED_POWERS, mulberry32 } from './game/rules';
 import { mods as fullMods, type Mods } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import { RELICS, RELIC_SETTINGS, relicById, skillById, MASTERY_TIERS, type Relic, type Skill } from './effects/catalog';
-import type { Effect, FactorTarget, LevelKind } from './effects/types';
+import { LEVEL_TRIGGERS, type Effect, type FactorTarget, type LevelKind } from './effects/types';
 import { applyEffect, levelStartGift } from './effects/apply';
 import { RunRewards, sourceName, type EffectSource, type RewardSum } from './effects/runRewards';
 import type { LevelPayout } from './game/rewards';
@@ -80,8 +80,23 @@ function fxOf(effects: readonly Effect[]) {
 const skillSources = (ids: string[]): EffectSource[] => ids.map(skillById).filter((s): s is Skill => !!s);
 /** Everything a run carries, in this order: its skills, its relics (the highest tier of each) and its Mastery Tiers. */
 function runSources(run: RunState): EffectSource[] {
-  return [...skillSources(run.skills ?? []), ...activeRelics(run).map((r) => ({ name: r.name, effects: r.effects ?? [] })),
+  const power = heroById(run.hero).power;
+  return [...skillSources(run.skills ?? []), ...activeRelics(run).map((r) => ({ name: r.name, effects: relicEffects(r, power) })),
     ...MASTERY_TIERS.slice(0, (run.mastery ?? -1) + 1)];
+}
+/** A relic's effects for a run with this hero. A relic for one power ('charged', or a power by id): its rewards
+ *  inside a level count only while that power is in force (they carry it as `power`), its rewards outside a level only
+ *  for a hero whose own power it is (a run with another hero, after a swap with Kindred or Twin Souls, keeps the relic
+ *  but those do nothing). Its other effects change that power's own rules, so they need no limit. */
+function relicEffects(r: Relic, power: PowerId): Effect[] {
+  const f = r.fitsPower, list = r.effects ?? [];
+  if (!f) return list;
+  const own = f === 'charged' ? charged(power) : power === f;
+  return list.flatMap((e) => {
+    if (e.key !== 'reward') return [e];
+    if ((LEVEL_TRIGGERS as readonly string[]).includes(e.when as string)) return [{ ...e, power: f }];
+    return own ? [e] : [];
+  });
 }
 const runEffects = (run: RunState): Effect[] => runSources(run).flatMap((s) => s.effects);
 /** The book's skills (what a new run starts with). */

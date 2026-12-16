@@ -176,6 +176,7 @@ export const powerMethods = {
   },
 
   applyPower(this: Game, p: PowerId, peg: Spot, ball: Ball | null) {
+    this.rewards.onPower(p, peg, ball);
     switch (p) {
       case 'farsight':
         this.powerCharges += 3;

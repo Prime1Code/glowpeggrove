@@ -5,7 +5,7 @@
 //   src/data/skills.json   format 'glowpeg-skills'   the skill tree: four branches, their skills
 //   src/data/mastery.json  format 'glowpeg-mastery'  Mastery Tiers I to V
 
-import { CHARGED_POWERS } from '../game/rules';
+import { CHARGED_POWERS, LUCKY_WHEEL } from '../game/rules';
 import type { PowerId } from '../heroes';
 import type { Effect } from './types';
 import RELIC_DATA from '../data/relics.json';
@@ -13,8 +13,9 @@ import SKILL_DATA from '../data/skills.json';
 import MASTERY_DATA from '../data/mastery.json';
 
 /** The data versions this build reads (the importer refuses others). */
-/** Version 5 / 3 / 2 (build 200): rewards inside a level may have `chance` and `every`, and the trigger 'shot'. */
-export const DATA_VERSIONS = { relics: 5, skills: 3, mastery: 2 } as const;
+/** Version 5 / 3 / 2 (build 200): rewards inside a level may have `chance` and `every`, and the trigger 'shot'.
+ *  Version 6 / 4 / 3 (build 201): the trigger 'power', balls inside a level, a second gift (`orGive`); no `power` in effects. */
+export const DATA_VERSIONS = { relics: 6, skills: 4, mastery: 3 } as const;
 
 // ---------------- relics ----------------
 interface RelicAvail {
@@ -37,18 +38,22 @@ export interface Relic {
   tier?: number;
   effects?: Effect[];
   avail?: RelicAvail;
-  /** only offered when it helps this hero */
+  /** only for a hero power (`fits` in the data: 'charged' or a power id): offered only to heroes it helps, and its
+   *  rewards inside a level count only while that power is in force (relicEffects in wildwood.ts) */
   fits?: (power: PowerId) => boolean;
+  /** the data's `fits` as it is */
+  fitsPower?: string;
 }
 type RelicJson = Omit<Relic, 'fits' | 'rarity'> & { rarity: number; fits?: string };
 
 const charged = (p: PowerId) => CHARGED_POWERS.includes(p);
-/** who a relic is for: heroes with charges ('charged'), or one power by its id */
-const fitsOf = (f: string) => (f === 'charged' ? charged : (p: PowerId) => p === f);
+/** who a relic is for: heroes with charges ('charged'), or one power by its id. Roxy (Lucky Spin) is offered the
+ *  relics of every power on her wheel: they count while the wheel has given her that power. */
+const fitsOf = (f: string) => (f === 'charged' ? charged : (p: PowerId) => p === f || (p === 'luckyspin' && (LUCKY_WHEEL as string[]).includes(f)));
 
 export const RELIC_SETTINGS = RELIC_DATA.settings as { weights: { normal: number[]; rare: number[] }; prices: number[]; legend: { stage: number; shrine: number } };
 export const RELICS: Relic[] = (RELIC_DATA.relics as RelicJson[]).map((r): Relic => ({
-  ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? fitsOf(r.fits) : undefined,
+  ...r, rarity: Math.min(5, Math.max(1, r.rarity)) as Relic['rarity'], fits: r.fits ? fitsOf(r.fits) : undefined, fitsPower: r.fits,
 }));
 /** A relic by id; undefined for an id no longer in the data (a save can still name one: it is kept there, but no longer counts). */
 export const relicById = (id: string): Relic | undefined => RELICS.find((r) => r.id === id);

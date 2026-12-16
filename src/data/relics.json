@@ -1,6 +1,6 @@
 {
  "format": "glowpeg-relics",
- "version": 5,
+ "version": 6,
  "basedOnBuild": 197,
  "settings": {
   "weights": {
@@ -1481,7 +1481,7 @@
    "name": "Twin Flame I",
    "glyph": "💫",
    "rarity": 2,
-   "desc": "Twin Spark: every green peg sends one ball more off in a random direction.",
+   "desc": "Twin Spark: each time it goes off, one more ball flies off in a random direction.",
    "family": "twinflame",
    "tier": 1,
    "fits": "twinspark",
@@ -1499,9 +1499,7 @@
    "effects": [
     {
      "key": "reward",
-     "when": "peg",
-     "color": "green",
-     "power": "twinspark",
+     "when": "power",
      "give": "clones",
      "n": 1,
      "direction": "random",
@@ -1514,7 +1512,7 @@
    "name": "Twin Flame II",
    "glyph": "💫",
    "rarity": 3,
-   "desc": "Twin Spark: every green peg sends 2 balls more off in a random direction.",
+   "desc": "Twin Spark: each time it goes off, 2 more balls fly off in a random direction.",
    "family": "twinflame",
    "tier": 2,
    "fits": "twinspark",
@@ -1532,9 +1530,7 @@
    "effects": [
     {
      "key": "reward",
-     "when": "peg",
-     "color": "green",
-     "power": "twinspark",
+     "when": "power",
      "give": "clones",
      "n": 2,
      "direction": "random",
@@ -1547,7 +1543,7 @@
    "name": "Twin Flame III",
    "glyph": "💫",
    "rarity": 4,
-   "desc": "Twin Spark: every green peg sends 3 balls more off in a random direction.",
+   "desc": "Twin Spark: each time it goes off, 3 more balls fly off in a random direction.",
    "family": "twinflame",
    "tier": 3,
    "fits": "twinspark",
@@ -1565,9 +1561,7 @@
    "effects": [
     {
      "key": "reward",
-     "when": "peg",
-     "color": "green",
-     "power": "twinspark",
+     "when": "power",
      "give": "clones",
      "n": 3,
      "direction": "random",
@@ -2009,6 +2003,617 @@
      "n": 1,
      "direction": "random",
      "label": "Hydra!"
+    }
+   ]
+  },
+  {
+   "id": "metronome",
+   "name": "Metronome I",
+   "glyph": "🥁",
+   "rarity": 1,
+   "desc": "Every 5th shot gives 2,500 points as it leaves the cannon.",
+   "family": "metronome",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 5,
+     "give": "points",
+     "n": 2500,
+     "label": "Metronome +2,500"
+    }
+   ]
+  },
+  {
+   "id": "metronome2",
+   "name": "Metronome II",
+   "glyph": "🥁",
+   "rarity": 2,
+   "desc": "Every 4th shot gives 2,500 points as it leaves the cannon.",
+   "family": "metronome",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 4,
+     "give": "points",
+     "n": 2500,
+     "label": "Metronome +2,500"
+    }
+   ]
+  },
+  {
+   "id": "metronome3",
+   "name": "Metronome III",
+   "glyph": "🥁",
+   "rarity": 3,
+   "desc": "Every 3rd shot gives 2,500 points as it leaves the cannon.",
+   "family": "metronome",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 3,
+     "give": "points",
+     "n": 2500,
+     "label": "Metronome +2,500"
+    }
+   ]
+  },
+  {
+   "id": "metronome4",
+   "name": "Metronome IV",
+   "glyph": "🥁",
+   "rarity": 4,
+   "desc": "Every 2nd shot gives 2,500 points as it leaves the cannon.",
+   "family": "metronome",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 2,
+     "give": "points",
+     "n": 2500,
+     "label": "Metronome +2,500"
+    }
+   ]
+  },
+  {
+   "id": "metronome5",
+   "name": "Metronome V",
+   "glyph": "🥁",
+   "rarity": 5,
+   "desc": "Every shot gives 2,500 points as it leaves the cannon.",
+   "family": "metronome",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "give": "points",
+     "n": 2500,
+     "label": "Metronome +2,500"
+    }
+   ]
+  },
+  {
+   "id": "sparkwick",
+   "name": "Spark Wick I",
+   "glyph": "🕯️",
+   "rarity": 3,
+   "desc": "Every 4th shot gives your hero a power charge (for the shots after it).",
+   "family": "sparkwick",
+   "tier": 1,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 4,
+     "give": "charges",
+     "n": 1,
+     "instant": "none"
+    }
+   ]
+  },
+  {
+   "id": "sparkwick2",
+   "name": "Spark Wick II",
+   "glyph": "🕯️",
+   "rarity": 4,
+   "desc": "Every 3rd shot gives your hero a power charge (for the shots after it).",
+   "family": "sparkwick",
+   "tier": 2,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 3,
+     "give": "charges",
+     "n": 1,
+     "instant": "none"
+    }
+   ]
+  },
+  {
+   "id": "sparkwick3",
+   "name": "Spark Wick III",
+   "glyph": "🕯️",
+   "rarity": 5,
+   "desc": "Every 2nd shot gives your hero a power charge (for the shots after it).",
+   "family": "sparkwick",
+   "tier": 3,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 2,
+     "give": "charges",
+     "n": 1,
+     "instant": "none"
+    }
+   ]
+  },
+  {
+   "id": "splinter",
+   "name": "Splinter Shot I",
+   "glyph": "✴️",
+   "rarity": 2,
+   "desc": "10% of your shots split as they leave the cannon: a ball clone flies off in a random direction.",
+   "family": "splinter",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 10,
+     "give": "clones",
+     "n": 1,
+     "direction": "random",
+     "label": "Splinter!"
+    }
+   ]
+  },
+  {
+   "id": "splinter2",
+   "name": "Splinter Shot II",
+   "glyph": "✴️",
+   "rarity": 3,
+   "desc": "20% of your shots split as they leave the cannon: a ball clone flies off in a random direction.",
+   "family": "splinter",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 20,
+     "give": "clones",
+     "n": 1,
+     "direction": "random",
+     "label": "Splinter!"
+    }
+   ]
+  },
+  {
+   "id": "splinter3",
+   "name": "Splinter Shot III",
+   "glyph": "✴️",
+   "rarity": 4,
+   "desc": "30% of your shots split as they leave the cannon: a ball clone flies off in a random direction.",
+   "family": "splinter",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 30,
+     "give": "clones",
+     "n": 1,
+     "direction": "random",
+     "label": "Splinter!"
+    }
+   ]
+  },
+  {
+   "id": "orangesplit",
+   "name": "Orange Split I",
+   "glyph": "🍊",
+   "rarity": 3,
+   "desc": "Every 7th orange peg you light sends a ball clone off, mirrored to the ball.",
+   "family": "orangesplit",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 7,
+     "give": "clones",
+     "n": 1,
+     "direction": "mirror",
+     "label": "Orange Split!"
+    }
+   ]
+  },
+  {
+   "id": "orangesplit2",
+   "name": "Orange Split II",
+   "glyph": "🍊",
+   "rarity": 4,
+   "desc": "Every 6th orange peg you light sends a ball clone off, mirrored to the ball.",
+   "family": "orangesplit",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 6,
+     "give": "clones",
+     "n": 1,
+     "direction": "mirror",
+     "label": "Orange Split!"
+    }
+   ]
+  },
+  {
+   "id": "orangesplit3",
+   "name": "Orange Split III",
+   "glyph": "🍊",
+   "rarity": 5,
+   "desc": "Every 5th orange peg you light sends a ball clone off, mirrored to the ball.",
+   "family": "orangesplit",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 5,
+     "give": "clones",
+     "n": 1,
+     "direction": "mirror",
+     "label": "Orange Split!"
+    }
+   ]
+  },
+  {
+   "id": "longarc",
+   "name": "Long Arc I",
+   "glyph": "🌈",
+   "rarity": 1,
+   "desc": "50% of your long shots give a free ball or a power charge, even odds (Roxy: a spin of the wheel; other heroes whose power goes off at once get 2,500 points instead of the charge).",
+   "family": "longarc",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "trick",
+     "trick": "longShot",
+     "chance": 50,
+     "give": "balls",
+     "n": 1,
+     "orGive": "charges",
+     "orN": 1,
+     "orPct": 50,
+     "instant": "points",
+     "points": 2500,
+     "label": "Long Arc!"
+    }
+   ]
+  },
+  {
+   "id": "longarc2",
+   "name": "Long Arc II",
+   "glyph": "🌈",
+   "rarity": 2,
+   "desc": "60% of your long shots give a free ball or a power charge, even odds (Roxy: a spin of the wheel; other heroes whose power goes off at once get 2,500 points instead of the charge).",
+   "family": "longarc",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "trick",
+     "trick": "longShot",
+     "chance": 60,
+     "give": "balls",
+     "n": 1,
+     "orGive": "charges",
+     "orN": 1,
+     "orPct": 50,
+     "instant": "points",
+     "points": 2500,
+     "label": "Long Arc!"
+    }
+   ]
+  },
+  {
+   "id": "longarc3",
+   "name": "Long Arc III",
+   "glyph": "🌈",
+   "rarity": 3,
+   "desc": "70% of your long shots give a free ball or a power charge, even odds (Roxy: a spin of the wheel; other heroes whose power goes off at once get 2,500 points instead of the charge).",
+   "family": "longarc",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "trick",
+     "trick": "longShot",
+     "chance": 70,
+     "give": "balls",
+     "n": 1,
+     "orGive": "charges",
+     "orN": 1,
+     "orPct": 50,
+     "instant": "points",
+     "points": 2500,
+     "label": "Long Arc!"
+    }
+   ]
+  },
+  {
+   "id": "longarc4",
+   "name": "Long Arc IV",
+   "glyph": "🌈",
+   "rarity": 4,
+   "desc": "80% of your long shots give a free ball or a power charge, even odds (Roxy: a spin of the wheel; other heroes whose power goes off at once get 2,500 points instead of the charge).",
+   "family": "longarc",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "trick",
+     "trick": "longShot",
+     "chance": 80,
+     "give": "balls",
+     "n": 1,
+     "orGive": "charges",
+     "orN": 1,
+     "orPct": 50,
+     "instant": "points",
+     "points": 2500,
+     "label": "Long Arc!"
+    }
+   ]
+  },
+  {
+   "id": "longarc5",
+   "name": "Long Arc V",
+   "glyph": "🌈",
+   "rarity": 5,
+   "desc": "90% of your long shots give a free ball or a power charge, even odds (Roxy: a spin of the wheel; other heroes whose power goes off at once get 2,500 points instead of the charge).",
+   "family": "longarc",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "trick",
+     "trick": "longShot",
+     "chance": 90,
+     "give": "balls",
+     "n": 1,
+     "orGive": "charges",
+     "orN": 1,
+     "orPct": 50,
+     "instant": "points",
+     "points": 2500,
+     "label": "Long Arc!"
     }
    ]
   }

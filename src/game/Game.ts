@@ -109,7 +109,8 @@ export class Game {
   toDestroy: Body[] = [];
   removeQueue: Peg[] = [];
   private removeTimer = 0;
-  pendingFreeBalls: { reason: string; x: number; y: number }[] = [];
+  /** free balls paid at the end of the shot (`reward`: from a reward rule, which is no catch for the coin toss) */
+  pendingFreeBalls: { reason: string; x: number; y: number; reward?: boolean }[] = [];
   private shotEndTimer = 0;
   settingsSlowMo = true;
   /** physics steps since the level began (the online duel's clock) */
@@ -825,7 +826,7 @@ export class Game {
       }
     }
     if (this.shotScore > this.stats.biggestShot) this.stats.biggestShot = this.shotScore;
-    const caught = this.pendingFreeBalls.length > 0;
+    const caught = this.pendingFreeBalls.some((f) => !f.reward);
     for (const f of this.pendingFreeBalls) {
       this.ballsLeft++;
       this.stats.freeBalls++;

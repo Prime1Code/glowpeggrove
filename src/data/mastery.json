@@ -1,6 +1,6 @@
 {
  "format": "glowpeg-mastery",
- "version": 2,
+ "version": 3,
  "basedOnBuild": 197,
  "mastery": [
   {
@@ -58,7 +58,7 @@
   {
    "name": "Mastery V",
    "title": "Wrath",
-   "desc": "The boss has 30% more hit points and also uses a skill every 3rd shot.",
+   "desc": "The boss has 30% more hit points and also uses a skill every 3rd shot. Every 5th shot of a level costs a ball.",
    "bonus": 2,
    "effects": [
     {
@@ -69,6 +69,14 @@
     {
      "key": "bossEvery",
      "n": 3
+    },
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 5,
+     "give": "balls",
+     "n": -1,
+     "label": "Wrath: −1 ball"
     }
    ]
   }

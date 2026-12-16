@@ -2,13 +2,14 @@
 // mastery.json; the relic editor writes the same blocks). Each entry carries a list of effects; effects of one entry,
 // and of all entries a run has, stack: counts add up, factors multiply, rewards each go off on their own.
 
-import type { CloneDirection, PegColor, TrickId } from '../game/mods';
+import type { CloneDirection, PegColor, RewardGift, TrickId } from '../game/mods';
 
 /** When a reward goes off. In the run: a run starts, a level starts, a level is won or lost, the player rests at a
- *  shrine, a won level had a colour lit in full. In a level: a shot, a bucket catch, a lit peg, a trick, the last ball. */
+ *  shrine, a won level had a colour lit in full. In a level: a shot, a bucket catch, a lit peg, a trick, the last ball,
+ *  the hero's power going off. */
 export type RunTrigger = 'runStart' | 'levelStart' | 'levelWon' | 'levelLost' | 'rest' | 'colorCleared';
-export type LevelTrigger = 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall';
-export const LEVEL_TRIGGERS: readonly LevelTrigger[] = ['shot', 'bucket', 'peg', 'trick', 'lastBall'];
+export type LevelTrigger = 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall' | 'power';
+export const LEVEL_TRIGGERS: readonly LevelTrigger[] = ['shot', 'bucket', 'peg', 'trick', 'lastBall', 'power'];
 export type Trigger = RunTrigger | LevelTrigger;
 /** What a reward gives. */
 export type Gift = 'balls' | 'coins' | 'charges' | 'points' | 'clones';
@@ -43,7 +44,8 @@ export interface Effect {
   /** trick: which one ('any': every one), Orange Rush and Whirlwind from this step on */
   trick?: TrickId | 'any';
   step?: number;
-  /** only for heroes with this power */
+  /** only while this power is in force ('charged': one that keeps charges). Not set in the data: a relic's `fits`
+   *  puts it on its rewards inside a level (see relicEffects in wildwood.ts) */
   power?: string;
   /** levelWon: on these kinds of level (default all); levelStart: elite levels only */
   kinds?: LevelKind[];
@@ -56,6 +58,10 @@ export interface Effect {
   /** charges: for heroes whose power goes off at once */
   instant?: Instant;
   points?: number;
+  /** inside a level: in `orPct` percent of the times (default 50) give `orN` (default 1) of `orGive` instead */
+  orGive?: RewardGift;
+  orN?: number;
+  orPct?: number;
   /** clones: where they fly (direction 'degree': turned this far) */
   direction?: CloneDirection;
   degree?: number;
@@ -86,16 +92,17 @@ export const REWARD_GIFTS: Record<Trigger, readonly Gift[]> = {
   levelLost: ['balls'],
   rest: ['balls', 'charges'],
   colorCleared: ['balls', 'coins'],
-  shot: ['charges', 'points', 'coins', 'clones'],
-  bucket: ['charges', 'points', 'coins'],
-  peg: ['charges', 'points', 'coins', 'clones'],
-  trick: ['coins', 'points', 'charges', 'clones'],
-  lastBall: ['clones', 'charges', 'points'],
+  shot: ['charges', 'points', 'coins', 'clones', 'balls'],
+  bucket: ['charges', 'points', 'coins', 'balls'],
+  peg: ['charges', 'points', 'coins', 'clones', 'balls'],
+  trick: ['coins', 'points', 'charges', 'clones', 'balls'],
+  lastBall: ['clones', 'charges', 'points', 'balls'],
+  power: ['charges', 'points', 'coins', 'clones', 'balls'],
 };
 /** What heroes whose power goes off at once can get instead of charges: a green peg more only where a level starts. */
 export const INSTANT_OF: Partial<Record<Trigger, readonly Instant[]>> = {
   levelStart: ['points', 'green', 'none'], rest: ['points', 'green', 'none'],
-  shot: ['points', 'none'], bucket: ['points', 'none'], peg: ['points', 'none'], trick: ['points', 'none'], lastBall: ['points', 'none'],
+  shot: ['points', 'none'], power: ['points', 'none'], bucket: ['points', 'none'], peg: ['points', 'none'], trick: ['points', 'none'], lastBall: ['points', 'none'],
 };
 export const FACTOR_TARGETS: readonly FactorTarget[] = ['pegPoints', 'trickPoints', 'bucketSpeed', 'bucketScale', 'gravity', 'shopPrices',
   'scoreTarget', 'rumbleRadius', 'eliteShields', 'bossHp', 'redChance'];

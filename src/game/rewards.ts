@@ -1,5 +1,7 @@
-// Rewards inside a level (Mods.rewards): a shot, a bucket catch, a lit peg, a trick or the last ball gives power
-// charges, points, coins or ball clones. One LevelRewards per player: in a duel or co-op each side keeps its own counts, as it
+// Rewards inside a level (Mods.rewards): a shot, a bucket catch, a lit peg, a trick, the last ball or the hero's power
+// going off gives power charges, points, coins, ball clones or balls (free balls, or balls taken away).
+// A rule with `power` ('charged': any power that keeps charges) counts only while that power is the one in force: the
+// hero's own, or for Roxy the one her wheel gave; on the trigger 'power' it is the power that just went off. One LevelRewards per player: in a duel or co-op each side keeps its own counts, as it
 // keeps its own rules. It also notes which peg kinds the player lit in full (the run's "colour cleared" rewards).
 //
 // A rule with `every` goes off only on every n-th of its triggers, one with `chance` only that often. The dice are no
@@ -12,7 +14,7 @@ import type { PegColor, RewardRule, TrickId } from './mods';
 import type { Game } from './Game';
 
 /** where a reward's text pops up, and in which colour */
-const CLONE_COLOR = '#ffe6a0', LAST_BALL_COLOR = '#fff3b0', CHARGE_COLOR = '#9fe8ff', COIN_COLOR = '#ffd76a', POINTS_COLOR = '#ffe066';
+const LOSE_COLOR = '#ff8aa0', CLONE_COLOR = '#ffe6a0', LAST_BALL_COLOR = '#fff3b0', CHARGE_COLOR = '#9fe8ff', COIN_COLOR = '#ffd76a', POINTS_COLOR = '#ffe066';
 
 /** What a player's level rewards leave for after the level: coins from tricks (paid if it is won), the peg kinds lit
  *  in full. */
@@ -23,6 +25,9 @@ export interface RewardCounts { t: number[]; c: number[] }
 
 /** Whether rules need their counts kept alike on every device (only rules with `every` or `chance`; without them the
  *  digest stays as it was, so older replays still compare equal). */
+/** Whether power `p` is one a rule's `power` names ('charged': any power that keeps charges). */
+export const powerFits = (want: string, p: string) => (want === 'charged' ? CHARGED_POWERS.includes(p as never) : want === p);
+
 export const countsMatter = (rules: readonly RewardRule[]) => rules.some((r) => (r.every ?? 1) > 1 || (r.chance !== undefined && r.chance < 100));
 
 export class LevelRewards {
@@ -49,7 +54,7 @@ export class LevelRewards {
 
   /** Rule i may count this trigger (its power, the Grand Finale). */
   private open(r: RewardRule) {
-    if (r.power && r.power !== this.g.hero.power) return false;
+    if (r.power && !powerFits(r.power, this.g.chargePower)) return false;
     return !(r.finale === false && this.g.finaleActive);
   }
   /** Rule i's trigger came (it passed every other check): counted, then its n-th (`every`), its count per level and its
@@ -63,9 +68,16 @@ export class LevelRewards {
     this.times[i] = (this.times[i] ?? 0) + 1;
     return true;
   }
-  /** The die for rule i's k-th trigger in this level: from the seed, the player, the rule and k alone. */
-  private roll(i: number, k: number) {
-    return mulberry32((this.g.seed ^ 0x2c1b3c6d) + this.side * 1000003 + i * 7919 + k * 104729)();
+  /** The die for rule i's k-th trigger in this level: from the seed, the player, the rule and k alone (`salt`: a second
+   *  die of the same trigger, the one that picks between a rule's two gifts). */
+  private roll(i: number, k: number, salt = 0) {
+    return mulberry32((this.g.seed ^ 0x2c1b3c6d) + this.side * 1000003 + i * 7919 + k * 104729 + salt * 15485863)();
+  }
+  /** What rule i gives on its k-th trigger: its gift, or its other gift (`orGive`) in `orPct` percent of the times. */
+  private pick(r: RewardRule, i: number): RewardRule {
+    if (!r.orGive) return r;
+    const k = this.seenCount[i] ?? 0, pct = r.orPct ?? 50;
+    return pct > 0 && this.roll(i, k, 1) * 100 < pct ? { ...r, give: r.orGive, n: r.orN ?? 1 } : r;
   }
 
   /** The counts, for the digest. */
@@ -89,13 +101,13 @@ export class LevelRewards {
     // the last ball: the player's own (no clone), on the first peg it lights itself
     if (ball && !ball.clone && !chained && g.ballsLeft === 0) list.forEach((r, i) => {
       if (r.when !== 'lastBall' || !this.open(r) || !this.fires(r, i)) return;
-      this.give(r, peg.x, peg.y, peg, ball, LAST_BALL_COLOR);
+      this.give(this.pick(r, i), peg.x, peg.y, peg, ball, LAST_BALL_COLOR);
     });
     list.forEach((r, i) => {
       if (r.when !== 'peg' || (r.color && r.color !== 'any' && r.color !== peg.kind) || !this.open(r)) return;
       if (r.at) { this.shotCount[i] = (this.shotCount[i] ?? 0) + 1; if (this.shotCount[i] !== r.at) return; }
-      if (r.n <= 0 || !this.fires(r, i)) return;
-      this.give(r, peg.x, peg.y, peg, ball, CLONE_COLOR);
+      if (!(r.n > 0 || (r.give === 'balls' && r.n < 0)) || !this.fires(r, i)) return;
+      this.give(this.pick(r, i), peg.x, peg.y, peg, ball, CLONE_COLOR);
     });
   }
 
@@ -103,7 +115,7 @@ export class LevelRewards {
   onTrick(trick: TrickId, step: number, peg: Peg, ball: Ball | null) {
     this.rules.forEach((r, i) => {
       if (r.when !== 'trick' || (r.trick && r.trick !== 'any' && r.trick !== trick) || (r.step && step < r.step) || !this.open(r) || !this.fires(r, i)) return;
-      this.give(r, peg.x, peg.y, peg, ball, CLONE_COLOR);
+      this.give(this.pick(r, i), peg.x, peg.y, peg, ball, CLONE_COLOR);
     });
   }
 
@@ -111,7 +123,7 @@ export class LevelRewards {
   onBucket(x: number, y: number) {
     this.rules.forEach((r, i) => {
       if (r.when !== 'bucket' || !this.open(r) || !this.fires(r, i)) return;
-      this.give(r, x, y + 0.1, null, null, CLONE_COLOR);
+      this.give(this.pick(r, i), x, y + 0.1, null, null, CLONE_COLOR);
     });
   }
 
@@ -120,7 +132,16 @@ export class LevelRewards {
   onShot(x: number, y: number, ball: Ball) {
     this.rules.forEach((r, i) => {
       if (r.when !== 'shot' || !this.open(r) || !this.fires(r, i)) return;
-      this.give(r, x, y - 1, { x, y }, ball, CLONE_COLOR);
+      this.give(this.pick(r, i), x, y - 1, { x, y }, ball, CLONE_COLOR);
+    });
+  }
+
+  /** The hero's power `p` goes off at `at` (a green peg; for Roxy, where her wheel stopped). A rule's `power` is checked
+   *  against `p`. Charges it gives go to the power in force, never into another spin of Roxy's wheel. */
+  onPower(p: string, at: Spot, ball: Ball | null) {
+    this.rules.forEach((r, i) => {
+      if (r.when !== 'power' || (r.power && !powerFits(r.power, p)) || (r.finale === false && this.g.finaleActive) || !this.fires(r, i)) return;
+      this.give(this.pick(r, i), at.x, at.y, at, ball, CLONE_COLOR);
     });
   }
 
@@ -131,12 +152,20 @@ export class LevelRewards {
     switch (r.give) {
       case 'charges':
         // Roxy: a power charge is a spin of the wheel of fortune (several spins one after the other)
-        if (g.hero.power === 'luckyspin') {
+        if (g.hero.power === 'luckyspin' && r.when !== 'power') {
           if (n > 0) { g.luckySpins({ x, y }, ball, n); g.ev.popup(r.label ?? `+${n} spin${n === 1 ? '' : 's'}`, x, y + 1.5, CHARGE_COLOR, true); }
         } else if (CHARGED_POWERS.includes(g.chargePower)) {
           g.powerCharges += n;
           g.ev.popup(r.label ?? `+${n} charge${n === 1 ? '' : 's'}`, x, y + 1.5, CHARGE_COLOR, true);
         } else if (r.instant === 'points' && r.points) g.addScore(r.points);
+        break;
+      case 'balls':
+        // a free ball comes at the end of the shot (as a bucket catch's); balls taken away go at once (never below 0)
+        if (n > 0) for (let k = 0; k < n; k++) g.pendingFreeBalls.push({ reason: r.label ?? 'Free Ball!', x, y, reward: true });
+        else if (n < 0) {
+          const lose = Math.min(g.ballsLeft, -n);
+          if (lose > 0) { g.ballsLeft -= lose; g.ev.popup(r.label ?? `−${lose} ball${lose === 1 ? '' : 's'}`, x, y + 1.5, LOSE_COLOR, true); }
+        }
         break;
       case 'points':
         g.addScore(n);

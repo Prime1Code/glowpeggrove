@@ -98,6 +98,7 @@ export const TRICK_IDS = ['longShot', 'bankShot', 'orangeRush', 'whirlwind'] as 
 export type TrickId = (typeof TRICK_IDS)[number];
 /** A reward inside a level. `when`:
  *  - 'shot': a shot leaves the cannon (charges it gives count from the next shot on);
+ *  - 'power': the hero's power goes off (Roxy: the power her wheel stopped on), `power` checked against that power;
  *  - 'bucket': a bucket catch;
  *  - 'peg': a lit peg of `color` ('any': every peg), with `at` only the at-th such peg of a shot, with `finale` false
  *    not during the Grand Finale;
@@ -109,8 +110,10 @@ export type TrickId = (typeof TRICK_IDS)[number];
  *  `give`: power charges (powers that go off at once get `points` points instead with `instant` 'points', else
  *  nothing), points, coins (trick coins only when the level is won) or ball clones (`direction`, `degree`).
  *  `label` pops up (charges: "+n charges" without one). */
+/** What a reward inside a level gives ('balls': free balls at the end of the shot, or with a negative n balls taken away). */
+export type RewardGift = 'charges' | 'points' | 'coins' | 'clones' | 'balls';
 export interface RewardRule {
-  when: 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall';
+  when: 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall' | 'power';
   color?: PegColor | 'any';
   at?: number;
   perLevel?: number;
@@ -121,7 +124,11 @@ export interface RewardRule {
   trick?: TrickId | 'any';
   step?: number;
   power?: string;
-  give: 'charges' | 'points' | 'coins' | 'clones';
+  give: RewardGift;
+  /** in `orPct` percent of the times it goes off (default 50) it gives this instead, `orN` of it (default 1) */
+  orGive?: RewardGift;
+  orN?: number;
+  orPct?: number;
   n: number;
   instant?: 'points' | 'none';
   points?: number;

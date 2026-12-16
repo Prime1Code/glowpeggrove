@@ -23,7 +23,7 @@ export function effectProblems(e: unknown, at: string): string[] {
   if (!isObj(e) || typeof e.key !== 'string') return [`${at}: an effect without a key`];
   const x = e as unknown as Effect, bad = (m: string) => out.push(`${at}: ${x.key}: ${m}`);
   if (!(EFFECT_KEYS as readonly string[]).includes(x.key)) return [`${at}: unknown effect "${x.key}"`];
-  for (const k of ['n', 'mult', 'pct', 'at', 'perLevel', 'step', 'points', 'degree', 'every', 'chance'] as const) if (k in x && !num(x[k])) bad(`${k} is not a number`);
+  for (const k of ['n', 'mult', 'pct', 'at', 'perLevel', 'step', 'points', 'degree', 'every', 'chance', 'orN', 'orPct'] as const) if (k in x && !num(x[k])) bad(`${k} is not a number`);
   if (x.color !== undefined && x.color !== 'any' && !(PEG_KINDS as readonly string[]).includes(x.color)) bad(`unknown colour "${x.color}"`);
   if (x.power !== undefined && !POWERS.includes(x.power)) bad(`unknown power "${x.power}"`);
   switch (x.key) {
@@ -39,6 +39,12 @@ export function effectProblems(e: unknown, at: string): string[] {
       if (x.give !== 'coins' || x.pct === undefined) { if (!num(x.n)) bad('n is missing'); }
       const inLevel = (LEVEL_TRIGGERS as readonly string[]).includes(x.when as string);
       if (x.chance !== undefined && (!inLevel || !num(x.chance) || x.chance < 0 || x.chance > 100)) bad('chance must be 0 to 100, only for a reward inside a level');
+      if (x.power !== undefined) bad('"power" is set by the relic\'s "fits" (Nur für Kraft), not in the effect');
+      if (x.orGive !== undefined) {
+        if (!inLevel || !gifts.includes(x.orGive) || x.orGive === x.give) bad(`"${x.when}" cannot give "${x.orGive}" instead`);
+        if (x.orPct !== undefined && (x.orPct < 0 || x.orPct > 100)) bad('orPct must be 0 to 100');
+      }
+      if (x.give === 'balls' && inLevel && x.n === 0) bad('n must not be 0');
       if (x.every !== undefined && (!inLevel || !Number.isInteger(x.every) || x.every < 1)) bad('every must be a whole number from 1, only for a reward inside a level');
       break;
     }

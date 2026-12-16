@@ -66,13 +66,16 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Schuss (Auslöser) | Auslöser `shot`: ein Schuss verlässt die Kanone. Ladungen daraus gelten ab dem nächsten Schuss, Ball clones fliegen vom Schussball ab | `when: 'shot'`, `LevelRewards.onShot` |
 | Wahrscheinlichkeit (Belohnung) | Eine Belohnung im Level löst nur in so vielen Prozent ihrer Auslösungen aus (100 oder leer = immer). Gewürfelt aus Seed des Levels, Spieler, Regel und Zahl der Auslösungen: online und im Replay würfeln alle gleich; die Zähler reisen im Digest mit | `chance`, `LevelRewards.roll`, `RewardCounts`, Digest `rw` |
 | Jede N-te Auslösung | Eine Belohnung im Level löst nur bei jeder N-ten Auslösung aus, gezählt pro Level (z. B. jeder 2. Lila-Treffer, jeder 2. Schuss) | `every` |
-| Angeboten nur für / wirkt nur mit | Zwei Heldeneinschränkungen einer Relic: „angeboten nur für“ (`fits`) bestimmt, wem sie angeboten wird; „wirkt nur mit“ (`power` im Effekt) bestimmt, ob der Effekt im Level auslöst | `fits`, `power` |
+| Nur für Kraft | Die eine Heldeneinschränkung einer Relic (seit Build 201): sie wird nur Helden mit dieser Kraft angeboten (Roxy: Kräfte auf ihrem Rad) und ihre Belohnungen im Level wirken nur, solange diese Kraft gilt (bei Roxy: die Kraft, die ihr Rad gegeben hat) | `fits`, `relicEffects`, Regel-Feld `power` |
+| Kraft löst aus (Auslöser) | Auslöser `power`: die Kraft des Helden geht los (Roxy: die Kraft, auf der ihr Rad stehen bleibt). Ladungen daraus starten nie ein weiteres Drehen | `when: 'power'`, `LevelRewards.onPower` |
+| Freiball / Ball weg (Gabe im Level) | Gabe `balls` im Level: Freibälle am Ende des Schusses (kein Fang für den Münzwurf), mit negativer Zahl sofort Bälle weg (nie unter 0), z. B. Mastery V | `give: 'balls'` |
+| Oder-Gabe | Eine Belohnung gibt in X % ihrer Auslösungen (Standard 50 %) eine andere Gabe stattdessen, z. B. Long Arc: Freiball oder Ladung | `orGive`, `orN`, `orPct` |
 | Farbe ganz geleert | Auslöser `colorCleared`: jeder Peg dieser Farbe im Level getroffen (Grün: jeder grüne Peg des Levels) | `when: 'colorCleared'`, `LevelRewards.cleared` |
 | Faktor | Effekt `factor`: ein Wert mal `mult` (Peg-Punkte, Trick-Punkte, Eimer-Tempo und -Breite, Schwerkraft, Shop-Preise, Punkteziele, Rumble-Reichweite, Elite-Schilde, Boss-Lebenspunkte, Chance auf ein schlechtes Feld am roten Rad) | Effekt `factor`, `FactorTarget` |
 | Kraft verstärken | Effekt `powerBoost`: Starfall, Piercing Arrow, Shadow Step oder Vine Chain bekommen `n` mehr | Effekt `powerBoost`, `BoostPower` |
 | Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
 | Hydra | Relic (Legendary): der erste Peg jedes Schusses schickt einen Ball clone in zufällige Richtung ab. | Relic `hydra`, Belohnung `peg` mit `at: 1`, `give: 'clones'` |
-| Twin Flame (I–III) | Relic-Familie, nur für Twin Spark: jeder grüne Peg schickt 1/2/3 Ball clones in zufällige Richtung ab. | Relics `twinflame`, `twinflame2`, `twinflame3`, Belohnung `peg` mit `power: 'twinspark'`, `give: 'clones'` |
+| Twin Flame (I–III) | Relic-Familie, nur für Twin Spark: jedes Mal, wenn Twin Spark losgeht, fliegen 1/2/3 Ball clones in zufällige Richtung ab (auch bei Roxy, wenn ihr Rad Twin Spark gibt). | Relics `twinflame`, `twinflame2`, `twinflame3`, Belohnung `power` mit `fits: 'twinspark'`, `give: 'clones'` |
 | Reroll | Eine Relic-Auswahl neu würfeln | `rerolls` |
 | Curse | Fluch mit Nachteil für den Lauf | `curses`, `curseById` |
 | Coins | Geld des Laufs | `coins` |

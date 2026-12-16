@@ -22,7 +22,7 @@ export interface LevelContext { charged: boolean; elite: boolean }
 /** A reward that goes off inside a level, as the Game reads it (only the settings its trigger and gift use). */
 export function levelRule(e: Effect): RewardRule | null {
   if (!LEVEL_TRIGGERS.includes(e.when as LevelTrigger)) return null;
-  if (e.give !== 'charges' && e.give !== 'points' && e.give !== 'coins' && e.give !== 'clones') return null;
+  if (e.give !== 'charges' && e.give !== 'points' && e.give !== 'coins' && e.give !== 'clones' && e.give !== 'balls') return null;
   const r: RewardRule = { when: e.when as LevelTrigger, give: e.give, n: e.n ?? 0 };
   if (e.when === 'peg') {
     r.color = e.color ?? 'any';
@@ -36,6 +36,7 @@ export function levelRule(e: Effect): RewardRule | null {
   if (e.power) r.power = e.power;
   if (e.give === 'charges' && e.instant === 'points') { r.instant = 'points'; r.points = e.points ?? 0; }
   if (e.give === 'clones') { r.direction = e.direction ?? 'random'; if (r.direction === 'degree') r.degree = e.degree ?? 0; }
+  if (e.orGive && e.orGive !== e.give) { r.orGive = e.orGive; r.orN = e.orN ?? 1; if (e.orPct !== undefined && e.orPct !== 50) r.orPct = e.orPct; }
   if (e.label) r.label = e.label;
   return r;
 }
