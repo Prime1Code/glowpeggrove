@@ -270,7 +270,7 @@ export class Game {
       const field = this.mods;
       this.sideMods = sideMods.map((m) => { const o = fullMods(m) as unknown as Record<string, unknown>; for (const k of FIELD_MODS) o[k] = field[k]; return o as unknown as Mods; });
     }
-    this.sideRewards = heroIds.map(() => new LevelRewards(this));
+    this.sideRewards = heroIds.map((_, i) => new LevelRewards(this, i));
     this.duel = {
       sides: heroIds.map((heroId, i) => ({
         heroId, score: this.sideMods ? this.sideMods[i].startPoints : 0, balls: Array.isArray(balls) ? balls[i] : balls, spun: null, lily: false, stats: newStats(),
@@ -444,6 +444,7 @@ export class Game {
       this.powerCharges--;
       ball.arrow = true;
     }
+    this.rewards.onShot(p.x, p.y, ball);
     this.ev.shoot(p.x, p.y, this.aimAngle);
     return true;
   }

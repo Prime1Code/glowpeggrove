@@ -13,7 +13,8 @@ import SKILL_DATA from '../data/skills.json';
 import MASTERY_DATA from '../data/mastery.json';
 
 /** The data versions this build reads (the importer refuses others). */
-export const DATA_VERSIONS = { relics: 4, skills: 2, mastery: 1 } as const;
+/** Version 5 / 3 / 2 (build 200): rewards inside a level may have `chance` and `every`, and the trigger 'shot'. */
+export const DATA_VERSIONS = { relics: 5, skills: 3, mastery: 2 } as const;
 
 // ---------------- relics ----------------
 interface RelicAvail {

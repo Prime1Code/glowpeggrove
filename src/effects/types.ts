@@ -5,9 +5,10 @@
 import type { CloneDirection, PegColor, TrickId } from '../game/mods';
 
 /** When a reward goes off. In the run: a run starts, a level starts, a level is won or lost, the player rests at a
- *  shrine, a won level had a colour lit in full. In a level: a bucket catch, a lit peg, a trick, the last ball. */
+ *  shrine, a won level had a colour lit in full. In a level: a shot, a bucket catch, a lit peg, a trick, the last ball. */
 export type RunTrigger = 'runStart' | 'levelStart' | 'levelWon' | 'levelLost' | 'rest' | 'colorCleared';
-export type LevelTrigger = 'bucket' | 'peg' | 'trick' | 'lastBall';
+export type LevelTrigger = 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall';
+export const LEVEL_TRIGGERS: readonly LevelTrigger[] = ['shot', 'bucket', 'peg', 'trick', 'lastBall'];
 export type Trigger = RunTrigger | LevelTrigger;
 /** What a reward gives. */
 export type Gift = 'balls' | 'coins' | 'charges' | 'points' | 'clones';
@@ -32,8 +33,11 @@ export interface Effect {
   color?: PegColor | 'any';
   /** peg: only the at-th such peg of a shot */
   at?: number;
-  /** peg, lastBall, bucket, trick: at most this many times a level */
+  /** shot, peg, lastBall, bucket, trick: at most this many times a level */
   perLevel?: number;
+  /** shot, peg, lastBall, bucket, trick: only in this many percent of the times its trigger comes (0 to 100; left out:
+   *  always). `every` (below, shared with respawn): only every n-th time, counted per level. */
+  chance?: number;
   /** peg: also during the Grand Finale (default yes) */
   finale?: boolean;
   /** trick: which one ('any': every one), Orange Rush and Whirlwind from this step on */
@@ -82,6 +86,7 @@ export const REWARD_GIFTS: Record<Trigger, readonly Gift[]> = {
   levelLost: ['balls'],
   rest: ['balls', 'charges'],
   colorCleared: ['balls', 'coins'],
+  shot: ['charges', 'points', 'coins', 'clones'],
   bucket: ['charges', 'points', 'coins'],
   peg: ['charges', 'points', 'coins', 'clones'],
   trick: ['coins', 'points', 'charges', 'clones'],
@@ -90,7 +95,7 @@ export const REWARD_GIFTS: Record<Trigger, readonly Gift[]> = {
 /** What heroes whose power goes off at once can get instead of charges: a green peg more only where a level starts. */
 export const INSTANT_OF: Partial<Record<Trigger, readonly Instant[]>> = {
   levelStart: ['points', 'green', 'none'], rest: ['points', 'green', 'none'],
-  bucket: ['points', 'none'], peg: ['points', 'none'], trick: ['points', 'none'], lastBall: ['points', 'none'],
+  shot: ['points', 'none'], bucket: ['points', 'none'], peg: ['points', 'none'], trick: ['points', 'none'], lastBall: ['points', 'none'],
 };
 export const FACTOR_TARGETS: readonly FactorTarget[] = ['pegPoints', 'trickPoints', 'bucketSpeed', 'bucketScale', 'gravity', 'shopPrices',
   'scoreTarget', 'rumbleRadius', 'eliteShields', 'bossHp', 'redChance'];

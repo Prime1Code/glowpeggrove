@@ -1,6 +1,6 @@
 {
  "format": "glowpeg-relics",
- "version": 4,
+ "version": 5,
  "basedOnBuild": 197,
  "settings": {
   "weights": {
@@ -1383,7 +1383,7 @@
    "name": "Power Crystal I",
    "glyph": "🔷",
    "rarity": 2,
-   "desc": "Every purple bonus peg you light gives your hero a power charge.",
+   "desc": "Every purple bonus peg you light has a 50% chance to give your hero a power charge.",
    "family": "powercrystal",
    "tier": 1,
    "fits": "charged",
@@ -1404,6 +1404,7 @@
      "when": "peg",
      "color": "purple",
      "finale": false,
+     "chance": 50,
      "give": "charges",
      "n": 1,
      "instant": "none"
@@ -1415,7 +1416,7 @@
    "name": "Power Crystal II",
    "glyph": "🔷",
    "rarity": 3,
-   "desc": "Every purple bonus peg you light gives your hero 2 power charges.",
+   "desc": "Every purple bonus peg you light has a 75% chance to give your hero a power charge.",
    "family": "powercrystal",
    "tier": 2,
    "fits": "charged",
@@ -1436,8 +1437,9 @@
      "when": "peg",
      "color": "purple",
      "finale": false,
+     "chance": 75,
      "give": "charges",
-     "n": 2,
+     "n": 1,
      "instant": "none"
     }
    ]
@@ -1447,7 +1449,7 @@
    "name": "Power Crystal III",
    "glyph": "🔷",
    "rarity": 4,
-   "desc": "Every purple bonus peg you light gives your hero 3 power charges.",
+   "desc": "Every purple bonus peg you light gives your hero a power charge.",
    "family": "powercrystal",
    "tier": 3,
    "fits": "charged",
@@ -1469,7 +1471,7 @@
      "color": "purple",
      "finale": false,
      "give": "charges",
-     "n": 3,
+     "n": 1,
      "instant": "none"
     }
    ]

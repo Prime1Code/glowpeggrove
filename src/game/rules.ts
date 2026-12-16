@@ -257,6 +257,8 @@ export type Digest = {
   boss?: number; shielded?: number[];
   /** each boss's hit points (a level with more than one boss) */
   bosses?: number[];
+  /** each player's reward counts (rules with `every` or `chance`, see rewards.ts) */
+  rw?: { t: number[]; c: number[] }[];
   /** red pegs: still to come, the mod won, the mod in force, the bosses' lag (ms) */
   red?: [number, string, string, number, number, number?];
   /** co-op mastery: each boss's next ability, and where the orange pegs are (bosses shuffle and shed them) */

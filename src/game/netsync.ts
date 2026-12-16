@@ -5,6 +5,7 @@ import { Vec2 } from 'planck';
 import { type BossAbility } from '../levels';
 import { RedMod, CANNON, KinState, NetEvent, WireKin, Digest } from './rules';
 import type { Game } from './Game';
+import { countsMatter } from './rewards';
 
 export const netSyncMethods = {
   // ---------- online duel ----------
@@ -63,6 +64,8 @@ export const netSyncMethods = {
       ...(this.bosses.length ? { boss: this.bossHp } : {}),
       ...(this.bosses.length > 1 ? { bosses: this.bosses.map((b) => b.hp) } : {}),
       shielded: this.pegs.filter((p) => p.shielded).map((p) => p.id),
+      // the rewards' counts, where rules roll dice or go off every n-th time (so both devices roll the same next)
+      ...((this.sideMods ?? [this.mods]).some((m) => countsMatter(m.rewards)) ? { rw: (this.duel ? this.sideRewards : [this.rewards]).map((r) => r.counts()) } : {}),
       ...(this.waves ? { gr: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id), wv: this.waves } : {}),
       ...(this.level.masteryTier || this.waves ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
       ...(this.level.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
@@ -96,6 +99,7 @@ export const netSyncMethods = {
       const g = new Set(d.gr);
       for (const p of this.pegs) if (!p.def.boss && (p.kind === 'green' || p.kind === 'blue')) p.kind = g.has(p.id) ? 'green' : 'blue';
     }
+    if (d.rw) (this.duel ? this.sideRewards : [this.rewards]).forEach((r, i) => { if (d.rw![i]) r.setCounts(d.rw![i]); });
     if (d.bt) d.bt.forEach((t, i) => { if (this.bosses[i]) this.bosses[i].turn = t; });
     if (d.cu) { const c = (s: string) => (s ? s.split(',') : []) as BossAbility[]; this.nextCurses = c(d.cu[0]); this.curses = c(d.cu[1]); }
     if (d.orange) {

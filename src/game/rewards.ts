@@ -1,8 +1,13 @@
-// Rewards inside a level (Mods.rewards): a bucket catch, a lit peg, a trick or the last ball gives power charges,
-// points, coins or ball clones. One LevelRewards per player: in a duel or co-op each side keeps its own counts, as it
+// Rewards inside a level (Mods.rewards): a shot, a bucket catch, a lit peg, a trick or the last ball gives power
+// charges, points, coins or ball clones. One LevelRewards per player: in a duel or co-op each side keeps its own counts, as it
 // keeps its own rules. It also notes which peg kinds the player lit in full (the run's "colour cleared" rewards).
+//
+// A rule with `every` goes off only on every n-th of its triggers, one with `chance` only that often. The dice are no
+// running random stream: each roll is worked out from the level's seed, the player (side), the rule and how many times
+// its trigger came so far in this level. Both devices of an online game and a replay therefore roll the same, and the
+// counts travel in the digest after each shot (RewardCounts), so a device that drifted takes the shooter's counts over.
 
-import { CHARGED_POWERS, type Ball, type GameStats, type Peg } from './rules';
+import { CHARGED_POWERS, mulberry32, type Ball, type GameStats, type Peg, type Spot } from './rules';
 import type { PegColor, RewardRule, TrickId } from './mods';
 import type { Game } from './Game';
 
@@ -12,11 +17,20 @@ const CLONE_COLOR = '#ffe6a0', LAST_BALL_COLOR = '#fff3b0', CHARGE_COLOR = '#9fe
 /** What a player's level rewards leave for after the level: coins from tricks (paid if it is won), the peg kinds lit
  *  in full. */
 export interface LevelPayout { trickCoins: { label: string; n: number }[]; cleared: PegColor[] }
+/** What a player's rules counted in this level, per rule: how often each went off (`t`) and how often its trigger
+ *  came (`c`, for `every` and `chance`). Travels in the digest of an online game and a replay. */
+export interface RewardCounts { t: number[]; c: number[] }
+
+/** Whether rules need their counts kept alike on every device (only rules with `every` or `chance`; without them the
+ *  digest stays as it was, so older replays still compare equal). */
+export const countsMatter = (rules: readonly RewardRule[]) => rules.some((r) => (r.every ?? 1) > 1 || (r.chance !== undefined && r.chance < 100));
 
 export class LevelRewards {
   /** per rule: how often it went off in this level, and the lit pegs it counted in this shot (rules with `at`) */
   private times: number[] = [];
   private shotCount: number[] = [];
+  /** per rule: how often its trigger came in this level (for `every` and `chance`) */
+  private seenCount: number[] = [];
   /** coins from tricks, paid only if the level is won: per label */
   readonly winCoins = new Map<string, number>();
   /** coins from rules for a gold peg's own popup (it shows them together with the peg's coins) */
@@ -25,20 +39,46 @@ export class LevelRewards {
   private seen = new Map<PegColor, Set<number>>();
   private hit = new Map<PegColor, Set<number>>();
 
-  constructor(private readonly g: Game) {}
+  /** `side`: the player's place in a duel or co-op (0 alone), part of every roll */
+  constructor(private readonly g: Game, private readonly side = 0) {}
 
   private get rules(): RewardRule[] { return this.g.mods.rewards; }
 
   /** A new shot: the `at` counts start again. */
   newShot() { this.shotCount = []; }
 
-  /** Rule i may go off (its power, the Grand Finale, its count per level); `go` counts it as gone off. */
-  private open(r: RewardRule, i: number) {
+  /** Rule i may count this trigger (its power, the Grand Finale). */
+  private open(r: RewardRule) {
     if (r.power && r.power !== this.g.hero.power) return false;
-    if (r.finale === false && this.g.finaleActive) return false;
-    return !(r.perLevel && (this.times[i] ?? 0) >= r.perLevel);
+    return !(r.finale === false && this.g.finaleActive);
   }
-  private go(i: number) { this.times[i] = (this.times[i] ?? 0) + 1; }
+  /** Rule i's trigger came (it passed every other check): counted, then its n-th (`every`), its count per level and its
+   *  chance decide whether it goes off now. Whether it does is counted as gone off. */
+  private fires(r: RewardRule, i: number) {
+    const k = (this.seenCount[i] = (this.seenCount[i] ?? 0) + 1);
+    const every = Math.max(1, Math.floor(r.every ?? 1));
+    if (k % every !== 0) return false;
+    if (r.perLevel && (this.times[i] ?? 0) >= r.perLevel) return false;
+    if (r.chance !== undefined && r.chance < 100 && !(r.chance > 0 && this.roll(i, k) * 100 < r.chance)) return false;
+    this.times[i] = (this.times[i] ?? 0) + 1;
+    return true;
+  }
+  /** The die for rule i's k-th trigger in this level: from the seed, the player, the rule and k alone. */
+  private roll(i: number, k: number) {
+    return mulberry32((this.g.seed ^ 0x2c1b3c6d) + this.side * 1000003 + i * 7919 + k * 104729)();
+  }
+
+  /** The counts, for the digest. */
+  counts(): RewardCounts {
+    const n = Math.max(this.times.length, this.seenCount.length), all = (l: number[]) => Array.from({ length: n }, (_, i) => l[i] ?? 0);
+    return { t: all(this.times), c: all(this.seenCount) };
+  }
+  /** Take another device's counts over. */
+  setCounts(x: RewardCounts) {
+    const list = (l: unknown) => (Array.isArray(l) ? l.map((v) => (Number.isFinite(+v) ? Math.max(0, Math.floor(+v)) : 0)) : null);
+    const t = list(x?.t), c = list(x?.c);
+    if (t && c) { this.times = t; this.seenCount = c; }
+  }
 
   /** A peg is lit (`ball`: the ball that lit it, null for a power; `chained`: lit by a power or another peg). The last
    *  ball's rules first, then the lit peg's, in the order of the rules. */
@@ -48,15 +88,13 @@ export class LevelRewards {
     if (!list.length) return;
     // the last ball: the player's own (no clone), on the first peg it lights itself
     if (ball && !ball.clone && !chained && g.ballsLeft === 0) list.forEach((r, i) => {
-      if (r.when !== 'lastBall' || !this.open(r, i)) return;
-      this.go(i);
+      if (r.when !== 'lastBall' || !this.open(r) || !this.fires(r, i)) return;
       this.give(r, peg.x, peg.y, peg, ball, LAST_BALL_COLOR);
     });
     list.forEach((r, i) => {
-      if (r.when !== 'peg' || (r.color && r.color !== 'any' && r.color !== peg.kind) || !this.open(r, i)) return;
+      if (r.when !== 'peg' || (r.color && r.color !== 'any' && r.color !== peg.kind) || !this.open(r)) return;
       if (r.at) { this.shotCount[i] = (this.shotCount[i] ?? 0) + 1; if (this.shotCount[i] !== r.at) return; }
-      if (r.n <= 0) return;
-      this.go(i);
+      if (r.n <= 0 || !this.fires(r, i)) return;
       this.give(r, peg.x, peg.y, peg, ball, CLONE_COLOR);
     });
   }
@@ -64,8 +102,7 @@ export class LevelRewards {
   /** A trick (Orange Rush and Whirlwind: the step reached, from 1), on the peg that made it. */
   onTrick(trick: TrickId, step: number, peg: Peg, ball: Ball | null) {
     this.rules.forEach((r, i) => {
-      if (r.when !== 'trick' || (r.trick && r.trick !== 'any' && r.trick !== trick) || (r.step && step < r.step) || !this.open(r, i)) return;
-      this.go(i);
+      if (r.when !== 'trick' || (r.trick && r.trick !== 'any' && r.trick !== trick) || (r.step && step < r.step) || !this.open(r) || !this.fires(r, i)) return;
       this.give(r, peg.x, peg.y, peg, ball, CLONE_COLOR);
     });
   }
@@ -73,15 +110,23 @@ export class LevelRewards {
   /** A bucket catch at (x, y). */
   onBucket(x: number, y: number) {
     this.rules.forEach((r, i) => {
-      if (r.when !== 'bucket' || !this.open(r, i)) return;
-      this.go(i);
+      if (r.when !== 'bucket' || !this.open(r) || !this.fires(r, i)) return;
       this.give(r, x, y + 0.1, null, null, CLONE_COLOR);
+    });
+  }
+
+  /** A shot leaves the cannon at (x, y) with `ball` (after the shot took its own power charges: charges it gives are
+   *  for the shots after it). Ball clones fly off the shot ball. */
+  onShot(x: number, y: number, ball: Ball) {
+    this.rules.forEach((r, i) => {
+      if (r.when !== 'shot' || !this.open(r) || !this.fires(r, i)) return;
+      this.give(r, x, y - 1, { x, y }, ball, CLONE_COLOR);
     });
   }
 
   /** What a rule gives. Coins from a trick wait for the level's end (paid only if it is won); coins on a gold peg go
    *  into that peg's own popup. */
-  private give(r: RewardRule, x: number, y: number, peg: Peg | null, ball: Ball | null, cloneColor: string) {
+  private give(r: RewardRule, x: number, y: number, peg: Spot | null, ball: Ball | null, cloneColor: string) {
     const g = this.g, n = r.n;
     switch (r.give) {
       case 'charges':
@@ -99,7 +144,7 @@ export class LevelRewards {
         break;
       case 'coins':
         if (r.when === 'trick') { const k = r.label ?? 'Tricks'; this.winCoins.set(k, (this.winCoins.get(k) ?? 0) + n); break; }
-        if (peg?.kind === 'gold') { this.goldExtra += n; break; }
+        if (peg && 'kind' in peg && peg.kind === 'gold') { this.goldExtra += n; break; }
         g.coins += n;
         g.ev.popup(r.label ?? `+${n} coin${n === 1 ? '' : 's'}`, x, y + 0.8, COIN_COLOR, true);
         break;

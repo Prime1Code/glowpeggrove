@@ -3,7 +3,7 @@
 // wildwood.ts; here they change nothing.
 
 import { PEG_KINDS, type Mods, type PegColor, type RewardRule } from '../game/mods';
-import type { BoostPower, Effect } from './types';
+import { LEVEL_TRIGGERS, type BoostPower, type Effect, type LevelTrigger } from './types';
 
 const isKind = (c: unknown): c is PegColor => PEG_KINDS.includes(c as PegColor);
 
@@ -21,9 +21,9 @@ export interface LevelContext { charged: boolean; elite: boolean }
 
 /** A reward that goes off inside a level, as the Game reads it (only the settings its trigger and gift use). */
 export function levelRule(e: Effect): RewardRule | null {
-  if (e.when !== 'bucket' && e.when !== 'peg' && e.when !== 'trick' && e.when !== 'lastBall') return null;
+  if (!LEVEL_TRIGGERS.includes(e.when as LevelTrigger)) return null;
   if (e.give !== 'charges' && e.give !== 'points' && e.give !== 'coins' && e.give !== 'clones') return null;
-  const r: RewardRule = { when: e.when, give: e.give, n: e.n ?? 0 };
+  const r: RewardRule = { when: e.when as LevelTrigger, give: e.give, n: e.n ?? 0 };
   if (e.when === 'peg') {
     r.color = e.color ?? 'any';
     if (e.at) r.at = Math.max(1, e.at);
@@ -31,6 +31,8 @@ export function levelRule(e: Effect): RewardRule | null {
   }
   if (e.when === 'trick') { r.trick = e.trick ?? 'any'; if (e.step && e.step > 1) r.step = e.step; }
   if (e.perLevel) r.perLevel = e.perLevel;
+  if (e.every && e.every > 1) r.every = Math.floor(e.every);
+  if (e.chance !== undefined && e.chance < 100) r.chance = Math.max(0, e.chance);
   if (e.power) r.power = e.power;
   if (e.give === 'charges' && e.instant === 'points') { r.instant = 'points'; r.points = e.points ?? 0; }
   if (e.give === 'clones') { r.direction = e.direction ?? 'random'; if (r.direction === 'degree') r.degree = e.degree ?? 0; }

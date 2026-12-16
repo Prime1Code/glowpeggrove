@@ -97,20 +97,26 @@ export type CloneDirection = (typeof CLONE_DIRECTIONS)[number];
 export const TRICK_IDS = ['longShot', 'bankShot', 'orangeRush', 'whirlwind'] as const;
 export type TrickId = (typeof TRICK_IDS)[number];
 /** A reward inside a level. `when`:
+ *  - 'shot': a shot leaves the cannon (charges it gives count from the next shot on);
  *  - 'bucket': a bucket catch;
  *  - 'peg': a lit peg of `color` ('any': every peg), with `at` only the at-th such peg of a shot, with `finale` false
  *    not during the Grand Finale;
  *  - 'trick': a trick (`trick`, 'any': every one), Orange Rush and Whirlwind from step `step` on;
  *  - 'lastBall': the level's last ball (not a clone, not a power) on the first peg it lights.
- *  `perLevel`: at most this many times a level; `power`: only for heroes with that power.
+ *  `perLevel`: at most this many times a level; `power`: only for heroes with that power; `every`: only every n-th time
+ *  its trigger comes in a level; `chance`: only in this many percent of them (rolled alike on every device, see
+ *  rewards.ts).
  *  `give`: power charges (powers that go off at once get `points` points instead with `instant` 'points', else
  *  nothing), points, coins (trick coins only when the level is won) or ball clones (`direction`, `degree`).
  *  `label` pops up (charges: "+n charges" without one). */
 export interface RewardRule {
-  when: 'bucket' | 'peg' | 'trick' | 'lastBall';
+  when: 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall';
   color?: PegColor | 'any';
   at?: number;
   perLevel?: number;
+  every?: number;
+  /** percent, 0 to 100 (left out: always) */
+  chance?: number;
   finale?: boolean;
   trick?: TrickId | 'any';
   step?: number;
