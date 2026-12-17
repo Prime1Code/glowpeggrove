@@ -176,7 +176,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         <div class="panel levels" style="max-width:900px">
           <h2>${first ? 'Your second soul' : 'Choose your hero'}</h2>
           ${twin ? `<p class="foot" style="margin:-4px 0 10px">Twin Souls: ${first ? `${esc(heroById(first).name)} travels with a second hero. Switch between them on the map.` : 'pick two heroes for this run.'}</p>` : ''}
-          <div class="heroes">${heroes.map((hr) => {
+          <div class="heroes">${open.length ? c.randomCard(false) : ''}${heroes.map((hr) => {
             const locked = !c.heroUnlocked(hr.id);
             return `<div class="hero-card ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}"><img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : esc(hr.name)}</b><small>${locked ? c.joinsText(hr.id) : esc(hr.title)}</small><span class="pw">${locked ? '???' : esc(hr.powerName)}</span></div></div>`;
           }).join('')}</div>
@@ -184,8 +184,15 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         </div></div>`);
     on('#b-back', first ? () => wildHeroPick() : co ? () => wildTree() : startRun);
     c.ui.querySelectorAll<HTMLElement>('.hero-card').forEach((el) => el.addEventListener('click', () => {
-      const id = el.dataset.id!;
+      let id = el.dataset.id!;
       if (el.dataset.locked === 'true') { c.toast(`${c.joinsText(id)} of the Hero Trail.`); return; }
+      // Random (as in the other hero picks): drawn from the unlocked heroes (not the first soul) and named at once
+      if (id === 'random') {
+        if (!open.length) return;
+        id = open[Math.floor(Math.random() * open.length)].id;
+        const hr = heroById(id);
+        setTimeout(() => c.toast(`Random hero: ${hr.name} · ${hr.powerName}`), 300);
+      }
       if (twin && !first && open.length > 1) { wildHeroPick(id); return; }
       if (co) {
         // a co-op run: the room's seed (the friend's map is the same) and the mastery tier the host chose

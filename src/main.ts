@@ -878,6 +878,7 @@ const screenCtx: Ctx = {
   ui, $, h, on, toast, esc, backBtn, profile, renderer, startExtraLevel, leaveLevel,
   modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),
+  randomCard,
   joinsText,
   record: (m, hero, r) => track(m, hero, r.won, r.stats, true),
   bg: BG,

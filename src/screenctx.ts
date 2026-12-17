@@ -29,6 +29,8 @@ export interface Ctx {
   /** the main menu */
   home(): void;
   heroUnlocked(id: string): boolean;
+  /** the Random card of a hero pick (its data-id is 'random'), highlighted with `sel` */
+  randomCard(sel: boolean): string;
   /** where a locked hero joins ("Joins in level N") */
   joinsText(id: string): string;
   /** count a finished Daily or Wildwood level in the statistics */
