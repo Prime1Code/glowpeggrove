@@ -115,8 +115,9 @@ export function levelPicks(run: RunState, kind: string): number {
 export function fxName(run: RunState, key: string, fallback: string) {
   return runSources(run).find((s) => s.effects.some((e) => e.key === key))?.name ?? fallback;
 }
-/** Mastery Tier i can be chosen once the boss has fallen (Mastery I) or a run was won on the tier below it. */
-export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? -1) >= i - 1);
+/** Mastery Tier i (0 = Mastery I) can be chosen once the boss has fallen (Mastery I) or a run was won on the tier
+ *  below it (`masteryWon` counts from 1 = Mastery I). */
+export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? 0) >= i);
 
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'shrine' | 'boss';
@@ -260,7 +261,8 @@ export interface LevelRecord {
 }
 
 export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestProgress: number; bestScore: number; run: RunState | null;
-  /** the mastery tier chosen for new runs (-1 none) and the highest one a run was won on */
+  /** the mastery tier chosen for new runs (an index: 0 = Mastery I, -1 none) and the highest one a run was won on, as
+   *  its number (1 = Mastery I, … 5 = Mastery V; 0 or none: none yet; until build 207, save structure 6, an index too) */
   mastery?: number; masteryWon?: number;
   /** every relic once owned in a run (the Relic Collection); optional, so older saves without it simply start empty */
   found?: string[];

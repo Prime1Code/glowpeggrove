@@ -100,13 +100,14 @@ void main(){ vec2 p = gl_PointCoord*2.-1.;
 void main(){
   float x = vSide, r = min(1., abs(vSide)), f = 1.-vT;
   // bright gold into deep amber; a satin sheen sweeps along it
-  vec3 col = mix(vec3(1., .86, .38), vec3(1., .6, .1), smoothstep(.05, .5, vT));
-  col = mix(col, vec3(.85, .32, .06), smoothstep(.5, 1., vT));
+  // (kept below white so the bloom does not wash the yellow out)
+  vec3 col = mix(vec3(1., .84, .16), vec3(1., .6, .06), smoothstep(.05, .5, vT));
+  col = mix(col, vec3(.85, .32, .04), smoothstep(.5, 1., vT));
   float s = fract(vS*.5 - uTime*1.1 + x*.1);
   float sheen = exp(-pow((s-.5)/.07, 2.));
-  col *= .8 + .28*smoothstep(1., 0., r);                     // round, like a ribbon of metal
-  col = mix(col, vec3(1., .98, .88), .14 + .4*(1.-smoothstep(0., .25, vT)) + sheen*.55);
-  float a = edgeA(r)*f*.92;
+  col *= .72 + .22*smoothstep(1., 0., r);                    // round, like a ribbon of metal
+  col = mix(col, vec3(1., .95, .7), .05 + .22*(1.-smoothstep(0., .25, vT)) + sheen*.3);
+  float a = edgeA(r)*f*.88;
   gl_FragColor = vec4(col*a, a);
 }`,
     mote: HEAD + /* glsl */ `
@@ -116,11 +117,11 @@ void main(){ vec2 p = gl_PointCoord*2.-1.;
   float tw = .5 + .5*sin(uTime*9. + vSeed*50.);
   float len = 1.-smoothstep(.0, 1., length(p));
   float spikes = (exp(-abs(p.x)/(px*.9))*pow(max(0., 1.-abs(p.y)), 3.) + exp(-abs(p.y)/(px*.9))*pow(max(0., 1.-abs(p.x)), 3.));
-  float glow = exp(-dot(p, p)*9.)*.55;
+  float glow = exp(-dot(p, p)*9.)*.3;
   float core = exp(-dot(p, p)/(px*px*4.));
   float fade = smoothstep(0., .12, vAge)*smoothstep(1., .55, vAge);
-  float a = (spikes*tw + glow + core)*fade;
-  vec3 col = mix(vec3(1., .72, .25), vec3(1., .97, .82), clamp(core + spikes*.6, 0., 1.));
+  float a = (spikes*tw*.75 + glow + core*.8)*fade;
+  vec3 col = mix(vec3(1., .74, .12), vec3(1., .92, .55), clamp(core + spikes*.5, 0., 1.));
   gl_FragColor = vec4(col*a, a*.4); }` },
   aurora: { halfW: 0.27, pow: 0.5, life: 0.7, rate: 1.2,
     ribbon: HEAD + RIB + /* glsl */ `
@@ -129,21 +130,22 @@ void main(){
   // teal into blue into violet across its length, a pink fringe on one side, soft rays waving through it
   float w = .14*sin(vS*1.3 - uTime*1.4);
   float y = clamp(x - w, -1., 1.);
-  vec3 col = mix(vec3(.3, 1., .74), vec3(.3, .6, 1.), smoothstep(.05, .5, vT));
-  col = mix(col, vec3(.66, .4, 1.), smoothstep(.5, 1., vT));
-  col = mix(col, vec3(1., .5, .85), smoothstep(.1, .9, y)*.6);
-  float rays = .78 + .22*sin(vS*9. + sin(vS*1.7 + uTime*.8)*2.);
+  vec3 col = mix(vec3(.05, 1., .62), vec3(.12, .45, 1.), smoothstep(.05, .5, vT));
+  col = mix(col, vec3(.6, .2, 1.), smoothstep(.5, 1., vT));
+  col = mix(col, vec3(1., .2, .7), smoothstep(.1, .9, y)*.75);
+  float rays = .8 + .2*sin(vS*9. + sin(vS*1.7 + uTime*.8)*2.);
   float hem = exp(-pow((y + .45)/.22, 2.));                  // a bright lower hem
-  col = col*rays + vec3(.85, 1., .95)*hem*.35;
-  col = mix(col, vec3(1.), .12 + .35*(1.-smoothstep(0., .2, vT)));
-  float a = edgeA(r)*f*.85;
+  col = col*rays + vec3(.4, 1., .8)*hem*.3;
+  col = mix(col, vec3(1.), .02 + .2*(1.-smoothstep(0., .15, vT)));
+  col *= 1.15;                                               // deep, saturated colours
+  float a = edgeA(r)*f;
   gl_FragColor = vec4(col*a, a);
 }`,
     mote: HEAD + /* glsl */ `
 varying float vAge; varying float vSeed; varying float vRot; varying float vPx;
 void main(){ vec2 p = gl_PointCoord*2.-1.; float r = length(p);
   float a = exp(-r*r*9.)*sin(3.14159*vAge)*.8;
-  gl_FragColor = vec4(mix(vec3(.5, 1., .85), vec3(.75, .6, 1.), vSeed)*a, a*.3); }` },
+  gl_FragColor = vec4(mix(vec3(.2, 1., .7), vec3(.6, .35, 1.), vSeed)*a, a*.3); }` },
   star: { halfW: 0.2, pow: 0.6, life: 0.6, rate: 3.2,
     ribbon: HEAD + RIB + /* glsl */ `
 void main(){
@@ -184,7 +186,7 @@ export function spawnMote(id: TrailId, x: number, y: number, vx: number, vy: num
     case 'bloom': return Object.assign(q, { life: 1.3 + R() * 0.8, size: (10 + R() * 5) / 55, vx: vx * 0.1 + (R() - 0.5) * 0.8, vy: vy * 0.05, g: -0.9, drag: 1.6, sway: 2.2, vr: (R() - 0.5) * 4 });
     case 'gold': return Object.assign(q, { life: 0.8 + R() * 0.6, size: (12 + R() * 14) / 55, vx: (R() - 0.5) * 0.5, vy: (R() - 0.5) * 0.3, g: -0.7, drag: 2.5 });
     case 'aurora': return Object.assign(q, { life: 0.9 + R() * 0.6, size: (6 + R() * 5) / 55, vx: (R() - 0.5) * 0.3, vy: 0.4 + R() * 0.4 });
-    case 'star': return Object.assign(q, { life: 0.55 + R() * 0.45, size: ((R() < 0.22 ? 26 : 12) + R() * 10) / 55, vx: (R() - 0.5) * 0.5 - vx * 0.04, vy: (R() - 0.5) * 0.5 - vy * 0.04, rot: R() < 0.5 ? 0 : 0.785, drag: 3 });
+    case 'star': return Object.assign(q, { life: 0.55 + R() * 0.45, size: ((R() < 0.2 ? 18 : 8) + R() * 6) / 55, vx: (R() - 0.5) * 0.5 - vx * 0.04, vy: (R() - 0.5) * 0.5 - vy * 0.04, rot: R() < 0.5 ? 0 : 0.785, drag: 3 });
   }
 }
 /** Moves the motes on by dt and drops the spent ones (in place). */

@@ -87,8 +87,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Standard (Ball-Trail) | Die eisblauen Funken, die jeder Ball schon immer hat | `'standard'`, `STANDARD_TRAIL` |
 | Glühwürmchen / Firefly | Ball-Trail für Mastery I: lindgrüner Lichtfaden, Glühwürmchen schweben auf und blinken | `'firefly'` |
 | Blütenhauch / Blossom Drift | Ball-Trail für Mastery II: rosa Seidenband, kleine Blütenblätter sinken zu Boden | `'bloom'` |
-| Sonnengold / Sungold | Ball-Trail für Mastery III: goldenes Band mit Goldstaub | `'gold'` |
-| Nordlicht / Aurora Veil | Ball-Trail für Mastery IV: breites Polarlicht-Band | `'aurora'` |
+| Nordlicht / Aurora Veil | Ball-Trail für Mastery III (bis Build 207: IV): breites Polarlicht-Band | `'aurora'` |
+| Sonnengold / Sungold | Ball-Trail für Mastery IV (bis Build 207: III): goldenes Band mit Goldstaub | `'gold'` |
 | Sternenschweif / Starlight Comet | Ball-Trail für Mastery V: der Regenbogen des Grand Finale mit Sternen | `'star'` |
 | Wake Lock (Bildschirm bleibt an) | Solange das Spiel offen und sichtbar ist, bittet es den Browser, den Bildschirm nicht abzudunkeln (Screen Wake Lock API) | `keepScreenOn` (src/wakelock.ts) |
 | Try Again | Alle Orangen weg, Ziel verfehlt: Level noch einmal mit den übrigen Bällen | `retry` |
@@ -129,7 +129,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | `SaveSlot.challenges` | Challenges: id → Zeitpunkt geschafft |
 | `SaveSlot.endless`, `SaveSlot.daily` | Ausgeblendete Modi, Daten bleiben erhalten |
 | `SaveSlot.duel`, `SaveSlot.coop` | Duel `best`; Co-op `best`, `stars`, `open`, `won`, `mastery` |
-| `SaveSlot.wild` (`WildBook`) | Wildwood: `seeds` (Seeds of Light), `tree` (Skill Tree), `runs`, `wins`, `bestProgress`, `bestScore`, `run` (laufender Run), `coopRun` (laufender Wildwood Co-op Run), `found` (Relic Collection), `mastery`, `masteryWon` |
+| `SaveSlot.wild` (`WildBook`) | Wildwood: `seeds` (Seeds of Light), `tree` (Skill Tree), `runs`, `wins`, `bestProgress`, `bestScore`, `run` (laufender Run), `coopRun` (laufender Wildwood Co-op Run), `found` (Relic Collection), `mastery` (Stufe für neue Runs, Index: 0 = Mastery I, −1 keine), `masteryWon` (höchste gewonnene Stufe als Nummer: 1 = Mastery I … 5 = Mastery V, 0 oder fehlend = keine; bis Struktur 6 ein Index, 0 = Mastery I, beim Laden einmal +1) |
 | `RunState` | Ein Run: `hero`, `map`, `progress`, `node`, `balls`, `coins`, `relics`, `curses`, `results` … |
 | `SaveSlot.achievements` | Erfolge: id → Zeitpunkt (auch entfernte ids wie `endless-3` bleiben stehen) |
 | `SaveSlot.stats` (`Totals`) | Statistik über alle Modi, `modes` pro Modus |

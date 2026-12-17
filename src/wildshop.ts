@@ -248,7 +248,8 @@ export function createWildShop(w: WildCore & CoopLate) {
     w.book.runs++;
     if (won) w.book.wins++;
     const trailsBefore = trailsFor(w.book.masteryWon);
-    if (won && (R.mastery ?? -1) >= 0) w.book.masteryWon = Math.max(w.book.masteryWon ?? -1, R.mastery!);
+    // masteryWon counts from 1 (Mastery I), the run's tier is an index (0 = Mastery I)
+    if (won && (R.mastery ?? -1) >= 0) w.book.masteryWon = Math.max(w.book.masteryWon ?? 0, R.mastery! + 1);
     w.book.bestProgress = Math.max(w.book.bestProgress, R.progress + 1);
     w.book.bestScore = Math.max(w.book.bestScore, R.score);
     noteFound(w.book);

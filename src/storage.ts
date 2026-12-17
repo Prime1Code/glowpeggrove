@@ -70,7 +70,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -190,9 +190,10 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
-  if (o.v === 5) return normalizeSlot(dropQuickCopies(migrateShrine(o)));
-  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(dropQuickCopies(migrateShrine(migrateNames(o) as unknown as Obj)));
-  if (isLegacySlot(o)) return normalizeSlot(migrateShrine(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj) as unknown as Obj));
+  if (o.v === 6) return normalizeSlot(migrateMasteryWon(o));
+  if (o.v === 5) return normalizeSlot(migrateMasteryWon(dropQuickCopies(migrateShrine(o)) as unknown as Obj));
+  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(migrateMasteryWon(dropQuickCopies(migrateShrine(migrateNames(o) as unknown as Obj)) as unknown as Obj));
+  if (isLegacySlot(o)) return normalizeSlot(migrateMasteryWon(migrateShrine(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj) as unknown as Obj) as unknown as Obj));
   return null;
 }
 
@@ -242,6 +243,18 @@ function migrateShrine(o: Obj): SaveSlot {
     runOf(wild.run);
     runOf((wild.coopRun as Obj | undefined)?.run);
   }
+  o.v = SAVE_VERSION;
+  return o as unknown as SaveSlot;
+}
+
+// ---------------- migration of saves from before build 208 (structure 7) ----------------
+// The Wildwood book's `masteryWon` (the highest Mastery tier a run was won on) was an index until structure 6
+// (0 = Mastery I, -1 none); since build 208 (structure 7) it is the tier's number (1 = Mastery I, 0 none), as the game
+// says it. Runs exactly once per save: only when a save of an older structure is brought to 7 (never on a save of
+// structure 7, where adding again would open a tier not won). Anything that is not a number is left as it is.
+function migrateMasteryWon(o: Obj): SaveSlot {
+  const wild = o.wild as Obj | undefined;
+  if (wild && typeof wild === 'object' && typeof wild.masteryWon === 'number' && Number.isFinite(wild.masteryWon)) wild.masteryWon = Math.max(0, wild.masteryWon + 1);
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;
 }
