@@ -2,7 +2,7 @@
 
 import type { DuelSetup, GameResult, LevelExtras } from './GameView';
 import type { LevelDef } from './levels';
-import { challengeById } from './progress';
+import { challengeById, challengeLevel } from './progress';
 import { coopLevel, levelById } from './bosses';
 import { heroById, heroImg } from './heroes';
 import { modDiff, mods } from './game/mods';
@@ -107,7 +107,7 @@ export function createReplayScreens(c: Ctx) {
     if (hd.b !== BUILD) toast(`Recorded with v${hd.b}: it may play out a little differently`);
     const L0 = hd.mode === 'coop' ? coopLevel(hd.stage, hd.mastery ?? 0) : levelById(hd.stage);
     const chal = hd.chal ? challengeById(hd.chal) : undefined;
-    const L = chal?.balls ? { ...L0, balls: chal.balls } : L0;
+    const L = challengeLevel(L0, chal, hd.b);
     const player = new ReplayPlayer(rep);
     const again = () => void watch(s, back);
     const P = hd.players, first = hd.first ?? 0;

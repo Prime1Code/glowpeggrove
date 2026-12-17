@@ -63,6 +63,8 @@ export interface Challenge {
   hero: string;
   /** override the level's number of balls */
   balls?: number;
+  /** green pegs on top of the level's, from build `since` on (replays recorded before keep the level's own) */
+  green?: { n: number; since: number };
   goal: GoalType;
   n: number;
 }
@@ -75,7 +77,7 @@ export const CHALLENGES: Challenge[] = [
   { id: 'bucket', name: 'Bucket Juggler', desc: 'Catch 3 balls in the moving bucket.', level: 3, hero: 'grumble', goal: 'bucket', n: 3 },
   { id: 'bigshot', name: 'Big Shot', desc: 'Score 25,000 points with a single ball.', level: 2, hero: 'ember', goal: 'shotScore', n: 25000 },
   { id: 'long', name: 'Long Shot', desc: 'Fly across the field and hit an orange peg far from your last hit.', level: 4, hero: 'bog', goal: 'longShots', n: 1 },
-  { id: 'power', name: 'Quattro Power', desc: 'Trigger your hero power 4 times.', level: 5, hero: 'mossbeard', goal: 'powers', n: 4 },
+  { id: 'power', name: 'Quattro Power', desc: 'Trigger your hero power 4 times. This level has 4 green pegs.', level: 5, hero: 'mossbeard', green: { n: 2, since: 206 }, goal: 'powers', n: 4 },
   { id: 'free', name: 'Free Spirit', desc: 'Earn 3 free balls.', level: 3, hero: 'grumble', goal: 'freeBalls', n: 3 },
   { id: 'sprint', name: 'Eight Ball Sprint', desc: 'Clear the level with only 8 balls.', level: 1, hero: 'lumi', balls: 8, goal: 'win', n: 1 },
   { id: 'jackpot', name: 'Jackpot!', desc: 'Clear the level and land the Grand Finale ball in the 100K bowl.', level: 0, hero: 'thistle', goal: 'jackpot', n: 1 },
@@ -94,6 +96,14 @@ export const CHALLENGES: Challenge[] = [
   { id: 'shatter', name: 'Shatterproof', desc: 'Shatter 15 crystal shields.', level: 17, hero: 'roxy', goal: 'shields', n: 15 },
 ];
 export const challengeById = (id: string) => CHALLENGES.find((c) => c.id === id);
+
+/** The level as a challenge plays it (its balls, extra green pegs), in the given build (a replay: the build it was recorded in). */
+export function challengeLevel(L: LevelDef, c: Challenge | null | undefined, build: number): LevelDef {
+  if (!c) return L;
+  let out = c.balls ? { ...L, balls: c.balls } : L;
+  if (c.green && build >= c.green.since) out = { ...out, green: (L.green ?? 0) + c.green.n };
+  return out;
+}
 
 /** Current progress towards a challenge goal from the live run. */
 export function goalProgress(c: Challenge, s: RunStats, live: { shotScore: number; won: boolean; aced: boolean }) {

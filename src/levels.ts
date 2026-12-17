@@ -56,7 +56,7 @@ export interface LevelDef {
   pegs: PegDef[];
   /** co-op: red pegs on the level (one at a time; each gives the next shot a mod) */
   red?: number;
-  /** green pegs on top of the usual two (co-op mastery) */
+  /** green pegs on top of the usual two (co-op mastery, some challenges) */
   green?: number;
   /** co-op mastery tier (0 = the map as it is) */
   masteryTier?: number;

@@ -34,7 +34,7 @@ import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import { wornTrail } from './balltrails';
 import { keepScreenOn } from './wakelock';
 import {
-  starsFor, recordRun, syncAchievements, addStats, countGame, type PlayMode, type RunStats, type Challenge, type Achievement,
+  starsFor, challengeLevel, recordRun, syncAchievements, addStats, countGame, type PlayMode, type RunStats, type Challenge, type Achievement,
 } from './progress';
 import {
   loadSettings, saveSettings, loadSaves, writeSaves, defaultSettings, setSaver, backupSaves, type SaveSlot, type Settings, type LevelSnapshot,
@@ -518,7 +518,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   // co-op: the map at the mastery tier chosen for this fight
   const L0 = m === 'online' && net?.L.kind === 'coop' ? coopLevel(i, net.L.mastery ?? 0) : m === 'duel' && duelRun?.coop ? coopLevel(i, duelRun.masteryTier ?? 0) : levelById(i);
   renderer.setTheme(L0);
-  const L = currentChallenge?.balls ? { ...L0, balls: currentChallenge.balls } : L0;
+  const L = challengeLevel(L0, currentChallenge, BUILD);
   const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
   // every game started fresh is recorded (a resumed save is not: its start is gone)
   const extra: LevelExtras = {};
