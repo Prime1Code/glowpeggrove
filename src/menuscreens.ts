@@ -67,7 +67,7 @@ export function createMenuScreens(app: App & CoopScreens) {
       <img class="hero" src="${heroImg(hr)}" alt=""/>
       <div class="chal-txt"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span><small>${locked
           ? `Unlocks with level ${need + 1} of the Hero Trail`
-          : `${esc(L.name)} · ${heroKnown ? esc(hr.name) : '???'}${c.balls ? ` · ${c.balls} balls` : ''}${c.green ? ` · +${c.green.n} green pegs` : ''}`}</small></div>
+          : `${esc(L.name)} · ${heroKnown ? esc(hr.name) : '???'}${c.balls ? ` · ${c.balls} balls` : ''}${c.green ? ` · +${c.green.n} green peg${c.green.n > 1 ? 's' : ''}` : ''}`}</small></div>
       <div class="chal-state">${locked ? '<i class="lock"></i>' : ok ? '✓' : '▶'}</div>
     </div>`;
     }).join('');

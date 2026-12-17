@@ -86,13 +86,13 @@ export const CHALLENGES: Challenge[] = [
   { id: 'heart', name: 'Crystal Heart', desc: 'Hit the purple peg twice.', level: 8, hero: 'ember', goal: 'purple', n: 2 },
   { id: 'icebreaker', name: 'Ice Breaker', desc: 'Score 30,000 points with a single ball.', level: 9, hero: 'thistle', goal: 'shotScore', n: 30000 },
   { id: 'wish', name: 'Make a Wish', desc: 'Call down Starfall twice.', level: 10, hero: 'starmane', goal: 'powers', n: 2 },
-  { id: 'volley', name: 'Arrow Volley', desc: 'Loose the Piercing Arrow 3 times.', level: 11, hero: 'fennick', goal: 'powers', n: 3 },
+  { id: 'volley', name: 'Arrow Volley', desc: 'Loose the Piercing Arrow 3 times. This level has 3 green pegs.', level: 11, hero: 'fennick', green: { n: 1, since: 207 }, goal: 'powers', n: 3 },
   { id: 'shadows', name: 'Into the Shadows', desc: 'Earn 2 free balls in the drowned arena.', level: 12, hero: 'nyx', goal: 'freeBalls', n: 2 },
   { id: 'ricochet', name: 'Canyon Ricochet', desc: 'Bank 2 shots off the canyon walls into orange pegs.', level: 13, hero: 'ember', goal: 'bankShots', n: 2 },
   { id: 'crown', name: 'Nine Ball Crown', desc: 'Clear the summit with only 9 balls.', level: 14, hero: 'starmane', balls: 9, goal: 'win', n: 1 },
   { id: 'spotless', name: 'Spotless', desc: 'Clear the level and hit every single peg.', level: 0, hero: 'thistle', goal: 'aced', n: 1 },
   { id: 'flipside', name: 'Flip Side', desc: 'Earn 2 free balls on the reef.', level: 15, hero: 'brine', goal: 'freeBalls', n: 2 },
-  { id: 'lucky', name: 'Lucky Streak', desc: 'Spin the wheel of fortune 3 times.', level: 16, hero: 'roxy', goal: 'powers', n: 3 },
+  { id: 'lucky', name: 'Lucky Streak', desc: 'Spin the wheel of fortune 3 times. This level has 3 green pegs.', level: 16, hero: 'roxy', green: { n: 1, since: 207 }, goal: 'powers', n: 3 },
   { id: 'shatter', name: 'Shatterproof', desc: 'Shatter 15 crystal shields.', level: 17, hero: 'roxy', goal: 'shields', n: 15 },
 ];
 export const challengeById = (id: string) => CHALLENGES.find((c) => c.id === id);
