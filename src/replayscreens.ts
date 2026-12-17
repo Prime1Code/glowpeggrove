@@ -13,6 +13,9 @@ import {
 } from './replay';
 import { fmt, heroMedal, type Ctx } from './screenctx';
 
+/** The line under a replay's title: a challenge shows its current name (replays keep the name it had when recorded). */
+const subOf = (hd: ReplayHeader) => (hd.chal ? challengeById(hd.chal)?.name : undefined) ?? hd.sub;
+
 const MODE_NAMES: Record<ReplayMode, string> = { herotrail: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
 
 export function createReplayScreens(c: Ctx) {
@@ -115,7 +118,7 @@ export function createReplayScreens(c: Ctx) {
     } : undefined;
     c.startExtraLevel(L, P[two ? first : 0].hero, 'replay', {
       seed: hd.seed, mods: hd.mods, ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,
-      label: `Replay · ${whoPlayed(hd)}`, intro: [two ? `${whoPlayed(hd)}` : `${P[0].name}'s replay`, `${hd.title}${hd.sub ? ` · ${hd.sub}` : ''}`],
+      label: `Replay · ${whoPlayed(hd)}`, intro: [two ? `${whoPlayed(hd)}` : `${P[0].name}'s replay`, `${hd.title}${subOf(hd) ? ` · ${subOf(hd)}` : ''}`],
     }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveLevel(); back(); }, restart: again, challenge: chal, duel });
   }
   function replayEnd(s: StoredReplay, r: GameResult, again: () => void, back: () => void) {
@@ -126,7 +129,7 @@ export function createReplayScreens(c: Ctx) {
         <div class="res-card">
           ${heroMedal(heroById(P[0].hero))}
           <div class="ribbon"><span>Replay Over</span></div>
-          <div class="level-name">${esc(hd.title)}${hd.sub ? ` · ${esc(hd.sub)}` : ''}</div>
+          <div class="level-name">${esc(hd.title)}${subOf(hd) ? ` · ${esc(subOf(hd)!)}` : ''}</div>
           <div class="score-label">${P.length > 1 ? (hd.mode === 'coop' ? 'Team score' : 'Both scores') : `${esc(P[0].name)}'s score`}</div>
           <div class="big-score done">${fmt(r.duel ? r.duel.reduce((a, sd) => a + sd.score, 0) : r.score)}</div>
           ${scores}
@@ -151,7 +154,7 @@ export function createReplayScreens(c: Ctx) {
       const when = new Date(hd.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       return `<div class="replay-item" data-id="${r.id}">
           <img src="${heroImg(hr)}" alt=""/>
-          <div class="ri-txt"><b>${esc(hd.title)}</b><small>${esc(hd.sub ?? MODE_NAMES[hd.mode])} · ${esc(whoPlayed(hd))} · <span class="nowrap">${when}</span></small><span>${fmt(hd.res.score)} ${hd.res.won ? '✦ cleared' : ''}</span></div>
+          <div class="ri-txt"><b>${esc(hd.title)}</b><small>${esc(subOf(hd) ?? MODE_NAMES[hd.mode])} · ${esc(whoPlayed(hd))} · <span class="nowrap">${when}</span></small><span>${fmt(hd.res.score)} ${hd.res.won ? '✦ cleared' : ''}</span></div>
           <div class="ri-btns"><button class="btn small" data-act="watch">▶</button>${r.saved ? '' : '<button class="btn small secondary" data-act="save">Save</button>'}<button class="btn small secondary" data-act="share">Share</button><button class="btn small danger" data-act="del">✕</button></div>
         </div>`;
     };

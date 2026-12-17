@@ -68,14 +68,14 @@ export interface Challenge {
 }
 
 export const CHALLENGES: Challenge[] = [
-  { id: 'bank', name: 'Off the Wall', desc: 'Bank 3 shots off a side wall straight into an orange peg.', level: 0, hero: 'thistle', goal: 'bankShots', n: 3 },
+  { id: 'bank', name: 'Wall Bounce', desc: 'Bank 3 shots off a side wall straight into an orange peg.', level: 0, hero: 'thistle', goal: 'bankShots', n: 3 },
   { id: 'chain', name: 'Chain Reaction', desc: 'Hit 12 pegs with a single ball.', level: 1, hero: 'lumi', goal: 'combo', n: 12 },
   { id: 'coin', name: 'Heads or Tails', desc: 'Miss every peg on purpose, then win the lucky coin toss.', level: 0, hero: 'thistle', goal: 'coinWin', n: 1 },
   { id: 'purple', name: 'Violet Streak', desc: 'Hit the purple peg 3 times.', level: 2, hero: 'ember', goal: 'purple', n: 3 },
   { id: 'bucket', name: 'Bucket Juggler', desc: 'Catch 3 balls in the moving bucket.', level: 3, hero: 'grumble', goal: 'bucket', n: 3 },
   { id: 'bigshot', name: 'Big Shot', desc: 'Score 25,000 points with a single ball.', level: 2, hero: 'ember', goal: 'shotScore', n: 25000 },
   { id: 'long', name: 'Long Shot', desc: 'Fly across the field and hit an orange peg far from your last hit.', level: 4, hero: 'bog', goal: 'longShots', n: 1 },
-  { id: 'power', name: 'Power Surge', desc: 'Trigger your hero power 4 times.', level: 5, hero: 'mossbeard', goal: 'powers', n: 4 },
+  { id: 'power', name: 'Quattro Power', desc: 'Trigger your hero power 4 times.', level: 5, hero: 'mossbeard', goal: 'powers', n: 4 },
   { id: 'free', name: 'Free Spirit', desc: 'Earn 3 free balls.', level: 3, hero: 'grumble', goal: 'freeBalls', n: 3 },
   { id: 'sprint', name: 'Eight Ball Sprint', desc: 'Clear the level with only 8 balls.', level: 1, hero: 'lumi', balls: 8, goal: 'win', n: 1 },
   { id: 'jackpot', name: 'Jackpot!', desc: 'Clear the level and land the Grand Finale ball in the 100K bowl.', level: 0, hero: 'thistle', goal: 'jackpot', n: 1 },
