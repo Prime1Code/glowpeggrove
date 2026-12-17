@@ -331,22 +331,26 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     R.playing = true;
     save();
     const must = n.kind === 'elite' || n.kind === 'boss';
-    // the friend waits here already (they invited this player, or they try this stop again too): together
-    if (C.p?.st === 'wait' && sameStop(C.p.ready, f, i) && !C.p.ready!.help) { jointWait(n); return; }
     if (C.gone) { if (must) jointWait(n); else playNode(n); return; }
     coopSt('choose');
     let shown = '';
+    // the friend waits here already (they invited this player, or they try this stop again too): never pulled in
+    // on its own, this player chooses (Join, or Play alone, which declines the friend's invitation)
+    const waiting = () => (C.p?.st === 'wait' && sameStop(C.p.ready, f, i) && !C.p.ready!.help ? C.p.ready! : null);
     const draw = () => {
       if (w.co !== C || C.st !== 'choose') return;
-      if (C.p?.st === 'wait' && sameStop(C.p.ready, f, i) && !C.p.ready!.help) { jointWait(n); return; }
+      const wt = waiting();
       const can = joinable(theirs(), f, i), free = !!can && partnerFree();
-      const html = `<div class="run-log coop-line">${partnerLine()}</div>`;
-      const btns = `<button class="btn primary" id="b-wcinv" ${free ? '' : 'disabled'}>Invite ${pn()}</button>${must ? '' : '<button class="btn secondary" id="b-wcalone">Play alone</button>'}`;
+      const html = `<div class="run-log coop-line">${partnerLine()}</div>${wt ? `<div class="run-log">${pn()} is waiting to play ${n.kind === 'boss' ? 'this fight' : 'this level'} with you</div>` : ''}`;
+      const first = wt ? `<button class="btn primary" id="b-wcwith">Join ${pn()}</button>` : `<button class="btn primary" id="b-wcinv" ${free ? '' : 'disabled'}>Invite ${pn()}</button>`;
+      const btns = `${first}${must ? '' : '<button class="btn secondary" id="b-wcalone">Play alone</button>'}`;
       if (html + btns === shown && c.ui.querySelector('.coop-note')) return;
       shown = html + btns;
       coopNote(n.kind === 'boss' ? esc(bossName(n)) : esc(levelById(n.stage).name), html, btns);
       on('#b-wcinv', () => jointWait(n, true));
-      on('#b-wcalone', () => playNode(n));
+      // the friend may have stopped waiting meanwhile: then this player waits for them (they see the invitation)
+      on('#b-wcwith', () => { if (waiting()) jointWait(n); else jointWait(n, true); });
+      on('#b-wcalone', () => { const inv = waiting()?.inv; if (inv) C.dec = [...C.dec.slice(-9), inv]; playNode(n); });
     };
     draw();
     C.onP = draw;
@@ -389,8 +393,8 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const C = w.co!, R = run(), n = R.map[inv.f]?.[inv.i], how = joinable(mine(), inv.f, inv.i);
     if (!n || !how || !inv.inv) return;
     const was = C.st === 'choose' && R.progress >= 0 ? R.map[R.progress][R.node] : null;
-    // already choosing how to play this very stop: straight in
-    if (was && how === 'join' && R.progress === inv.f && R.node === inv.i) { jointWait(n); return; }
+    // already choosing how to play this very stop: that menu offers Join (never straight in)
+    if (was && how === 'join' && R.progress === inv.f && R.node === inv.i) { C.onP?.(); return; }
     coopSt('invited');
     const back = () => { if (w.co !== C) return; if (was) coopEnter(was); else mapScreen(); };
     coopNote(n.kind === 'boss' ? esc(bossName(n)) : esc(levelById(n.stage).name), `<div class="run-log">${esc(C.link.partner || 'Your friend')} invites you · Progress ${inv.f + 1}</div>`,
