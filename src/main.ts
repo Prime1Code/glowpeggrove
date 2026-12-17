@@ -404,7 +404,8 @@ function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
 
 /** "Random Level" in Quick Play and Duel: the level is drawn (from the unlocked ones) when the game starts. */
 const RANDOM_LEVEL = -1;
-const resolveLevel = (i: number) => (i !== RANDOM_LEVEL ? i : Math.floor(Math.random() * ((profile()?.herotrail.unlocked ?? 0) + 1)));
+// (a save can hold unlocked = LEVELS.length after the last level was cleared: the draw stays within the levels)
+const resolveLevel = (i: number) => (i !== RANDOM_LEVEL ? i : Math.floor(Math.random() * (Math.min(profile()?.herotrail.unlocked ?? 0, LEVELS.length - 1) + 1)));
 const levelLabel = (i: number) => (i === RANDOM_LEVEL ? 'a Random Level' : LEVELS[i].name);
 
 /** The level that introduces a hero (its first level). */
