@@ -137,7 +137,7 @@ export interface GameEvents {
   wallBounce(x: number, y: number, speed: number): void;
   /** A ball cracked a peg's crystal shield (the peg itself is not lit yet). */
   shieldBreak(peg: Peg): void;
-  /** Lucky Spin: the wheel starts turning and will stop on LUCKY_WHEEL[index]. */
+  /** Captain's Wheel: the wheel starts turning and will stop on LUCKY_WHEEL[index]. */
   luckySpin(index: number, x: number, y: number): void;
   /** a red peg: its wheel starts turning and will stop on RED_MODS[index] */
   redSpin?(index: number, x: number, y: number): void;
@@ -180,14 +180,14 @@ export const BUCKET_MAX_V = 6;
 /** Size of the launcher sprites; the barrel's muzzle sits 1.5 * LAUNCHER_SCALE from the pivot. */
 export const LAUNCHER_SCALE = 1.15;
 export const FINALE_BOWLS = [10000, 25000, 100000, 25000, 10000];
-/** Captain Brine's flippers: tapering paddles in the bottom corners, pivot right on the side wall (so no ball can
+/** Captain Brine's Tide Paddles: tapering paddles in the bottom corners, pivot right on the side wall (so no ball can
  *  rest in a pocket next to it); angles of the left one (the right is mirrored). Height and length are worked out per
  *  level (see flipperGeom) so the paddles never cover a peg, not even at the top of their swing. */
 export const FLIPPER = { px: 0, r0: 0.3, r1: 0.14, rest: -0.12, up: 0.36 };
 export type FlipperGeom = typeof FLIPPER & { py: number; len: number; /** the bucket keeps its centre this far from the walls */ bucketMin: number };
-/** Lucky Spin wheel, clockwise from the top. */
+/** Captain's Wheel wheel, clockwise from the top. */
 export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
-/** A place on the field (a peg, or where the bucket caught a ball): where a Lucky Spin starts and its power goes off. */
+/** A place on the field (a peg, or where the bucket caught a ball): where a Captain's Wheel starts and its power goes off. */
 export interface Spot { x: number; y: number }
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers', 'shadowstep'];
 export const LUCKY_JACKPOT = 25000;
@@ -306,7 +306,7 @@ export interface DuelSide {
   balls: number;
   charges: number;
   spun: PowerId | null;
-  /** Lucky Spin: charged powers waiting their turn (Game.spunChain), only while there are any */
+  /** Captain's Wheel: charged powers waiting their turn (Game.spunChain), only while there are any */
   chain?: { power: PowerId; n: number }[];
   lily: boolean;
   stats: GameStats;

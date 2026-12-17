@@ -101,7 +101,7 @@ export const HEROES: Hero[] = [
     name: 'Captain Brine',
     title: 'the Reef Captain',
     power: 'flippers',
-    powerName: 'Flippers',
+    powerName: 'Tide Paddles',
     description: 'Charges the next shot: two ship\'s paddles rise at the bottom corners for that one shot. Click, tap or press Space to flip them, up to 5 times.',
     color: '#5fd0ff',
   },
@@ -110,13 +110,13 @@ export const HEROES: Hero[] = [
     name: 'Roxy',
     title: 'the Lucky Corsair',
     power: 'luckyspin',
-    powerName: 'Lucky Spin',
+    powerName: "Captain's Wheel",
     description: 'Spins the wheel of fortune: it lands on another hero\'s power, a free ball or a 25,000 point jackpot.',
     color: '#ffc84a',
   },
 ];
 
-/** Display name of a power (Lucky Spin can hand out every other hero's power). */
+/** Display name of a power (Captain's Wheel can hand out every other hero's power). */
 export const powerName = (id: PowerId) => HEROES.find((h) => h.power === id)?.powerName ?? id;
 
 export const heroById = (id: string) => HEROES.find((h) => h.id === id) ?? HEROES[0];

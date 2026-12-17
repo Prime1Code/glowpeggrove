@@ -48,7 +48,7 @@ type RelicJson = Omit<Relic, 'fits' | 'rarity'> & { rarity: number; fits?: strin
 
 const charged = (p: PowerId) => CHARGED_POWERS.includes(p) || p === 'luckyspin';
 /** who a relic is for: heroes with charges ('charged'; Roxy too: a charge is a spin of her wheel), or one power by
- *  its id. Roxy (Lucky Spin) is offered the relics of every power on her wheel: they count while the wheel has given
+ *  its id. Roxy (Captain's Wheel) is offered the relics of every power on her wheel: they count while the wheel has given
  *  her that power. */
 const fitsOf = (f: string) => (f === 'charged' ? charged : (p: PowerId) => p === f || (p === 'luckyspin' && (LUCKY_WHEEL as string[]).includes(f)));
 

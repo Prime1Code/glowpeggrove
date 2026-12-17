@@ -49,7 +49,7 @@ export interface LevelSnapshot {
   orangeIds: number[];
   greenIds: number[];
   powerCharges: number;
-  /** Lucky Spin: the power the charges belong to */
+  /** Captain's Wheel: the power the charges belong to */
   spunPower?: string;
   /** shield pegs whose shield is already broken */
   brokenShields?: number[];

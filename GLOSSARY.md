@@ -22,7 +22,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Bowl | Die Bonusschalen unten während des Grand Finale (bis 100K) | `bowl`, `FINALE_BOWLS` |
 | Sound `'spring'` | Ein Federgeräusch (Bucket-Fang, Seerose, Raketen, Münzwurf). Hat nichts mit dem Shrine zu tun, der bis Build 158 „Spring“ hieß | `audio.play('spring')` |
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
-| Lucky Spin (Glücksrad) | Kraft von Roxy: das Rad (11 Felder, seit Build 202 mit Shadow Step) landet auf einer anderen Kraft, einem Freiball oder dem Jackpot. Eine Ladung aus einer Belohnung ist für Roxy ein Spin; mehrere Spins laufen nacheinander (Spin-Warteschlange). Gewonnene Kräfte mit Ladungen warten in der Reihenfolge, in der sie gewonnen wurden (Ladungs-Reihe), nur im Level, nie gespeichert | `'luckyspin'`, `luckySpins`, `spinQueue`, `spunPower`, `spunChain`, `nextSpun` |
+| Captain's Wheel (Glücksrad) | Kraft von Roxy (bis Build 204 „Lucky Spin“): das Rad (11 Felder, seit Build 202 mit Shadow Step) landet auf einer anderen Kraft, einem Freiball oder dem Jackpot. Eine Ladung aus einer Belohnung ist für Roxy ein Spin; mehrere Spins laufen nacheinander (Spin-Warteschlange). Gewonnene Kräfte mit Ladungen warten in der Reihenfolge, in der sie gewonnen wurden (Ladungs-Reihe), nur im Level, nie gespeichert | `'luckyspin'`, `luckySpins`, `spinQueue`, `spunPower`, `spunChain`, `nextSpun` |
 | Twin Spark | Kraft von Lumi: ein grüner Peg schickt einen Ball clone ab, gespiegelt | `'twinspark'` |
 | Target (Score Target) | Punkteziel eines Levels | `target`, `levelTarget` |
 | Stars | Sterne eines Levels nach Punkten | `stars`, `starsFor` |

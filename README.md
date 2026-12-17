@@ -105,8 +105,8 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 | Starmane the Moon Unicorn | Starfall | Eight shooting stars light unlit pegs, four or five of them orange | "Dreamy Flashback" |
 | Fennick the Elf Ranger | Piercing Arrow | Charges the next shot: at its first peg contact a glowing arrow flies on and lights every peg it passes | "Call to Adventure" |
 | Nyx the Night Elf | Shadow Step | A lost ball sinks into a shadow rift and drops out of another one at the top | "Marty Gots a Plan" |
-| Captain Brine the Reef Captain | Flippers | Charges the next shot: two flippers rise in the bottom corners for that one shot, always above the bucket (which then sweeps back and forth between their tips); flip up to 5 times with click/tap, Space or the FLIP button, and a gauge on the bottom rail shows the flips left | "Galway" |
-| Roxy the Lucky Corsair | Lucky Spin | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot. Since build 197 a power charge from a relic or skill (Deep Basket, Deep Well, Echo …) spins the wheel instead, once per charge and one spin after the other; a charged power won while another still has charges waits its turn, in the order won (before, a new one replaced the old one's charges, and such rewards went on the last power spun) | "Run Amok" |
+| Captain Brine the Reef Captain | Tide Paddles (since build 205; “Flippers” before) | Charges the next shot: two flippers rise in the bottom corners for that one shot, always above the bucket (which then sweeps back and forth between their tips); flip up to 5 times with click/tap, Space or the FLIP button, and a gauge on the bottom rail shows the flips left | "Galway" |
+| Roxy the Lucky Corsair | Captain's Wheel (since build 205; “Lucky Spin” before) | A wheel of fortune picks a random power, a free ball or a 25,000 jackpot. Since build 197 a power charge from a relic or skill (Deep Basket, Deep Well, Echo …) spins the wheel instead, once per charge and one spin after the other; a charged power won while another still has charges waits its turn, in the order won (before, a new one replaced the old one's charges, and such rewards went on the last power spun) | "Run Amok" |
 
 ### Rules and scoring
 
@@ -141,7 +141,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - **Random hero**: every hero pick (Quick Play, Endless, Duel) has a *Random* choice: the hero is drawn from your unlocked heroes and revealed only when the game starts (a Duel rematch draws again).
 - **Random level**: Quick Play and Duel level lists start with *Random Level*: any unlocked level, drawn when the game starts.
 - **Hero info**: tap the hero badge during a game to pause and read what the active hero's power does and whether it is charged.
-- **Challenges**: 24 special tasks with fixed heroes. Examples: chain 12 pegs, bank shots, the 100K bowl, or clear a level with fewer balls. A challenge opens once Hero Trail has unlocked its level and its hero; locked ones show which Hero Trail level opens them.
+- **Challenges**: 24 special tasks with fixed heroes. Examples: chain 12 pegs, bank shots, the 100K bowl, or clear a level with fewer balls. A challenge opens once Hero Trail has unlocked its level and its hero; locked ones show which Hero Trail level opens them. Since build 205 “Off the Wall” is called *Wall Bounce* and “Power Surge” *Quattro Power*; replays of a challenge show its current name.
 - **Endless**: random unlocked levels wave after wave with one hero. Start with 10 balls, get +3 for every cleared wave; score and spare balls carry over. Best run and most waves are saved.
 - **Local Duel**: two players on one device, one shared field. Each picks a hero (the same one is allowed) and has 5 balls plus the free balls they earn; players take turns shot by shot, and whoever is out of balls sits out. Every shot scores for its shooter (the big score shows the active player's points in their colour, and after each shot its points fly up from the shooter's entry in the duel bar), and each player builds their own multiplier from the orange pegs they hit (its steps are set on two thirds of the level's orange pegs; the duel bar shows each player's multiplier, and long and bank shots count a tenth); charged powers belong to the player who charged them. The results show each player's orange hits. A round ends when the last orange peg falls (Grand Finale fireworks and music, but no bowls and no ball bonus) or both players are out of balls. Two rounds on the same level, the other player starts round 2; the higher total wins, equal totals are a draw. Duels do not count for the Hero Trail or Quick Play scores or for achievements; the Duel level list shows the best single round played on each level.
 - **Online Duel**: the same duel rules with a friend on another device, without a game server.
@@ -292,7 +292,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 | --- | --- | --- | --- |
 | Aim | move | ←/→ (Shift = fine) | drag |
 | Fire | click | Space / Enter | FIRE button |
-| Flip (Flippers) | click / hold | Space / Enter (hold) | FLIP button / tap |
+| Flip (Tide Paddles) | click / hold | Space / Enter (hold) | FLIP button / tap |
 | Pause | ❚❚ button | Esc / P | ❚❚ button |
 | Hero info | click the hero badge | – | tap the hero badge |
 

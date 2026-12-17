@@ -36,7 +36,7 @@ export const redWheelMethods = {
     this.redLastBad = !good;
     const pool = this.redPool.filter((id) => redMod(id).good === good);
     const mod = pool[Math.floor(this.rng() * pool.length)];
-    // a Lucky Spin wheel is already turning: no second wheel, the mod is simply won
+    // Captain's Wheel is already turning: no second wheel, the mod is simply won
     if (this.spinHold > 0) { this.nextMod = mod; this.ev.popup(`Next shot: ${redMod(mod).name}`, peg.x, peg.y + 0.7, '#ff8aa0', true); return; }
     this.redPending = { mod, peg };
     this.spinHold = 2.1;
@@ -99,7 +99,7 @@ export const redWheelMethods = {
     const { outcome, peg } = sp;
     const ball = sp.ball && sp.ball.alive ? sp.ball : this.balls.find((b) => b.alive) ?? null;
     if (outcome === 'freeball') {
-      this.pendingFreeBalls.push({ reason: 'Lucky Spin!', x: peg.x, y: peg.y });
+      this.pendingFreeBalls.push({ reason: "Captain's Wheel!", x: peg.x, y: peg.y });
       this.ev.popup('Free Ball!', peg.x, peg.y + 0.7, '#ffe066', true);
     } else if (outcome === 'jackpot') {
       this.addScore(LUCKY_JACKPOT);

@@ -361,7 +361,7 @@ select {
   -webkit-text-stroke: 3px #6a2c04; paint-order: stroke fill;
   filter: drop-shadow(0 6px 0 #4a1c02) drop-shadow(0 0 30px rgba(255, 200, 80, 0.6)); animation: banner 2.2s ease forwards;
 }
-/* flip gauge on the bottom rail (Brine's flippers) */
+/* flip gauge on the bottom rail (Brine's Tide Paddles) */
 .flips {
   position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 0.5em; pointer-events: none; white-space: nowrap;
   padding: 0.3em 0.8em; border-radius: 999px; background: rgba(14, 8, 34, 0.86); border: 2px solid #8ae0ff;
@@ -827,7 +827,7 @@ select {
 .ach-new .ach-txt span { display: none; }
 [hidden] { display: none !important; }
 
-/* ---------- Lucky Spin wheel ---------- */
+/* ---------- Captain's Wheel wheel ---------- */
 .lwheel { --s: 260px; position: absolute; width: var(--s); height: var(--s); transform: translate(-50%, -50%); pointer-events: none; animation: lwIn 3.3s ease forwards; }
 .lwheel .glow { position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 220, 120, 0.55), rgba(255, 180, 60, 0) 65%); animation: lwGlow 0.6s ease-in-out infinite alternate; }
 .lwheel .disc { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 calc(var(--s) * 0.035) #ffd45a, 0 0 0 calc(var(--s) * 0.055) #7a3a08, 0 calc(var(--s) * 0.04) calc(var(--s) * 0.08) rgba(0, 0, 0, 0.55); animation: lwSpin 1.85s cubic-bezier(.12, .62, .18, 1) forwards; overflow: hidden; }

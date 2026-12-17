@@ -127,7 +127,7 @@ export const powerMethods = {
     this.applyPower(p, peg, ball);
   },
 
-  /** Lucky Spin: the wheel turns `n` times at `at`, one spin after the other (a green peg: once; a reward that gives
+  /** Captain's Wheel: the wheel turns `n` times at `at`, one spin after the other (a green peg: once; a reward that gives
    *  Roxy power charges: once per charge). A spin asked for while the wheel still turns waits for it. */
   luckySpins(this: Game, at: Spot, ball: Ball | null, n: number) {
     for (let k = 0; k < n; k++) this.spinQueue.push({ at, ball });
@@ -145,7 +145,7 @@ export const powerMethods = {
     this.ev.luckySpin(i, at.x, at.y);
   },
 
-  /** Lucky Spin won a charged power. Another power that still has charges keeps them: the new one waits in line
+  /** Captain's Wheel won a charged power. Another power that still has charges keeps them: the new one waits in line
    *  (spunChain), in the order the spins were won, and takes over once the charges before it are used up. With no
    *  line, the same power as the one in use just gets more charges; so does the last one in line. */
   spinCharged(this: Game, outcome: PowerId, at: Spot, ball: Ball | null) {
@@ -226,9 +226,9 @@ export const powerMethods = {
         this.ev.popup('Piercing Arrow ready!', peg.x, peg.y + 0.7, '#c8ff9a', true);
         break;
       case 'flippers':
-        // charges the NEXT shot: the flippers rise for exactly that one shot (see shotFlippers)
+        // charges the NEXT shot: the Tide Paddles rise for exactly that one shot (see shotFlippers)
         this.powerCharges += 1;
-        this.ev.popup('Flippers ready!', peg.x, peg.y + 0.7, '#8ae0ff', true);
+        this.ev.popup('Tide Paddles ready!', peg.x, peg.y + 0.7, '#8ae0ff', true);
         break;
       case 'luckyspin':
         break;

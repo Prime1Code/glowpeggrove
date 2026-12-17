@@ -56,9 +56,9 @@ export class Game {
   lilyBody: Body | null = null;
   lilyActive = false;
   powerCharges = 0; // generic charge counter per hero
-  /** Lucky Spin: the power the charges currently belong to (null = the hero's own power) */
+  /** Captain's Wheel: the power the charges currently belong to (null = the hero's own power) */
   spunPower: PowerId | null = null;
-  /** Lucky Spin: charged powers won while another one still had charges, in the order they were won. Each takes over
+  /** Captain's Wheel: charged powers won while another one still had charges, in the order they were won. Each takes over
    *  once the charges before it are used up (see nextSpun); kept only in the level, never saved */
   spunChain: { power: PowerId; n: number }[] = [];
   /** the power that `powerCharges` counts */
@@ -72,10 +72,10 @@ export class Game {
   flipHeld = false;
   /** flips left in this shot (the flippers swing at most MAX_FLIPS times per shot) */
   flipsLeft = MAX_FLIPS;
-  /** Lucky Spin: real seconds the wheel still turns (the game nearly stands still meanwhile) */
+  /** Captain's Wheel: real seconds the wheel still turns (the game nearly stands still meanwhile) */
   spinHold = 0;
   spinPending: { outcome: LuckyOutcome; peg: Spot; ball: Ball | null } | null = null;
-  /** Lucky Spin: spins still to come, one after another once the wheel has stopped (a reward can give several) */
+  /** Captain's Wheel: spins still to come, one after another once the wheel has stopped (a reward can give several) */
   spinQueue: { at: Spot; ball: Ball | null }[] = [];
   /** Endless mode: balls left after a cleared level carry over instead of being cashed in */
   carryBalls = false;
