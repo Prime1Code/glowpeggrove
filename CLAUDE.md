@@ -42,6 +42,12 @@ Ein Spielstand des Spielers darf nie verloren gehen. Diese Regeln gelten für je
    Nie „in allen Versionen geprüft“ schreiben, wenn nicht die ganze Kette getestet wurde.
 7. Testdaten immer als „Testprofil / Testdaten“ kennzeichnen, nie als Daten des Nutzers ausgeben.
 
+## Online-Spiele
+
+- **Online spielen nur Spieler mit derselben Build-Version zusammen.** Ein Raum lehnt einen Mitspieler mit anderer
+  Version ab (`src/onlinescreens.ts`, Vergleich von `VERSION`, Hinweis „Both should reload the game“). Änderungen an
+  Online-Nachrichten brauchen daher keine Rücksicht auf ältere Builds; nicht als Risiko anführen.
+
 ## Veröffentlichen
 
 - **Jeder Push oder Merge auf `master` ist eine neue Version**, ohne dass der Nutzer es dazusagen muss:

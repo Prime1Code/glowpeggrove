@@ -6,7 +6,7 @@ import { audio } from './audio';
 import {
   relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
   curseById, NODE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
-  type MapNode,
+  type MapNode, tierIndex,
 } from './wildwood';
 import { PEG_ART } from './wildview';
 import { BALL_TRAILS, trailsFor } from './balltrails';
@@ -242,14 +242,14 @@ export function createWildShop(w: WildCore & CoopLate) {
     const coop = !!w.co, R = coop ? coopRunOf(w.book) : w.book.run;
     if (!R) return;
     if (coop && w.co && !abandoned && w.co.id && w.book.coopRun?.id === w.co.id) { w.co.final = { f: R.progress, i: R.node, ok: [...w.book.coopRun.ok], out: out || undefined }; w.co.st = 'over'; w.co.onP = null; }
-    const seeds = seedsFor(R, won), masteryTier = R.mastery ?? -1;
+    const seeds = seedsFor(R, won), masteryTier = tierIndex(R.mastery);
     const nextMasteryTier = masteryTier + 1, wasOpen = nextMasteryTier > 4 || masteryOpen(w.book, nextMasteryTier);
     w.book.seeds += seeds;
     w.book.runs++;
     if (won) w.book.wins++;
     const trailsBefore = trailsFor(w.book.masteryWon);
-    // masteryWon counts from 1 (Mastery I), the run's tier is an index (0 = Mastery I)
-    if (won && (R.mastery ?? -1) >= 0) w.book.masteryWon = Math.max(w.book.masteryWon ?? 0, R.mastery! + 1);
+    // masteryWon and the run's tier are both the tier's number (1 = Mastery I)
+    if (won && masteryTier >= 0) w.book.masteryWon = Math.max(w.book.masteryWon ?? 0, masteryTier + 1);
     w.book.bestProgress = Math.max(w.book.bestProgress, R.progress + 1);
     w.book.bestScore = Math.max(w.book.bestScore, R.score);
     noteFound(w.book);

@@ -70,7 +70,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -189,11 +189,15 @@ function normalizeSlot(s: SaveSlot): SaveSlot {
 export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
+  // each step brings a save one structure further, so every older save goes through every later step once
+  const to8 = (x: SaveSlot) => normalizeSlot(migrateMastery(x as unknown as Obj));
+  const to7 = (x: SaveSlot) => to8(migrateMasteryWon(x as unknown as Obj));
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
-  if (o.v === 6) return normalizeSlot(migrateMasteryWon(o));
-  if (o.v === 5) return normalizeSlot(migrateMasteryWon(dropQuickCopies(migrateShrine(o)) as unknown as Obj));
-  if (o.v === 2 || o.v === 3 || o.v === 4) return normalizeSlot(migrateMasteryWon(dropQuickCopies(migrateShrine(migrateNames(o) as unknown as Obj)) as unknown as Obj));
-  if (isLegacySlot(o)) return normalizeSlot(migrateMasteryWon(migrateShrine(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj) as unknown as Obj) as unknown as Obj));
+  if (o.v === 7) return to8(o as unknown as SaveSlot);
+  if (o.v === 6) return to7(o as unknown as SaveSlot);
+  if (o.v === 5) return to7(dropQuickCopies(migrateShrine(o)));
+  if (o.v === 2 || o.v === 3 || o.v === 4) return to7(dropQuickCopies(migrateShrine(migrateNames(o) as unknown as Obj)));
+  if (isLegacySlot(o)) return to7(migrateShrine(migrateNames(migrateLegacy(o as unknown as LegacySlot) as unknown as Obj) as unknown as Obj));
   return null;
 }
 
@@ -255,6 +259,25 @@ function migrateShrine(o: Obj): SaveSlot {
 function migrateMasteryWon(o: Obj): SaveSlot {
   const wild = o.wild as Obj | undefined;
   if (wild && typeof wild === 'object' && typeof wild.masteryWon === 'number' && Number.isFinite(wild.masteryWon)) wild.masteryWon = Math.max(0, wild.masteryWon + 1);
+  o.v = SAVE_VERSION;
+  return o as unknown as SaveSlot;
+}
+
+// ---------------- migration of saves from before build 209 (structure 8) ----------------
+// The Mastery tier chosen for new runs (`wild.mastery`) and the tier of a run (`wild.run.mastery`, and of the Wildwood
+// co-op run, `wild.coopRun.run.mastery`) were an index until structure 7 (0 = Mastery I, -1 off); since build 209
+// (structure 8) they are the tier's number (1 = Mastery I, 0 off), as `masteryWon` since structure 7. Runs exactly once
+// per save, only when a save of an older structure is brought to 8. Anything that is not a number is left as it is.
+function migrateMastery(o: Obj): SaveSlot {
+  const wild = o.wild as Obj | undefined;
+  const up = (x: unknown) => {
+    if (x && typeof x === 'object' && typeof (x as Obj).mastery === 'number' && Number.isFinite((x as Obj).mastery)) (x as Obj).mastery = Math.max(0, ((x as Obj).mastery as number) + 1);
+  };
+  if (wild && typeof wild === 'object') {
+    up(wild);
+    up(wild.run);
+    up((wild.coopRun as Obj | undefined)?.run);
+  }
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;
 }

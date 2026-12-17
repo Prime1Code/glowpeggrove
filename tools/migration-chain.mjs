@@ -35,6 +35,7 @@ const CHAIN = [
   { rev: 'e42567e', what: 'build 203: ball trail chosen in the settings' },
   { rev: 'bbdf6bb', what: 'build 204: ball trail in the save' },
   { rev: 'c1994f4', what: 'build 207: the last build with structure 6' },
+  { rev: '551417a', what: 'build 208: structure 7 (masteryWon from 1)' },
   { rev: null, what: 'working tree' },
 ];
 
@@ -127,9 +128,9 @@ async function writeTestData(m) {
   // Daily Challenge and Wildwood Run of profile A (kept outside the save in this build)
   D.recordDaily(a, DAY, 70000, true);
   const book = W.loadWild(a);
-  Object.assign(book, { seeds: 12, tree: ['springsong'], runs: 3, wins: 1, bestFloor: 6, bestScore: 250000, heatWon: 1 });
+  Object.assign(book, { seeds: 12, tree: ['springsong'], runs: 3, wins: 1, bestFloor: 6, bestScore: 250000, heatWon: 1, heat: 0 });
   const run = W.newRun(book, 'thistle', undefined, 777);
-  Object.assign(run, { floor: 4, node: 0, motes: 33 });
+  Object.assign(run, { floor: 4, node: 0, motes: 33, heat: 1 });
   book.run = run;
   W.saveWild(a, book);
   // two replays: a Hero Trail level, and the day's best Daily try (pointed to by a key per profile and day)
@@ -172,7 +173,10 @@ function facts() {
         bestProgress: w.bestProgress ?? w.bestFloor, bestScore: w.bestScore,
         // the highest Mastery tier won, as its number: until structure 6 stored as an index (0 = Mastery I)
         masteryWon: ((x) => (typeof x !== 'number' ? x : (s.v ?? 0) >= 7 ? x : x + 1))(w.masteryWon ?? w.heatWon),
+        // the tier chosen for new runs, as its number: until structure 7 stored as an index (0 = Mastery I, -1 off)
+        mastery: ((x) => (typeof x !== 'number' ? x : (s.v ?? 0) >= 8 ? x : x + 1))(w.mastery ?? w.heat),
         run: r ? { progress: r.progress ?? r.floor, node: r.node, coins: r.coins ?? r.motes, seed: r.seed, hero: r.hero,
+          mastery: ((x) => (typeof x !== 'number' ? x : (s.v ?? 0) >= 8 ? x : x + 1))(r.mastery ?? r.heat),
           stops: r.map.flat().map((n) => `${n.kind === 'spring' ? 'shrine' : n.kind}:${n.stage ?? n.level}`).join(' ') } : null,
       },
     };
@@ -241,6 +245,7 @@ async function main() {
   await writeTestData(first);
   const want = facts();
   check('test data: Mastery II won (stored as heatWon 1 by the oldest build)', want.profiles[0]?.wild.masteryWon === 2, JSON.stringify(want.profiles[0]?.wild));
+  check('test data: Mastery I chosen for new runs (heat 0), the run on Mastery II (heat 1)', want.profiles[0]?.wild.mastery === 1 && want.profiles[0]?.wild.run?.mastery === 2, JSON.stringify(want.profiles[0]?.wild));
   check('test data written by the oldest build', want.profiles[0]?.wild.run && want.replays.length === 2 && want.profiles[0].wild.run.stops.includes('shrine'),
     JSON.stringify(want.profiles[0]?.wild));
 
@@ -453,7 +458,7 @@ async function main() {
     globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 2, slots: cases.map(([n, w]) => v6(n, w)) })]]);
     await start(newest, null);
     let o = parse('glowpeg.saves');
-    check('masteryWon v6 -> 7: Mastery I (0) is 1, none (-1) is 0, Mastery V (4) is 5', cases.every(([, , want], i) => o.slots[i].wild.masteryWon === want) && o.slots.every((x) => x.v === 7), JSON.stringify(o.slots.map((x) => x.wild)));
+    check('masteryWon v6 -> 7: Mastery I (0) is 1, none (-1) is 0, Mastery V (4) is 5', cases.every(([, , want], i) => o.slots[i].wild.masteryWon === want) && o.slots.every((x) => x.v === S.SAVE_VERSION), JSON.stringify(o.slots.map((x) => x.wild)));
     check('masteryWon v6 -> 7: the rest of the book and the active profile unchanged', o.slots.every((x) => x.wild.wins === 1) && o.active === 2);
     const once = localStorage.getItem('glowpeg.saves');
     await start(newest, null); await start(newest, null);
@@ -482,11 +487,59 @@ async function main() {
     check('masteryWon now -> 207 -> now: still 3', parse('glowpeg.saves').slots[0].wild.masteryWon === 3);
   }
 
+  // 3h. build 209 (structure 8): the tier chosen for new runs and a run's tier count from 1 (Mastery I), 0 off
+  {
+    const S = newest.storage, W = newest.wildwood;
+    const v7 = (name, wild) => ({ ...S.newSlot(name), v: 7, wild });
+    const run = (m) => ({ ...(m === undefined ? {} : { mastery: m }), relics: [], map: [], progress: 2, coins: 5 });
+    const slots = [
+      v7('Testprofil U', { wins: 2, masteryWon: 3, mastery: 2, run: run(1), coopRun: { id: 'x', partner: 'P', ok: [], run: run(4) } }),
+      v7('Testprofil V', { wins: 1, masteryWon: 1, mastery: -1, run: run(-1) }),
+      v7('Testprofil W', { wins: 0, run: run(undefined) }),
+    ];
+    globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 1, slots })]]);
+    await start(newest, null);
+    let o = parse('glowpeg.saves');
+    const [u, v, x] = o.slots.map((q) => q.wild);
+    check('mastery v7 -> 8: book 2 -> 3, run 1 -> 2, co-op run 4 -> 5', u.mastery === 3 && u.run.mastery === 2 && u.coopRun.run.mastery === 5, JSON.stringify(u));
+    check('mastery v7 -> 8: off (-1) -> 0 in book and run', v.mastery === 0 && v.run.mastery === 0, JSON.stringify(v));
+    check('mastery v7 -> 8: missing stays missing', !('mastery' in x) && !('mastery' in x.run), JSON.stringify(x));
+    check('mastery v7 -> 8: masteryWon, the rest of the book and the active profile unchanged', u.masteryWon === 3 && v.masteryWon === 1 && u.wins === 2 && u.run.coins === 5 && u.coopRun.id === 'x' && o.active === 1 && o.slots.every((q) => q.v === 8));
+    const once = localStorage.getItem('glowpeg.saves');
+    await start(newest, null); await start(newest, null);
+    check('mastery v7 -> 8: further starts add nothing', localStorage.getItem('glowpeg.saves') === once);
+    check('mastery v7 -> 8: a backup of the v7 saves was kept', (parse('glowpeg.backups') ?? []).some((b) => /"v":7/.test(b.saves)));
+    // what the game makes of it
+    check('tierIndex: 3 is Mastery III (index 2), 0 and none off', W.tierIndex(3) === 2 && W.tierIndex(0) === -1 && W.tierIndex(undefined) === -1 && W.tierIndex(-1) === -1);
+    const U = S.loadSlot(JSON.parse(JSON.stringify(o.slots[0]))), bookU = W.loadWild(U);
+    const nr = W.newRun(bookU, 'thistle', undefined, 99);
+    check('a new run from the migrated book is on Mastery III (stored 3)', nr.mastery === 3);
+    const nr0 = W.newRun(W.loadWild(S.loadSlot(JSON.parse(JSON.stringify(o.slots[1])))), 'thistle', undefined, 99);
+    check('a new run with mastery off is stored 0', nr0.mastery === 0);
+    check('Seeds of Light: a run on Mastery II (stored 2) gets its +50 %', W.seedsFor({ ...run(2), stages: 4, elites: 0, progress: 4 }, true) === Math.round(18 * 1.5) && W.seedsFor({ ...run(0), stages: 4, elites: 0, progress: 4 }, true) === 18);
+    // exported files: structure 7 is brought over (+1), structure 8 taken as it is; a v6 file goes through both steps
+    check('mastery: import of a v7 file +1, of a v8 file unchanged', S.loadSlot(JSON.parse(JSON.stringify(v7('Testprofil X', { mastery: 1 })))).wild.mastery === 2 && S.loadSlot(JSON.parse(JSON.stringify({ ...v7('Testprofil Y', { mastery: 1 }), v: 8 }))).wild.mastery === 1);
+    const six = S.loadSlot(JSON.parse(JSON.stringify({ ...v7('Testprofil Z', { mastery: 0, masteryWon: 0, run: run(0) }), v: 6 })));
+    check('mastery: a v6 file: masteryWon and mastery each +1 once', six.v === 8 && six.wild.masteryWon === 1 && six.wild.mastery === 1 && six.wild.run.mastery === 1, JSON.stringify(six.wild));
+    // build 208 (structure 7) -> now -> back to 208 (keeps the structure-8 saves as they are) -> now
+    globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 0, slots: [v7('Testprofil U', { wins: 2, masteryWon: 3, mastery: 2, run: run(1) }), null, null] })]]);
+    const b208 = await build('551417a');
+    await start(b208, '551417a');
+    check('mastery 208: stays 2 (structure 7)', parse('glowpeg.saves').slots[0].wild.mastery === 2);
+    await start(newest, null);
+    const now = localStorage.getItem('glowpeg.saves');
+    check('mastery 208 -> now: 3, run 2', parse('glowpeg.saves').slots[0].wild.mastery === 3 && parse('glowpeg.saves').slots[0].wild.run.mastery === 2);
+    await start(b208, '551417a');
+    check('mastery now -> 208: the structure-8 save kept byte for byte, still active', JSON.stringify(parse('glowpeg.saves').slots[0]) === JSON.stringify(JSON.parse(now).slots[0]) && parse('glowpeg.saves').active === 0);
+    await start(newest, null);
+    check('mastery now -> 208 -> now: still 3', parse('glowpeg.saves').slots[0].wild.mastery === 3 && parse('glowpeg.saves').slots[0].wild.run.mastery === 2);
+  }
+
   for (const m of servers.values()) await m.server.close();
   rmSync(work, { recursive: true, force: true });
   console.log(results.join('\n'));
   const n = results.filter((r) => /^\s+(ok|FAIL)/.test(r)).length;
-  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to T).`);
+  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to Z).`);
   process.exit(failures ? 1 : 0);
 }
 main().catch((e) => { console.error(e); rmSync(work, { recursive: true, force: true }); process.exit(1); });

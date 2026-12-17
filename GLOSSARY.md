@@ -82,7 +82,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Seeds of Light | Bleibende Währung für den Skill Tree | `seeds` |
 | Skill Tree / Skill | Dauerhafte Verbesserungen (z. B. Shrine Blessing: Rast am Shrine gibt 3 Bälle mehr) | `tree`, `SKILLS` |
 | Last Light | Skill: einmal pro Level schickt der letzte Ball beim ersten Peg einen Ball clone ab, gespiegelt. | Belohnung `lastBall` mit `perLevel: 1`, `give: 'clones'`, `direction: 'mirror'` |
-| Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines), Daten in `src/data/mastery.json`. Gespeichert heißt sie weiter `mastery` | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
+| Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines), Daten in `src/data/mastery.json`. Gespeichert heißt sie weiter `mastery`, als Nummer (1 = Mastery I); im Code ist `masteryTier` der Index in `MASTERY_TIERS` (0 = Mastery I), `tierIndex` rechnet um | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
 | Ball-Trail | Die Spur hinter den eigenen Bällen, in den Einstellungen gewählt (*Ball trail*). Nur auf dem eigenen Gerät zu sehen, im Grand Finale bleibt der Regenbogen. Gespeichert im Spielstand des Profils als `ballTrail` (seit Build 204; Build 203 speicherte ihn in den Einstellungen, das wird für ein Profil ohne eigene Wahl noch gelesen). Neu freigeschaltet: Hinweis im Endscreen des Runs |  `BALL_TRAILS`, `wornTrail` (src/balltrails.ts), `TRAIL_FX` (src/render/trailfx.ts), `renderer.ballTrail` |
 | Standard (Ball-Trail) | Die eisblauen Funken, die jeder Ball schon immer hat | `'standard'`, `STANDARD_TRAIL` |
 | Glühwürmchen / Firefly | Ball-Trail für Mastery I: lindgrüner Lichtfaden, Glühwürmchen schweben auf und blinken | `'firefly'` |
@@ -129,8 +129,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | `SaveSlot.challenges` | Challenges: id → Zeitpunkt geschafft |
 | `SaveSlot.endless`, `SaveSlot.daily` | Ausgeblendete Modi, Daten bleiben erhalten |
 | `SaveSlot.duel`, `SaveSlot.coop` | Duel `best`; Co-op `best`, `stars`, `open`, `won`, `mastery` |
-| `SaveSlot.wild` (`WildBook`) | Wildwood: `seeds` (Seeds of Light), `tree` (Skill Tree), `runs`, `wins`, `bestProgress`, `bestScore`, `run` (laufender Run), `coopRun` (laufender Wildwood Co-op Run), `found` (Relic Collection), `mastery` (Stufe für neue Runs, Index: 0 = Mastery I, −1 keine), `masteryWon` (höchste gewonnene Stufe als Nummer: 1 = Mastery I … 5 = Mastery V, 0 oder fehlend = keine; bis Struktur 6 ein Index, 0 = Mastery I, beim Laden einmal +1) |
-| `RunState` | Ein Run: `hero`, `map`, `progress`, `node`, `balls`, `coins`, `relics`, `curses`, `results` … |
+| `SaveSlot.wild` (`WildBook`) | Wildwood: `seeds` (Seeds of Light), `tree` (Skill Tree), `runs`, `wins`, `bestProgress`, `bestScore`, `run` (laufender Run), `coopRun` (laufender Wildwood Co-op Run), `found` (Relic Collection), `mastery` (Stufe für neue Runs) und `masteryWon` (höchste gewonnene Stufe), beide als Nummer: 1 = Mastery I … 5 = Mastery V, 0 oder fehlend = aus / keine. Bis Struktur 7 war `mastery` ein Index (0 = Mastery I, −1 aus), bis Struktur 6 auch `masteryWon`; beim Laden je einmal +1 |
+| `RunState` | Ein Run: `hero`, `map`, `progress`, `node`, `balls`, `coins`, `relics`, `curses`, `results`, `mastery` (Stufe des Runs als Nummer, 1 = Mastery I, 0 aus; bis Struktur 7 ein Index) … |
 | `SaveSlot.achievements` | Erfolge: id → Zeitpunkt (auch entfernte ids wie `endless-3` bleiben stehen) |
 | `SaveSlot.stats` (`Totals`) | Statistik über alle Modi, `modes` pro Modus |
 | `SaveSlot.seen` | Einmalige Hinweise (`powers`) |

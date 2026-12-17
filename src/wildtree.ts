@@ -3,7 +3,7 @@
 
 import { audio } from './audio';
 import {
-  loadWild, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById, SKILLS, BRANCHES, MASTERY_TIERS, masteryOpen,
+  loadWild, hasSkill, canBuySkill, skillNow, litOnTheWay, skillOpen, skillById, SKILLS, BRANCHES, MASTERY_TIERS, masteryOpen, tierIndex,
 } from './wildwood';
 import { drawTree, TREE, PEG_ART, type TreeState } from './wildview';
 import type { WildCore } from './wildscreens';
@@ -23,7 +23,7 @@ export function createWildTree(w: WildCore & WildShop & WildCoop) {
       const s = skillById(id)!;
       return hasSkill(w.book, id) ? 'own' : skillOpen(w.book, s) ? 'avail' : 'locked';
     };
-    const masteryTier = coopNew ? w.co!.nr!.mastery : w.book.mastery ?? -1, msel = sel.startsWith('mastery') ? +sel.slice(7) : -1;
+    const masteryTier = coopNew ? w.co!.nr!.mastery : tierIndex(w.book.mastery), msel = sel.startsWith('mastery') ? +sel.slice(7) : -1;
     if (msel < 0 && !TREE[sel]) sel = 'heart';
     const lit0 = SKILLS.filter((s) => hasSkill(w.book, s.id)).length;
     h(`<div class="screen wild-screen">
@@ -73,7 +73,8 @@ export function createWildTree(w: WildCore & WildShop & WildCoop) {
       if (coopNew) card.insertAdjacentHTML('beforeend', `<p class="foot" style="text-align:left;margin-top:8px">${pn() === 'Your friend' ? 'The host' : w.co!.link.host ? 'You' : pn()} chose the mastery tier of this co-op run.</p>`);
       else if (open) {
         const b = document.createElement('button'); b.className = 'btn'; b.textContent = masteryTier === msel ? 'Turn mastery off' : `Run on ${T.name}`;
-        b.onclick = () => { w.book.mastery = masteryTier === msel ? -1 : msel; save(); wildTree(sel); }; card.appendChild(b);
+        // the book keeps the tier's number (0 off)
+        b.onclick = () => { w.book.mastery = masteryTier === msel ? 0 : msel + 1; save(); wildTree(sel); }; card.appendChild(b);
         card.insertAdjacentHTML('beforeend', `<p class="foot" style="text-align:left;margin-top:8px">${fromRun ? 'The mastery tier counts from your next new run on.' : 'The mastery tier counts for the run you are about to start.'}</p>`);
       }
       return;

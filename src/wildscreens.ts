@@ -11,7 +11,7 @@ import {
   loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards, gain, count,
   levelPicks, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, MASTERY_TIERS, PROGRESS_STEPS, shrineRestBalls, choiceCount,
   type WildBook, type MapNode, type LevelRecord, type RunState,
-  runSeed,
+  runSeed, tierIndex,
 } from './wildwood';
 import { WildMap, SEASONS, seasonOf, NODE_ART, PEG_ART } from './wildview';
 import { closeOn, confetti, fmt, heroMedal, type Ctx } from './screenctx';
@@ -103,7 +103,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
             <div><b>${book.seeds}✦</b><small>Seeds of Light</small></div>
             <div><b>${book.wins} / ${book.runs}</b><small>Wins / runs</small></div>
             <div><b>${bestDone ? `${bestDone}/${PROGRESS_STEPS}` : '–'}</b><small>Best progress</small></div>
-            ${mastery && (book.mastery ?? -1) >= 0 ? `<div><b>${MASTERY_TIERS[book.mastery!].name}</b><small>${MASTERY_TIERS[book.mastery!].title} · new runs</small></div>` : ''}
+            ${mastery && tierIndex(book.mastery) >= 0 ? `<div><b>${MASTERY_TIERS[tierIndex(book.mastery)].name}</b><small>${MASTERY_TIERS[tierIndex(book.mastery)].title} · new runs</small></div>` : ''}
           </div>`;
   }
 
@@ -191,7 +191,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         // a co-op run: the room's seed (the friend's map is the same) and the mastery tier the host chose
         if (!co.nr || !co.id || co.gone) return;
         const keep = book.mastery;
-        book.mastery = co.nr.mastery;
+        book.mastery = co.nr.mastery + 1; // the room's tier is an index (-1 off), the book keeps the tier's number
         const R = newRun(book, first ?? id, first ? id : undefined, co.nr.seed);
         book.mastery = keep;
         book.coopRun = { id: co.id, partner: co.link.partner, run: R, ok: [] };
@@ -228,7 +228,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   const COINS_HELP = 'Coins are the run\'s money. Every cleared level pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';
   const runBar = (map = false) => {
     const R = run(), hr = heroById(R.hero), h2 = R.hero2 ? heroById(R.hero2) : null;
-    const N = R.map.length, masteryTier = R.mastery ?? -1, step = Math.max(1, Math.min(N, R.progress + 1));
+    const N = R.map.length, masteryTier = tierIndex(R.mastery), step = Math.max(1, Math.min(N, R.progress + 1));
     const pips = Array.from({ length: N }, (_, k) => `<i class="${k < step ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>

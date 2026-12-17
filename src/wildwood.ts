@@ -82,7 +82,7 @@ const skillSources = (ids: string[]): EffectSource[] => ids.map(skillById).filte
 function runSources(run: RunState): EffectSource[] {
   const power = heroById(run.hero).power;
   return [...skillSources(run.skills ?? []), ...activeRelics(run).map((r) => ({ name: r.name, effects: relicEffects(r, power) })),
-    ...MASTERY_TIERS.slice(0, (run.mastery ?? -1) + 1)];
+    ...MASTERY_TIERS.slice(0, tierIndex(run.mastery) + 1)];
 }
 /** A relic's effects for a run with this hero. A relic for one power ('charged', or a power by id): its rewards
  *  inside a level count only while that power is in force (they carry it as `power`), its rewards outside a level only
@@ -115,6 +115,9 @@ export function levelPicks(run: RunState, kind: string): number {
 export function fxName(run: RunState, key: string, fallback: string) {
   return runSources(run).find((s) => s.effects.some((e) => e.key === key))?.name ?? fallback;
 }
+/** A stored Mastery tier (its number: 1 = Mastery I … 5 = Mastery V; 0 or none: off) as an index into MASTERY_TIERS
+ *  (0 = Mastery I, -1 off). */
+export const tierIndex = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n >= 1 ? Math.min(MASTERY_TIERS.length, Math.floor(n)) - 1 : -1);
 /** Mastery Tier i (0 = Mastery I) can be chosen once the boss has fallen (Mastery I) or a run was won on the tier
  *  below it (`masteryWon` counts from 1 = Mastery I). */
 export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (b.masteryWon ?? 0) >= i);
@@ -230,7 +233,8 @@ export interface RunState {
   shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
   /** the results of the last level, shown once */
   log: string[];
-  /** the skills and the mastery tier (index, -1 none) the run started with */
+  /** the skills and the mastery tier the run started with (its number: 1 = Mastery I, 0 or none: off; until build
+   *  208, structure 7, an index, -1 off; see tierIndex) */
   skills?: string[];
   mastery?: number;
   /** node index walked on each Progress step */
@@ -261,8 +265,9 @@ export interface LevelRecord {
 }
 
 export interface WildBook { seeds: number; tree: string[]; runs: number; wins: number; bestProgress: number; bestScore: number; run: RunState | null;
-  /** the mastery tier chosen for new runs (an index: 0 = Mastery I, -1 none) and the highest one a run was won on, as
-   *  its number (1 = Mastery I, … 5 = Mastery V; 0 or none: none yet; until build 207, save structure 6, an index too) */
+  /** the mastery tier chosen for new runs and the highest one a run was won on, each as the tier's number (1 = Mastery
+   *  I, … 5 = Mastery V; 0 or none: off / none yet). Until structure 6 (build 207) both were an index (0 = Mastery I),
+   *  `mastery` until structure 7 (build 208), -1 off; see tierIndex */
   mastery?: number; masteryWon?: number;
   /** every relic once owned in a run (the Relic Collection); optional, so older saves without it simply start empty */
   found?: string[];
@@ -371,12 +376,12 @@ export function runSeed() {
 export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed()): RunState {
   const fx = bookFx(b), rw = new RunRewards(skillSources(b.tree));
   const balls = START_BALLS + rw.balls('runStart').n;
-  const masteryTier = b.mastery ?? -1;
+  const masteryTier = tierIndex(b.mastery);
   const run: RunState = {
     seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: rw.coins('runStart').n,
     relics: [], curses: [], rerolls: fx.n('rerolls'), secondWind: rw.has('levelLost'),
     score: 0, stages: 0, elites: 0, log: [],
-    skills: [...b.tree], mastery: masteryTier >= 0 && masteryOpen(b, masteryTier) ? masteryTier : -1, path: [], shards: 0, ash: fx.has('ashCharm'),
+    skills: [...b.tree], mastery: masteryTier >= 0 && masteryOpen(b, masteryTier) ? masteryTier + 1 : 0, path: [], shards: 0, ash: fx.has('ashCharm'),
   };
   if (hero2) run.hero2 = hero2;
   if (fx.n('startRelic') > 0) run.pending = { kind: 'keepsake', choices: relicChoices(run, fx.n('startRelic'), false, 1) };
@@ -430,7 +435,7 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   // a family's next tiers only; the relic's own modes (normal, Mastery Tiers) and its chance to be in the draw
   const owned = new Map<string, number>();
   for (const r of activeRelics(run)) if (r.family) owned.set(r.family, r.tier ?? 1);
-  const masteryTier = run.mastery ?? -1;
+  const masteryTier = tierIndex(run.mastery);
   const open = RELICS.filter((r) => !run.relics.includes(r.id) && !exclude.includes(r.id) && (!r.fits || r.fits(power))
     && (!r.family || (r.tier ?? 1) > (owned.get(r.family) ?? 0))
     && (!r.avail || (masteryTier < 0 ? r.avail.normal : r.avail.mastery.includes(masteryTier + 1)))
@@ -480,6 +485,6 @@ export const SEED_PRICE = 50;
 /** Seeds of Light for a finished run. */
 export function seedsFor(run: RunState, won: boolean) {
   const base = Math.max(1, run.stages + run.elites * 2 + Math.max(0, run.progress) + (won ? 10 : 0));
-  const h = run.mastery ?? -1;
+  const h = tierIndex(run.mastery);
   return Math.round(base * (1 + (h >= 0 ? MASTERY_TIERS[h].bonus : 0)));
 }
