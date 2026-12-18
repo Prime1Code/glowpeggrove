@@ -465,7 +465,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     const bark = again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0;
     const extra: LevelExtras = {
       // every start of a level (a try again too) lays out its pegs anew: orange, green and the other colours at random
-      seed: runSeed(), mods: runMods(R, n), balls: bark < 0 ? Math.max(1, R.balls + bark) : R.balls + bark, carry: true, relics: relicChips(R),
+      seed: runSeed(), mods: runMods(R, n), balls: bark < 0 ? Math.max(1, R.balls + bark) : R.balls + bark, carry: !boss, relics: relicChips(R),
       label: boss ? 'Wildwood · Boss' : `Wildwood · ${R.progress + 1}/${R.map.length}${n.kind === 'elite' ? ' · Elite' : ''}`,
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Level' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(levelTarget(R, n))} points`],
     };
@@ -496,6 +496,8 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       if (gain) lines.push(`+${gain} coins`);
       const fx = runFx(R);
       lines.push(...wonRewards(R, n.kind, r.rewards));
+      // the boss ends the run: its balls left are cashed in as a bonus, as in every other mode
+      if (boss && r.stats.ballBonus > 0) lines.push(`Ball bonus: +${fmt(r.stats.ballBonus)} points`);
       if (elite || boss) { book.seeds++; R.found = (R.found ?? 0) + 1; lines.push('A Seed of Light: +1 ✦'); }
       if ((elite || boss) && R.curses.includes('thin')) { R.balls = Math.max(1, R.balls - 2); lines.push('Thin Pockets: −2 balls'); }
       let picks = levelPicks(R, n.kind);

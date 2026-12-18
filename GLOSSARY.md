@@ -73,6 +73,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Oder-Gabe | Eine Belohnung gibt in X % ihrer Auslösungen (Standard 50 %) eine andere Gabe stattdessen, z. B. Long Arc: Freiball oder Ladung | `orGive`, `orN`, `orPct` |
 | Farbe ganz geleert | Auslöser `colorCleared`: jeder Peg dieser Farbe im Level getroffen (Grün: jeder grüne Peg des Levels) | `when: 'colorCleared'`, `LevelRewards.cleared` |
 | Faktor | Effekt `factor`: ein Wert mal `mult` (Peg-Punkte, Trick-Punkte, Eimer-Tempo und -Breite, Schwerkraft, Shop-Preise, Punkteziele, Rumble-Reichweite, Elite-Schilde, Boss-Lebenspunkte, Chance auf ein schlechtes Feld am roten Rad) | Effekt `factor`, `FactorTarget` |
+| Boss-Lebenspunkte mehr | Effekt `bossHpPlus`: der Wildwood-Boss hat `n` Lebenspunkte mehr (jede Mastery-Stufe +6), vor dem Faktor Boss-Lebenspunkte; im Lauf als Teil von `Mods.bossHp` gerechnet | Effekt `bossHpPlus` |
 | Kraft verstärken | Effekt `powerBoost`: Starfall, Piercing Arrow, Shadow Step oder Vine Chain bekommen `n` mehr | Effekt `powerBoost`, `BoostPower` |
 | Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
 | Hydra | Relic (Legendary): der erste Peg jedes Schusses schickt einen Ball clone in zufällige Richtung ab. | Relic `hydra`, Belohnung `peg` mit `at: 1`, `give: 'clones'` |

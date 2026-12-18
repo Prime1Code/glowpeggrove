@@ -4,7 +4,7 @@
 // every run, grow a small skill tree that only this mode uses.
 
 import { LEVELS } from './levels';
-import { BOSS_LEVELS } from './bosses';
+import { BOSS_LEVELS, levelById } from './bosses';
 import { heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS, mulberry32 } from './game/rules';
 import { mods as fullMods, type Mods } from './game/mods';
@@ -407,7 +407,13 @@ export function runMods(run: RunState, node?: MapNode): Partial<Mods> {
   const shields = fx.factor('eliteShields');
   if (node?.kind === 'elite') { m.shieldExtra += 5 * shields; m.ice += 2 * shields; }
   // the boss's own (Mastery V)
-  if (node?.kind === 'boss') { m.bossHp *= fx.factor('bossHp'); if (fx.n('bossEvery') > 0) m.bossEvery = fx.n('bossEvery'); }
+  if (node?.kind === 'boss') {
+    // more hit points for the boss (every Mastery Tier: +6), before its factor; kept as part of that factor, so the
+    // level's mods keep their shape (replays, co-op)
+    const base = levelById(node.stage).pegs.reduce((a, p) => a + (p.boss?.hp ?? 0), 0), plus = fx.n('bossHpPlus');
+    m.bossHp *= fx.factor('bossHp') * (base > 0 && plus > 0 ? (base + plus) / base : 1);
+    if (fx.n('bossEvery') > 0) m.bossEvery = fx.n('bossEvery');
+  }
   if (node && node.target) m.target = levelTarget(run, node);
   // levels and elites: a quarter more pegs than the Hero Trail level they use (the boss maps have their own)
   if (node?.kind === 'stage' || node?.kind === 'elite') m.morePegs = 0.25;

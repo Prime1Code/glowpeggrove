@@ -80,7 +80,7 @@ export interface Effect {
 export const EFFECT_KEYS = [
   'reward', 'pegs', 'factor', 'powerBoost', 'coinToss', 'relicPicks',
   'respawn', 'redRemoveBad', 'bossDmg', 'brittle', 'shotBonus', 'heroSwap', 'shrineCleanse', 'ashCharm', 'twinSouls',
-  'startRelic', 'rerolls', 'choiceExtra', 'purplePrize', 'ballBag', 'shopSlots', 'pawn', 'bossEvery',
+  'startRelic', 'rerolls', 'choiceExtra', 'purplePrize', 'ballBag', 'shopSlots', 'pawn', 'bossEvery', 'bossHpPlus',
 ] as const;
 export type EffectKey = (typeof EFFECT_KEYS)[number];
 
