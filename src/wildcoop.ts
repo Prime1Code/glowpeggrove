@@ -413,7 +413,8 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     C.onP = () => { if (w.co === C && C.st === 'invited' && !(C.p?.st === 'wait' && C.p.ready?.inv === inv.inv)) back(); };
   }
   /** Host: both wait at the same level, so it begins: one field (the level as it is, the run's mastery tier), each
-   *  player's own balls and shot rules, and a target 1.6 times their average. */
+   *  player's own balls and shot rules, and a target 10% above their average (their own targets differ only through
+   *  relics and curses that change score targets). */
   function hostJoint() {
     const C = w.co;
     if (!C || !C.link.host || C.st !== 'wait' || !C.ready || !C.p?.ready || C.p.st !== 'wait' || C.gone) return;
@@ -423,7 +424,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     if (!n) return;
     const bare: RunState = { ...R, relics: [], curses: [], skills: [], warm: false, hero2: undefined };
     const field = runMods(bare, n);
-    const target = a.target || b.target ? Math.round(((a.target + b.target) * 0.8) / 500) * 500 : 0;
+    const target = a.target || b.target ? Math.round(((a.target + b.target) / 2 * 1.1) / 500) * 500 : 0;
     field.target = target;
     const g: CoopGo = { rid: Math.random().toString(36).slice(2, 10), f: a.f, i: a.i, heroes: [a.hero, b.hero], balls: [a.balls, b.balls], mods: [a.mods, b.mods], field, target };
     // every start of the level (a try again too) gets new colours, if the friend's build reads the seed sent with it
