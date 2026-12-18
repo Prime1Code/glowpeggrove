@@ -35,6 +35,11 @@ h2{font-size:22px}
 .colh h2{color:var(--c);font-size:20px;white-space:nowrap}
 .colh span{font-size:12px;color:var(--muted)}
 .cards{display:grid;gap:8px}
+/* one row per relic family (or single relic) across all rarity columns: the columns share the board's rows (subgrid),
+   a family's tiers stand side by side and a rarity without one of its tiers leaves a gap */
+.board>.col{grid-row:1/-1;display:grid;grid-template-rows:subgrid;row-gap:8px;align-content:start}
+.cell{display:grid;gap:8px;align-content:start}
+@media(max-width:760px){.board>.col{grid-row:auto;grid-template-rows:none}.cell:empty{display:none}}
 .card{display:grid;grid-template-columns:38px minmax(0,1fr);gap:2px 10px;align-items:center;background:var(--board2);border:2px solid var(--c);border-radius:12px;padding:8px;cursor:grab;user-select:none;touch-action:manipulation}
 .card.dragging{opacity:.4}
 .card .g{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:radial-gradient(circle at 35% 30%,#3d8a8a,#173a44);box-shadow:inset 0 0 0 2px var(--rim);grid-row:span 2}
@@ -341,12 +346,18 @@ function flags(r){const b=base(r.id),f=[];
   const w=weakerThan(r,S.relics);if(w)f.push(`<span class="flag warn">schwächer als Stufe ${ROM[w.tier]||w.tier}</span>`);return f.join(' ')}
 const order=(a,b)=>(a.family||a.id).localeCompare(b.family||b.id)||(a.tier||0)-(b.tier||0);
 function board(){
-  $('#board').innerHTML=[1,2,3,4,5].map(k=>{const list=S.relics.filter(r=>r.rarity===k).sort(order);
-    const sub=k===5?'nur über Legendary-Chance':`${S.settings.prices[k]} Münzen`;
-    return `<section class="col" data-r="${k}" style="--c:${RC[k]}"><div class="colh"><h2>${RN[k]} · ${list.length}</h2><span>${sub}</span></div><div class="cards">${list.map(r=>{const av=availText(r);return `
+  // one row per family (a relic without one: a row of its own), in the order of their names (without the tier); each rarity column has a cell in every row
+  const key=r=>r.family||r.id,label=new Map();
+  for(const r of [...S.relics].sort(order))if(!label.has(key(r)))label.set(key(r),r.name.replace(/\s+[IVX]+$/,''));
+  const rows=[...label.keys()].sort((a,b)=>label.get(a).localeCompare(label.get(b))||a.localeCompare(b));
+  const card=r=>{const av=availText(r),k=r.rarity;return `
       <div class="card" draggable="true" tabindex="0" data-id="${esc(r.id)}" style="--c:${RC[r.rarity]}"><span class="g">${esc(r.glyph)}</span><b>${esc(r.name)}${r.family?`<span class="tier">Stufe ${ROM[r.tier]||r.tier}</span>`:''}</b>
       <small>${r.effects.map(e=>esc(fxText(e))).join(' · ')||'–'}${r.fits?` · nur für ${fitsName(r.fits)}`:''}${av?` · ${esc(av)}`:''}</small>
-      <div class="row"><button class="mv" data-mv="-1" aria-label="eine Seltenheit niedriger" ${k===1?'disabled':''}>◀</button><span>${flags(r)}</span><button class="mv" data-mv="1" aria-label="eine Seltenheit höher" ${k===5?'disabled':''}>▶</button></div></div>`}).join('')}</div></section>`}).join('');
+      <div class="row"><button class="mv" data-mv="-1" aria-label="eine Seltenheit niedriger" ${k===1?'disabled':''}>◀</button><span>${flags(r)}</span><button class="mv" data-mv="1" aria-label="eine Seltenheit höher" ${k===5?'disabled':''}>▶</button></div></div>`};
+  $('#board').style.gridTemplateRows=`auto repeat(${rows.length},auto)`;
+  $('#board').innerHTML=[1,2,3,4,5].map(k=>{const list=S.relics.filter(r=>r.rarity===k).sort(order);
+    const sub=k===5?'nur über Legendary-Chance':`${S.settings.prices[k]} Münzen`;
+    return `<section class="col" data-r="${k}" style="--c:${RC[k]}"><div class="colh"><h2>${RN[k]} · ${list.length}</h2><span>${sub}</span></div>${rows.map(g=>`<div class="cell">${list.filter(r=>(r.family||r.id)===g).map(card).join('')}</div>`).join('')}</section>`}).join('');
   odds();diff();
 }
 const move=(id,to)=>{const r=S.relics.find(x=>x.id===id);if(!r||to<1||to>5)return;r.rarity=to;save();board()};
