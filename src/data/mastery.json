@@ -74,9 +74,14 @@
   {
    "name": "Mastery V",
    "title": "Wrath",
-   "desc": "The boss also uses a skill every 3rd shot. Every 5th shot of a level costs a ball. The Wildwood boss has 6 more hit points.",
+   "desc": "The boss has 10% more hit points and also uses a skill every 3rd shot. Every 5th shot of a level costs a ball. The Wildwood boss has 6 more hit points.",
    "bonus": 2,
    "effects": [
+    {
+     "key": "factor",
+     "target": "bossHp",
+     "mult": 1.1
+    },
     {
      "key": "bossEvery",
      "n": 3
