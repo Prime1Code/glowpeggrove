@@ -9,7 +9,8 @@
     "test:saves": "node tools/migration-chain.mjs",
     "levels": "node tools/levels.mjs",
     "editor": "node tools/editor-data.mjs",
-    "import": "node tools/import-effects.mjs"
+    "import": "node tools/import-effects.mjs",
+    "version-up": "node tools/version-up.mjs"
   },
   "repository": {
     "type": "git",
