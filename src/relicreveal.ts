@@ -85,7 +85,7 @@ function tremble(card: HTMLElement, ms: number, amp: number, rise: number) {
   return card.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' });
 }
 
-/** the sound as a card lies face up, by rarity: Common, Uncommon and Rare only their flip, Epic magic, Legendary the
+/** the sound as a card lies face up, by rarity: Common, Uncommon and Rare only their flip, Epic only the swell of its charge, Legendary the
  *  opening of the Grand Finale's Ode to Joy (earlier choices, to go back to: debug/relic-sounds.md) */
 const SOUND: Array<() => void> = [
   () => {},
@@ -95,9 +95,9 @@ const SOUND: Array<() => void> = [
   () => epicSound.play(),
   () => audio.odeClip(4, 0.9),
 ];
-/** Epic's sound, and whether the swell plays while it charges: a setting the test page (debug/relicreveal.html) swaps
- *  to compare choices; the game keeps this one */
-export const epicSound = { play: (): unknown => audio.play('magic', { volume: 0.5 }), swell: true };
+/** Epic's sound, and whether the swell plays while it charges: no sound of its own, only the swell (choice J of
+ *  debug/epicsounds.ts). The test pages swap it to compare choices; the game keeps this one. */
+export const epicSound = { play: (): unknown => undefined, swell: true };
 /** the swell while an Epic or a Legendary card charges */
 const charging = (r: number) => { if (r === 5 || epicSound.swell) audio.play('swell', { volume: 0.35, rate: 1.35 }); };
 /** The card's turn, like a playing card flipped over, in two sounds timed to it: the swish (loudest SWISH_PEAK ms in)

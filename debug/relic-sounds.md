@@ -11,7 +11,7 @@ Damit eine frühere Zuordnung zurückgeholt werden kann. Die Töne stehen in `sr
 | Common | nur Umdrehen (`flip`, `flipland`) | – |
 | Uncommon | nur Umdrehen (wie Common) | – |
 | Rare | nur Umdrehen (wie Common) | – |
-| Epic | `magic` (Lautstärke 0.5) | `swell` (0.35, Tempo 1.35) |
+| Epic | kein eigener Ton, nur der Aufbau-Ton (Auswahl J der Epic-Testseite `debug/epicsound.html`) | `swell` (0.35, Tempo 1.35) |
 | Legendary | Ode an die Freude, Anfang, 4 s, ausgeblendet über die letzten 1,5 s (`audio.odeClip(4, 0.9)`) | `swell` (0.35, Tempo 1.35) |
 
 ## Frühere Zuordnungen
@@ -30,6 +30,11 @@ const SOUND: Array<() => void> = [
   () => audio.odeClip(3.5, 0.9),
 ];
 ```
+
+### Epic bis Commit b8d26a7
+
+`magic` (Lautstärke 0.5) beim Aufdecken, nach dem `swell`: `epicSound = { play: () => audio.play('magic', { volume: 0.5 }), swell: true }`.
+Die verglichenen Alternativen A–K stehen in `debug/epicsounds.ts`.
 
 ### Davor (verworfen)
 
