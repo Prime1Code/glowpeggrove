@@ -1593,3 +1593,111 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .trail-chip.on { box-shadow: inset 0 0 0 3px #ffd35a, 0 0 12px rgba(255, 211, 90, 0.85); }
 .trail-chip.locked { filter: grayscale(1) brightness(0.55); }
 .trail-chip.locked::after { content: ''; position: absolute; inset: 9px; background: url('/ui/lock.webp') center / contain no-repeat; filter: invert(1) drop-shadow(0 1px 2px #000); }
+
+/* ---------- relic reveal (src/relicreveal.ts): the cards of a relic choice turn over, each by its rarity ---------- */
+.ware { isolation: isolate; }
+/* face down: the wooden back hides the card and its rarity (rim and glow alike) */
+.ware.rv-down { border-color: #ffe9b8; box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 11px 16px rgba(0, 0, 0, 0.35); cursor: default; }
+.ware.rv-down > :not(.rv-back) { visibility: hidden; }
+.rv-busy .ware:hover { transform: none; }
+.rv-back {
+  position: absolute; inset: -4px; z-index: 3; display: grid; place-items: center; border-radius: 18px; pointer-events: none;
+  border: 4px solid #ffe9b8; box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 220, 150, 0.16), transparent 60%),
+    repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.035) 0 6px, transparent 6px 15px),
+    linear-gradient(165deg, #5a3290, #2c1260 55%, #1a0838);
+}
+.rv-back::before { content: ''; position: absolute; inset: 9px; border-radius: 11px; border: 2px solid rgba(255, 233, 184, 0.28); }
+.rv-seed {
+  width: 76px; height: 76px; display: grid; place-items: center; background: url('/hud/badge.webp') center / contain no-repeat;
+  filter: drop-shadow(0 4px 0 rgba(40, 14, 0, 0.45));
+}
+.rv-seed::after {
+  content: ''; width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 22%, #ffe9b8 45%, rgba(255, 220, 150, 0) 72%);
+  animation: rvSeed 1.6s ease-in-out infinite;
+}
+@keyframes rvSeed { 50% { transform: scale(1.25); opacity: 0.75; } }
+/* charging before the turn: the back glows in the rarity's colour (--rc), the longer the rarer */
+.rv-charge .rv-back { animation: rvCharge var(--ct, 0.3s) ease-in forwards; }
+.rv-charge .rv-seed::after { animation: rvSeedCharge var(--ct, 0.3s) ease-in forwards; }
+.ware.r2 { --ct: 0.12s; } .ware.r3 { --ct: 0.38s; } .ware.r4 { --ct: 0.8s; } .ware.r5 { --ct: 1.25s; }
+@keyframes rvCharge { to { border-color: var(--rc); box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 0 28px 6px var(--rc); } }
+@keyframes rvSeedCharge { to { transform: scale(2.3); background: radial-gradient(circle, #fff 0 25%, var(--rc) 50%, transparent 72%); } }
+
+/* a Legendary after a level: the board and the other cards dim while it turns */
+.rv-busy .wild-panel::after {
+  content: ''; position: absolute; inset: -30px; z-index: 1; border-radius: 30px; pointer-events: none;
+  background: rgba(8, 2, 24, 0.6); opacity: 0; transition: opacity 0.4s ease;
+}
+.rv-dim .wild-panel::after { opacity: 1; }
+.screen.rv-busy { transition: background-color 0.4s ease; }
+.screen.rv-dim { background-color: rgba(4, 0, 14, 0.5); }
+.ware.rv-focus { z-index: 2; }
+
+/* the bursts once a card is face up */
+.rv-fx { position: absolute; pointer-events: none; font-style: normal; }
+.rv-dust { left: 50%; bottom: 10px; }
+.rv-dust i { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: rgba(225, 225, 235, 0.55); opacity: 0;
+  animation: rvDust 0.8s var(--d) ease-out forwards; }
+@keyframes rvDust { 0% { opacity: 0.9; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(var(--x), -16px) scale(2.2); } }
+.rv-motes { inset: 0; }
+.rv-motes i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #e4ff9a; box-shadow: 0 0 8px 2px #8aff6a; opacity: 0;
+  animation: rvMote var(--t) var(--d) ease-out forwards; }
+@keyframes rvMote { 0% { opacity: 0; transform: translate(0, 0) scale(0.5); } 20% { opacity: 1; } 45% { opacity: 0.4; } 65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1); } }
+.rv-ring { left: 50%; top: 50%; width: 70px; aspect-ratio: 1; margin: -35px; border-radius: 50%; border: 3px solid var(--rc);
+  box-shadow: 0 0 14px var(--rc), inset 0 0 10px var(--rc); opacity: 0; animation: rvRing 0.9s ease-out forwards; }
+.rv-ring2 { border-width: 2px; animation-delay: 0.16s; animation-duration: 1.1s; }
+@keyframes rvRing { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(3.6); } }
+.rv-shine { inset: 0; overflow: hidden; border-radius: 14px; }
+.rv-shine i { position: absolute; top: -20%; bottom: -20%; left: -45%; width: 32%; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent); animation: rvShine 0.9s 0.05s ease-in-out forwards; }
+@keyframes rvShine { to { left: 130%; } }
+.rv-sparks { left: 50%; top: 50%; width: 0; height: 0; z-index: 4; }
+.rv-sparks i { position: absolute; width: 13px; height: 13px; margin: -6.5px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0 25%, var(--rc) 50%, transparent 72%);
+  animation: rvSpark 1.1s var(--d) cubic-bezier(.15, .7, .3, 1) forwards; }
+@keyframes rvSpark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(0.4); } 70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--r)) scale(1.3); } }
+/* the Grand Finale's rays, in the rarity's colour, turning behind the card's face */
+.rv-rays { left: 50%; top: 50%; z-index: -1; width: var(--s); aspect-ratio: 1; margin: calc(var(--s) / -2);
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 65%, transparent) 0 7deg, transparent 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, transparent 66%); mask: radial-gradient(circle, #000 12%, transparent 66%);
+  opacity: 0; animation: rvRays 1.6s ease-out forwards; }
+@keyframes rvRays { 0% { opacity: 0; transform: rotate(0) scale(0.4); } 20% { opacity: 1; transform: rotate(14deg) scale(1); }
+  70% { opacity: 0.85; } 100% { opacity: 0; transform: rotate(60deg) scale(1.08); } }
+/* Legendary: a rainbow runs once round the rim (the Grand Finale's colours) */
+.rv-rim { inset: -11px; z-index: 4; border-radius: 26px; padding: 6px; overflow: hidden; opacity: 0;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: rvRim 1.8s ease-in-out forwards; }
+.rv-rim i { position: absolute; left: 50%; top: 50%; width: 300%; aspect-ratio: 1; margin: -150% 0 0 -150%;
+  background: conic-gradient(#ff7a6a, #ffe75a, #7aff9a, #6ad8ff, #d08aff, #ff7a6a); animation: raySpin 1.8s linear forwards; }
+@keyframes rvRim { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+/* Legendary after a level: golden stars fall over the screen, and the Grand Finale's ribbon says so */
+.rv-stars { position: fixed; inset: 0; z-index: 5; overflow: hidden; }
+.rv-stars i { position: absolute; top: -4%; width: 16px; height: 16px; opacity: 0;
+  clip-path: polygon(50% 0, 61% 37%, 100% 38%, 69% 60%, 80% 100%, 50% 76%, 20% 100%, 31% 60%, 0 38%, 39% 37%);
+  filter: drop-shadow(0 0 6px rgba(255, 220, 120, 0.9)); animation: rvStar var(--t) var(--d) ease-in forwards; }
+@keyframes rvStar { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 8% { opacity: 1; } 85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), 108vh) rotate(320deg); } }
+.screen > .rv-banner.fbanner { position: absolute; z-index: 6; animation: rvBanner 2.3s cubic-bezier(.2, 1.3, .4, 1) forwards; }
+.rv-banner .plate span { font-size: calc(var(--w) * 0.1); }
+@keyframes rvBanner {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-6deg); }
+  16% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(1deg); }
+  26% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -90%) scale(0.85); }
+}
+/* a Legendary stays crowned by slowly turning golden rays while the choice is open */
+.ware.rv-aura::before {
+  content: ''; position: absolute; left: 50%; top: 50%; z-index: -1; width: 150%; aspect-ratio: 1; translate: -50% -50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 220, 120, 0.34) 0 7deg, transparent 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 62%); mask: radial-gradient(circle, #000 10%, transparent 62%);
+  animation: raySpin 16s linear infinite, fadeIn 0.8s ease;
+}
+.legend-note.rv-hidden { display: none; }
+.legend-note { animation: fadeIn 0.6s ease; }
+@media (prefers-reduced-motion: reduce) { .ware.rv-aura::before, .rv-seed::after { animation: none; } }

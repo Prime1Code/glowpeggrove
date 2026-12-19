@@ -12,6 +12,7 @@ import { PEG_ART } from './wildview';
 import { BALL_TRAILS, trailsFor } from './balltrails';
 import { closeOn, confetti, fmt, heroMedal } from './screenctx';
 import type { WildCore } from './wildscreens';
+import { revealRelics } from './relicreveal';
 
 /** what these screens use of Wildwood Co-op (made after them, so called through `w`) */
 interface CoopLate {
@@ -52,7 +53,10 @@ export function createWildShop(w: WildCore & CoopLate) {
   function confirmPick(el: HTMLElement, ok: string, act: () => void) {
     const box = document.createElement('div');
     box.className = 'screen wconfirm';
-    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><div class="${el.className} still">${el.innerHTML}</div>
+    // the card shown again, without the bursts of its reveal
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('.rv-fx, .rv-back').forEach((e) => e.remove());
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><div class="${el.className} still">${copy.innerHTML}</div>
       <div class="row"><button class="btn primary wc-ok">${esc(ok)}</button><button class="btn secondary wc-no">Cancel</button></div></div>`;
     c.ui.appendChild(box);
     const close = () => box.remove();
@@ -60,6 +64,12 @@ export function createWildShop(w: WildCore & CoopLate) {
     box.querySelector<HTMLElement>('.wc-ok')!.addEventListener('click', () => { close(); act(); });
     box.querySelector<HTMLElement>('.wc-ok')!.focus();
   }
+
+  /** the relics last revealed (where, and which), so drawing the same choice again (the second of two picks, Ball Bag)
+   *  does not reveal them again; `rerolled`: the next reveal is the short one of a reroll */
+  let revealed = { at: '', ids: new Set<string>() };
+  let rerolled = false;
+  let shopRevealed = '';
 
   function rewardScreen() {
     const R = run(), P = R.pending!;
@@ -90,6 +100,18 @@ export function createWildShop(w: WildCore & CoopLate) {
           </div>
         </div></div>`);
     wireChips();
+    {
+      // after a level (and an Elite Level) the full reveal; Keepsake and a reroll the short one; the shrine's relics are face up
+      const at = `${R.seed}:${R.progress}:${R.node}:${P.kind}`;
+      const again = revealed.at === at && P.choices.every((id) => revealed.ids.has(id));
+      const screen = c.ui.querySelector<HTMLElement>('.screen'), wares = c.ui.querySelector<HTMLElement>('.shop-wares');
+      if (screen && wares) {
+        if (!again) revealRelics(screen, wares, rerolled || keepsake ? 'quick' : P.picks !== undefined ? 'level' : 'shine', c.ui.querySelector<HTMLElement>('.legend-note'));
+        else if (keepsake || P.picks !== undefined) wares.querySelectorAll<HTMLElement>('.ware.r5').forEach((el) => el.classList.add('rv-aura'));
+      }
+      revealed = { at, ids: new Set(P.choices) };
+      rerolled = false;
+    }
     const done = () => { R.pending = undefined; save(); mapScreen(); };
     c.ui.querySelectorAll<HTMLElement>('.ware').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Take it', () => {
       gainRelic(R, el.dataset.id!);
@@ -103,6 +125,7 @@ export function createWildShop(w: WildCore & CoopLate) {
       const other = w.co?.p?.ch && w.co.p.ch.f === R.progress && w.book.coopRun?.ch?.f === R.progress ? w.co.p.ch.choices : [];
       P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined ? LEGEND_CHANCE : SHRINE_LEGEND_CHANCE, other);
       if (w.co && w.book.coopRun?.ch?.f === R.progress) w.book.coopRun.ch = { f: R.progress, choices: [...P.choices] };
+      rerolled = true;
       save(); rewardScreen();
     });
     on('#b-bag', () => { const k = runFx(R).n('ballBag'); R.balls += k; R.log.push(`${fxName(R, 'ballBag', 'Ball Bag')}: +${k} balls instead of a relic`); if (picks > 1) { P.picks = picks - 1; save(); rewardScreen(); } else done(); });
@@ -149,6 +172,12 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();
+    // the Epic and Legendary relics glint once as the shop opens (not again after each purchase)
+    if (shopRevealed !== `${R.seed}:${at}`) {
+      shopRevealed = `${R.seed}:${at}`;
+      const screen = c.ui.querySelector<HTMLElement>('.screen'), wares = c.ui.querySelector<HTMLElement>('.shop-wares');
+      if (screen && wares) revealRelics(screen, wares, 'shine');
+    }
     c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Buy', () => {
       const r = relicById(el.dataset.id!);
       if (!r) return;
