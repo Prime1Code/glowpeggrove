@@ -225,7 +225,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     // the friend's relics after a level played together are known: this player's choice is drawn without them
     const P = R.pending;
     if (P?.kind === 'relic' && P.hold && C.p.ch && C.p.ch.f === R.progress) {
-      P.choices = relicChoices(R, choiceCount(R) + (P.picks ?? 1) - 1, P.rare, 1, LEGEND_CHANCE, C.p.ch.choices);
+      P.choices = relicChoices(R, choiceCount(R, 'level', 1) + (P.picks ?? 1) - 1, P.rare, 1, LEGEND_CHANCE, C.p.ch.choices);
       P.hold = false;
       w.book.coopRun!.ch = { f: R.progress, choices: [...P.choices] };
       save();

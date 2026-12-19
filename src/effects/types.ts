@@ -37,7 +37,8 @@ export interface Effect {
   /** shot, peg, lastBall, bucket, trick: at most this many times a level */
   perLevel?: number;
   /** shot, peg, lastBall, bucket, trick: only in this many percent of the times its trigger comes (0 to 100; left out:
-   *  always). `every` (below, shared with respawn): only every n-th time, counted per level. */
+   *  always). `every` (below, shared with respawn): only every n-th time, counted per level.
+   *  choiceChance: the chance (0 to 100) that a relic choice shows `n` (default 1) relics more. */
   chance?: number;
   /** peg: also during the Grand Finale (default yes) */
   finale?: boolean;
@@ -80,7 +81,7 @@ export interface Effect {
 export const EFFECT_KEYS = [
   'reward', 'pegs', 'factor', 'powerBoost', 'coinToss', 'relicPicks',
   'respawn', 'redRemoveBad', 'bossDmg', 'brittle', 'shotBonus', 'heroSwap', 'shrineCleanse', 'ashCharm', 'twinSouls',
-  'startRelic', 'rerolls', 'choiceExtra', 'purplePrize', 'ballBag', 'shopSlots', 'pawn', 'bossEvery', 'bossHpPlus',
+  'startRelic', 'rerolls', 'choiceExtra', 'choiceChance', 'purplePrize', 'ballBag', 'shopSlots', 'pawn', 'bossEvery', 'bossHpPlus',
 ] as const;
 export type EffectKey = (typeof EFFECT_KEYS)[number];
 

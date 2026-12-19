@@ -241,7 +241,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>
         </div></div>`);
     wireChips();
-    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R), true, salt, SHRINE_LEGEND_CHANCE), rare: true }; save(); rewardScreen(); };
+    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'shrine', salt), true, salt, SHRINE_LEGEND_CHANCE), rare: true }; save(); rewardScreen(); };
     // like the shop: nothing happens on the first tap, the picked option is shown again and only its button does it
     const pick = (sel: string, ok: string, act: () => void) => on(sel, () => confirmPick($(sel), ok, act));
     pick('#b-rest', 'Rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
