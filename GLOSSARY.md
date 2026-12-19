@@ -57,10 +57,12 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Run | Ein Wildwood-Lauf vom Lager bis zum Boss | `RunState`, `book.run` |
 | Progress | Der Schritt auf der Karte (1 bis 10), nicht „Floor“. Im Code und in Co-op-Nachrichten ist `f` der Index des Schritts (0 bis 9; übertragen, daher unverändert) | `progress`, `PROGRESS_STEPS`, `SEASON_STEPS` |
 | Season | Ein Waldabschnitt mit eigener Farbe | `SEASONS`, `seasonOf` |
-| Stop | Ein Punkt auf der Karte (Level, Elite Level, Shop, Shrine, Boss). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |
+| Stop | Ein Punkt auf der Karte (Level, Elite Level, Boss; bis Build 222 auch Shop und Shrine, seitdem stehen sie als Wayside Stops am Trail). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |
 | Elite Level | Das Tor einer Season, alle Wege führen hindurch | `'elite'` |
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` |
+| Wayside Shop / Wayside Shrine | Shop bzw. Shrine am Wegesrand (seit Build 223): steht neben einem Trail, auf dem Weg hält man an („Stop here“) oder geht weiter („Walk on“). Vor dem Boss stehen beide nebeneinander, man hält an höchstens einem | `Wayside`, `MapNode.ways`, `WAYSIDE_INFO` |
+| Wayside Stop | Oberbegriff für Wayside Shop und Wayside Shrine. Gespeichert: getroffen (`run.ways`, 1 angehalten, 0 vorbei), der Trail unterwegs (`run.trail`), der Stop, an dem man steht (`run.stop`) | `wayKey`, `waysOn`, `placeWaysides`, `wayPlacer` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
 | Relic editor | Seite zum Bearbeiten von Relics, Skills und Mastery Tiers. Drei Exporte (`relics.json`, `skills.json`, `mastery.json`), die `npm run import -- <Dateien>` prüft und nach `src/data` schreibt | `editor/index.html`, `npm run editor`, `npm run import` |
 | Effekt (Effektblock) | Ein Baustein einer Relic, eines Skills oder einer Mastery-Stufe, `{ key, … }`. Reihenfolge im Lauf: Skills, dann Relics, dann Mastery. Stufen einer Relic-Familie ersetzen sich (die höchste zählt), Skills und Mastery stapeln sich | `Effect`, `EFFECT_KEYS` (src/effects/types.ts), `applyEffect` |

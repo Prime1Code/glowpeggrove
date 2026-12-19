@@ -232,7 +232,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       if (C.st === 'reward') { rewardScreen(); return; }
     }
     // the friend had no balls left for a level: the run is over for both (in a level, shop or shrine: once back on the map)
-    if (C.p.out && ['map', 'choose', 'invited', 'wait', 'balls'].includes(C.st)) { document.querySelector('.wconfirm')?.remove(); friendOut(); return; }
+    if (C.p.out && ['map', 'trail', 'choose', 'invited', 'wait', 'balls'].includes(C.st)) { document.querySelector('.wconfirm')?.remove(); friendOut(); return; }
     if (C.st === 'map' && coopResolve()) return;
     hostJoint();
     // the friend invites this player to their stop (only on the map, or while choosing how to play a stop)
@@ -293,7 +293,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     if (C.p.done < run().progress) return `Waiting for ${pn()} to finish Progress ${run().progress + 1}.`;
     return null;
   };
-  const COOP_ST: Record<string, string> = { map: 'on the map', wait: 'waiting to play together', play: 'playing a level', joint: 'playing with you', shop: 'at a shop or shrine', reward: 'choosing a relic', over: 'the run is over', setup: 'choosing skills and a hero', result: 'looking at the results', choose: 'choosing how to play a level', invited: 'answering your invitation', balls: 'out of balls' };
+  const COOP_ST: Record<string, string> = { map: 'on the map', wait: 'waiting to play together', play: 'playing a level', joint: 'playing with you', shop: 'at a shop or shrine', trail: 'on the way to a level', reward: 'choosing a relic', over: 'the run is over', setup: 'choosing skills and a hero', result: 'looking at the results', choose: 'choosing how to play a level', invited: 'answering your invitation', balls: 'out of balls' };
   /** One line on where the friend is. */
   const partnerLine = () => {
     const C = w.co!, p = C.p, R = run();
@@ -319,8 +319,9 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const next = f === 0 ? run().map[0].map((_, k) => k) : run().map[f - 1]?.[a.i]?.next ?? [];
     return next.includes(i) ? 'join' : null;
   }
-  /** the friend is free to answer an invitation: on the map or choosing how to play a stop, not in a level, shop or shrine */
-  const partnerFree = () => !!w.co && !w.co.gone && !!w.co.p && ['map', 'choose', 'invited'].includes(w.co.p.st);
+  /** the friend is free to answer an invitation: on the map (or on a trail), or choosing how to play a stop, not in a
+   *  level, shop or shrine */
+  const partnerFree = () => !!w.co && !w.co.gone && !!w.co.p && ['map', 'trail', 'choose', 'invited'].includes(w.co.p.st);
   const sameStop = (rd: CoopReady | null | undefined, f: number, i: number) => !!rd && rd.f === f && rd.i === i;
 
   /** A level reached on the map (or tried again): alone, or with the friend after an invitation. Elites and the boss
@@ -372,7 +373,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       if (inv && p?.dec === inv) { toast(`${C.link.partner || 'Your friend'} declined`); back(); return; }
       // the invitation is answered by coming here; the friend went off to something else (or invites to another
       // stop themselves: the host's invitation stands, the guest's gives way)
-      const away = p && !C.gone && !['map', 'choose', 'invited', 'wait'].includes(p.st);
+      const away = p && !C.gone && !['map', 'trail', 'choose', 'invited', 'wait'].includes(p.st);
       const other = p?.st === 'wait' && !sameStop(p.ready, f, i) && !C.link.host;
       if (!help && (away || other)) { back(); return; }
       if (help && (!p || p.st !== 'wait' || !sameStop(p.ready, f, i))) { back(); return; }
@@ -404,6 +405,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       if (how === 'help') { jointWait(n, false, inv); return; }
       if (R.balls < 1) { meOut(); return; }
       if (R.progress !== inv.f || R.node !== inv.i) { R.progress = inv.f; R.node = inv.i; R.path = [...(R.path ?? []).slice(0, inv.f), inv.i]; }
+      R.trail = undefined;
       R.playing = true;
       save();
       jointWait(n);

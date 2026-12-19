@@ -5,7 +5,7 @@ import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import {
   relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
-  curseById, NODE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
+  curseById, NODE_INFO, WAYSIDE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
   type MapNode, tierIndex,
 } from './wildwood';
 import { PEG_ART } from './wildview';
@@ -132,7 +132,8 @@ export function createWildShop(w: WildCore & CoopLate) {
   let cleansed: { at: string; ids: string[] } | null = null;
 
   function shopScreen() {
-    const R = run(), S = R.shop!, at = `${R.progress}:${R.node}`;
+    // the shop's own key: its Wayside Stop, or (maps until build 222) its stop on the map
+    const R = run(), S = R.shop!, at = R.stop ?? `${R.progress}:${R.node}`;
     if (cleansed?.at !== at) cleansed = { at, ids: [] };
     const here = cleansed;
     if (w.co) coopSt('shop');
@@ -201,7 +202,8 @@ export function createWildShop(w: WildCore & CoopLate) {
 
   /** The map info: what each peg on the map stands for, in a dialog of its own (the info button on the map). */
   function mapInfo(art: (k: MapNode['kind']) => string) {
-    const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => `<div class="info-row"><img src="${art(k)}" alt=""/><div><b>${NODE_INFO[k].name}</b><small>${esc(NODE_INFO[k].desc)}</small></div></div>`).join('');
+    const row = (k: MapNode['kind'], name: string, desc: string) => `<div class="info-row"><img src="${art(k)}" alt=""/><div><b>${name}</b><small>${esc(desc)}</small></div></div>`;
+    const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => (k === 'shop' || k === 'shrine' ? row(k, WAYSIDE_INFO[k].name, WAYSIDE_INFO[k].desc) : row(k, NODE_INFO[k].name, NODE_INFO[k].desc))).join('');
     infoDialog('Map Info', `<div class="info-rows">${rows}</div>`);
   }
 

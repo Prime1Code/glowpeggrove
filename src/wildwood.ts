@@ -1,9 +1,10 @@
-// Wildwood Run: a roguelike trek through the grove. A map of nodes (levels, elite levels, shops and
-// shrines), a boss at the end. Balls are your life and carry from level to level; each level has a score target.
-// Relics bend the rules in your favour, curses against you; coins buy things in shops. Seeds of Light, earned on
-// every run, grow a small skill tree that only this mode uses.
+// Wildwood Run: a roguelike trek through the grove. A map of nodes (levels and elite levels, with Wayside Shops and
+// Wayside Shrines beside the trails), a boss at the end. Balls are your life and carry from level to level; each
+// level has a score target. Relics bend the rules in your favour, curses against you; coins buy things in shops.
+// Seeds of Light, earned on every run, grow a small skill tree that only this mode uses.
 
 import { LEVELS } from './levels';
+import { wayPlacer, WAY_CLEAR, type Pt } from './wildgeom';
 import { BOSS_LEVELS, levelById } from './bosses';
 import { heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS, mulberry32 } from './game/rules';
@@ -124,8 +125,15 @@ export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (
 
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'shrine' | 'boss';
-export interface MapNode { kind: NodeKind; stage: number; next: number[]; target: number }
-export const PROGRESS_STEPS = 10; // Progress steps: three seasons, a rest and the boss
+/** A Wayside Stop (since build 223): a shop or shrine beside the trail to stop `to` of the next step. Where it stands
+ *  on the map (x, y) and where its side path leaves the trail (ax, ay) are kept, so the map always looks the same.
+ *  `or`: one of the two before the boss, where the player stops at one of them at most. */
+export interface Wayside { to: number; kind: WaysideKind; x: number; y: number; ax: number; ay: number; or?: true }
+export type WaysideKind = 'shop' | 'shrine';
+/** A stop on the map. Since build 223 every stop is a level (or the boss): shops and shrines stand beside the trails
+ *  (`ways`); runs started before keep their 'shop' and 'shrine' stops. */
+export interface MapNode { kind: NodeKind; stage: number; next: number[]; target: number; ways?: Wayside[] }
+export const PROGRESS_STEPS = 10; // Progress steps: three seasons of levels and the boss
 export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: string }> = {
   stage: { name: 'Level', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
   elite: { name: 'Elite Level', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and shielded pegs; a rare relic, extra coins and a Seed of Light.' },
@@ -133,17 +141,56 @@ export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: st
   shrine: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare relic, or accept a curse for a rare relic and 30 coins.' },
   boss: { name: 'Boss', glyph: '♛', desc: 'Defeat the boss to win the run.' },
 };
+export const WAYSIDE_INFO: Record<WaysideKind, { name: string; desc: string }> = {
+  shop: { name: 'Wayside Shop', desc: 'Beside a trail: stop on your way or walk on. Spend coins on relics, balls or cleansing.' },
+  shrine: { name: 'Wayside Shrine', desc: 'Beside a trail: stop on your way or walk on. One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare relic, or accept a curse for a rare relic and 30 coins.' },
+};
+/** a Wayside Stop's key in the run (`RunState.ways`, `RunState.stop`): its trail and kind */
+export const wayKey = (f: number, i: number, w: Wayside) => `${f}:${i}>${w.to}:${w.kind}`;
+/** the Wayside Stops beside the trail from stop i of step f (-1: the camp) to stop j of the next step, in the order
+ *  the trail passes them */
+export function waysOn(run: RunState, f: number, i: number, j: number): Wayside[] {
+  if (f < 0) return [];
+  return (run.map[f]?.[i]?.ways ?? []).filter((w) => w.to === j).sort((a, b) => b.ay - a.ay);
+}
 
 /** Score target of a level at a Progress step (before relics and curses). */
 const baseTarget = (progress: number, elite: boolean) => Math.round(((35000 + progress * 6000) * (elite ? 1.3 : 1)) / 500) * 500;
 
-/** The steps of the three seasons with levels; the last step of each is its elite level, the only stop there, so
- * every trail leads through it. The fourth season (the Hollow Grove) is a rest (a shrine and a shop) and the boss. */
-const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7]];
+/** The steps of the three seasons; the last step of each is its elite level, the only stop there, so every trail
+ * leads through it. The fourth season (the Hollow Grove) is the boss. */
+const SEASON_STEPS = [[0, 1, 2], [3, 4, 5], [6, 7, 8]];
 const GATES = SEASON_STEPS.map((steps) => steps[steps.length - 1]);
+const LAST_GATE = GATES[GATES.length - 1];
 
-function makeMap(seed: number): MapNode[][] {
-  const rnd = mulberry32(seed);
+/** A new map: maps are drawn until one keeps the rule that every path through every season passes a Wayside Stop
+ *  (nearly always the first or second; the last one drawn is taken in any case). */
+export function makeMap(seed: number): MapNode[][] {
+  let map: MapNode[][] = [];
+  for (let k = 0; k < 40; k++) {
+    map = drawMap(seed, k);
+    if (uncoveredPaths(map) === 0) break;
+  }
+  return map;
+}
+
+/** how many paths through a season pass no Wayside Stop (0: the map keeps the rule) */
+export function uncoveredPaths(map: MapNode[][]) {
+  let n = 0;
+  SEASON_STEPS.forEach((ss, si) => {
+    const gate = ss[ss.length - 1], from = si === 0 ? 0 : GATES[si - 1];
+    const walk = (f: number, i: number, hit: boolean): void => {
+      if (f === gate) { if (!hit) n++; return; }
+      const node = map[f][i];
+      for (const j of node.next) walk(f + 1, j, hit || !!node.ways?.some((w) => w.to === j));
+    };
+    map[from].forEach((_, i) => walk(from, i, false));
+  });
+  return n;
+}
+
+function drawMap(seed: number, attempt: number): MapNode[][] {
+  const rnd = mulberry32(seed + attempt * 104729);
   const steps: MapNode[][] = [];
   const used: number[] = [];
   const pickLevel = (progress: number) => {
@@ -154,37 +201,12 @@ function makeMap(seed: number): MapNode[][] {
     used.push(pick);
     return pick;
   };
-  const levelNode = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', stage: pickLevel(f), next: [], target: baseTarget(f, elite) });
-  // each season has one step of levels only, so every trail plays at least one level before the season's elite:
-  // the first step, one of the second season's two, and the third season's only one
-  const mustAt = SEASON_STEPS.map((steps) => { const ok = steps.filter((f) => !GATES.includes(f)); return steps[0] === 0 ? 0 : ok[Math.floor(rnd() * ok.length)]; });
-  // each season: one shrine between its start and its elite, on a step that is not the season's level-only one; where
-  // the season has no such step (the third), the shrine waits at the rest before the boss
-  const shrineAt = SEASON_STEPS.map((steps) => { const ok = steps.filter((f) => f > 0 && !GATES.includes(f) && !mustAt.includes(f)); return ok.length ? ok[Math.floor(rnd() * ok.length)] : PROGRESS_STEPS - 2; });
+  // the score targets climb as they did on the shorter map (until build 222): the last elite asks what it did then
+  const levelNode = (f: number, elite = false): MapNode => ({ kind: elite ? 'elite' : 'stage', stage: pickLevel(f), next: [], target: baseTarget((f * 7) / LAST_GATE, elite) });
   for (let f = 0; f < PROGRESS_STEPS; f++) {
-    let row: MapNode[];
-    if (f === PROGRESS_STEPS - 1) row = [{ kind: 'boss', stage: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }];
-    else if (GATES.includes(f)) row = [levelNode(f, true)];
-    // the rest before the boss: a shop, and the third season's shrine joins it (below)
-    else if (f === PROGRESS_STEPS - 2) row = [{ kind: 'shop', stage: -1, next: [], target: 0 }];
-    else {
-      const must = mustAt.includes(f);
-      const n = f === 0 ? 3 : 2 + Math.floor(rnd() * 2);
-      row = [];
-      for (let i = 0; i < n; i++) {
-        const r = rnd();
-        // levels mostly, now and then a shop or a shrine; every row keeps at least one level
-        // (one shrine per step at most: where the season's shrine stands, or one is there already, a shop instead)
-        // (and one shop per step at most: a second one beside it offers nothing new, a level instead)
-        const shrine = r >= 0.82 && !shrineAt.includes(f) && !row.some((x) => x.kind === 'shrine');
-        const shop = !shrine && !row.some((x) => x.kind === 'shop');
-        row.push(must || r < 0.62 || (!shrine && !shop) ? levelNode(f) : { kind: shrine ? 'shrine' : 'shop', stage: -1, next: [], target: 0 });
-      }
-      if (!row.some((x) => x.kind === 'stage')) row[0] = levelNode(f);
-    }
-    // the season's shrine, unless the step already has one (two of the same side by side offer nothing new)
-    if (shrineAt.includes(f) && !row.some((x) => x.kind === 'shrine')) row.splice(Math.floor(rnd() * (row.length + 1)), 0, { kind: 'shrine', stage: -1, next: [], target: 0 });
-    steps.push(row);
+    if (f === PROGRESS_STEPS - 1) steps.push([{ kind: 'boss', stage: BOSS_LEVELS[Math.floor(rnd() * BOSS_LEVELS.length)].id, next: [], target: 0 }]);
+    else if (GATES.includes(f)) steps.push([levelNode(f, true)]);
+    else { const n = f === 0 ? 3 : 2 + Math.floor(rnd() * 2); steps.push(Array.from({ length: n }, () => levelNode(f))); }
   }
   // paths: a staircase between neighbouring steps, so trails never cross and every node is reachable;
   // where both sides step at once, one more crossing-free link is sometimes added
@@ -204,7 +226,62 @@ function makeMap(seed: number): MapNode[][] {
     if (f === 0) a.forEach((node) => { node.next = b.map((_, k) => k); });
     a.forEach((node) => node.next.sort((x, y) => x - y));
   }
+  placeWaysides(steps, seed, rnd);
   return steps;
+}
+
+/** Wayside Stops: in each season a Wayside Shrine and a Wayside Shop beside trails picked at random; then more (mostly
+ *  shops, two shrines a season at most) until every path through the season passes one. Now and then a trail gets
+ *  the other kind beside its stop too. Never on the trails out of the camp. Before the boss: a shrine or a shop. A
+ *  stop only stands where it keeps clear of the other trails, stops and labels. */
+function placeWaysides(steps: MapNode[][], seed: number, rnd: () => number) {
+  const P = wayPlacer(steps, seed);
+  const placed: Pt[] = [];
+  const key = (f: number, i: number, j: number) => `${f}:${i}>${j}`;
+  const has = (f: number, i: number, j: number) => !!steps[f][i].ways?.some((w) => w.to === j);
+  const put = (f: number, i: number, j: number, kind: WaysideKind, fixed?: { side: number; t: number }) => {
+    const s = P.place(f, i, j, placed, fixed);
+    if (!fixed && s.score < WAY_CLEAR) return false;
+    const r = (v: number) => Math.round(v * 10) / 10;
+    const w: Wayside = { to: j, kind, x: r(s.p.x), y: r(s.p.y), ax: r(s.anchor.x), ay: r(s.anchor.y) };
+    if (fixed) w.or = true;
+    (steps[f][i].ways ??= []).push(w);
+    placed.push(s.p);
+    return true;
+  };
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  SEASON_STEPS.forEach((ss, si) => {
+    const gate = ss[ss.length - 1], from = si === 0 ? 0 : GATES[si - 1];
+    const edges: [number, number, number][] = [];
+    for (let f = from; f < gate; f++) steps[f].forEach((n, i) => n.next.forEach((j) => edges.push([f, i, j])));
+    // every path through the season, as the trails it uses
+    const paths: string[][] = [];
+    const walk = (f: number, i: number, acc: string[]) => { if (f === gate) { paths.push(acc); return; } for (const j of steps[f][i].next) walk(f + 1, j, [...acc, key(f, i, j)]); };
+    steps[from].forEach((_, i) => walk(from, i, []));
+    const covered = (p: string[]) => p.some((k) => edges.some((e) => key(...e) === k && has(...e)));
+    const shrines = () => edges.reduce((n, [f, i, j]) => n + (steps[f][i].ways?.filter((w) => w.to === j && w.kind === 'shrine').length ?? 0), 0);
+    const freeEdges = () => edges.filter((e) => !has(...e) && P.place(e[0], e[1], e[2], placed).score >= WAY_CLEAR);
+    for (const kind of ['shrine', 'shop'] as const) { const fe = freeEdges(); if (fe.length) { const e = pick(fe); put(e[0], e[1], e[2], kind); } }
+    for (let guard = 0; guard < 20; guard++) {
+      const open = paths.filter((p) => !covered(p));
+      if (!open.length) break;
+      // the trail that most open paths share (ties: by chance)
+      const score = (e: [number, number, number]) => open.filter((p) => p.includes(key(...e))).length;
+      const cand = freeEdges().filter((e) => score(e) > 0);
+      if (!cand.length) break; // no trail of the open paths has room: this map is drawn again
+      const top = Math.max(...cand.map(score)), e = pick(cand.filter((x) => score(x) === top));
+      put(e[0], e[1], e[2], shrines() < 2 && rnd() < 0.3 ? 'shrine' : 'shop');
+    }
+    // now and then a trail with two: its stop gets the other kind beside it
+    for (const [f, i, j] of edges) {
+      const on = steps[f][i].ways?.filter((w) => w.to === j) ?? [];
+      if (on.length !== 1 || rnd() >= 0.12) continue;
+      put(f, i, j, on[0].kind === 'shop' ? 'shrine' : 'shop');
+    }
+  });
+  // before the boss: a Wayside Shrine on the left, a Wayside Shop on the right, the player stops at one of them
+  put(LAST_GATE, 0, 0, 'shrine', { side: -1, t: 0.5 });
+  put(LAST_GATE, 0, 0, 'shop', { side: 1, t: 0.5 });
 }
 
 // ---------------- the run ----------------
@@ -231,6 +308,12 @@ export interface RunState {
   pending?: { kind: 'relic'; choices: string[]; rare: boolean; picks?: number; hold?: boolean } | { kind: 'keepsake'; choices: string[]; picks?: number };
   /** the shop the player stands in */
   shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
+  /** Wayside Stops met on the way (since build 223), by wayKey: 1 stopped at, 0 walked past */
+  ways?: Record<string, 0 | 1>;
+  /** on the trail to stop `i` of step `f`, where Wayside Stops wait (the walk goes on from the last one met) */
+  trail?: { f: number; i: number };
+  /** the Wayside Stop the player stands at (its wayKey): its shop (`shop`) or shrine */
+  stop?: string;
   /** the results of the last level, shown once */
   log: string[];
   /** the skills and the mastery tier the run started with (its number: 1 = Mastery I, 0 or none: off; until build

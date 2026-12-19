@@ -4,7 +4,8 @@
 // (a glowing tree in the night grove whose pegs you light with Seeds of Light). Only static art: no tinting.
 
 import { paintTerrain, rng } from './wildterrain';
-import { BRANCHES, SKILLS, type RunState, type MapNode, type NodeKind } from './wildwood';
+import { BRANCHES, SKILLS, waysOn, wayKey, type RunState, type MapNode, type NodeKind, type Wayside } from './wildwood';
+import { BORDER, BOSS_Y, MAP_H as H, MAP_W as W, START, WAY_R, curveD, mapEdges, nodePositions, spurD, type Pt } from './wildgeom';
 
 const BASE = import.meta.env.BASE_URL;
 const NS = 'http://www.w3.org/2000/svg';
@@ -43,7 +44,8 @@ const SYMBOLS = `
   <filter id="wv-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
   <filter id="wv-soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>
   <filter id="wv-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <filter id="wv-cloud" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="14"/></filter>`;
+  <filter id="wv-cloud" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="14"/></filter>
+  <filter id="wv-grey"><feColorMatrix type="matrix" values="0.21 0.5 0.07 0 0.02  0.21 0.5 0.07 0 0.02  0.21 0.5 0.07 0 0.04  0 0 0 1 0"/></filter>`;
 
 const peg = (p: Element, art: PegArt, r: number) => el('image', { href: PEG_ART[art], x: -r, y: -r, width: 2 * r, height: 2 * r }, p);
 const icon = (p: Element, id: string, size: number, a: Attrs = {}) => el('use', { href: '#wv-' + id, x: -size / 2, y: -size / 2, width: size, height: size, fill: '#fff', stroke: '#1e1250', 'stroke-width': 2.6, 'paint-order': 'stroke', 'stroke-linecap': 'round', ...a }, p);
@@ -69,20 +71,13 @@ export const NODE_ART: Record<NodeKind, { peg: PegArt; icon: string | null }> = 
 export const SEASONS = [
   { name: 'Mossy Glade', steps: [0, 2], bg: 'meadow' },
   { name: 'Glimmer Fen', steps: [3, 5], bg: 'cavern' },
-  { name: 'Thornwood', steps: [6, 7], bg: 'ember' },
-  { name: 'The Hollow Grove', steps: [8, 9], bg: 'fairy' },
+  { name: 'Thornwood', steps: [6, 8], bg: 'ember' },
+  { name: 'The Hollow Grove', steps: [9, 9], bg: 'fairy' },
 ];
 export const seasonOf = (progress: number) => SEASONS.findIndex((c) => Math.max(0, progress) <= c.steps[1]);
-/** the season borders (top of season 1, 2 and the boss grove) */
-const BORDER: [number, number, number] = [1205, 755, 455];
-const W = 640, H = 1810;
-const START = { x: 320, y: 1748 };
-const BOSS_Y = 205;
-const stepY = (f: number) => 1600 - f * 150;
-/** where the stops of a row stand across the map */
-const ROW_X: Record<number, number[]> = { 1: [320], 2: [200, 440], 3: [130, 320, 510], 4: [104, 248, 392, 536] };
 
-interface MapPick { f: number; i: number }
+/** a stop on the map; `way`: the Wayside Stop (its wayKey) beside a trail from stop i of step f */
+export interface MapPick { f: number; i: number; way?: string }
 interface MapOpts {
   /** the node the player looks at (null: the one they stand on) */
   sel: MapPick | null;
@@ -91,6 +86,8 @@ interface MapOpts {
   /** the score a played stop left (null: none kept, e.g. played before build 136) */
   result?(f: number, i: number): number | null;
   onSelect(p: MapPick | null): void;
+  /** a Wayside Stop tapped (its trail and the stop) */
+  onWay?(f: number, i: number, w: Wayside): void;
 }
 /** a played level's score on the map: 43,210 → 43.2K */
 const scoreK = (v: number) => `${(Math.floor(v / 100) / 10).toFixed(1)}K`;
@@ -107,12 +104,7 @@ export class WildMap {
   constructor(private R: RunState, private o: MapOpts, heroSrc: string) {
     this.svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'wm-svg', role: 'img', 'aria-label': 'Wildwood map' }) as SVGSVGElement;
     // node positions: even lanes across the row, each step nudged a little by the run's seed
-    const J = rng(R.seed % 100000 + 7);
-    this.pos = R.map.map((row, f) => row.map((_, i) => {
-      if (f === R.map.length - 1) return { x: 320, y: BOSS_Y };
-      const x = ROW_X[row.length][i];
-      return { x: x + (J() - 0.5) * 22, y: stepY(f) + (J() - 0.5) * 18 };
-    }));
+    this.pos = nodePositions(R.map, R.seed);
     this.build(heroSrc);
     window.addEventListener('resize', this.onResize);
   }
@@ -133,14 +125,18 @@ export class WildMap {
     return f === R.map.length - 1 || seasonOf(f) <= seasonOf(R.progress) || this.reach().has(`${f}:${i}`) || this.walked().some((w) => w.f === f && w.i === i);
   }
   /** a trail: leaves a stop straight up and swings gently into the next one */
-  private curve(a: { x: number; y: number }, b: { x: number; y: number }) {
-    const k = Math.abs(b.y - a.y) * 0.55;
-    return `M${a.x.toFixed(1)} ${a.y.toFixed(1)}C${a.x.toFixed(1)} ${(a.y - k).toFixed(1)} ${b.x.toFixed(1)} ${(b.y + k).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
-  }
-  private edges(): [number, number, number, number][] {
-    const R = this.R, out: [number, number, number, number][] = R.map[0].map((_, i) => [-1, 0, 0, i]);
-    R.map.forEach((row, f) => row.forEach((n, i) => n.next.forEach((j) => out.push([f, i, f + 1, j]))));
-    return out;
+  private curve(a: Pt, b: Pt) { return curveD(a, b); }
+  private edges() { return mapEdges(this.R.map); }
+  /** every Wayside Stop of the map with its trail */
+  private ways() { return this.R.map.flatMap((row, f) => row.flatMap((n, i) => (n.ways ?? []).map((w) => ({ f, i, w, key: wayKey(f, i, w) })))); }
+  /** where the hero stands: on the trail at the last Wayside Stop met on the way, else at their stop */
+  private heroAt(): Pt {
+    const R = this.R, T = R.trail;
+    if (T && T.f === R.progress + 1) {
+      const met = waysOn(R, R.progress, R.node, T.i).filter((w) => R.ways?.[wayKey(R.progress, R.node, w)] !== undefined);
+      if (met.length) { const w = met[met.length - 1]; return { x: w.ax, y: w.ay }; }
+    }
+    return this.at(R.progress, R.node);
   }
 
   private build(heroSrc: string) {
@@ -157,7 +153,10 @@ export class WildMap {
     const ground = el('image', { x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'none', opacity: 0 }, svg);
     const spots = this.pos.flatMap((row, f) => row.map((p) => ({ ...p, r: f === this.R.map.length - 1 ? 105 : 52 })));
     spots.push({ ...START, r: 58 });
-    void paintTerrain({ w: W, h: H, seed: this.R.seed, spots, trails: this.edges().map(([f, i, g, j]) => this.curve(this.at(f, i), this.at(g, j))), borders: BORDER }).then((url) => {
+    const ways = this.ways();
+    ways.forEach(({ w }) => spots.push({ x: w.x, y: w.y, r: 34 }));
+    const trails = [...this.edges().map(([f, i, g, j]) => this.curve(this.at(f, i), this.at(g, j))), ...ways.map(({ w }) => spurD({ x: w.ax, y: w.ay }, w))];
+    void paintTerrain({ w: W, h: H, seed: this.R.seed, spots, trails, borders: BORDER }).then((url) => {
       if (!url) return;
       this.groundUrl = url;
       ground.setAttribute('href', url);
@@ -263,25 +262,31 @@ export class WildMap {
     // wide sandy trails in layers (rim, sand, a lighter middle), so crossings at the stops merge cleanly;
     // walked trails glow golden with footsteps, the next ones carry marching lights
     const layers = ['rim', 'sand', 'mid', 'glow', 'top'].map((k) => el('g', { class: 'wm-t-' + k }, tg));
-    for (const [f, i, g, j] of this.edges()) {
-      const d = this.curve(this.at(f, i), this.at(g, j));
-      const w = isWalked(g, j) && (f < 0 || isWalked(f, i));
-      const nx = f === R.progress && (f < 0 || i === R.node);
-      el('path', { d, fill: 'none', stroke: '#3a220c', 'stroke-width': 32, 'stroke-linecap': 'round', opacity: 0.8 }, layers[0]);
-      el('path', { d, fill: 'none', stroke: w ? '#e8c37a' : '#d2ad6c', 'stroke-width': 25, 'stroke-linecap': 'round' }, layers[1]);
-      el('path', { d, fill: 'none', stroke: w ? '#f6dc9e' : '#e2c48a', 'stroke-width': 11, 'stroke-linecap': 'round', opacity: 0.85 }, layers[2]);
-      if (w) el('path', { d, fill: 'none', stroke: '#ffd84a', 'stroke-width': 30, 'stroke-linecap': 'round', opacity: 0.35, filter: 'url(#wv-soft)' }, layers[3]);
+    /** one trail in all its layers; `narrow`: the side path to a Wayside Stop */
+    const trail = (d: string, w: boolean, nx: boolean, id: string | null, narrow = false) => {
+      const k = narrow ? 0.62 : 1;
+      el('path', { d, fill: 'none', stroke: '#3a220c', 'stroke-width': 32 * k, 'stroke-linecap': 'round', opacity: 0.8 }, layers[0]);
+      el('path', { d, fill: 'none', stroke: w ? '#e8c37a' : '#d2ad6c', 'stroke-width': 25 * k, 'stroke-linecap': 'round' }, layers[1]);
+      el('path', { d, fill: 'none', stroke: w ? '#f6dc9e' : '#e2c48a', 'stroke-width': 11 * k, 'stroke-linecap': 'round', opacity: 0.85 }, layers[2]);
+      if (w) el('path', { d, fill: 'none', stroke: '#ffd84a', 'stroke-width': 30 * k, 'stroke-linecap': 'round', opacity: 0.35, filter: 'url(#wv-soft)' }, layers[3]);
       el('path', {
-        d, 'data-e': `${f}:${i}>${g}:${j}`, fill: 'none', class: nx ? 'wv-march' : null, 'stroke-linecap': 'round',
+        d, 'data-e': id, fill: 'none', class: nx ? 'wv-march' : null, 'stroke-linecap': 'round',
         stroke: w ? '#a8743a' : nx ? '#ffe45a' : '#b89058', 'stroke-width': w ? 5 : nx ? 9 : 4, 'stroke-dasharray': w ? '5 11' : nx ? '0.1 17' : '0.1 13',
         opacity: w ? 0.9 : nx ? 1 : 0.55, filter: nx ? 'url(#wv-glow)' : null,
       }, layers[4]);
+    };
+    for (const [f, i, g, j] of this.edges()) {
+      const w = isWalked(g, j) && (f < 0 || isWalked(f, i));
+      const nx = f === R.progress && (f < 0 || i === R.node);
+      trail(this.curve(this.at(f, i), this.at(g, j)), w, nx, `${f}:${i}>${g}:${j}`);
     }
+    const ways = this.ways();
+    for (const { w, key } of ways) trail(spurD({ x: w.ax, y: w.ay }, w), R.ways?.[key] === 1, false, null, true);
     const ng = svg.querySelector('.wm-nodes')!; ng.innerHTML = '';
     R.map.forEach((row, f) => row.forEach((n, i) => {
       const p = this.pos[f][i], art = NODE_ART[n.kind], boss = n.kind === 'boss', show = this.known(f, i);
       const can = next.has(`${f}:${i}`), here = f === R.progress && i === R.node, done = isWalked(f, i) && !here;
-      const sel = this.o.sel?.f === f && this.o.sel?.i === i;
+      const sel = this.o.sel?.f === f && this.o.sel?.i === i && !this.o.sel.way;
       const r = boss ? 52 : n.kind === 'elite' ? 36 : 30;
       const g = el('g', { class: 'wm-node' + (can ? ' reach' : '') + (sel ? ' sel' : ''), transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${z})`, tabindex: 0, role: 'button', 'aria-label': show ? n.kind : 'unknown' }, ng);
       if (done || here) el('circle', { r: r + 12, fill: '#fff2a0', opacity: 0.7, filter: 'url(#wv-blur)' }, g);
@@ -319,33 +324,96 @@ export class WildMap {
       }
       keyable(g, () => { if (!this.busy) this.o.onSelect(here ? null : { f, i }); });
     }));
+    // Wayside Stops: a smaller plinth beside the trail; grey once walked past, a tick once stopped at, a dashed
+    // golden ring where the next trails lead past
+    const last = R.map.length - 1;
+    for (const { f, i, w, key } of ways) {
+      const met = R.ways?.[key], passed = met === 0, visited = met === 1;
+      const show = seasonOf(f + 1) <= curSeason || f === R.progress || f === last - 1 || met !== undefined;
+      const onNext = f === R.progress && i === R.node && met === undefined;
+      const r = WAY_R;
+      const g = el('g', { class: 'wm-node wm-way' + (this.o.sel?.way === key ? ' sel' : ''), transform: `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${z})`, tabindex: 0, role: 'button', 'aria-label': show ? `wayside ${w.kind}` : 'unknown', filter: passed ? 'url(#wv-grey)' : null }, ng);
+      el('circle', { class: 'wv-ringsel', r: r + 10, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, g);
+      if (onNext) el('circle', { r: r + 6, fill: 'none', stroke: '#ffd23a', 'stroke-width': 3, 'stroke-dasharray': '5 4' }, g);
+      el('ellipse', { rx: r * 0.95, ry: r * 0.42, cy: r * 0.9, fill: '#000', opacity: 0.5, filter: 'url(#wv-soft)' }, g);
+      if (show) {
+        el('circle', { r: r + 5, fill: '#8a8070', stroke: '#2e2418', 'stroke-width': 2.5 }, g);
+        el('circle', { r: r + 2, fill: 'none', stroke: onNext ? '#ffd76a' : '#b8ac94', 'stroke-width': 2 }, g);
+        peg(g, NODE_ART[w.kind].peg, r);
+        icon(g, NODE_ART[w.kind].icon!, 20);
+        if (visited) {
+          el('circle', { cx: r * 0.75, cy: r * 0.75, r: 8, fill: '#4fe04a', stroke: '#0a3a08', 'stroke-width': 2 }, g);
+          el('path', { d: `M${r * 0.75 - 4} ${r * 0.75}l3 3 5-6`, stroke: '#fff', 'stroke-width': 2.5, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+        }
+      } else {
+        el('circle', { r: r + 5, fill: '#8a8070', stroke: '#2e2418', 'stroke-width': 2.5, opacity: 0.85 }, g);
+        el('circle', { r: r - 1, fill: '#5a5266', stroke: '#2e2418', 'stroke-width': 2 }, g);
+        txt(g, '?', { y: 7, 'font-size': 18, fill: '#f4efff', 'stroke-width': 3 });
+      }
+      keyable(g, () => { if (!this.busy) this.o.onWay?.(f, i, w); });
+    }
+    // before the boss: a shrine or a shop, a small "or" between them
+    const or = ways.find(({ w }) => w.or);
+    if (or) {
+      const g = el('g', { transform: `translate(${or.w.ax.toFixed(1)} ${(or.w.ay + 2).toFixed(1)}) scale(${z})` }, ng);
+      el('rect', { x: -17, y: -12, width: 34, height: 22, rx: 11, fill: '#2a1650', stroke: '#f0c45a', 'stroke-width': 2 }, g);
+      txt(g, 'or', { y: 4.5, 'font-size': 14, fill: '#ffe39a', 'stroke-width': 3 });
+    }
     svg.querySelectorAll<SVGGElement>('.wm-fog').forEach((m) => { m.style.opacity = Number(m.dataset.season) > curSeason ? '1' : '0'; });
-    if (!this.busy) this.placeHero(this.at(R.progress, R.node), z);
+    if (!this.busy) this.placeHero(this.heroAt(), z);
     this.placeMate(z);
   }
   private placeHero(p: { x: number; y: number }, z = this.z()) { this.hero?.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${z})`); }
 
   /** scroll the map so this point (map units) sits a little below the middle */
-  scrollTo(box: HTMLElement, f = this.R.progress, i = this.R.node, smooth = false) {
-    const k = (this.svg.clientWidth || W) / W, p = this.at(f, i);
+  scrollTo(box: HTMLElement, f?: number, i?: number, smooth = false) {
+    const k = (this.svg.clientWidth || W) / W, p = f === undefined || i === undefined ? this.heroAt() : this.at(f, i);
     box.scrollTo({ top: Math.max(0, p.y * k - box.clientHeight * 0.6), behavior: smooth ? 'smooth' : 'auto' });
   }
 
-  /** The hero walks the trail to the node; `done` runs once they are there. */
-  travel(f: number, i: number, box: HTMLElement, done: () => void) {
+  /** The hero walks the trail to the node; `done` runs once they are there. `from` / `to`: only the part of the trail
+   *  between these points (a Wayside Stop's side path leaves it there); without `to` they arrive at the node. */
+  travel(f: number, i: number, box: HTMLElement, done: () => void, part: { from?: Pt; to?: Pt } = {}) {
     const R = this.R, path = this.svg.querySelector<SVGPathElement>(`[data-e="${R.progress}:${R.progress < 0 ? 0 : R.node}>${f}:${i}"]`);
     if (!path || matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
     this.busy = true;
-    const L = path.getTotalLength(), t0 = performance.now(), dur = 1100, z = this.z();
-    this.scrollTo(box, f, i, true);
+    const L = path.getTotalLength(), z = this.z();
+    // the length along the trail nearest to a point
+    const along = (q: Pt) => {
+      let best = 0, d = 1e9;
+      for (let k = 0; k <= 120; k++) { const p = path.getPointAtLength((L * k) / 120), e = Math.hypot(p.x - q.x, p.y - q.y); if (e < d) { d = e; best = (L * k) / 120; } }
+      return best;
+    };
+    const l0 = part.from ? along(part.from) : 0, l1 = part.to ? along(part.to) : L;
+    const t0 = performance.now(), dur = 1100 * Math.max(0.4, (l1 - l0) / L);
+    if (!part.to) this.scrollTo(box, f, i, true);
+    else { const k = (this.svg.clientWidth || W) / W; box.scrollTo({ top: Math.max(0, part.to.y * k - box.clientHeight * 0.6), behavior: 'smooth' }); }
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-      const p = path.getPointAtLength(L * e);
+      const p = path.getPointAtLength(l0 + (l1 - l0) * e);
       this.placeHero({ x: p.x, y: p.y - Math.sin(Math.PI * e * 3) ** 2 * 10 }, z);
       if (t < 1) requestAnimationFrame(step);
+      else if (part.to) { this.busy = false; done(); }
       else {
         const to = this.at(f, i), fx = el('circle', { class: 'wv-burst', cx: to.x, cy: to.y, r: 30, fill: 'none', stroke: '#ffd23a', 'stroke-width': 6 }, this.svg.querySelector('.wm-top')!);
         setTimeout(() => { fx.remove(); this.busy = false; done(); }, 450);
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  /** The hero steps along the side path from the trail to a Wayside Stop. */
+  visit(w: Wayside, done: () => void) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+    this.busy = true;
+    const a = { x: w.ax, y: w.ay }, t0 = performance.now(), dur = 420, z = this.z();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      this.placeHero({ x: a.x + (w.x - a.x) * e, y: a.y + (w.y - a.y) * e - Math.sin(Math.PI * e) * 8 }, z);
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        const fx = el('circle', { class: 'wv-burst', cx: w.x, cy: w.y, r: 20, fill: 'none', stroke: '#ffd23a', 'stroke-width': 5 }, this.svg.querySelector('.wm-top')!);
+        setTimeout(() => { fx.remove(); this.busy = false; done(); }, 350);
       }
     };
     requestAnimationFrame(step);
