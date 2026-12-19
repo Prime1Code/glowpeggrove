@@ -300,7 +300,7 @@
   {
    "id": "widechoice",
    "name": "Wide Choice",
-   "desc": "Relic rewards show 4 relics instead of 3.",
+   "desc": "Relic rewards after a level show 4 relics instead of 3.",
    "cost": 12,
    "branch": 1,
    "slot": 5,
@@ -397,7 +397,7 @@
   {
    "id": "shelf",
    "name": "Extra Shelf",
-   "desc": "Shops stock one more relic.",
+   "desc": "Shops and shrines offer one more relic.",
    "cost": 10,
    "branch": 2,
    "slot": 2,

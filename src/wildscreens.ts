@@ -415,7 +415,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         R.path = [...(R.path ?? []).slice(0, f), i];
         const n = R.map[f][i];
         const enter = () => {
-          if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, 3 + runFx(R).n('shopSlots'), false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
+          if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, choiceCount(R, 'shop', 5), false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
           else if (n.kind === 'shrine') { save(); shrineScreen(); }
           else if (co) coopEnter(n);
           else playNode(n);
@@ -509,7 +509,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       // co-op, played together: the two players never get the same relics to choose from (the host draws first)
       if (!boss && co && joint && !co.link.host) R.pending = { kind: 'relic', choices: [], rare: elite, picks, hold: true };
       else if (!boss) {
-        R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R) + picks - 1, elite, 1, LEGEND_CHANCE), rare: elite, picks };
+        R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'level', 1) + picks - 1, elite, 1, LEGEND_CHANCE), rare: elite, picks };
         if (co && joint) book.coopRun!.ch = { f: R.progress, choices: [...R.pending.choices] };
       }
     } else if (retry) {

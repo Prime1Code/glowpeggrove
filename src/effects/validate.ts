@@ -60,6 +60,10 @@ export function effectProblems(e: unknown, at: string): string[] {
     case 'powerBoost':
       if (!BOOST_POWERS.includes(x.power as never)) bad(`only ${BOOST_POWERS.join(', ')} can be strengthened`);
       break;
+    case 'choiceChance':
+      if (!num(x.chance) || x.chance! < 0 || x.chance! > 100) bad('chance must be 0 to 100');
+      if (x.n !== undefined && (!Number.isInteger(x.n) || x.n < 1)) bad('n must be a whole number from 1');
+      break;
     case 'coinToss':
       if (!num(x.pct) || x.pct! > 100 || x.pct! < -100 || (x.pct! < 0 && x.pct !== -100)) bad('pct must be −100 or 0 to 100');
       break;

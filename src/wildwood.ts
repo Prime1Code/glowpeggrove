@@ -362,8 +362,17 @@ export function wonRewards(run: RunState, kind: NodeKind, pay: LevelPayout | und
 }
 /** Resting at a shrine also powers up the next level (Warm Hands). */
 export const shrineWarms = (run: RunState) => runRewards(run).from('rest', 'charges').join(' + ');
-/** Relics a reward shows. */
-export const choiceCount = (run: RunState) => 3 + runFx(run).n('choiceExtra');
+/** Where relics are offered: after a won level (and elite level), in a shop, at a shrine. */
+export type ChoicePlace = 'level' | 'shop' | 'shrine';
+/** How many relics a choice shows: 3, plus Wide Choice after a level (choiceExtra) or Extra Shelf in shops and at
+ *  shrines (shopSlots), plus each choiceChance block (Wishing Star) that wins its roll. The roll depends on the stop
+ *  and `salt` alone (not on rerolls), so the same stop always gives the same count. */
+export function choiceCount(run: RunState, place: ChoicePlace, salt = 0): number {
+  let n = 3 + runFx(run).n(place === 'level' ? 'choiceExtra' : 'shopSlots');
+  const rnd = mulberry32(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + 6151);
+  for (const e of runEffects(run)) if (e.key === 'choiceChance' && rnd() * 100 < (e.chance ?? 0)) n += e.n ?? 1;
+  return n;
+}
 
 const START_BALLS = 15;
 /** A fresh run's seed: the browser's own random source (where it has one), mixed with Math.random and the clock, so two

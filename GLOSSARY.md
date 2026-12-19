@@ -78,6 +78,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Relic shard | Drei Shards ergeben ein Relic (Skill) | `shards` |
 | Hydra | Relic (Legendary): der erste Peg jedes Schusses schickt einen Ball clone in zufällige Richtung ab. | Relic `hydra`, Belohnung `peg` mit `at: 1`, `give: 'clones'` |
 | Twin Flame (I–III) | Relic-Familie, nur für Twin Spark: jedes Mal, wenn Twin Spark losgeht, fliegen 1/2/3 Ball clones in zufällige Richtung ab (auch bei Roxy, wenn ihr Rad Twin Spark gibt). | Relics `twinflame`, `twinflame2`, `twinflame3`, Belohnung `power` mit `fits: 'twinspark'`, `give: 'clones'` |
+| Wishing Star (I–V) | Relic-Familie, Common bis Legendary: 5/10/15/20/25 % Chance, dass eine Relic-Auswahl (nach einem Level, im Shop, am Shrine) eine Relic mehr zeigt. Gewürfelt je Stop, ein Reroll ändert die Zahl nicht | Relics `wishstar` … `wishstar5`, Effekt `choiceChance` (`chance`, `n`), `choiceCount` |
+| Wide Choice / Extra Shelf | Skills: eine Relic mehr in der Auswahl nach einem Level (Wide Choice) bzw. im Shop und am Shrine (Extra Shelf, seit Build 219) | Effekte `choiceExtra` / `shopSlots`, `choiceCount(run, 'level' \| 'shop' \| 'shrine')` |
 | Reroll | Eine Relic-Auswahl neu würfeln | `rerolls` |
 | Curse | Fluch mit Nachteil für den Lauf | `curses`, `curseById` |
 | Coins | Geld des Laufs | `coins` |

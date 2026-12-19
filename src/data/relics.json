@@ -2809,6 +2809,141 @@
      "label": "Twin Flame!"
     }
    ]
+  },
+  {
+   "id": "wishstar",
+   "name": "Wishing Star I",
+   "glyph": "⭐",
+   "rarity": 1,
+   "desc": "5% chance that a relic choice (after a level, in a shop, at a shrine) shows one more relic.",
+   "family": "wishstar",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "choiceChance",
+     "chance": 5,
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "wishstar2",
+   "name": "Wishing Star II",
+   "glyph": "⭐",
+   "rarity": 2,
+   "desc": "10% chance that a relic choice (after a level, in a shop, at a shrine) shows one more relic.",
+   "family": "wishstar",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "choiceChance",
+     "chance": 10,
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "wishstar3",
+   "name": "Wishing Star III",
+   "glyph": "⭐",
+   "rarity": 3,
+   "desc": "15% chance that a relic choice (after a level, in a shop, at a shrine) shows one more relic.",
+   "family": "wishstar",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "choiceChance",
+     "chance": 15,
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "wishstar4",
+   "name": "Wishing Star IV",
+   "glyph": "⭐",
+   "rarity": 4,
+   "desc": "20% chance that a relic choice (after a level, in a shop, at a shrine) shows one more relic.",
+   "family": "wishstar",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "choiceChance",
+     "chance": 20,
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "wishstar5",
+   "name": "Wishing Star V",
+   "glyph": "⭐",
+   "rarity": 5,
+   "desc": "25% chance that a relic choice (after a level, in a shop, at a shrine) shows one more relic.",
+   "family": "wishstar",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "choiceChance",
+     "chance": 25,
+     "n": 1
+    }
+   ]
   }
  ]
 }
