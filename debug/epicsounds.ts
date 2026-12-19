@@ -22,3 +22,6 @@ export const EPIC: [string, () => unknown, boolean][] = [
 ];
 /** the sounds these choices need, to wait for before the first reveal */
 export const EPIC_SFX: SfxName[] = ['flip', 'flipland', 'swell', 'magic', 'spell', 'firework1', 'win', 'gem', 'freeball', ...harp];
+
+/** the choice the game plays */
+export const EPIC_GAME = EPIC.findIndex(([t]) => t.includes('(im Spiel)'));

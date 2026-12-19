@@ -9,7 +9,7 @@ import { Renderer } from '../src/render/Renderer';
 import { loadSettings } from '../src/storage';
 import { audio } from '../src/audio';
 import { revealRelics, epicSound } from '../src/relicreveal';
-import { EPIC } from './epicsounds';
+import { EPIC, EPIC_GAME } from './epicsounds';
 import { wareInner } from '../src/relicmarkup';
 import { RELICS, RELIC_SETTINGS, relicById } from '../src/effects/catalog';
 import { heroById, heroImg } from '../src/heroes';
@@ -41,7 +41,7 @@ const any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const setEpic = (i: number) => { epicSound.play = EPIC[i][1]; epicSound.swell = EPIC[i][2]; };
 
 const state = {
-  epic: 0,
+  epic: EPIC_GAME,
   sit: 'level' as Situation,
   slots: [1, 2, 3, 4, 5],     // rarity per card, 0 = random
   ids: [] as string[],

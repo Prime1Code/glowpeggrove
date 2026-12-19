@@ -9,7 +9,7 @@ import { audio } from '../src/audio';
 import { revealRelics, epicSound } from '../src/relicreveal';
 import { wareInner } from '../src/relicmarkup';
 import { RELICS } from '../src/effects/catalog';
-import { EPIC, EPIC_SFX } from './epicsounds';
+import { EPIC, EPIC_SFX, EPIC_GAME } from './epicsounds';
 
 const settings = loadSettings();
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -27,7 +27,7 @@ requestAnimationFrame(frame);
 addEventListener('resize', () => renderer.resize());
 
 const epics = RELICS.filter((r) => r.rarity === 4);
-let pick = 0, relic = epics[0].id;
+let pick = EPIC_GAME, relic = epics[0].id;
 
 const css = document.createElement('style');
 css.textContent = `
@@ -73,7 +73,7 @@ function play() {
   };
 }
 
-// sounds need a tap first; then the card turns with A
+// sounds need a tap first; then the card turns with the game's choice
 const start = document.createElement('div');
 start.className = 'es-start';
 start.innerHTML = 'Epic-Ton · Test<small>Tippen zum Starten (mit Ton)</small>';
