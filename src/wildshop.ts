@@ -13,6 +13,7 @@ import { BALL_TRAILS, trailsFor } from './balltrails';
 import { closeOn, confetti, fmt, heroMedal } from './screenctx';
 import type { WildCore } from './wildscreens';
 import { revealRelics } from './relicreveal';
+import { RARITY, wareInner } from './relicmarkup';
 
 /** what these screens use of Wildwood Co-op (made after them, so called through `w`) */
 interface CoopLate {
@@ -29,9 +30,6 @@ export function createWildShop(w: WildCore & CoopLate) {
   const coopNote = (title: string, body: string, buttons?: string) => w.coopNote(title, body, buttons);
   const coopLeaveNow = (msg?: string) => w.coopLeaveNow(msg);
   const coopSt = (st: string) => w.coopSt(st);
-  const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
-  /** a relic as a card, the same in the shop and among the relics to choose from */
-  const wareInner = (id: string) => { const r = relicById(id); if (!r) return ''; return `<span class="ware-medal"><i>${r.glyph}</i></span><span class="ware-rar">${RARITY[r.rarity]}</span><b>${esc(r.name)}</b><span class="ware-desc">${esc(r.desc)}</span>`; };
   const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' short'}"><img src="${PEG_ART.gold}" alt=""/>${n}</span>`;
   /** The info button (map info, skill tree help): a gold-rimmed glass gem with a drawn “i”, in the corner of a view. */
   const infoBtn = (id: string, label: string) => `<button class="info-btn" id="${id}" aria-label="${label}"><svg viewBox="0 0 40 40" aria-hidden="true">

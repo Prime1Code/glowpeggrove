@@ -1,53 +1,57 @@
-# Card-flip sound `flip` (relic reveal, src/relicreveal.ts): a short paper swish as the card turns, then a soft snap as
-# it lands face up. Fully synthesised from noise (no samples), so CC0 like the other SFX.
-# usage: python3 -I tools/cardflip.py <out dir>     (writes <out dir>/flip.mp3)
-import sys, subprocess, os
+# Card-flip sound `flip` (relic reveal, src/relicreveal.ts), built from samples of VS Chamber Orchestra: Community
+# Edition (Versilian Studios, CC0), the same library as all other SFX. The library has no paper or playing card, so:
+# the swish of the turning card is a shaker rustle (Camo's Shaker, shake3), softened; the snap as it lands face up is a
+# quiet slapstick (Slapstick.zip, slapstick_quiet1), its woody body filtered away so a light slap is left.
+# usage: python3 -I tools/cardflip.py <VSCO-2-CE repo> <out dir> [variant]   (writes <out dir>/flip.mp3)
+#   variant a (default): shaker swish + slapstick snap; b: slapstick snap alone; c: shaker swish alone
+import sys, subprocess, os, zipfile, tempfile
 import numpy as np
-out = sys.argv[1]
+repo, out = sys.argv[1:3]
+variant = sys.argv[3] if len(sys.argv) > 3 else 'a'
 SR = 44100
-rng = np.random.default_rng(7)
+PERC = os.path.join(repo, 'VSCO 1 Percussion')
 
-def band(x, lo, hi):
-    """band-pass with cut-offs that may change per sample (arrays): two one-pole low-passes, one subtracted"""
-    lo = np.broadcast_to(lo, x.shape); hi = np.broadcast_to(hi, x.shape)
-    a_hi = np.exp(-2 * np.pi * hi / SR); a_lo = np.exp(-2 * np.pi * lo / SR)
-    y = np.empty_like(x); p = q = 0.0
-    for i in range(len(x)):
-        p = (1 - a_hi[i]) * x[i] + a_hi[i] * p   # below hi
-        q = (1 - a_lo[i]) * x[i] + a_lo[i] * q   # below lo
-        y[i] = p - q
-    return y
+def load(path, thr=0.02):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32).copy()
+    i = np.argmax(np.abs(x) > thr * np.abs(x).max())
+    return x[max(0, i - 20):]
+def norm(x, peak=1.0): return x / (np.abs(x).max() + 1e-9) * peak
+def fftfilter(x, lo=None, hi=None, slope=0.25):
+    """soft band limits: a gentle roll-off over `slope` octaves rather than a brick wall"""
+    X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR) + 1e-9; g = np.ones_like(f)
+    if lo: g *= np.clip((np.log2(f / lo) + slope) / slope, 0, 1)
+    if hi: g *= np.clip((np.log2(hi / f) + slope) / slope, 0, 1)
+    return np.fft.irfft(X * g, len(x)).astype(np.float32)
+def shape(x, dur, attack=0.002, decay=None):
+    n = int(dur * SR); x = x[:n].copy()
+    if len(x) < n: x = np.pad(x, (0, n - len(x)))
+    a = max(1, int(attack * SR)); x[:a] *= np.linspace(0, 1, a)
+    if decay: x *= np.exp(-np.arange(n) / SR / decay)
+    f = int(0.25 * n); x[-f:] *= np.linspace(1, 0, f) ** 2
+    return x
 
-def at(t): return int(t * SR)
-dur = 0.24
-o = np.zeros(at(dur), np.float32)
+shaker = load(os.path.join(PERC, 'varWood', "Camo's Shaker", 'shake3.wav'))
+with zipfile.ZipFile(os.path.join(PERC, 'varWood', 'Slapstick.zip')) as z, tempfile.TemporaryDirectory() as d:
+    name = next(n for n in z.namelist() if n.endswith('slapstick_quiet1.wav'))
+    z.extract(name, d)
+    slap = load(os.path.join(d, name))
 
-# swish: the card's edge sweeping through the air, its band rising, 0 to 95 ms
-n = at(0.095); t = np.arange(n) / SR
-env = np.sin(np.pi * np.clip(t / 0.095, 0, 1)) ** 1.6
-sw = band(rng.standard_normal(n).astype(np.float32), 900 + 2200 * t / 0.095, 3200 + 5200 * t / 0.095) * env
-o[:n] += 0.55 * sw / (np.abs(sw).max() + 1e-9)
+# swish: the shaker's rustle, its hiss tamed (a card is softer than seeds in a gourd), swelling into the snap
+swish = norm(shape(fftfilter(shaker, lo=1200, hi=6500), 0.13, attack=0.03))
+# snap: the slapstick's crack without its wooden knock, short
+snap = norm(shape(fftfilter(slap, lo=900, hi=9000), 0.09, attack=0.0008, decay=0.018))
 
-# snap: the card lands, a short crisp slap (paper) over a faint low tap (the table), at 88 ms
-i = at(0.088); n = at(0.05); t = np.arange(n) / SR
-slap = band(rng.standard_normal(n).astype(np.float32), 700, 4200) * np.exp(-t / 0.0065)
-slap[:at(0.0012)] *= np.linspace(0, 1, at(0.0012))
-tap = np.sin(2 * np.pi * 190 * t) * np.exp(-t / 0.012)
-o[i:i + n] += 1.0 * slap / (np.abs(slap).max() + 1e-9) + 0.35 * tap
-# a faint second flutter of the edge right after
-j = at(0.104); m = at(0.02); t2 = np.arange(m) / SR
-fl = band(rng.standard_normal(m).astype(np.float32), 1500, 6000) * np.exp(-t2 / 0.004)
-o[j:j + m] += 0.25 * fl / (np.abs(fl).max() + 1e-9)
-
-# a touch of room, then fade the tail
-room = np.zeros_like(o)
-for d, g in ((0.011, 0.22), (0.019, 0.15), (0.031, 0.09), (0.047, 0.05)):
-    k = at(d); room[k:] += o[:len(o) - k] * g
-o = o + room
-f = at(0.06); o[-f:] *= np.linspace(1, 0, f) ** 2
-o = o / (np.abs(o).max() + 1e-9) * 0.89
+SNAP_AT = 0.088   # where the snap starts (src/relicreveal.ts FLIP_SNAP)
+o = np.zeros(int(0.26 * SR), np.float32)
+def put(t, x, g):
+    i = int(t * SR); o[i:i + len(x)] += x[: len(o) - i] * g
+if variant in ('a', 'c'): put(0.0, swish, 0.42 if variant == 'a' else 0.8)
+if variant in ('a', 'b'): put(SNAP_AT, snap, 1.0)
+o = norm(o, 0.89)
 
 os.makedirs(out, exist_ok=True)
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '128k', os.path.join(out, 'flip.mp3')],
+dest = os.path.join(out, 'flip.mp3')
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '128k', dest],
                input=o.astype(np.float32).tobytes(), check=True)
-print('wrote', os.path.join(out, 'flip.mp3'))
+print('wrote', dest)

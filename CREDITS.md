@@ -90,7 +90,9 @@ flame and air noise), mixed with a synthetic plate reverb:
   Shield splinter `ice`: a high xylophone flam (G6, C7) over a light shard tinkle from a glass-break
   recording (Miscellania), with a soft attack and the same plate reverb as the peg chimes (`tools/icecrack.py`).
 
-- Card flip `flip` (relic reveal): a paper swish and a soft snap, synthesised from noise (`tools/cardflip.py`).
+- Card flip `flip` (relic reveal): the library has no paper or playing card, so a shaker rustle (Camo's Shaker) for
+  the swish of the turning card and a quiet slapstick, its wooden body filtered away, for the snap as it lands
+  (`tools/cardflip.py`).
 
 Files were re-encoded to MP3 for the web.
 

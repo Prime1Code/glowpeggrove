@@ -21,7 +21,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Grand Finale | Startet mit dem letzten orangen Peg (im Boss-Level mit dem Fall des Bosses); der Ball fällt in eine Bowl, dazu die „Ode an die Freude“ | `finaleActive`, `startFinale`, Zustand `'finale'`, `FINALE_BOWLS`, Belohnung `finale: false` (nicht im Grand Finale) |
 | Bowl | Die Bonusschalen unten während des Grand Finale (bis 100K) | `bowl`, `FINALE_BOWLS` |
 | Sound `'spring'` | Ein Federgeräusch (Bucket-Fang, Seerose, Raketen, Münzwurf). Hat nichts mit dem Shrine zu tun, der bis Build 158 „Spring“ hieß | `audio.play('spring')` |
-| Sound `'flip'` | Ein Kartengeräusch (Wischen und leises Aufschlagen) beim Umdrehen einer Relic-Karte (Relic-Aufdecken), synthetisiert mit `tools/cardflip.py` | `audio.play('flip')` |
+| Sound `'flip'` | Ein Kartengeräusch (Wischen und leises Aufschlagen) beim Umdrehen einer Relic-Karte (Relic-Aufdecken), aus Shaker und Slapstick der VSCO-Bibliothek gebaut mit `tools/cardflip.py` | `audio.play('flip')` |
 | Hero / Power | Spielfigur und ihre Kraft (über grüne Pegs) | `HEROES`, `heroById`, `power` |
 | Captain's Wheel (Glücksrad) | Kraft von Roxy (bis Build 204 „Lucky Spin“): das Rad (11 Felder, seit Build 202 mit Shadow Step) landet auf einer anderen Kraft, einem Freiball oder dem Jackpot. Eine Ladung aus einer Belohnung ist für Roxy ein Spin; mehrere Spins laufen nacheinander (Spin-Warteschlange). Gewonnene Kräfte mit Ladungen warten in der Reihenfolge, in der sie gewonnen wurden (Ladungs-Reihe), nur im Level, nie gespeichert | `'luckyspin'`, `luckySpins`, `spinQueue`, `spunPower`, `spunChain`, `nextSpun` |
 | Twin Spark | Kraft von Lumi: ein grüner Peg schickt einen Ball clone ab, gespiegelt | `'twinspark'` |
@@ -111,6 +111,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 
 | Begriff | Bedeutung | Im Code |
 |---|---|---|
+| Relic-Aufdecken (Testseite) | Debug-Seite (nur Dev-Server): die Relic-Auswahl, Shrine und Shop mit Renderer, Stylesheet, Tönen und Aufdecken des Spiels; Situation und Seltenheit jeder Karte wählbar, schreibt nichts in den Speicher | `debug/relicreveal.html` |
 | Net Inspector | Debug-Seite (nur Dev-Server): liest die Nachrichten eines Online-Raums per Einladungslink entschlüsselt mit, sendet selbst nie | `debug/netinspector.ts` |
 | Broker | MQTT-Server, der die verschlüsselten Nachrichten eines Raums weiterleitet (öffentliche in `BROKERS`, eigener: `server/mqtt/`) | `BROKERS`, `MqttConn` |
 | Capture (Mitschnitt) | Vom Net Inspector exportierte JSON-Datei mit den entschlüsselten Nachrichten (ohne Raumschlüssel) | `glowpeg-netcapture` |

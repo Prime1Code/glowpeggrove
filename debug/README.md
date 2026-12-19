@@ -46,3 +46,16 @@ filled in.
 `debug/netinspector.ts` uses the game's own `MqttConn` (src/net/mqtt.ts) and, from src/net/room.ts, `BROKERS`,
 `ROOM_CODE`, `validRoomKey`, `derive` (key and topic from the room code) and `openEnvelope` (decrypting one
 message), so it always reads the same format as the game.
+
+# Relic reveal test page
+
+The relic reveal (src/relicreveal.ts) on its own: the relic choice after a level or an Elite Level, Keepsake, the
+shrine and the shop, drawn with the game's renderer (menu backdrop), stylesheet, sounds and card markup
+(src/relicmarkup.ts). The bar at the bottom picks the situation and each card's rarity; *Reroll* in the screen
+plays the short reveal of a reroll. It only reads the settings (quality, volume) and writes nothing to localStorage.
+Like the Net Inspector it runs from the development server only.
+
+```
+npm run dev
+# http://localhost:5173/debug/relicreveal.html
+```
