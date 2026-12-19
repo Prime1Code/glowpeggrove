@@ -7,7 +7,7 @@ const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, 
 const SFX = [
   ...NOTES, 'tap', 'pop', 'drop', 'swell', 'gong', 'boom', 'fire', 'bowl', 'out',
   'cannon', 'spell', 'gem', 'magic', 'click', 'hover', 'spring', 'firework1', 'firework2',
-  'win', 'fail', 'freeball', 'ice',
+  'win', 'fail', 'freeball', 'ice', 'flip',
 ] as const;
 export type SfxName = (typeof SFX)[number];
 

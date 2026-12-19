@@ -85,14 +85,21 @@ function tremble(card: HTMLElement, ms: number, amp: number, rise: number) {
   return card.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' });
 }
 
+/** the sound as a card lies face up, by rarity: Common only its flip, Uncommon a soft two-note chime, Rare a gem,
+ *  Epic magic, Legendary the gong */
 const SOUND: Array<() => void> = [
   () => {},
-  () => audio.play('click', { volume: 0.35, rate: 1.1 }),
-  () => audio.play('pop', { volume: 0.45, rate: 1.25 }),
+  () => {},
+  () => { audio.play('note10', { volume: 0.28 }); setTimeout(() => audio.play('note13', { volume: 0.22 }), 70); },
   () => audio.play('gem', { volume: 0.55, rate: 1.05 }),
-  () => audio.play('swell', { volume: 0.35, rate: 1.35 }),
+  () => audio.play('magic', { volume: 0.5 }),
   () => audio.play('gong', { volume: 0.45 }),
 ];
+/** the swell while an Epic or a Legendary card charges */
+const charging = () => audio.play('swell', { volume: 0.35, rate: 1.35 });
+/** the card's turn, like a playing card flipped over: its snap (88 ms into the sound) comes as the face turns up */
+const FLIP_SNAP = 88;
+const flipSound = () => audio.play('flip', { volume: 0.7, rate: rnd(0.94, 1.08), minGap: 0.01 });
 
 /**
  * Reveal the relic cards (`.ware`) in `wares`, which sits in the screen `screen`. `note`: an element to show only once
@@ -115,7 +122,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
         try {
         card.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: r === 5 ? 700 : 500, easing: 'ease-out' });
         burst(card, r, true);
-        (r === 5 ? SOUND[5] : SOUND[3])();
+        SOUND[r]();
         } catch (e) { console.warn('relic reveal: glint failed', e); }
       }, at);
       at += r === 5 ? 500 : 300;
@@ -165,6 +172,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
     const out = card.animate([{ transform: `perspective(800px) ${from} rotateY(0deg)` }, { transform: 'perspective(800px) translateY(-6px) scale(1.04) rotateY(90deg)' }],
       { duration: ms * 0.45, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
     anims.push(out);
+    later(Math.max(0, ms * 0.45 - FLIP_SNAP), flipSound);
     out.onfinish = safely(() => {
       faceUp(card);
       shake.get(card)?.cancel();
@@ -183,7 +191,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
       if (calm) { faceUp(card); return; }
       turn(card, 380, () => {
         const r = rarityOf(card);
-        if (r >= 4) { burst(card, r, true); SOUND[r === 5 ? 5 : 4](); }
+        if (r >= 4) { burst(card, r, true); SOUND[r](); }
       });
     }));
     later(calm ? 10 : 120 + cards.length * 90 + 450, finish);
@@ -202,11 +210,11 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
       if (r === 5) {
         screen.classList.add('rv-dim');
         card.classList.add('rv-focus');
-        SOUND[4]();
+        charging();
         const a = tremble(card, charge, 3.2, 12);
         anims.push(a); shake.set(card, a);
       } else if (r === 4) {
-        SOUND[4]();
+        charging();
         const a = tremble(card, charge, 2.2, 0);
         anims.push(a); shake.set(card, a);
       }
