@@ -57,3 +57,9 @@ Ein Spielstand des Spielers darf nie verloren gehen. Diese Regeln gelten für je
   4. auf den Arbeitsbranch und auf `master` pushen (GitHub).
 - Per Hand macht das `build-web.sh` / `.bat` (Browser) bzw. `build-desktop.sh` / `.bat` (Desktop-App), siehe
   `tools/new-build.mjs`.
+
+## Vorschauen
+
+- Vorschauen (Testseiten, Spiel-Builds, Editoren) als **privates Artefakt auf claude.ai** veröffentlichen, das ist
+  ausdrücklich erlaubt und der gewünschte Weg, sie „hier im Fenster“ zu zeigen.
+- Nicht auf GitHub Pages oder andere Dienste hochladen.

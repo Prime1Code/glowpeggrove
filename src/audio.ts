@@ -121,6 +121,23 @@ class AudioManager {
     return src;
   }
 
+  /** The opening bars of the Grand Finale's Ode to Joy as a fanfare (a Legendary relic turning face up): `seconds` long,
+   *  fading out over its last 1.5 s, with the music lowered meanwhile. Nothing if the ode is not loaded yet. */
+  odeClip(seconds: number, volume = 1) {
+    if (!this.ctx || !this.odeBuf || this.odeSrc) return;
+    const now = this.ctx.currentTime, src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.odeBuf;
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(volume, now + 0.08);
+    g.gain.setValueAtTime(volume, now + seconds - 1.5);
+    g.gain.linearRampToValueAtTime(0, now + seconds);
+    src.connect(g).connect(this.sfxGain);
+    src.start(now, 0, seconds + 0.05);
+    const before = this.duck;
+    this.setDuck(0.2);
+    src.onended = () => { if (this.duck === 0.2) this.setDuck(before); };
+  }
+
   /** Rising chime: the n-th peg hit in a shot plays one step higher. */
   /** Each note is its own recorded sample (C major pentatonic, C4..C7), so nothing is pitched far from where it was played. */
   pegHit(n: number, kind: string) {

@@ -1597,7 +1597,8 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 /* ---------- relic reveal (src/relicreveal.ts): the cards of a relic choice turn over, each by its rarity ---------- */
 .ware { isolation: isolate; }
 /* face down: the wooden back hides the card and its rarity (rim and glow alike) */
-.ware.rv-down { border-color: #ffe9b8; box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 11px 16px rgba(0, 0, 0, 0.35); cursor: default; }
+.ware.rv-down { border-color: #ffe9b8; box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 11px 16px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.rv-busy .ware.rv-down { cursor: default; }
 .ware.rv-down > :not(.rv-back) { visibility: hidden; }
 .rv-busy .ware:hover { transform: none; }
 .rv-back {

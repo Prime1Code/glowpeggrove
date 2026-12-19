@@ -93,6 +93,7 @@ function show(rerolled = false) {
           <p class="foot" style="text-align:center">${!keepsake && ids.some((id) => relicById(id)?.rarity === 5) ? '<b class="legend-note">A Legendary relic glows among them!</b> ' : ''}${keepsake ? 'Your Keepsake skill lets you start with one of these.' : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
           <div class="shop-wares">${ids.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
+            ${sit !== 'shrine' ? '<button class="btn primary" id="b-reveal">Reveal all</button>' : ''}
             ${state.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${state.rerolls} left)</button>` : ''}
             ${keepsake ? '' : '<button class="btn secondary" id="b-again">Skip · +15 coins</button>'}
           </div>
@@ -100,9 +101,10 @@ function show(rerolled = false) {
   }
   ui.innerHTML = html;
   const screen = ui.querySelector<HTMLElement>('.screen')!, wares = ui.querySelector<HTMLElement>('.shop-wares')!;
-  // as in the game: after a level (and an Elite Level) the full reveal, Keepsake and a reroll the short one, shrine and shop face up
+  // as in the game: after a level (and an Elite Level) and for Keepsake the cards wait for a tap (one card) or Reveal all;
+  // after a level each with its full show, Keepsake and a reroll the short one; shrine and shop turn by themselves, short
   const mode: RevealMode = (sit === 'level' || sit === 'elite') && !rerolled ? 'level' : 'quick';
-  revealRelics(screen, wares, mode, ui.querySelector<HTMLElement>('.legend-note'));
+  revealRelics(screen, wares, mode, { button: ui.querySelector<HTMLElement>('#b-reveal'), note: ui.querySelector<HTMLElement>('.legend-note') });
   // the screen's buttons: Reroll draws new random relics (the short reveal), the other one plays the reveal again
   ui.querySelector('#b-reroll')?.addEventListener('click', () => {
     audio.play('click', { volume: 0.5 });
@@ -180,8 +182,9 @@ start.addEventListener('click', async () => {
   // the reveal's sounds must be there before it starts, or the first cards turn in silence
   const t0 = performance.now();
   const buffers = (audio as unknown as { buffers: Map<string, AudioBuffer> }).buffers;
-  const need = ['flip', 'flipland', 'note10', 'note13', 'gem', 'magic', 'swell', 'gong'];
-  while (!need.every((n) => buffers.has(n)) && performance.now() - t0 < 6000) await new Promise((r) => setTimeout(r, 100));
+  const need = ['flip', 'flipland', 'note05', 'note07', 'note08', 'note10', 'gem', 'magic', 'swell', 'gong'];
+  const ode = () => (audio as unknown as { odeBuf: AudioBuffer | null }).odeBuf;
+  while (!(need.every((n) => buffers.has(n)) && ode()) && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 100));
   start.remove();
   draw(); bar.classList.add('min'); bar.querySelector('#t-min')!.textContent = '⚙ Test'; show();
 }, { once: true });
