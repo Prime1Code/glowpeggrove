@@ -101,7 +101,7 @@ function show(rerolled = false) {
   ui.innerHTML = html;
   const screen = ui.querySelector<HTMLElement>('.screen')!, wares = ui.querySelector<HTMLElement>('.shop-wares')!;
   // as in the game: after a level (and an Elite Level) the full reveal, Keepsake and a reroll the short one, shrine and shop face up
-  const mode: RevealMode = rerolled || sit === 'keepsake' ? 'quick' : sit === 'level' || sit === 'elite' ? 'level' : 'shine';
+  const mode: RevealMode = (sit === 'level' || sit === 'elite') && !rerolled ? 'level' : 'quick';
   revealRelics(screen, wares, mode, ui.querySelector<HTMLElement>('.legend-note'));
   // the screen's buttons: Reroll draws new random relics (the short reveal), the other one plays the reveal again
   ui.querySelector('#b-reroll')?.addEventListener('click', () => {

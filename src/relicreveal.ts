@@ -4,13 +4,14 @@
 //   'level'  after a level (also an Elite Level): the cards lie face down and turn over from left to right; a rarer card
 //            glows in its colour before it turns, an Epic one trembles, a Legendary one dims the screen around it,
 //            rises, turns with a gong and the Grand Finale's rays, sparks, rainbow rim and falling stars
-//   'quick'  Keepsake and a reroll: all cards turn together at once; only Epic and Legendary get their (short) burst
-//   'shine'  shop and shrine: the cards are face up from the start; only Epic and Legendary get a short burst
+//   'quick'  Keepsake, shrine, shop and a reroll: the cards turn quickly one after another; only Epic and Legendary
+//            get their (short) burst
+// Once face up, each card keeps a quiet light running round its rim in its rarity's colour (style.css).
 // A tap anywhere while the cards are still turning shows them all at once (and picks nothing).
 
 import { audio } from './audio';
 
-export type RevealMode = 'level' | 'quick' | 'shine';
+export type RevealMode = 'level' | 'quick';
 
 const COLOR = ['', '#c4c4cc', '#72dc5e', '#5aa8ff', '#b98cff', '#ffc94a'];
 /** after a level: how long a card of each rarity charges before it turns, and how long the turn takes (ms) */
@@ -109,30 +110,11 @@ const FLAT_AT = 0.184;
  * a Legendary relic is face up (the "A Legendary relic glows among them!" line), so it gives nothing away before.
  */
 export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: RevealMode, note?: HTMLElement | null) {
-  const cards = [...wares.querySelectorAll<HTMLElement>('.ware')];
+  // a relic already bought in this shop stays face up
+  const cards = [...wares.querySelectorAll<HTMLElement>('.ware:not(.sold)')];
   if (!cards.length) return;
   // no Web Animations (an old browser): the cards are simply face up, as with reduced motion
   const calm = reduced() || typeof cards[0].animate !== 'function';
-  if (mode === 'shine') {
-    if (calm) return;
-    let at = 380;
-    for (const card of cards) {
-      const r = rarityOf(card);
-      if (r < 4) continue;
-      setTimeout(() => {
-        if (!card.isConnected) return;
-        // only a glint on cards already face up: if it fails, nothing is in the way, so it is just left out
-        try {
-        card.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: r === 5 ? 700 : 500, easing: 'ease-out' });
-        burst(card, r, true);
-        SOUND[r]();
-        } catch (e) { console.warn('relic reveal: glint failed', e); }
-      }, at);
-      at += r === 5 ? 500 : 300;
-    }
-    return;
-  }
-
   // face down: a wooden back with a glowing seed in the medal; nothing can be picked until every card is up
   for (const card of cards) {
     card.style.setProperty('--rc', COLOR[rarityOf(card)]);

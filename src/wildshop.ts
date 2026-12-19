@@ -99,13 +99,13 @@ export function createWildShop(w: WildCore & CoopLate) {
         </div></div>`);
     wireChips();
     {
-      // after a level (and an Elite Level) the full reveal; Keepsake and a reroll the short one; the shrine's relics are face up
+      // after a level (and an Elite Level) the full reveal; Keepsake, the shrine and a reroll the short one
       const at = `${R.seed}:${R.progress}:${R.node}:${P.kind}`;
       const again = revealed.at === at && P.choices.every((id) => revealed.ids.has(id));
       const screen = c.ui.querySelector<HTMLElement>('.screen'), wares = c.ui.querySelector<HTMLElement>('.shop-wares');
       if (screen && wares) {
-        if (!again) revealRelics(screen, wares, rerolled || keepsake ? 'quick' : P.picks !== undefined ? 'level' : 'shine', c.ui.querySelector<HTMLElement>('.legend-note'));
-        else if (keepsake || P.picks !== undefined) wares.querySelectorAll<HTMLElement>('.ware.r5').forEach((el) => el.classList.add('rv-aura'));
+        if (!again) revealRelics(screen, wares, P.picks !== undefined && !keepsake && !rerolled ? 'level' : 'quick', c.ui.querySelector<HTMLElement>('.legend-note'));
+        else wares.querySelectorAll<HTMLElement>('.ware.r5').forEach((el) => el.classList.add('rv-aura'));
       }
       revealed = { at, ids: new Set(P.choices) };
       rerolled = false;
@@ -170,11 +170,11 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();
-    // the Epic and Legendary relics glint once as the shop opens (not again after each purchase)
+    // the relics turn over quickly as the shop opens (not again after each purchase)
     if (shopRevealed !== `${R.seed}:${at}`) {
       shopRevealed = `${R.seed}:${at}`;
       const screen = c.ui.querySelector<HTMLElement>('.screen'), wares = c.ui.querySelector<HTMLElement>('.shop-wares');
-      if (screen && wares) revealRelics(screen, wares, 'shine');
+      if (screen && wares) revealRelics(screen, wares, 'quick');
     }
     c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Buy', () => {
       const r = relicById(el.dataset.id!);

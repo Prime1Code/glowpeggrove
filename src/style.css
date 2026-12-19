@@ -1700,4 +1700,34 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 }
 .legend-note.rv-hidden { display: none; }
 .legend-note { animation: fadeIn 0.6s ease; }
-@media (prefers-reduced-motion: reduce) { .ware.rv-aura::before, .rv-seed::after { animation: none; } }
+/* once face up, every relic card keeps a quiet light running round its rim, in its rarity's colour:
+   Common a faint, slow glint; the rarer, the brighter and quicker, Epic with two lights, Legendary gold with a hint of rainbow */
+@property --rv-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+:is(.shop-wares, .wconfirm-box) > .ware:not(.rv-down):not(.sold)::after {
+  content: ''; position: absolute; inset: -4px; z-index: 4; border-radius: 18px; padding: 4px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  background: conic-gradient(from var(--rv-a), transparent 0 70%, var(--rl) 86%, #fff 90%, var(--rl) 93%, transparent 100%);
+  opacity: var(--ro); filter: drop-shadow(0 0 3px var(--rl));
+  animation: rvRimRun var(--rt) linear infinite, fadeIn 1.2s ease;
+}
+.ware.r1 { --rl: #f4f4ff; --ro: 0.35; --rt: 7s; }
+.ware.r2 { --rl: #b4ff9a; --ro: 0.5; --rt: 6s; }
+.ware.r3 { --rl: #9ccaff; --ro: 0.65; --rt: 5s; }
+.ware.r4 { --rl: #d8bcff; --ro: 0.75; --rt: 4.5s; }
+.ware.r5 { --rl: #ffe08a; --ro: 1; --rt: 6s; }
+:is(.shop-wares, .wconfirm-box) > .ware.r4:not(.rv-down):not(.sold)::after {
+  background: conic-gradient(from var(--rv-a), transparent 0 32%, var(--rl) 43%, #fff 46%, transparent 50%, transparent 82%, var(--rl) 93%, #fff 96%, transparent 100%);
+}
+/* Legendary: the rainbow rim of its reveal (the Grand Finale's colours) takes the place of the golden border and keeps turning */
+:is(.shop-wares, .wconfirm-box) > .ware.r5:not(.rv-down):not(.sold)::after {
+  background: conic-gradient(from var(--rv-a), #ff7a6a, #ffe75a, #7aff9a, #6ad8ff, #d08aff, #ff7a6a);
+  opacity: 1; filter: drop-shadow(0 0 4px rgba(255, 230, 160, 0.8));
+}
+/* Rare and above also breathe softly in their colour */
+:is(.shop-wares, .wconfirm-box) > .ware:is(.r3, .r4, .r5):not(.rv-down):not(.sold) { animation: rvBreathe var(--rt) ease-in-out infinite; }
+@keyframes rvRimRun { to { --rv-a: 360deg; } }
+@keyframes rvBreathe { 50% { box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 0 18px color-mix(in srgb, var(--rl) 55%, transparent); } }
+:is(.shop-wares, .wconfirm-box) > .ware.r5:not(.rv-down):not(.sold) { animation-name: rvBreatheGold; }
+@keyframes rvBreatheGold { 0%, 100% { box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 0 22px rgba(255, 200, 70, 0.75); }
+  50% { box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 0 30px rgba(255, 215, 110, 0.95); } }
+@media (prefers-reduced-motion: reduce) { .ware.rv-aura::before, .rv-seed::after, :is(.shop-wares, .wconfirm-box) > .ware, :is(.shop-wares, .wconfirm-box) > .ware::after { animation: none; } }
