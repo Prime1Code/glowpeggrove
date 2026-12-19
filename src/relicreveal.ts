@@ -97,9 +97,12 @@ const SOUND: Array<() => void> = [
 ];
 /** the swell while an Epic or a Legendary card charges */
 const charging = () => audio.play('swell', { volume: 0.35, rate: 1.35 });
-/** the card's turn, like a playing card flipped over: its snap (88 ms into the sound) comes as the face turns up */
-const FLIP_SNAP = 88;
-const flipSound = () => audio.play('flip', { volume: 0.7, rate: rnd(0.94, 1.08), minGap: 0.01 });
+/** The card's turn, like a playing card flipped over, in two sounds timed to it: the swish (loudest SWISH_PEAK ms in)
+ *  as the card stands on its edge, the snap (LAND_PEAK ms in) as it lies flat, face up. */
+const SWISH_PEAK = 31, LAND_PEAK = 10;
+/** where in the second half of the turn (0..1 of its time) the card lies flat before its little overshoot: from its
+ *  easing, cubic-bezier(.2,.8,.3,1), and its keyframes (-90° to 8° at 0.65, so 0° at 0.597 of the way) */
+const FLAT_AT = 0.184;
 
 /**
  * Reveal the relic cards (`.ware`) in `wares`, which sits in the screen `screen`. `note`: an element to show only once
@@ -139,6 +142,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
   if (note) note.classList.add('rv-hidden');
   screen.classList.add('rv-busy');
   const timers: number[] = [], anims: Animation[] = [];
+  const cued: [AudioBufferSourceNode, number][] = [];
   let finished = false;
   // whatever goes wrong while the cards turn, they end face up and can be picked: a step that fails ends the reveal at once
   const safely = (f: () => void) => () => { if (finished || !screen.isConnected) return; try { f(); } catch (e) { console.warn('relic reveal failed, cards shown at once', e); finish(); } };
@@ -154,6 +158,8 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
     finished = true;
     timers.forEach(clearTimeout);
     anims.forEach((a) => a.cancel());
+    const now = performance.now();
+    for (const [src, at] of cued) if (at > now) { try { src.stop(); } catch { /* already over */ } }
     cards.forEach(faceUp);
     screen.classList.remove('rv-busy', 'rv-dim');
     screen.querySelectorAll('.rv-focus').forEach((e) => e.classList.remove('rv-focus'));
@@ -165,23 +171,41 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
 
   /** turn the card over: to its edge, the back goes, and the face comes round with a little overshoot */
   const shake = new Map<HTMLElement, Animation>();
+  /** sounds set for later (ms from now); a tap that shows all cards stops those that have not started yet */
+  const cueSound = (name: 'flip' | 'flipland', ms: number, opts: { volume: number; rate: number }) => {
+    const src = audio.play(name, { ...opts, minGap: 0, delay: Math.max(0, ms) / 1000 });
+    if (src) cued.push([src, performance.now() + Math.max(0, ms)]);
+  };
   const turn = (card: HTMLElement, ms: number, then?: () => void) => {
     const r = rarityOf(card);
     // a Legendary card turns where it rose to while it charged
+    const outMs = ms * 0.45, inMs = ms * 0.55 + (r >= 4 ? 220 : 0);
     const from = mode === 'level' && r === 5 ? 'translateY(-12px) scale(1.05)' : mode === 'level' && r === 4 ? 'scale(1.02)' : 'scale(1)';
     const out = card.animate([{ transform: `perspective(800px) ${from} rotateY(0deg)` }, { transform: 'perspective(800px) translateY(-6px) scale(1.04) rotateY(90deg)' }],
-      { duration: ms * 0.45, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+      { duration: outMs, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
     anims.push(out);
-    later(Math.max(0, ms * 0.45 - FLIP_SNAP), flipSound);
+    // the two sounds follow the turn as it really runs: once it has started on the page's timeline (its second half
+    // starts right where the first ends, see below), both are set on the audio clock, which keeps time even when the
+    // page is busy (a timer could fire late and split sound and picture)
+    const rate = rnd(0.95, 1.06);
+    void out.ready.then(() => {
+      if (finished || out.startTime == null) return;
+      const edge = Number(out.startTime) + outMs - performance.now();
+      cueSound('flip', edge - SWISH_PEAK / rate, { volume: 0.55, rate });
+      cueSound('flipland', edge + FLAT_AT * inMs - LAND_PEAK, { volume: 0.75, rate: rnd(0.96, 1.05) });
+    }).catch(() => { /* the turn was cancelled (a tap showed all cards): no sound for it */ });
     out.onfinish = safely(() => {
       faceUp(card);
       shake.get(card)?.cancel();
-      out.cancel();
-      anims.push(card.animate([
+      const back = card.animate([
         { transform: 'perspective(800px) translateY(-6px) scale(1.04) rotateY(-90deg)' },
         { transform: `perspective(800px) translateY(0) scale(${r >= 4 ? 1.1 : 1.05}) rotateY(8deg)`, offset: 0.65 },
         { transform: 'perspective(800px) translateY(0) scale(1) rotateY(0deg)' },
-      ], { duration: ms * 0.55 + (r >= 4 ? 220 : 0), easing: 'cubic-bezier(.2,.8,.3,1)' }));
+      ], { duration: inMs, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      // the face comes round right where the turn reached its edge, even if this call came a frame late
+      if (out.startTime != null) back.startTime = Number(out.startTime) + outMs;
+      out.cancel();
+      anims.push(back);
       then?.();
     });
   };

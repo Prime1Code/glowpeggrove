@@ -7,7 +7,7 @@ const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, 
 const SFX = [
   ...NOTES, 'tap', 'pop', 'drop', 'swell', 'gong', 'boom', 'fire', 'bowl', 'out',
   'cannon', 'spell', 'gem', 'magic', 'click', 'hover', 'spring', 'firework1', 'firework2',
-  'win', 'fail', 'freeball', 'ice', 'flip',
+  'win', 'fail', 'freeball', 'ice', 'flip', 'flipland',
 ] as const;
 export type SfxName = (typeof SFX)[number];
 
@@ -100,11 +100,13 @@ class AudioManager {
     else el.volume = Math.max(0, Math.min(1, this.musicVolume * v));
   }
 
-  play(name: SfxName, opts: { rate?: number; volume?: number; detune?: number; minGap?: number } = {}) {
+  /** Play a sound; `delay` (seconds) starts it that much later on the audio clock, which keeps time even when the page
+   *  is busy (a timer would fire late). Returns the playing source, so a sound set for later can still be stopped. */
+  play(name: SfxName, opts: { rate?: number; volume?: number; detune?: number; minGap?: number; delay?: number } = {}): AudioBufferSourceNode | undefined {
     if (!this.ctx) return;
     const buf = this.buffers.get(name);
     if (!buf) return;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime + Math.max(0, opts.delay ?? 0);
     const gap = opts.minGap ?? 0.025;
     if ((this.lastPlay.get(name) ?? -1) > now - gap) return;
     this.lastPlay.set(name, now);
@@ -115,7 +117,8 @@ class AudioManager {
     const g = this.ctx.createGain();
     g.gain.value = opts.volume ?? 1;
     src.connect(g).connect(this.sfxGain);
-    src.start();
+    src.start(now);
+    return src;
   }
 
   /** Rising chime: the n-th peg hit in a shot plays one step higher. */

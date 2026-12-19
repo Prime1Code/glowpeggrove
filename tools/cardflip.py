@@ -1,13 +1,11 @@
-# Card-flip sound `flip` (relic reveal, src/relicreveal.ts), built from samples of VS Chamber Orchestra: Community
+# Card-flip sounds `flip` and `flipland` (relic reveal, src/relicreveal.ts), built from samples of VS Chamber Orchestra: Community
 # Edition (Versilian Studios, CC0), the same library as all other SFX. The library has no paper or playing card, so:
 # the swish of the turning card is a shaker rustle (Camo's Shaker, shake3), softened; the snap as it lands face up is a
 # quiet slapstick (Slapstick.zip, slapstick_quiet1), its woody body filtered away so a light slap is left.
-# usage: python3 -I tools/cardflip.py <VSCO-2-CE repo> <out dir> [variant]   (writes <out dir>/flip.mp3)
-#   variant a (default): shaker swish + slapstick snap; b: slapstick snap alone; c: shaker swish alone
+# usage: python3 -I tools/cardflip.py <VSCO-2-CE repo> <out dir>   (writes <out dir>/flip.mp3 and flipland.mp3)
 import sys, subprocess, os, zipfile, tempfile
 import numpy as np
 repo, out = sys.argv[1:3]
-variant = sys.argv[3] if len(sys.argv) > 3 else 'a'
 SR = 44100
 PERC = os.path.join(repo, 'VSCO 1 Percussion')
 
@@ -42,16 +40,14 @@ swish = norm(shape(fftfilter(shaker, lo=1200, hi=6500), 0.13, attack=0.03))
 # snap: the slapstick's crack without its wooden knock, short
 snap = norm(shape(fftfilter(slap, lo=900, hi=9000), 0.09, attack=0.0008, decay=0.018))
 
-SNAP_AT = 0.088   # where the snap starts (src/relicreveal.ts FLIP_SNAP)
-o = np.zeros(int(0.26 * SR), np.float32)
-def put(t, x, g):
-    i = int(t * SR); o[i:i + len(x)] += x[: len(o) - i] * g
-if variant in ('a', 'c'): put(0.0, swish, 0.42 if variant == 'a' else 0.8)
-if variant in ('a', 'b'): put(SNAP_AT, snap, 1.0)
-o = norm(o, 0.89)
-
-os.makedirs(out, exist_ok=True)
-dest = os.path.join(out, 'flip.mp3')
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '128k', dest],
-               input=o.astype(np.float32).tobytes(), check=True)
-print('wrote', dest)
+# two files, so the game can time each to the card's turn (src/relicreveal.ts): `flip` the swish, loudest as the card
+# stands on its edge (SWISH_PEAK into the file), and `flipland` the snap as it lies flat, face up (at its very start)
+def write(x, name):
+    x = norm(x, 0.89)
+    os.makedirs(out, exist_ok=True)
+    dest = os.path.join(out, name + '.mp3')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '128k', dest],
+                   input=x.astype(np.float32).tobytes(), check=True)
+    print('wrote', dest, 'peak at %.0f ms' % (np.argmax(np.convolve(np.abs(x), np.ones(441) / 441, 'same')) / SR * 1000))
+write(np.pad(swish, (0, int(0.05 * SR))), 'flip')
+write(np.pad(snap, (int(0.002 * SR), int(0.05 * SR))), 'flipland')
