@@ -94,11 +94,14 @@ const SOUND: Array<() => void> = [
   () => {},
   () => {},
   () => {},
-  () => audio.play('magic', { volume: 0.5 }),
+  () => epicSound.play(),
   () => audio.odeClip(4, 0.9),
 ];
+/** Epic's sound, and whether the swell plays while it charges: a setting the test page (debug/relicreveal.html) swaps
+ *  to compare choices; the game keeps this one */
+export const epicSound = { play: (): unknown => audio.play('magic', { volume: 0.5 }), swell: true };
 /** the swell while an Epic or a Legendary card charges */
-const charging = () => audio.play('swell', { volume: 0.35, rate: 1.35 });
+const charging = (r: number) => { if (r === 5 || epicSound.swell) audio.play('swell', { volume: 0.35, rate: 1.35 }); };
 /** The card's turn, like a playing card flipped over, in two sounds timed to it: the swish (loudest SWISH_PEAK ms in)
  *  as the card stands on its edge, the snap (LAND_PEAK ms in) as it lies flat, face up. */
 const SWISH_PEAK = 31, LAND_PEAK = 10;
@@ -140,7 +143,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
     card.classList.add('rv-down');
     card.insertAdjacentHTML('beforeend', '<span class="rv-back" aria-hidden="true"><span class="rv-seed"></span></span>');
   }
-  if (!down().length) { if (button) button.style.display = 'none'; return; }
+  if (!down().length) { if (button) (button as HTMLButtonElement).disabled = true; return; }
   if (note && !cards.some((c) => rarityOf(c) === 5 && !c.classList.contains('rv-down'))) note.classList.add('rv-hidden');
 
   /** the cards turning now: their timers, animations and sounds set for later; null while nothing turns */
@@ -167,7 +170,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
   /** every card face up and the reveal over */
   const close = () => {
     done = true;
-    if (button) button.style.display = 'none';
+    if (button) (button as HTMLButtonElement).disabled = true;
     screen.removeEventListener('click', onTap, true);
   };
   const finishAll = () => {
@@ -236,7 +239,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
       card.classList.add('rv-charge');
       if (r >= 4) {
         if (r === 5) { screen.classList.add('rv-dim'); card.classList.add('rv-focus'); }
-        charging();
+        charging(r);
         const a = r === 5 ? tremble(card, charge, 3.2, 12) : tremble(card, charge, 2.2, 0);
         run?.anims.push(a); shake.set(card, a);
       }

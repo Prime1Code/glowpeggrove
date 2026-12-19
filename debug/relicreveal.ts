@@ -8,7 +8,7 @@ import '../src/style.css';
 import { Renderer } from '../src/render/Renderer';
 import { loadSettings } from '../src/storage';
 import { audio } from '../src/audio';
-import { revealRelics, type RevealMode } from '../src/relicreveal';
+import { revealRelics, epicSound, type RevealMode } from '../src/relicreveal';
 import { wareInner } from '../src/relicmarkup';
 import { RELICS, RELIC_SETTINGS, relicById } from '../src/effects/catalog';
 import { heroById, heroImg } from '../src/heroes';
@@ -37,7 +37,26 @@ const NAMES = ['Zufall', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const byRarity = (r: number) => RELICS.filter((x) => x.rarity === r);
 const any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
+/** choices for Epic's sound to compare (the game plays the first): the sound as the card lies face up, and whether the
+ *  swell plays while it charges. All from the game's own sounds. */
+const run = (notes: string[], gap: number, vol: number) => () => notes.forEach((n, i) => audio.play(n as 'note00', { volume: vol - i * 0.015, delay: i * gap, minGap: 0 }));
+const EPIC: [string, () => unknown, boolean][] = [
+  ['A: magic + swell (aktuell)', () => audio.play('magic', { volume: 0.5 }), true],
+  ['B: magic, ohne swell', () => audio.play('magic', { volume: 0.5 }), false],
+  ['C: spell + swell', () => audio.play('spell', { volume: 0.5 }), true],
+  ['D: spell, ohne swell', () => audio.play('spell', { volume: 0.55 }), false],
+  ['E: Glockenspiel-Glissando + swell', () => audio.play('firework1', { volume: 0.45 }), true],
+  ['F: Harfenlauf aufwärts + swell', run(['note05', 'note07', 'note08', 'note10', 'note12', 'note13', 'note15'], 0.045, 0.3), true],
+  ['G: Harfenlauf aufwärts, ohne swell', run(['note05', 'note07', 'note08', 'note10', 'note12', 'note13', 'note15'], 0.045, 0.3), false],
+  ['H: win (Klavier, Harfe, Glocken), ohne swell', () => audio.play('win', { volume: 0.45 }), false],
+  ['I: gem tief + swell', () => audio.play('gem', { volume: 0.55, rate: 0.8 }), true],
+  ['J: nur swell, kein eigener Ton', () => undefined, true],
+  ['K: freeball, ohne swell', () => audio.play('freeball', { volume: 0.5 }), false],
+];
+const setEpic = (i: number) => { epicSound.play = EPIC[i][1]; epicSound.swell = EPIC[i][2]; };
+
 const state = {
+  epic: 0,
   sit: 'level' as Situation,
   slots: [1, 2, 3, 4, 5],     // rarity per card, 0 = random
   ids: [] as string[],
@@ -131,6 +150,7 @@ css.textContent = `
   .rv-test select, .rv-test button { font: inherit; color: #fff; background: #3a1f70; border: 1px solid #b98cff; border-radius: 8px; padding: 5px 8px; }
   .rv-test button.go { background: #e8742a; border-color: #ffd08a; }
   .rv-test .rv-t-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .rv-test .rv-t-epic { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; flex-basis: 100%; }
   .rv-test .rv-t-info { flex-basis: 100%; text-align: center; color: #cbb8ff; font-weight: 600; }
   .rv-start { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(6, 2, 20, 0.55);
     font: 400 clamp(22px, 4vw, 34px) var(--display); color: #fff; text-shadow: 0 3px 0 #3a1a04; cursor: pointer; pointer-events: auto; text-align: center; padding: 20px; }
@@ -148,6 +168,9 @@ const renderBar = () => {
     <button id="t-all" title="Common bis Legendary">Alle Seltenheiten</button>
     <button id="t-rand" title="Zufällig wie im Spiel (ohne Legendary)">Zufall</button>
     <button id="t-go" class="go">▶ Abspielen</button>
+    <span class="rv-t-epic"><select id="t-epic" title="Ton für Epic">${EPIC.map(([t], i) => opt(i, `Epic-Ton ${t}`, i === state.epic)).join('')}</select>
+    <button id="t-epic-hear" title="Nur den Epic-Ton hören (mit Aufbau, wenn gewählt)">♪ hören</button>
+    <button id="t-epic-play" title="Drei Epic-Karten aufdecken">▶ 3× Epic</button></span>
     <button id="t-min" class="rv-t-min" title="Leiste ein- und ausblenden">▾</button>
     <div class="rv-t-info" id="t-info"></div>`;
   info = bar.querySelector('#t-info')!;
@@ -164,6 +187,14 @@ const renderBar = () => {
   bar.querySelector<HTMLButtonElement>('#t-all')!.onclick = () => { state.slots = state.slots.map((_, i) => Math.min(5, i + 1)); renderBar(); play(); };
   bar.querySelector<HTMLButtonElement>('#t-rand')!.onclick = () => { state.slots = state.slots.map(() => 0); renderBar(); play(); };
   bar.querySelector<HTMLButtonElement>('#t-go')!.onclick = play;
+  bar.querySelector<HTMLSelectElement>('#t-epic')!.onchange = (e) => { state.epic = Number((e.target as HTMLSelectElement).value); setEpic(state.epic); };
+  // the Epic sound alone, timed as after a level: the swell while the card charges (0.8 s), then its sound
+  bar.querySelector<HTMLButtonElement>('#t-epic-hear')!.onclick = () => {
+    const [, snd, swell] = EPIC[state.epic];
+    if (swell) audio.play('swell', { volume: 0.35, rate: 1.35 });
+    setTimeout(snd, swell ? 1050 : 0);
+  };
+  bar.querySelector<HTMLButtonElement>('#t-epic-play')!.onclick = () => { state.sit = 'level'; state.slots = [4, 4, 4]; renderBar(); play(); };
   bar.querySelector<HTMLButtonElement>('#t-min')!.onclick = () => fold(!bar.classList.contains('min'));
   fold(bar.classList.contains('min'));
 };
@@ -182,7 +213,7 @@ start.addEventListener('click', async () => {
   // the reveal's sounds must be there before it starts, or the first cards turn in silence
   const t0 = performance.now();
   const buffers = (audio as unknown as { buffers: Map<string, AudioBuffer> }).buffers;
-  const need = ['flip', 'flipland', 'magic', 'swell'];
+  const need = ['flip', 'flipland', 'magic', 'swell', 'spell', 'firework1', 'win', 'gem', 'freeball', 'note05', 'note15'];
   const ode = () => (audio as unknown as { odeBuf: AudioBuffer | null }).odeBuf;
   while (!(need.every((n) => buffers.has(n)) && ode()) && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 100));
   start.remove();
