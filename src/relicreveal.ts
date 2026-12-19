@@ -86,13 +86,13 @@ function tremble(card: HTMLElement, ms: number, amp: number, rise: number) {
   return card.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' });
 }
 
-/** the sound as a card lies face up, by rarity: Common only its flip, Uncommon a quick rising harp run (C5 E5 G5 C6 of
- *  the peg chimes), Rare a gem, Epic magic, Legendary the opening of the Grand Finale's Ode to Joy */
+/** the sound as a card lies face up, by rarity: Common, Uncommon and Rare only their flip, Epic magic, Legendary the
+ *  opening of the Grand Finale's Ode to Joy (earlier choices, to go back to: debug/relic-sounds.md) */
 const SOUND: Array<() => void> = [
   () => {},
   () => {},
-  () => (['note05', 'note07', 'note08', 'note10'] as const).forEach((n, i) => audio.play(n, { volume: 0.26 - i * 0.02, delay: i * 0.055, minGap: 0 })),
-  () => audio.play('gem', { volume: 0.55, rate: 1.05 }),
+  () => {},
+  () => {},
   () => audio.play('magic', { volume: 0.5 }),
   () => audio.odeClip(3.5, 0.9),
 ];

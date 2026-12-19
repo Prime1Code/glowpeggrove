@@ -59,3 +59,5 @@ Like the Net Inspector it runs from the development server only.
 npm run dev
 # http://localhost:5173/debug/relicreveal.html
 ```
+
+Welche Töne beim Aufdecken zu welcher Seltenheit gehören, und frühere Zuordnungen zum Zurückholen: `debug/relic-sounds.md`.
