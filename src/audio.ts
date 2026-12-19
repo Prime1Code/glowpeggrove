@@ -32,8 +32,6 @@ class AudioManager {
   private elGain = new WeakMap<HTMLAudioElement, GainNode>();
   private rel = new WeakMap<HTMLAudioElement, number>();
   private lastPlay = new Map<string, number>();
-  /** each playing sound's own gain, so it can be faded out early (`fade`) */
-  private gainOf = new WeakMap<AudioBufferSourceNode, GainNode>();
   /** last level / menu track started (the Grand Finale ode does not count), so a shuffle never repeats it */
   private lastTrack: MusicName | null = null;
   private context: 'menu' | 'level' = 'menu';
@@ -120,7 +118,6 @@ class AudioManager {
     g.gain.value = opts.volume ?? 1;
     src.connect(g).connect(this.sfxGain);
     src.start(now);
-    this.gainOf.set(src, g);
     return src;
   }
 
@@ -137,20 +134,10 @@ class AudioManager {
     g.gain.linearRampToValueAtTime(0, now + seconds);
     src.connect(g).connect(this.sfxGain);
     src.start(now, 0, seconds + 0.05);
-    this.gainOf.set(src, g);
     const before = this.duck;
     this.setDuck(0.2);
     src.onended = () => { if (this.duck === 0.2) this.setDuck(before); };
     return src;
-  }
-
-  /** Fade a sound from `play` or `odeClip` out over `ms` and stop it (also one set for later that has not started). */
-  fade(src: AudioBufferSourceNode, ms = 150) {
-    const g = this.gainOf.get(src);
-    if (!this.ctx || !g) return;
-    const now = this.ctx.currentTime, end = now + ms / 1000;
-    g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, end);
-    try { src.stop(end + 0.02); } catch { /* already stopped */ }
   }
 
   /** Rising chime: the n-th peg hit in a shot plays one step higher. */

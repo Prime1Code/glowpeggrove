@@ -86,28 +86,18 @@ function tremble(card: HTMLElement, ms: number, amp: number, rise: number) {
   return card.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' });
 }
 
-/** the sounds of the card heard last (its charge and its reveal): a new card's sound fades them out quickly, so two
- *  cards turning close together do not ring over each other */
-let lastSounds: (AudioBufferSourceNode | undefined)[] = [];
-/** the card heard last began with its charge (the swell): its reveal sound joins it instead of fading it */
-let charged = false;
-const cardSound = (play: () => (AudioBufferSourceNode | undefined)[]) => {
-  if (!charged) { lastSounds.forEach((s) => s && audio.fade(s, 150)); lastSounds = []; }
-  charged = false;
-  lastSounds.push(...play());
-};
 /** the sound as a card lies face up, by rarity: Common only its flip, Uncommon a quick rising harp run (C5 E5 G5 C6 of
  *  the peg chimes), Rare a gem, Epic magic, Legendary the opening of the Grand Finale's Ode to Joy */
 const SOUND: Array<() => void> = [
   () => {},
   () => {},
-  () => cardSound(() => (['note05', 'note07', 'note08', 'note10'] as const).map((n, i) => audio.play(n, { volume: 0.26 - i * 0.02, delay: i * 0.055, minGap: 0 }))),
-  () => cardSound(() => [audio.play('gem', { volume: 0.55, rate: 1.05 })]),
-  () => cardSound(() => [audio.play('magic', { volume: 0.5 })]),
-  () => cardSound(() => [audio.odeClip(2.5, 0.9)]),
+  () => (['note05', 'note07', 'note08', 'note10'] as const).forEach((n, i) => audio.play(n, { volume: 0.26 - i * 0.02, delay: i * 0.055, minGap: 0 })),
+  () => audio.play('gem', { volume: 0.55, rate: 1.05 }),
+  () => audio.play('magic', { volume: 0.5 }),
+  () => audio.odeClip(3.5, 0.9),
 ];
-/** the swell while an Epic or a Legendary card charges: it begins the card's sound, so the one before fades out */
-const charging = () => { charged = false; cardSound(() => [audio.play('swell', { volume: 0.35, rate: 1.35 })]); charged = true; };
+/** the swell while an Epic or a Legendary card charges */
+const charging = () => audio.play('swell', { volume: 0.35, rate: 1.35 });
 /** The card's turn, like a playing card flipped over, in two sounds timed to it: the swish (loudest SWISH_PEAK ms in)
  *  as the card stands on its edge, the snap (LAND_PEAK ms in) as it lies flat, face up. */
 const SWISH_PEAK = 31, LAND_PEAK = 10;
@@ -169,7 +159,6 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
     const now = performance.now();
     for (const [src, at] of R.cued) if (at > now) { try { src.stop(); } catch { /* already over */ } }
     R.cards.forEach(faceUp);
-    charged = false;
     screen.classList.remove('rv-busy', 'rv-dim');
     screen.querySelectorAll('.rv-focus').forEach((e) => e.classList.remove('rv-focus'));
     if (!down().length) close();
