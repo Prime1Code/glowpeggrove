@@ -8,7 +8,8 @@ import '../src/style.css';
 import { Renderer } from '../src/render/Renderer';
 import { loadSettings } from '../src/storage';
 import { audio } from '../src/audio';
-import { revealRelics, epicSound, type RevealMode } from '../src/relicreveal';
+import { revealRelics, epicSound } from '../src/relicreveal';
+import { EPIC } from './epicsounds';
 import { wareInner } from '../src/relicmarkup';
 import { RELICS, RELIC_SETTINGS, relicById } from '../src/effects/catalog';
 import { heroById, heroImg } from '../src/heroes';
@@ -37,22 +38,6 @@ const NAMES = ['Zufall', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const byRarity = (r: number) => RELICS.filter((x) => x.rarity === r);
 const any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-/** choices for Epic's sound to compare (the game plays the first): the sound as the card lies face up, and whether the
- *  swell plays while it charges. All from the game's own sounds. */
-const run = (notes: string[], gap: number, vol: number) => () => notes.forEach((n, i) => audio.play(n as 'note00', { volume: vol - i * 0.015, delay: i * gap, minGap: 0 }));
-const EPIC: [string, () => unknown, boolean][] = [
-  ['A: magic + swell (aktuell)', () => audio.play('magic', { volume: 0.5 }), true],
-  ['B: magic, ohne swell', () => audio.play('magic', { volume: 0.5 }), false],
-  ['C: spell + swell', () => audio.play('spell', { volume: 0.5 }), true],
-  ['D: spell, ohne swell', () => audio.play('spell', { volume: 0.55 }), false],
-  ['E: Glockenspiel-Glissando + swell', () => audio.play('firework1', { volume: 0.45 }), true],
-  ['F: Harfenlauf aufwärts + swell', run(['note05', 'note07', 'note08', 'note10', 'note12', 'note13', 'note15'], 0.045, 0.3), true],
-  ['G: Harfenlauf aufwärts, ohne swell', run(['note05', 'note07', 'note08', 'note10', 'note12', 'note13', 'note15'], 0.045, 0.3), false],
-  ['H: win (Klavier, Harfe, Glocken), ohne swell', () => audio.play('win', { volume: 0.45 }), false],
-  ['I: gem tief + swell', () => audio.play('gem', { volume: 0.55, rate: 0.8 }), true],
-  ['J: nur swell, kein eigener Ton', () => undefined, true],
-  ['K: freeball, ohne swell', () => audio.play('freeball', { volume: 0.5 }), false],
-];
 const setEpic = (i: number) => { epicSound.play = EPIC[i][1]; epicSound.swell = EPIC[i][2]; };
 
 const state = {
@@ -100,7 +85,7 @@ function show(rerolled = false) {
           <p class="shop-intro">A lantern-lit cart between the roots. Coins only count in this run, so spend them.</p>
           <h3 class="shop-h"><span>Relics</span></h3>
           <div class="shop-wares">${items}</div>
-          <div class="shop-foot"><button class="btn primary" id="b-again">Leave the shop</button></div>
+          <div class="shop-foot"><button class="btn primary" id="b-reveal">Reveal all</button><button class="btn primary" id="b-again">Leave the shop</button></div>
         </div></div>`;
   } else {
     const keepsake = sit === 'keepsake', rare = sit === 'elite' || sit === 'shrine';
@@ -112,7 +97,7 @@ function show(rerolled = false) {
           <p class="foot" style="text-align:center">${!keepsake && ids.some((id) => relicById(id)?.rarity === 5) ? '<b class="legend-note">A Legendary relic glows among them!</b> ' : ''}${keepsake ? 'Your Keepsake skill lets you start with one of these.' : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
           <div class="shop-wares">${ids.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
-            ${sit !== 'shrine' ? '<button class="btn primary" id="b-reveal">Reveal all</button>' : ''}
+            <button class="btn primary" id="b-reveal">Reveal all</button>
             ${state.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${state.rerolls} left)</button>` : ''}
             ${keepsake ? '' : '<button class="btn secondary" id="b-again">Skip · +15 coins</button>'}
           </div>
@@ -120,11 +105,9 @@ function show(rerolled = false) {
   }
   ui.innerHTML = html;
   const screen = ui.querySelector<HTMLElement>('.screen')!, wares = ui.querySelector<HTMLElement>('.shop-wares')!;
-  // as in the game: after a level (and an Elite Level) and for Keepsake the cards wait for a tap (one card) or Reveal all;
-  // after a level each with its full show, Keepsake and a reroll the short one; shrine and shop turn by themselves, short
-  const mode: RevealMode = (sit === 'level' || sit === 'elite') && !rerolled ? 'level' : 'quick';
-  revealRelics(screen, wares, mode, { button: ui.querySelector<HTMLElement>('#b-reveal'), note: ui.querySelector<HTMLElement>('.legend-note') });
-  // the screen's buttons: Reroll draws new random relics (the short reveal), the other one plays the reveal again
+  // as in the game, everywhere: the cards wait for a tap (one card) or Reveal all
+  revealRelics(screen, wares, { button: ui.querySelector<HTMLElement>('#b-reveal'), note: ui.querySelector<HTMLElement>('.legend-note') });
+  // the screen's buttons: Reroll draws new random relics (face down again), the other one plays the reveal again
   ui.querySelector('#b-reroll')?.addEventListener('click', () => {
     audio.play('click', { volume: 0.5 });
     state.rerolls--;

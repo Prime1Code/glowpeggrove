@@ -64,11 +64,10 @@ export function createWildShop(w: WildCore & CoopLate) {
   }
 
   /** the relics of the choice on screen already face up (where, and which), so drawing the same choice again (the
-   *  second of two picks, Ball Bag, a co-op message) does not turn them face down again; `quick`: the choice came from a
-   *  reroll, so its cards turn the short way. `rerolled`: the next choice drawn is a reroll's. */
-  let revealed = { at: '', ids: new Set<string>(), quick: false };
+   *  second of two picks, Ball Bag, a co-op message, the shop after a purchase) does not turn them face down again.
+   *  `rerolled`: the next choice drawn is a reroll's, all face down again. */
+  let revealed = { at: '', ids: new Set<string>() };
   let rerolled = false;
-  let shopRevealed = '';
 
   function rewardScreen() {
     const R = run(), P = R.pending!;
@@ -93,7 +92,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           <p class="foot" style="text-align:center">${!keepsake && P.choices.some((id) => relicById(id)?.rarity === 5) ? '<b class="legend-note">A Legendary relic glows among them!</b> ' : ''}${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
           <div class="shop-wares">${P.choices.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
-            ${keepsake || P.picks !== undefined ? '<button class="btn primary" id="b-reveal">Reveal all</button>' : ''}
+            <button class="btn primary" id="b-reveal">Reveal all</button>
             ${R.rerolls > 0 ? `<button class="btn secondary" id="b-reroll">Reroll (${R.rerolls} left)</button>` : ''}
             ${!keepsake && runFx(R).n('ballBag') > 0 ? `<button class="btn secondary" id="b-bag">${esc(fxName(R, 'ballBag', 'Ball Bag'))} · +${runFx(R).n('ballBag')} balls</button>` : ''}
             ${keepsake ? '' : '<button class="btn secondary" id="b-skip">Skip · +15 coins</button>'}
@@ -101,17 +100,13 @@ export function createWildShop(w: WildCore & CoopLate) {
         </div></div>`);
     wireChips();
     {
-      // after a level (and an Elite Level) and for Keepsake the cards wait face down for the player (a tap turns one,
-      // Reveal all the rest): after a level each with its full show, Keepsake and a reroll the short one; the shrine's
-      // turn by themselves, the short way. Cards already turned in this choice stay face up when it is drawn again.
+      // everywhere the cards wait face down for the player: a tap turns one, Reveal all the rest (src/relicreveal.ts).
+      // Cards already turned in this choice stay face up when it is drawn again.
       const at = `${R.seed}:${R.progress}:${R.node}:${P.kind}`;
-      if (revealed.at !== at || rerolled) revealed = { at, ids: new Set<string>(), quick: rerolled };
+      if (revealed.at !== at || rerolled) revealed = { at, ids: new Set<string>() };
       rerolled = false;
       const screen = c.ui.querySelector<HTMLElement>('.screen'), wares = c.ui.querySelector<HTMLElement>('.shop-wares');
-      if (screen && wares) {
-        revealRelics(screen, wares, P.picks !== undefined && !keepsake && !revealed.quick ? 'level' : 'quick',
-          { shown: revealed.ids, button: c.ui.querySelector<HTMLElement>('#b-reveal'), note: c.ui.querySelector<HTMLElement>('.legend-note') });
-      }
+      if (screen && wares) revealRelics(screen, wares, { shown: revealed.ids, button: c.ui.querySelector<HTMLElement>('#b-reveal'), note: c.ui.querySelector<HTMLElement>('.legend-note') });
     }
     const done = () => { R.pending = undefined; save(); mapScreen(); };
     c.ui.querySelectorAll<HTMLElement>('.ware').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Take it', () => {
@@ -170,14 +165,16 @@ export function createWildShop(w: WildCore & CoopLate) {
             ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < pCleanse ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(pCleanse, R.coins >= pCleanse)}</button>` : ''}
           </div>
           ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${mine.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id)!.glyph}</span><span class="svc-t"><b>${esc(relicById(id)!.name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
-          <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
+          <div class="shop-foot"><button class="btn primary" id="b-reveal">Reveal all</button><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();
-    // the relics turn over quickly as the shop opens (not again after each purchase)
-    if (shopRevealed !== `${R.seed}:${at}`) {
-      shopRevealed = `${R.seed}:${at}`;
+    {
+      // the relics wait face down as in every choice (a tap turns one, Reveal all the rest); once turned they stay up
+      // for this shop, also after a purchase draws it again
+      const key = `${R.seed}:shop:${at}`;
+      if (revealed.at !== key) revealed = { at: key, ids: new Set<string>() };
       const screen = c.ui.querySelector<HTMLElement>('.screen'), wares = c.ui.querySelector<HTMLElement>('.shop-wares');
-      if (screen && wares) revealRelics(screen, wares, 'quick');
+      if (screen && wares) revealRelics(screen, wares, { shown: revealed.ids, button: c.ui.querySelector<HTMLElement>('#b-reveal') });
     }
     c.ui.querySelectorAll<HTMLElement>('.ware:not([disabled])').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Buy', () => {
       const r = relicById(el.dataset.id!);

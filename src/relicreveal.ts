@@ -1,21 +1,19 @@
 // Wildwood: the relics of a choice are revealed one by one, each by its rarity (the rarer, the longer and grander).
 // Only looks: nothing here is saved, and it changes nothing about which relics are offered.
 //
-//   'level'  after a level (also an Elite Level): the cards lie face down and turn over from left to right; Common,
-//            Uncommon and Rare turn alike and quickly (each with its own burst); an Epic or Legendary card
-//            glows in its colour before it turns, an Epic one trembles, a Legendary one dims the screen around it,
-//            rises, turns to the opening of the Ode to Joy with the Grand Finale's rays, sparks, rainbow rim and falling stars
-//   'quick'  Keepsake, shrine, shop and a reroll: the cards turn quickly one after another; only Epic and Legendary
-//            get their (short) burst
+// Everywhere (after a level or an Elite Level, Keepsake, the shrine, the shop, after a reroll) the cards lie face down
+// until the player turns them, one by a tap on it or all by Reveal all, left to right. Common, Uncommon and Rare turn
+// alike and quickly (each with its own burst); an Epic or Legendary card glows in its colour before it turns, an Epic
+// one trembles, a Legendary one dims the screen around it, rises, turns to the opening of the Ode to Joy with the Grand
+// Finale's rays, sparks, rainbow rim and falling stars.
 // Once face up, each card keeps a quiet light running round its rim in its rarity's colour (style.css).
-// A tap anywhere while the cards are still turning shows them all at once (and picks nothing).
+// A tap while cards are turning does nothing; the show always runs to its end.
 
 import { audio } from './audio';
 
-export type RevealMode = 'level' | 'quick';
 
 const COLOR = ['', '#c4c4cc', '#72dc5e', '#5aa8ff', '#b98cff', '#ffc94a'];
-/** after a level: how long a card of each rarity charges before it turns, and how long the turn takes (ms) */
+/** how long a card of each rarity charges before it turns, and how long the turn takes (ms) */
 const CHARGE = [0, 0, 0, 0, 800, 1250];
 const FLIP = [0, 340, 340, 340, 480, 560];
 /** after a Legendary turned: the pause before the next card */
@@ -41,8 +39,8 @@ const sparks = (card: HTMLElement, n: number, reach: number, ms: number) =>
   fx(card, 'rv-sparks', Array.from({ length: n }, (_, i) =>
     `<i style="--a:${((i / n) * 360 + rnd(-8, 8)).toFixed(0)}deg;--r:${(reach * rnd(0.75, 1.2)).toFixed(0)}px;--d:${rnd(0, 0.12).toFixed(2)}s"></i>`).join(''), ms);
 
-/** The burst once a card is face up: small for Common, grand for Legendary. `short`: the shop's and the shrine's. */
-function burst(card: HTMLElement, r: number, short: boolean) {
+/** The burst once a card is face up: small for Common, grand for Legendary. */
+function burst(card: HTMLElement, r: number) {
   const w = card.offsetWidth || 200;
   card.style.setProperty('--rc', COLOR[r]);
   if (r === 1) { fx(card, 'rv-dust', Array.from({ length: 7 }, (_, i) => `<i style="--x:${(i - 3) * 22}px;--d:${(i % 3) * 0.04}s"></i>`).join(''), 900); return; }
@@ -56,8 +54,8 @@ function burst(card: HTMLElement, r: number, short: boolean) {
   if (r === 3) return;
   fx(card, 'rv-ring rv-ring2', '', 1400);
   sparks(card, r === 5 ? 18 : 12, w * (r === 5 ? 0.95 : 0.7), 1500);
-  fx(card, 'rv-rays', '', short ? 1100 : 1700, `--s:${(w * (r === 5 ? 2.1 : 1.6)).toFixed(0)}px`);
-  if (r === 5) fx(card, 'rv-rim', '<i></i>', short ? 1300 : 1900);
+  fx(card, 'rv-rays', '', 1700, `--s:${(w * (r === 5 ? 2.1 : 1.6)).toFixed(0)}px`);
+  if (r === 5) fx(card, 'rv-rim', '<i></i>', 1900);
 }
 
 /** golden stars falling over the whole screen (a Legendary after a level) */
@@ -120,7 +118,7 @@ export interface RevealOpts { shown?: Set<string>; button?: HTMLElement | null; 
 /**
  * Reveal the relic cards (`.ware`) in `wares`, which sits in the screen `screen`.
  */
-export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: RevealMode, opts: RevealOpts = {}) {
+export function revealRelics(screen: HTMLElement, wares: HTMLElement, opts: RevealOpts = {}) {
   const shown = opts.shown ?? new Set<string>(), button = opts.button ?? null, note = opts.note ?? null;
   // a relic already bought in this shop stays face up
   const cards = [...wares.querySelectorAll<HTMLElement>('.ware:not(.sold)')];
@@ -130,6 +128,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
 
   const faceUp = (card: HTMLElement) => {
     card.querySelector('.rv-back')?.remove();
+    if (card.dataset.rvOff) { (card as HTMLButtonElement).disabled = true; delete card.dataset.rvOff; }
     card.classList.remove('rv-down', 'rv-charge');
     shown.add(idOf(card));
     if (rarityOf(card) === 5) { card.classList.add('rv-aura'); note?.classList.remove('rv-hidden'); }
@@ -141,6 +140,9 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
     if (shown.has(idOf(card))) { faceUp(card); continue; }
     card.style.setProperty('--rc', COLOR[rarityOf(card)]);
     card.classList.add('rv-down');
+    // a shop relic the player cannot afford is a disabled button, which takes no tap: face down it may be tapped (to
+    // turn it, nothing else: the shop only lets enabled cards be bought), and it is disabled again once face up
+    if ((card as HTMLButtonElement).disabled) { card.dataset.rvOff = '1'; (card as HTMLButtonElement).disabled = false; }
     card.insertAdjacentHTML('beforeend', '<span class="rv-back" aria-hidden="true"><span class="rv-seed"></span></span>');
   }
   if (!down().length) { if (button) (button as HTMLButtonElement).disabled = true; return; }
@@ -187,11 +189,11 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
   };
   const shake = new Map<HTMLElement, Animation>();
   /** turn the card over: to its edge, the back goes, and the face comes round with a little overshoot */
-  const turn = (card: HTMLElement, ms: number, grand: boolean, then?: () => void) => {
+  const turn = (card: HTMLElement, ms: number, then?: () => void) => {
     const r = rarityOf(card), R = run!;
     // a Legendary card turns where it rose to while it charged
     const outMs = ms * 0.45, inMs = ms * 0.55 + (r >= 4 ? 220 : 0);
-    const from = grand && r === 5 ? 'translateY(-12px) scale(1.05)' : grand && r === 4 ? 'scale(1.02)' : 'scale(1)';
+    const from = r === 5 ? 'translateY(-12px) scale(1.05)' : r === 4 ? 'scale(1.02)' : 'scale(1)';
     const out = card.animate([{ transform: `perspective(800px) ${from} rotateY(0deg)` }, { transform: 'perspective(800px) translateY(-6px) scale(1.04) rotateY(90deg)' }],
       { duration: outMs, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
     R.anims.push(out);
@@ -204,7 +206,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
       const edge = Number(out.startTime) + outMs - performance.now();
       cueSound('flip', edge - SWISH_PEAK / rate, { volume: 0.55, rate });
       cueSound('flipland', edge + FLAT_AT * inMs - LAND_PEAK, { volume: 0.75, rate: rnd(0.96, 1.05) });
-    }).catch(() => { /* the turn was cancelled (a tap showed the cards): no sound for it */ });
+    }).catch(() => { /* the turn was cancelled (the reveal failed and showed the cards): no sound for it */ });
     out.onfinish = safely(() => {
       if (run !== R) return;
       faceUp(card);
@@ -226,11 +228,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
   const show = (card: HTMLElement, at: number): number => {
     const r = rarityOf(card);
     if (calm) { later(at, () => faceUp(card)); return at; }
-    if (mode === 'quick') {
-      later(at, () => turn(card, 380, false, () => { if (r >= 4) { burst(card, r, true); SOUND[r](); } }));
-      return at + 90;
-    }
-    // after a level: each rarity charges, turns and bursts in its own way
+    // each rarity charges, turns and bursts in its own way
     const charge = CHARGE[r], flip = FLIP[r];
     later(at, () => {
       // a card below the screen's edge (a phone, more cards to choose from) comes into view before it turns
@@ -244,8 +242,8 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
         run?.anims.push(a); shake.set(card, a);
       }
     });
-    later(at + charge, () => turn(card, flip, true, () => {
-      burst(card, r, false);
+    later(at + charge, () => turn(card, flip, () => {
+      burst(card, r);
       SOUND[r]();
       if (r === 5) { starfall(screen); legendBanner(screen, card); }
     }));
@@ -258,23 +256,24 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
     run = { cards: list, timers: [], anims: [], cued: [] };
     screen.classList.add('rv-busy');
     for (const card of list) at = show(card, at);
-    later(at + (mode === 'quick' ? 360 : 150), endRun);
+    later(at + 150, endRun);
   };
 
-  // A tap while cards turn shows them at once and does nothing else (no card or button is pressed by it). With a
-  // button, a tap on a face-down card turns it, the button turns all that are left; other taps go on as usual.
+  // While cards turn, a tap does nothing at all (no card or button is pressed by it, and the show is not cut short);
+  // the cards' timers end it in any case. Otherwise a tap on a face-down card turns it, the button turns all that are
+  // left (and is greyed out at once, so it cannot be pressed twice); other taps go on as usual.
   const onTap = (e: Event) => {
     const t = e.target as Element | null;
     const card = t?.closest<HTMLElement>('.ware.rv-down');
     const hit = run || (card && wares.contains(card)) || (button && t && button.contains(t));
     if (!hit) return;
     e.stopPropagation(); e.preventDefault();
+    if (run) return;
     try {
-      if (run) endRun();
-      else if (card) start([card], 40);
-      else start(down(), 120);
+      if (card) start([card], 40);
+      else { if (button) (button as HTMLButtonElement).disabled = true; start(down(), 120); }
     } catch (err) { console.warn('relic reveal failed, cards shown at once', err); finishAll(); }
   };
   screen.addEventListener('click', onTap, true);
-  if (!button) start(down(), mode === 'quick' ? 120 : 480);
+  if (!button) start(down(), 480);
 }

@@ -1538,7 +1538,7 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .svc-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .svc-t b { font: 400 19px var(--display); color: #fff; text-shadow: var(--stroke-sm); }
 .svc-t small { color: var(--muted); font-size: 13px; }
-.shop-foot { display: flex; justify-content: center; margin-top: 18px; }
+.shop-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
 .shrine-opts { grid-template-columns: minmax(0, 1fr); max-width: 480px; margin: 8px auto 0; }
 /* buying or taking asks once more: the picked card again, with its button and Cancel */
 .screen.wconfirm { z-index: 20; background: rgba(8, 2, 24, 0.62); }
