@@ -1,3 +1,4 @@
+import type { TrailId } from './render/trailfx';
 import * as THREE from 'three';
 import { Game } from './game/Game';
 import { CANNON, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/rules';
@@ -68,8 +69,9 @@ export interface DuelSetup {
   /** player who shoots first this round */
   first: number;
   round: number;
-  /** online duel: the link to the other device, this device's side and the round's shared seed */
-  online?: { link: OnlineDuel; me: number; seed: number };
+  /** online duel: the link to the other device, this device's side and the round's shared seed; `trail` the ball trail
+   *  the other player wears (their balls show it, this player's own balls the trail chosen here) */
+  online?: { link: OnlineDuel; me: number; seed: number; trail?: () => TrailId };
   /** co-op: both players fight one boss together, with this many balls each (Wildwood co-op: each their own number
    *  of balls and their own rule changes) */
   coop?: { balls: number | [number, number]; mods?: [Partial<Mods>, Partial<Mods>] };

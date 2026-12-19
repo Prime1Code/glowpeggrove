@@ -62,6 +62,9 @@ export class Renderer {
   trailMats = new Map<string, THREE.ShaderMaterial>();
   /** the ball trail the player wears (src/balltrails.ts; null: none), set when a game starts */
   ballTrail: TrailId = 'standard';
+  /** online duel or co-op: the other player's side and the trail they wear (their balls show it; null: every ball wears
+   *  `ballTrail`), set when a game starts */
+  peerTrail: { side: number; trail: () => TrailId } | null = null;
   motes: Mote[] = [];
   motePts: THREE.Points | null = null;
   moteStyle: TrailId | null = null;

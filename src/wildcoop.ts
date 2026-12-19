@@ -459,7 +459,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     };
     c.startExtraLevel(L, g.heroes[0], 'wild', extra, (r) => (help ? helpEnd(n, g, r) : jointEnd(n, g, r)), {
       exit: () => coopLeaveNow(),
-      duel: { heroes: [g.heroes[0], g.heroes[1]], names, first: 0, round: 1, online: { link: C.link.duel(g.rid), me, seed }, coop: { balls: [g.balls[0], g.balls[1]], mods: [g.mods[0], g.mods[1]] } },
+      duel: { heroes: [g.heroes[0], g.heroes[1]], names, first: 0, round: 1, online: { link: C.link.duel(g.rid), me, seed, trail: C.link.partnerTrail }, coop: { balls: [g.balls[0], g.balls[1]], mods: [g.mods[0], g.mods[1]] } },
     });
   }
   /** Host: the friend could not start the level after all (they had just gone alone): back to the stop. */

@@ -1,6 +1,7 @@
 // The Wildwood Run screens: menu, map, levels, shop, shrine, relics, the Skill Tree, and Wildwood Co-op (a run
 // played by two friends in an online room, each on their own device).
 
+import type { TrailId } from './render/trailfx';
 import type { GameResult, LevelExtras } from './GameView';
 import type { OnlineDuel } from './net/online';
 import type { NetMsg } from './net/room';
@@ -30,6 +31,8 @@ export interface CoopLink {
   send(m: NetMsg): void;
   /** the game link of a level played together */
   duel(rid: string): OnlineDuel;
+  /** the ball trail the friend wears (worn on their balls in a level played together) */
+  partnerTrail(): TrailId;
   /** the friend's connection is gone for now */
   away(): boolean;
   /** leave the room (back to the Multiplayer menu) */

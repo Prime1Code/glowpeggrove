@@ -76,7 +76,8 @@ export async function openEnvelope(aes: CryptoKey, data: Bytes): Promise<Envelop
   }
 }
 
-interface PeerInfo { name: string; host: boolean; ver: string; joined: number }
+/** a peer as its hellos say: `trail` the ball trail it wears (its id as sent, '' when none came; check it before use) */
+interface PeerInfo { name: string; host: boolean; ver: string; trail: string; joined: number }
 
 const HELLO_EVERY = 2000;
 /** a peer that has not been heard of for this long counts as away (the game shows "waiting for …") */
@@ -103,7 +104,7 @@ export class Room {
   onPeers: () => void = () => {};
   onStatus: () => void = () => {};
 
-  constructor(readonly key: string, private info: () => { name: string; host: boolean; ver: string }, private brokers = brokerList()) {}
+  constructor(readonly key: string, private info: () => { name: string; host: boolean; ver: string; trail?: string }, private brokers = brokerList()) {}
 
   async open() {
     const d = await derive(this.key);
@@ -162,7 +163,7 @@ export class Room {
 
   private hello() {
     const i = this.info();
-    this.send({ t: 'hello', name: i.name, host: i.host, ver: i.ver });
+    this.send({ t: 'hello', name: i.name, host: i.host, ver: i.ver, trail: i.trail ?? '' });
   }
 
   private async encrypt(env: Envelope) {
@@ -186,7 +187,7 @@ export class Room {
     let peer = this.peers.get(env.p);
     if (!peer) {
       // first contact: start with whatever arrives (what it sent before we were here was not meant for us)
-      peer = { info: { name: '?', host: false, ver: '', joined: Date.now() }, next: env.q, buf: new Map(), seen: Date.now(), gapSince: 0, away: false };
+      peer = { info: { name: '?', host: false, ver: '', trail: '', joined: Date.now() }, next: env.q, buf: new Map(), seen: Date.now(), gapSince: 0, away: false };
       this.peers.set(env.p, peer);
     }
     peer.seen = Date.now();
@@ -209,7 +210,7 @@ export class Room {
     const peer = this.peers.get(env.p)!;
     if (m.t === 'hello') {
       const fresh = peer.info.name === '?';
-      peer.info = { name: String(m.name).slice(0, 24), host: !!m.host, ver: String(m.ver), joined: peer.info.joined };
+      peer.info = { name: String(m.name).slice(0, 24), host: !!m.host, ver: String(m.ver), trail: typeof m.trail === 'string' ? m.trail.slice(0, 24) : '', joined: peer.info.joined };
       if (fresh) this.onPeers();
       return;
     }

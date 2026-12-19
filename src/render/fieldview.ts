@@ -73,7 +73,8 @@ export const fieldViewMethods = {
       if (this.haloMesh.instanceColor) this.haloMesh.instanceColor.needsUpdate = true;
     }
 
-    // balls
+    // balls: they wear the trail of the player whose turn it is (online the other player's balls their own trail)
+    const trail = this.peerTrail && g.duel && g.duel.turn === this.peerTrail.side ? this.peerTrail.trail() : this.ballTrail;
     while (this.ballMeshes.length < g.balls.length) {
       const ball = new THREE.Mesh(this.ballGeo, this.ballMat);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff8a20, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -117,8 +118,8 @@ export const fieldViewMethods = {
         if (Math.random() < 0.8) this.emit(p.x, p.y, 1, '#ffe080', { speed: 3, life: 0.55, size: 0.18, grav: 3, drag: 1, shape: 1 });
       }
       // the Grand Finale's rainbow; else the ball trail the player wears (its motes: below, for all balls together)
-      this.updateTrail(i, p, t, g.finaleActive ? 'finale' : this.ballTrail);
-      if (!g.finaleActive && this.ballTrail && !Number.isNaN(m.px)) moteBalls.push({ x: p.x, y: p.y, vx: (p.x - m.px) / Math.max(dt, 1e-3), vy: (p.y - m.py) / Math.max(dt, 1e-3), d: Math.min(1, Math.hypot(p.x - m.px, p.y - m.py)) });
+      this.updateTrail(i, p, t, g.finaleActive ? 'finale' : trail);
+      if (!g.finaleActive && trail && !Number.isNaN(m.px)) moteBalls.push({ x: p.x, y: p.y, vx: (p.x - m.px) / Math.max(dt, 1e-3), vy: (p.y - m.py) / Math.max(dt, 1e-3), d: Math.min(1, Math.hypot(p.x - m.px, p.y - m.py)) });
       if (g.finaleActive) {
         // rainbow sparkles spraying off the trail, their hue running through the colours
         for (let k = 0; k < 2; k++) {
@@ -134,11 +135,11 @@ export const fieldViewMethods = {
       }
       if (b.clone) this.emit(p.x, p.y, 1, '#ffe8a0', { speed: 0.3, life: 0.4, size: 0.22, grav: 0, shape: 1 });
       // the Standard trail: the sparks every ball has had all along (in the Grand Finale every ball has them)
-      else if (!b.fire && (this.ballTrail === 'standard' || g.finaleActive) && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
+      else if (!b.fire && (trail === 'standard' || g.finaleActive) && Math.random() < 0.6) this.emit(p.x, p.y, 1, '#cfe6ff', { speed: 0.15, life: 0.35, size: 0.2, grav: 0, shape: 0 });
       m.px = p.x; m.py = p.y;
     });
     for (let i = g.balls.length; i < this.ballMeshes.length; i++) { this.ballMeshes[i].px = this.ballMeshes[i].py = NaN; this.updateTrail(i, null, t); }
-    this.updateMotes(g.finaleActive ? null : this.ballTrail, moteBalls, t, dt);
+    this.updateMotes(g.finaleActive ? null : trail, moteBalls, t, dt);
     this.updateLoadedBall(g, t);
     this.updateArrows(g);
     this.updatePortals(t);

@@ -15,6 +15,7 @@ import { heroMedal } from './screenctx';
 import { audio } from './audio';
 import { ICONS } from './icons';
 import { VERSION } from './version';
+import { trailFromPeer, wornTrail } from './balltrails';
 import { pageUrl } from './desktop';
 import type { App, LobbyState } from './main';
 import type { CoopScreens } from './coopscreens';
@@ -34,6 +35,9 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
   const rid = () => Math.random().toString(36).slice(2, 10);
   /** co-op: each player's balls against the boss */
 
+  /** The ball trail the other player in the room wears (from their latest hello; the Standard trail before one came). */
+  const peerTrail = (n: NonNullable<typeof app.net>) => trailFromPeer(n.room.peerList.find(([id]) => id === n.peer)?.[1].trail);
+
   /** Wildwood co-op: what the Wildwood screens get of the room. */
   function coopLink(n: NonNullable<typeof app.net>): CoopLink {
     return {
@@ -41,6 +45,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
       partner: n.host ? n.room.peerList.find(([id]) => id === n.peer)?.[1].name ?? n.L.names[1] : n.L.names[0],
       send: (m) => { if (app.net === n && n.peer && !n.wildGone) n.room.send(m, n.peer); },
       duel: (rid) => (n.link = new OnlineDuel(n.room, n.host ? 0 : 1, rid)),
+      partnerTrail: () => peerTrail(n),
       away: () => app.net !== n || peerGone(n),
       leave: (msg) => { if (app.net === n) exitOnline(msg); else { wildwood.coopEnd(); multiplayerScreen(); } },
       live: () => app.net === n,
@@ -76,7 +81,8 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
 
   async function openRoom(key: string, host: boolean, kind: 'duel' | 'coop' | 'wild' = 'duel') {
     leaveRoom();
-    const room = new Room(key, () => ({ name: myName(), host, ver: VERSION }));
+    // the hello carries the ball trail this player wears, so the friend's game shows it on this player's balls
+    const room = new Room(key, () => ({ name: myName(), host, ver: VERSION, trail: wornTrail(profile(), app.settings.ballTrail) }));
     const n = (app.net = {
       room, host, peer: null, L: newLobby(kind), link: null, choice: RANDOM, ended: '', since: Date.now(), verClash: '',
       timer: setInterval(() => {
@@ -254,7 +260,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
     ui.innerHTML = '';
     startLevel(L.stage, L.heroes[first], 'online', undefined, undefined, {
       heroes: L.heroes, names: [me === 0 ? 'You' : L.names[0], me === 1 ? 'You' : L.names[1]], first, round: L.round,
-      online: { link: n.link, me, seed: L.seed },
+      online: { link: n.link, me, seed: L.seed, trail: () => peerTrail(n) },
       ...(L.kind === 'coop' ? { coop: { balls: coopBalls(L.stage) } } : {}),
     });
     if (L.round === 1) revealPicks(L.picks, L.heroes, [me === 0 ? 'You' : L.names[0], me === 1 ? 'You' : L.names[1]]);

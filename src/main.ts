@@ -540,6 +540,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     extra.record = recording ?? undefined;
   }
   renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
+  renderer.peerTrail = duel?.online?.trail ? { side: 1 - duel.online.me, trail: duel.online.trail } : null;
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
@@ -577,6 +578,7 @@ function startExtraLevel(L: LevelDef, heroId: string, m: LevelMode, extra: Level
   ui.innerHTML = '';
   renderer.setTheme(L);
   renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
+  renderer.peerTrail = opts.duel?.online?.trail ? { side: 1 - opts.duel.online.me, trail: opts.duel.online.trail } : null;
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),

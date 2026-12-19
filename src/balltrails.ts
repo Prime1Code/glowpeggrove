@@ -33,3 +33,8 @@ export function wornTrail(p: SaveSlot | null, legacy?: string): TrailId {
   const i = BALL_TRAILS.findIndex((t) => t.id === choice);
   return i >= 0 && i < trailsOpen(p) ? BALL_TRAILS[i].id : STANDARD_TRAIL.id;
 }
+/** A trail id that came from elsewhere (the other player's hello, online): one of the trails, else the Standard trail.
+ *  (Whether it is unlocked is the other player's own build's business, as for their own balls.) */
+export function trailFromPeer(id: unknown): TrailId {
+  return BALL_TRAILS.find((t) => t.id === id)?.id ?? STANDARD_TRAIL.id;
+}
