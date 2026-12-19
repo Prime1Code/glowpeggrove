@@ -12,7 +12,7 @@ Damit eine frühere Zuordnung zurückgeholt werden kann. Die Töne stehen in `sr
 | Uncommon | nur Umdrehen (wie Common) | – |
 | Rare | nur Umdrehen (wie Common) | – |
 | Epic | `magic` (Lautstärke 0.5) | `swell` (0.35, Tempo 1.35) |
-| Legendary | Ode an die Freude, Anfang, 3,5 s, ausgeblendet über die letzten 1,4 s (`audio.odeClip(3.5, 0.9)`) | `swell` (0.35, Tempo 1.35) |
+| Legendary | Ode an die Freude, Anfang, 4 s, ausgeblendet über die letzten 1,5 s (`audio.odeClip(4, 0.9)`) | `swell` (0.35, Tempo 1.35) |
 
 ## Frühere Zuordnungen
 
@@ -34,5 +34,15 @@ const SOUND: Array<() => void> = [
 ### Davor (verworfen)
 
 - Uncommon: zwei Töne `note10`, 70 ms später `note13` (Lautstärke 0.28 / 0.22). Klang wie ein Fehlerton.
-- Legendary: `gong` (0.45), später `gong` (0.4) plus Ode 5,5 s, dann Ode 2,5 s. Der Gong war zu langweilig.
+- Legendary: `gong` (0.45), später `gong` (0.4) plus Ode 5,5 s, dann Ode 2,5 s, dann 3,5 s. Der Gong war zu langweilig.
 - Ausblenden des Tons der vorigen Karte, sobald die nächste klingt: zurückgenommen, bei „Reveal all“ schnitt es Töne ab.
+
+## Tempo beim Aufdecken nach einem Level (`CHARGE`, `FLIP` in `src/relicreveal.ts`)
+
+| Seltenheit | Aufladen (ms) | Umdrehen (ms) | bis Commit 2d275ef |
+| --- | --- | --- | --- |
+| Common | 0 | 340 | 0 / 340 |
+| Uncommon | 0 | 340 | 120 / 400 |
+| Rare | 0 | 340 | 380 / 440 |
+| Epic | 800 | 480 | 800 / 480 |
+| Legendary | 1250 | 560 | 1250 / 560 |

@@ -1623,7 +1623,7 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 /* charging before the turn: the back glows in the rarity's colour (--rc), the longer the rarer */
 .rv-charge .rv-back { animation: rvCharge var(--ct, 0.3s) ease-in forwards; }
 .rv-charge .rv-seed::after { animation: rvSeedCharge var(--ct, 0.3s) ease-in forwards; }
-.ware.r2 { --ct: 0.12s; } .ware.r3 { --ct: 0.38s; } .ware.r4 { --ct: 0.8s; } .ware.r5 { --ct: 1.25s; }
+.ware.r4 { --ct: 0.8s; } .ware.r5 { --ct: 1.25s; }
 @keyframes rvCharge { to { border-color: var(--rc); box-shadow: 0 0 0 3px #7a3c10, 0 7px 0 #4a2208, 0 0 28px 6px var(--rc); } }
 @keyframes rvSeedCharge { to { transform: scale(2.3); background: radial-gradient(circle, #fff 0 25%, var(--rc) 50%, transparent 72%); } }
 

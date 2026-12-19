@@ -1,7 +1,8 @@
 // Wildwood: the relics of a choice are revealed one by one, each by its rarity (the rarer, the longer and grander).
 // Only looks: nothing here is saved, and it changes nothing about which relics are offered.
 //
-//   'level'  after a level (also an Elite Level): the cards lie face down and turn over from left to right; a rarer card
+//   'level'  after a level (also an Elite Level): the cards lie face down and turn over from left to right; Common,
+//            Uncommon and Rare turn alike and quickly (each with its own burst); an Epic or Legendary card
 //            glows in its colour before it turns, an Epic one trembles, a Legendary one dims the screen around it,
 //            rises, turns to the opening of the Ode to Joy with the Grand Finale's rays, sparks, rainbow rim and falling stars
 //   'quick'  Keepsake, shrine, shop and a reroll: the cards turn quickly one after another; only Epic and Legendary
@@ -15,8 +16,8 @@ export type RevealMode = 'level' | 'quick';
 
 const COLOR = ['', '#c4c4cc', '#72dc5e', '#5aa8ff', '#b98cff', '#ffc94a'];
 /** after a level: how long a card of each rarity charges before it turns, and how long the turn takes (ms) */
-const CHARGE = [0, 0, 120, 380, 800, 1250];
-const FLIP = [0, 340, 400, 440, 480, 560];
+const CHARGE = [0, 0, 0, 0, 800, 1250];
+const FLIP = [0, 340, 340, 340, 480, 560];
 /** after a Legendary turned: the pause before the next card */
 const LEGEND_HOLD = 600;
 
@@ -94,7 +95,7 @@ const SOUND: Array<() => void> = [
   () => {},
   () => {},
   () => audio.play('magic', { volume: 0.5 }),
-  () => audio.odeClip(3.5, 0.9),
+  () => audio.odeClip(4, 0.9),
 ];
 /** the swell while an Epic or a Legendary card charges */
 const charging = () => audio.play('swell', { volume: 0.35, rate: 1.35 });
