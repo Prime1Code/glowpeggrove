@@ -30,7 +30,8 @@ export const hitMethods = {
       : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind]
       : peg.kind === 'red' ? 250 : 10 * M.blueMult) * M.pegMult * this.colorFactor(peg.kind);
     const mult = this.multiplier; // multiplier before this hit counts
-    const pts = base * mult;
+    // whole points: factors like Sunstone's ×1.1 would otherwise leave 110.00000000000001
+    const pts = Math.round(base * mult);
     this.addScore(pts);
     if (peg.kind === 'orange') this.stats.orange++;
     this.ev.pegHit(peg, pts, this.shotHits);
@@ -180,7 +181,7 @@ export const hitMethods = {
    *  (Mods.trickMult). */
   trick(this: Game, trick: TrickId, step: number, base: number, peg: Peg, ball: Ball | null, show: (pts: number) => void) {
     this.stats[TRICK_STATS[trick]]++;
-    const t = this.mods.trickMult, pts = (this.duel && !this.coop ? base / 10 : base) * (t[trick] ?? 1) * (t.any ?? 1);
+    const t = this.mods.trickMult, pts = Math.round((this.duel && !this.coop ? base / 10 : base) * (t[trick] ?? 1) * (t.any ?? 1));
     this.addScore(pts);
     show(pts);
     this.rewards.onTrick(trick, step, peg, ball);

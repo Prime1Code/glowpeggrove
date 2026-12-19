@@ -45,7 +45,7 @@ export const bossMethods = {
     this.stats.boss += dmg;
     this.shotHits++;
     if (this.shotHits > this.stats.maxCombo) this.stats.maxCombo = this.shotHits;
-    const pts = 400 * dmg * this.multiplier;
+    const pts = Math.round(400 * dmg * this.multiplier);
     this.addScore(pts);
     this.ev.bossHit?.(dmg, B.hp, B.max, x, y, pts, this.bosses.indexOf(B));
     if (B.hp <= 0) {
