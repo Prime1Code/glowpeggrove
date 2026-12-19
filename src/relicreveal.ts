@@ -3,7 +3,7 @@
 //
 //   'level'  after a level (also an Elite Level): the cards lie face down and turn over from left to right; a rarer card
 //            glows in its colour before it turns, an Epic one trembles, a Legendary one dims the screen around it,
-//            rises, turns with a gong and the Grand Finale's rays, sparks, rainbow rim and falling stars
+//            rises, turns to the opening of the Ode to Joy with the Grand Finale's rays, sparks, rainbow rim and falling stars
 //   'quick'  Keepsake, shrine, shop and a reroll: the cards turn quickly one after another; only Epic and Legendary
 //            get their (short) burst
 // Once face up, each card keeps a quiet light running round its rim in its rarity's colour (style.css).
@@ -86,18 +86,28 @@ function tremble(card: HTMLElement, ms: number, amp: number, rise: number) {
   return card.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' });
 }
 
+/** the sounds of the card heard last (its charge and its reveal): a new card's sound fades them out quickly, so two
+ *  cards turning close together do not ring over each other */
+let lastSounds: (AudioBufferSourceNode | undefined)[] = [];
+/** the card heard last began with its charge (the swell): its reveal sound joins it instead of fading it */
+let charged = false;
+const cardSound = (play: () => (AudioBufferSourceNode | undefined)[]) => {
+  if (!charged) { lastSounds.forEach((s) => s && audio.fade(s, 150)); lastSounds = []; }
+  charged = false;
+  lastSounds.push(...play());
+};
 /** the sound as a card lies face up, by rarity: Common only its flip, Uncommon a quick rising harp run (C5 E5 G5 C6 of
- *  the peg chimes), Rare a gem, Epic magic, Legendary the gong under the opening bars of the Grand Finale's Ode to Joy */
+ *  the peg chimes), Rare a gem, Epic magic, Legendary the opening of the Grand Finale's Ode to Joy */
 const SOUND: Array<() => void> = [
   () => {},
   () => {},
-  () => (['note05', 'note07', 'note08', 'note10'] as const).forEach((n, i) => audio.play(n, { volume: 0.26 - i * 0.02, delay: i * 0.055, minGap: 0 })),
-  () => audio.play('gem', { volume: 0.55, rate: 1.05 }),
-  () => audio.play('magic', { volume: 0.5 }),
-  () => { audio.play('gong', { volume: 0.4 }); audio.odeClip(5.5, 0.9); },
+  () => cardSound(() => (['note05', 'note07', 'note08', 'note10'] as const).map((n, i) => audio.play(n, { volume: 0.26 - i * 0.02, delay: i * 0.055, minGap: 0 }))),
+  () => cardSound(() => [audio.play('gem', { volume: 0.55, rate: 1.05 })]),
+  () => cardSound(() => [audio.play('magic', { volume: 0.5 })]),
+  () => cardSound(() => [audio.odeClip(2.5, 0.9)]),
 ];
-/** the swell while an Epic or a Legendary card charges */
-const charging = () => audio.play('swell', { volume: 0.35, rate: 1.35 });
+/** the swell while an Epic or a Legendary card charges: it begins the card's sound, so the one before fades out */
+const charging = () => { charged = false; cardSound(() => [audio.play('swell', { volume: 0.35, rate: 1.35 })]); charged = true; };
 /** The card's turn, like a playing card flipped over, in two sounds timed to it: the swish (loudest SWISH_PEAK ms in)
  *  as the card stands on its edge, the snap (LAND_PEAK ms in) as it lies flat, face up. */
 const SWISH_PEAK = 31, LAND_PEAK = 10;
@@ -159,6 +169,7 @@ export function revealRelics(screen: HTMLElement, wares: HTMLElement, mode: Reve
     const now = performance.now();
     for (const [src, at] of R.cued) if (at > now) { try { src.stop(); } catch { /* already over */ } }
     R.cards.forEach(faceUp);
+    charged = false;
     screen.classList.remove('rv-busy', 'rv-dim');
     screen.querySelectorAll('.rv-focus').forEach((e) => e.classList.remove('rv-focus'));
     if (!down().length) close();

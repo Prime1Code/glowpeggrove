@@ -32,6 +32,8 @@ class AudioManager {
   private elGain = new WeakMap<HTMLAudioElement, GainNode>();
   private rel = new WeakMap<HTMLAudioElement, number>();
   private lastPlay = new Map<string, number>();
+  /** each playing sound's own gain, so it can be faded out early (`fade`) */
+  private gainOf = new WeakMap<AudioBufferSourceNode, GainNode>();
   /** last level / menu track started (the Grand Finale ode does not count), so a shuffle never repeats it */
   private lastTrack: MusicName | null = null;
   private context: 'menu' | 'level' = 'menu';
@@ -118,24 +120,37 @@ class AudioManager {
     g.gain.value = opts.volume ?? 1;
     src.connect(g).connect(this.sfxGain);
     src.start(now);
+    this.gainOf.set(src, g);
     return src;
   }
 
   /** The opening bars of the Grand Finale's Ode to Joy as a fanfare (a Legendary relic turning face up): `seconds` long,
-   *  fading out over its last 1.5 s, with the music lowered meanwhile. Nothing if the ode is not loaded yet. */
-  odeClip(seconds: number, volume = 1) {
+   *  fading out over its last 40 % (at most 1.5 s), with the music lowered meanwhile. Nothing if the ode is not loaded yet. */
+  odeClip(seconds: number, volume = 1): AudioBufferSourceNode | undefined {
     if (!this.ctx || !this.odeBuf || this.odeSrc) return;
     const now = this.ctx.currentTime, src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    const out = Math.min(1.5, seconds * 0.4);
     src.buffer = this.odeBuf;
     g.gain.setValueAtTime(0, now);
     g.gain.linearRampToValueAtTime(volume, now + 0.08);
-    g.gain.setValueAtTime(volume, now + seconds - 1.5);
+    g.gain.setValueAtTime(volume, now + seconds - out);
     g.gain.linearRampToValueAtTime(0, now + seconds);
     src.connect(g).connect(this.sfxGain);
     src.start(now, 0, seconds + 0.05);
+    this.gainOf.set(src, g);
     const before = this.duck;
     this.setDuck(0.2);
     src.onended = () => { if (this.duck === 0.2) this.setDuck(before); };
+    return src;
+  }
+
+  /** Fade a sound from `play` or `odeClip` out over `ms` and stop it (also one set for later that has not started). */
+  fade(src: AudioBufferSourceNode, ms = 150) {
+    const g = this.gainOf.get(src);
+    if (!this.ctx || !g) return;
+    const now = this.ctx.currentTime, end = now + ms / 1000;
+    g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, end);
+    try { src.stop(end + 0.02); } catch { /* already stopped */ }
   }
 
   /** Rising chime: the n-th peg hit in a shot plays one step higher. */

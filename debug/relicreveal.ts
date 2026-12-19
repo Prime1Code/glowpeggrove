@@ -182,7 +182,7 @@ start.addEventListener('click', async () => {
   // the reveal's sounds must be there before it starts, or the first cards turn in silence
   const t0 = performance.now();
   const buffers = (audio as unknown as { buffers: Map<string, AudioBuffer> }).buffers;
-  const need = ['flip', 'flipland', 'note05', 'note07', 'note08', 'note10', 'gem', 'magic', 'swell', 'gong'];
+  const need = ['flip', 'flipland', 'note05', 'note07', 'note08', 'note10', 'gem', 'magic', 'swell'];
   const ode = () => (audio as unknown as { odeBuf: AudioBuffer | null }).odeBuf;
   while (!(need.every((n) => buffers.has(n)) && ode()) && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 100));
   start.remove();
