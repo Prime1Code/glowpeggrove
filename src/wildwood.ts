@@ -528,7 +528,7 @@ export const SHRINE_LEGEND_SALT = 1;
 const WEIGHT = RELIC_SETTINGS.weights.normal, RARE_WEIGHT = RELIC_SETTINGS.weights.rare;
 
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
- *  `legend`: the chance that one of them is Legendary (a cleared level's choice 2.5 %, a shrine's 5 %, else 0). That
+ *  `legend`: the chance that one of them is Legendary (a cleared level's choice 3 %, a shrine's 10 %, else 0). That
  *  roll depends on the stop and `legendSalt` alone (not on `salt`), so a reroll keeps it; the shrine passes
  *  SHRINE_LEGEND_SALT, so its roll is not the one of the level it stands at. */
 export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0, exclude: readonly string[] = [], legendSalt = 0) {
