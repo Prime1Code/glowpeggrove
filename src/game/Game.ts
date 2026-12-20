@@ -29,6 +29,9 @@ export class Game {
   ballsLeft: number;
   score = 0;
   shotScore = 0;
+  /** this shot only, from a reward (Rising Sap, Lucky Shot): the multiplier one step higher; every point counts double */
+  shotSurge = false;
+  shotDouble = false;
   shotHits = 0;
   /** this shot: oranges lit, ball hits in the last blink, trick steps already paid */
   shotOrange = 0;
@@ -199,6 +202,8 @@ export class Game {
   get bucketSpeed() { return this.bucketSpeedFor(this.mod, this.curses); }
   /** the aim line is hidden (Fog) */
   get fogged() { return this.mod === 'fog' || this.curses.includes('fog'); }
+  /** Blossom Seed: this many orange pegs more on this level (0: none, or the dice said no) */
+  bloomed = 0;
   /** a Wildwood Run level ended because the score target was reached */
   targetMet = false;
 
@@ -238,7 +243,10 @@ export class Game {
       this.rng = mulberry32(this.seed + this.shotIndex * 7919);
     } else {
       const idx = this.shuffle(this.pegs.filter((p) => !p.def.boss).map((p) => p.id));
-      const nGreen = 2 + this.mods.extraGreen + (level.green ?? 0), nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange);
+      // Blossom Seed: orange pegs more with a chance, each rolled from the seed alone (the shuffle's own dice stay as they were)
+      const bloom = this.mods.orangeChance.reduce((a, r, i) => a + (mulberry32((this.seed ^ 0x5bd1e995) + i * 7919)() * 100 < r.chance ? r.n : 0), 0);
+      this.bloomed = bloom;
+      const nGreen = 2 + this.mods.extraGreen + (level.green ?? 0), nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange + bloom);
       idx.slice(0, nOrange).forEach((i) => (this.pegs[i].kind = 'orange'));
       idx.slice(nOrange, nOrange + nGreen).forEach((i) => (this.pegs[i].kind = 'green'));
       this.assignSpecials();
@@ -363,8 +371,8 @@ export class Game {
   }
   get multiplier() {
     const m = multiplierFor(this.multHits, this.multTotal);
-    // Multiplier Surge: one step higher
-    return this.mod === 'surge' ? ({ 1: 2, 2: 3, 3: 5, 5: 10 } as Record<number, number>)[m] ?? m : m;
+    // Multiplier Surge (red wheel) or Rising Sap (a reward for this shot): one step higher
+    return this.mod === 'surge' || this.shotSurge ? ({ 1: 2, 2: 3, 3: 5, 5: 10 } as Record<number, number>)[m] ?? m : m;
   }
   get canShoot() {
     return this.state === 'aim';
@@ -412,6 +420,7 @@ export class Game {
     this.shotIndex++;
     this.stats.shots++;
     this.shotScore = 0;
+    this.shotSurge = this.shotDouble = false;
     this.rewards.newShot();
     for (const r of this.duel ? this.sideRewards : [this.rewards]) r.noteTurn(this.pegs);
     this.shadowFree = 0;
@@ -456,9 +465,10 @@ export class Game {
   }
 
   /** the shot ball's radius: Emberball, Giant Ball or the usual */
-  shotRadius(fire: boolean) { return fire ? FIRE_R * this.mods.emberRadius : this.mod === 'giant' ? GIANT_R : BALL_R; }
+  shotRadius(fire: boolean) { return fire ? FIRE_R * this.mods.emberRadius : this.mod === 'giant' ? GIANT_R : BALL_R * this.mods.ballRadius; }
 
-  spawnBall(x: number, y: number, vx: number, vy: number, clone = false, fire = false, r = fire ? FIRE_R : BALL_R): Ball {
+  /** (a ball without a radius of its own, a ball clone too, has the usual size times Puffball's factor) */
+  spawnBall(x: number, y: number, vx: number, vy: number, clone = false, fire = false, r = fire ? FIRE_R : BALL_R * this.mods.ballRadius): Ball {
     const ball = { fire, alive: true, slowTime: 0, age: 0, clone, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
     // a ball of another size keeps it (an Emberball made bigger by Wildfire too: it burns as wide as it is)
     if (r !== (fire ? FIRE_R : BALL_R)) ball.r = r;
@@ -735,7 +745,9 @@ export class Game {
       ball.age += DT;
       const pos = ball.body.getPosition();
       const vel = ball.body.getLinearVelocity();
-      if (this.mod === 'magnet') pull(ball.body, this.magnetTargets());
+      // Magnet Ball (red wheel) pulls with full strength, Lodestone with its share
+      const magnet = this.mod === 'magnet' ? 1 : this.mods.magnet;
+      if (magnet > 0) pull(ball.body, this.magnetTargets(), magnet);
       if (ball.fire && !ball.noclip) {
         // fire ball keeps momentum and passes through pegs, lighting them by overlap
         for (const p of this.pegs) {
@@ -944,6 +956,7 @@ export class Game {
     this.pickPurple();
     this.pickRed();
     this.startMod();
+    this.shotSurge = this.shotDouble = false;
     this.state = 'aim';
     this.ev.turnStart();
   }

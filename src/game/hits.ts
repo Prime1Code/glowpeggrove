@@ -190,7 +190,7 @@ export const hitMethods = {
   },
 
   addScore(this: Game, pts: number) {
-    if (this.mod === 'clover') pts *= 2;
+    if (this.mod === 'clover' || this.shotDouble) pts *= 2;
     this.score += pts;
     this.shotScore += pts;
     const th = [25000, 75000, 125000];

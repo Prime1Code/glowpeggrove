@@ -36,7 +36,8 @@ export function effectProblems(e: unknown, at: string): string[] {
       if (x.trick !== undefined && !TRICKS.includes(x.trick)) bad(`unknown trick "${x.trick}"`);
       if (x.kinds !== undefined && (!Array.isArray(x.kinds) || x.kinds.some((k) => !KINDS.includes(k)))) bad('kinds must name stage, elite or boss');
       if (x.give === 'clones' && x.direction !== undefined && !DIRECTIONS.includes(x.direction)) bad(`unknown direction "${x.direction}"`);
-      if (x.give !== 'coins' || x.pct === undefined) { if (!num(x.n)) bad('n is missing'); }
+      // (Rising Sap's and Lucky Shot's gifts switch something on for the shot: no number)
+      if ((x.give !== 'coins' || x.pct === undefined) && x.give !== 'surge' && x.give !== 'double') { if (!num(x.n)) bad('n is missing'); }
       const inLevel = (LEVEL_TRIGGERS as readonly string[]).includes(x.when as string);
       if (x.chance !== undefined && (!inLevel || !num(x.chance) || x.chance < 0 || x.chance > 100)) bad('chance must be 0 to 100, only for a reward inside a level');
       if (x.power !== undefined) bad('"power" is set by the relic\'s "fits" (Nur für Kraft), not in the effect');
@@ -45,12 +46,17 @@ export function effectProblems(e: unknown, at: string): string[] {
         if (x.orPct !== undefined && (x.orPct < 0 || x.orPct > 100)) bad('orPct must be 0 to 100');
       }
       if (x.give === 'balls' && inLevel && x.n === 0) bad('n must not be 0');
+      if ((x.give === 'boss' || x.give === 'buddy') && num(x.n) && (!Number.isInteger(x.n) || x.n! < 1)) bad('n must be a whole number from 1');
       if (x.every !== undefined && (!inLevel || !Number.isInteger(x.every) || x.every < 1)) bad('every must be a whole number from 1, only for a reward inside a level');
       break;
     }
     case 'pegs':
       if (x.per !== 'level' && x.per !== 'shot') bad('per must be level or shot');
       if (!x.color || x.color === 'any') bad('a colour is needed');
+      if (x.chance !== undefined && (x.color !== 'orange' || x.per !== 'level' || !num(x.chance) || x.chance < 0 || x.chance > 100)) bad('chance must be 0 to 100, only for orange pegs per level');
+      break;
+    case 'magnet':
+      if (!num(x.pct) || x.pct! <= 0 || x.pct! > 100) bad('pct must be above 0, at most 100');
       break;
     case 'factor':
       if (!x.target || !FACTOR_TARGETS.includes(x.target)) bad(`unknown target "${x.target}"`);

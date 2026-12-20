@@ -11,8 +11,10 @@ export type RunTrigger = 'runStart' | 'levelStart' | 'levelWon' | 'levelLost' | 
 export type LevelTrigger = 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall' | 'power';
 export const LEVEL_TRIGGERS: readonly LevelTrigger[] = ['shot', 'bucket', 'peg', 'trick', 'lastBall', 'power'];
 export type Trigger = RunTrigger | LevelTrigger;
-/** What a reward gives. */
-export type Gift = 'balls' | 'coins' | 'charges' | 'points' | 'clones';
+/** What a reward gives. Inside a level also: 'boss' (a spark that hurts the nearest boss `n` times), 'buddy' (lights `n`
+ *  other orange pegs, as Orange Buddy does), 'surge' (the multiplier one step higher for this shot) and 'double' (every
+ *  point of this shot counts double). */
+export type Gift = 'balls' | 'coins' | 'charges' | 'points' | 'clones' | 'boss' | 'buddy' | 'surge' | 'double';
 /** What heroes whose power goes off at once get instead of power charges. */
 export type Instant = 'points' | 'green' | 'none';
 /** The kinds of level a won level counts as. */
@@ -20,7 +22,7 @@ export const LEVEL_KINDS = ['stage', 'elite', 'boss'] as const;
 export type LevelKind = (typeof LEVEL_KINDS)[number];
 /** What a factor changes. */
 export type FactorTarget = 'pegPoints' | 'trickPoints' | 'bucketSpeed' | 'bucketScale' | 'gravity' | 'shopPrices' | 'scoreTarget'
-  | 'rumbleRadius' | 'emberRadius' | 'paddleLength' | 'jackpot' | 'eliteShields' | 'bossHp' | 'redChance';
+  | 'rumbleRadius' | 'emberRadius' | 'paddleLength' | 'jackpot' | 'eliteShields' | 'bossHp' | 'redChance' | 'ballSize';
 /** The powers a relic can strengthen, and the mod each one raises. */
 export type BoostPower = 'starfall' | 'arrow' | 'shadowstep' | 'vinechain' | 'farsight' | 'lilypad';
 
@@ -38,7 +40,8 @@ export interface Effect {
   perLevel?: number;
   /** shot, peg, lastBall, bucket, trick: only in this many percent of the times its trigger comes (0 to 100; left out:
    *  always). `every` (below, shared with respawn): only every n-th time, counted per level.
-   *  choiceChance: the chance (0 to 100) that a relic choice shows `n` (default 1) relics more. */
+   *  choiceChance: the chance (0 to 100) that a relic choice shows `n` (default 1) relics more.
+   *  pegs (orange, per level): the chance (0 to 100) that a level gets the `n` orange pegs more (left out: always). */
   chance?: number;
   /** peg: also during the Grand Finale (default yes) */
   finale?: boolean;
@@ -68,7 +71,7 @@ export interface Effect {
   degree?: number;
   /** the text that pops up */
   label?: string;
-  // pegs, factor, powerBoost, relicPicks, respawn
+  // pegs, factor, powerBoost, relicPicks, respawn, magnet (pct: its pull, a share of the Magnet Ball's)
   per?: 'level' | 'shot';
   target?: FactorTarget;
   mult?: number;
@@ -82,6 +85,7 @@ export const EFFECT_KEYS = [
   'reward', 'pegs', 'factor', 'powerBoost', 'coinToss', 'relicPicks',
   'respawn', 'redRemoveBad', 'bossDmg', 'brittle', 'shotBonus', 'heroSwap', 'shrineCleanse', 'ashCharm', 'twinSouls',
   'startRelic', 'rerolls', 'choiceExtra', 'choiceChance', 'purplePrize', 'ballBag', 'shopSlots', 'pawn', 'bossEvery', 'bossHpPlus',
+  'magnet',
 ] as const;
 export type EffectKey = (typeof EFFECT_KEYS)[number];
 
@@ -93,9 +97,9 @@ export const REWARD_GIFTS: Record<Trigger, readonly Gift[]> = {
   levelLost: ['balls'],
   rest: ['balls', 'charges'],
   colorCleared: ['balls', 'coins'],
-  shot: ['charges', 'points', 'coins', 'clones', 'balls'],
+  shot: ['charges', 'points', 'coins', 'clones', 'balls', 'surge', 'double'],
   bucket: ['charges', 'points', 'coins', 'balls'],
-  peg: ['charges', 'points', 'coins', 'clones', 'balls'],
+  peg: ['charges', 'points', 'coins', 'clones', 'balls', 'boss', 'buddy'],
   trick: ['coins', 'points', 'charges', 'clones', 'balls'],
   lastBall: ['clones', 'charges', 'points', 'balls'],
   power: ['charges', 'points', 'coins', 'clones', 'balls'],
@@ -106,5 +110,5 @@ export const INSTANT_OF: Partial<Record<Trigger, readonly Instant[]>> = {
   shot: ['points', 'none'], power: ['points', 'none'], bucket: ['points', 'none'], peg: ['points', 'none'], trick: ['points', 'none'], lastBall: ['points', 'none'],
 };
 export const FACTOR_TARGETS: readonly FactorTarget[] = ['pegPoints', 'trickPoints', 'bucketSpeed', 'bucketScale', 'gravity', 'shopPrices',
-  'scoreTarget', 'rumbleRadius', 'emberRadius', 'paddleLength', 'jackpot', 'eliteShields', 'bossHp', 'redChance'];
+  'scoreTarget', 'rumbleRadius', 'emberRadius', 'paddleLength', 'jackpot', 'eliteShields', 'bossHp', 'redChance', 'ballSize'];
 export const BOOST_POWERS: readonly BoostPower[] = ['starfall', 'arrow', 'shadowstep', 'vinechain', 'farsight', 'lilypad'];

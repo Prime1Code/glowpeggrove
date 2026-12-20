@@ -81,6 +81,12 @@ export interface Mods {
   farsightExtra: number;
   /** Lily Leap: the lily pad bounces the ball back this many times more before it sinks (Lotus Bloom) */
   lilyExtra: number;
+  /** every ball but the Emberball (and a Giant Ball): its size times this, ball clones too (Puffball) */
+  ballRadius: number;
+  /** every ball is drawn towards orange pegs and the boss with this share of the Magnet Ball's pull (0 to 1, Lodestone) */
+  magnet: number;
+  /** on every level, with `chance` percent, `n` orange pegs more (Blossom Seed); rolled from the level's seed */
+  orangeChance: { n: number; chance: number }[];
   /** Emberball: its size, and so how wide it burns, times this (Wildfire) */
   emberRadius: number;
   /** Tide Paddles: paddles up to this much longer, where the level leaves room (Long Oars; see flipperGeom) */
@@ -121,7 +127,9 @@ export type TrickId = (typeof TRICK_IDS)[number];
  *  nothing), points, coins (trick coins only when the level is won) or ball clones (`direction`, `degree`).
  *  `label` pops up (charges: "+n charges" without one). */
 /** What a reward inside a level gives ('balls': free balls at the end of the shot, or with a negative n balls taken away). */
-export type RewardGift = 'charges' | 'points' | 'coins' | 'clones' | 'balls';
+/** 'boss': a spark into the nearest boss (n hits); 'buddy': n other orange pegs lit; 'surge': the multiplier one step
+ *  higher for this shot; 'double': every point of this shot counts double. */
+export type RewardGift = 'charges' | 'points' | 'coins' | 'clones' | 'balls' | 'boss' | 'buddy' | 'surge' | 'double';
 export interface RewardRule {
   when: 'shot' | 'bucket' | 'peg' | 'trick' | 'lastBall' | 'power';
   color?: PegColor | 'any';
@@ -155,7 +163,7 @@ const NO_MODS: Mods = {
   pegMult: 1, shotBonus: 0, extraPurple: 0,
   colorMult: {}, shotPegs: {}, respawn: [], redRemoveBad: 0, coinLuck: 0,
   stagePegs: {}, starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1,
-  farsightExtra: 0, lilyExtra: 0, emberRadius: 1, paddleLength: 1, jackpotMult: 1, rewards: [], redBadMult: 1, startPoints: 0, trickMult: {},
+  farsightExtra: 0, lilyExtra: 0, ballRadius: 1, magnet: 0, orangeChance: [], emberRadius: 1, paddleLength: 1, jackpotMult: 1, rewards: [], redBadMult: 1, startPoints: 0, trickMult: {},
 };
 
 /** A full set of mods from a partial one. */
@@ -163,7 +171,7 @@ export const mods = (m: Partial<Mods> = {}): Mods => {
   const out = { ...NO_MODS, ...m };
   // own copies of the objects and lists, so a relic changing them never changes the defaults or a stored set
   out.colorMult = { ...out.colorMult }; out.trickMult = { ...out.trickMult }; out.shotPegs = { ...out.shotPegs }; out.stagePegs = { ...out.stagePegs };
-  out.respawn = out.respawn.map((r) => ({ ...r })); out.rewards = out.rewards.map((x) => ({ ...x }));
+  out.respawn = out.respawn.map((r) => ({ ...r })); out.orangeChance = out.orangeChance.map((r) => ({ ...r })); out.rewards = out.rewards.map((x) => ({ ...x }));
   return out;
 };
 

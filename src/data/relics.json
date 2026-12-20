@@ -2290,7 +2290,7 @@
    "id": "slayer",
    "name": "Giant Slayer I",
    "glyph": "🪓",
-   "rarity": 3,
+   "rarity": 4,
    "desc": "Every ball contact hurts a boss once more.",
    "family": "slayer",
    "tier": 1,
@@ -2316,7 +2316,7 @@
    "id": "slayer2",
    "name": "Giant Slayer II",
    "glyph": "💎",
-   "rarity": 4,
+   "rarity": 5,
    "desc": "Every ball contact hurts a boss two more times.",
    "family": "slayer",
    "tier": 2,
@@ -3323,6 +3323,1010 @@
     {
      "key": "choiceChance",
      "chance": 25,
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "blossom",
+   "name": "Blossom Seed I",
+   "glyph": "🌸",
+   "rarity": 1,
+   "desc": "50% chance on every level: one blue peg blossoms orange.",
+   "family": "blossom",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "pegs",
+     "color": "orange",
+     "n": 1,
+     "per": "level",
+     "chance": 50
+    }
+   ]
+  },
+  {
+   "id": "blossom2",
+   "name": "Blossom Seed II",
+   "glyph": "🌸",
+   "rarity": 2,
+   "desc": "75% chance on every level: one blue peg blossoms orange.",
+   "family": "blossom",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "pegs",
+     "color": "orange",
+     "n": 1,
+     "per": "level",
+     "chance": 75
+    }
+   ]
+  },
+  {
+   "id": "blossom3",
+   "name": "Blossom Seed III",
+   "glyph": "🌸",
+   "rarity": 3,
+   "desc": "50% chance on every level: two blue pegs blossom orange.",
+   "family": "blossom",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "pegs",
+     "color": "orange",
+     "n": 2,
+     "per": "level",
+     "chance": 50
+    }
+   ]
+  },
+  {
+   "id": "blossom4",
+   "name": "Blossom Seed IV",
+   "glyph": "🌸",
+   "rarity": 4,
+   "desc": "75% chance on every level: two blue pegs blossom orange.",
+   "family": "blossom",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "pegs",
+     "color": "orange",
+     "n": 2,
+     "per": "level",
+     "chance": 75
+    }
+   ]
+  },
+  {
+   "id": "blossom5",
+   "name": "Blossom Seed V",
+   "glyph": "🌸",
+   "rarity": 5,
+   "desc": "On every level three blue pegs blossom orange.",
+   "family": "blossom",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "pegs",
+     "color": "orange",
+     "n": 3,
+     "per": "level"
+    }
+   ]
+  },
+  {
+   "id": "lodestone",
+   "name": "Lodestone I",
+   "glyph": "🧲",
+   "rarity": 1,
+   "desc": "Every ball is drawn gently towards orange pegs and the boss (10% of the Magnet Ball's pull).",
+   "family": "lodestone",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "magnet",
+     "pct": 10
+    }
+   ]
+  },
+  {
+   "id": "lodestone2",
+   "name": "Lodestone II",
+   "glyph": "🧲",
+   "rarity": 2,
+   "desc": "Every ball is drawn gently towards orange pegs and the boss (15% of the Magnet Ball's pull).",
+   "family": "lodestone",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "magnet",
+     "pct": 15
+    }
+   ]
+  },
+  {
+   "id": "lodestone3",
+   "name": "Lodestone III",
+   "glyph": "🧲",
+   "rarity": 3,
+   "desc": "Every ball is drawn gently towards orange pegs and the boss (20% of the Magnet Ball's pull).",
+   "family": "lodestone",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "magnet",
+     "pct": 20
+    }
+   ]
+  },
+  {
+   "id": "lodestone4",
+   "name": "Lodestone IV",
+   "glyph": "🧲",
+   "rarity": 4,
+   "desc": "Every ball is drawn gently towards orange pegs and the boss (25% of the Magnet Ball's pull).",
+   "family": "lodestone",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "magnet",
+     "pct": 25
+    }
+   ]
+  },
+  {
+   "id": "lodestone5",
+   "name": "Lodestone V",
+   "glyph": "🧲",
+   "rarity": 5,
+   "desc": "Every ball is drawn gently towards orange pegs and the boss (30% of the Magnet Ball's pull).",
+   "family": "lodestone",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "magnet",
+     "pct": 30
+    }
+   ]
+  },
+  {
+   "id": "luckyshot",
+   "name": "Lucky Shot I",
+   "glyph": "🎲",
+   "rarity": 1,
+   "desc": "3% of your shots score double: every point of that shot counts twice.",
+   "family": "luckyshot",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 3,
+     "give": "double",
+     "label": "Lucky Shot!"
+    }
+   ]
+  },
+  {
+   "id": "luckyshot2",
+   "name": "Lucky Shot II",
+   "glyph": "🎲",
+   "rarity": 2,
+   "desc": "6% of your shots score double: every point of that shot counts twice.",
+   "family": "luckyshot",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 6,
+     "give": "double",
+     "label": "Lucky Shot!"
+    }
+   ]
+  },
+  {
+   "id": "luckyshot3",
+   "name": "Lucky Shot III",
+   "glyph": "🎲",
+   "rarity": 3,
+   "desc": "9% of your shots score double: every point of that shot counts twice.",
+   "family": "luckyshot",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 9,
+     "give": "double",
+     "label": "Lucky Shot!"
+    }
+   ]
+  },
+  {
+   "id": "luckyshot4",
+   "name": "Lucky Shot IV",
+   "glyph": "🎲",
+   "rarity": 4,
+   "desc": "12% of your shots score double: every point of that shot counts twice.",
+   "family": "luckyshot",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 12,
+     "give": "double",
+     "label": "Lucky Shot!"
+    }
+   ]
+  },
+  {
+   "id": "luckyshot5",
+   "name": "Lucky Shot V",
+   "glyph": "🎲",
+   "rarity": 5,
+   "desc": "15% of your shots score double: every point of that shot counts twice.",
+   "family": "luckyshot",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "chance": 15,
+     "give": "double",
+     "label": "Lucky Shot!"
+    }
+   ]
+  },
+  {
+   "id": "puffball",
+   "name": "Puffball I",
+   "glyph": "🍄",
+   "rarity": 1,
+   "desc": "Every ball 4% bigger (not the Emberball).",
+   "family": "puffball",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "ballSize",
+     "mult": 1.04
+    }
+   ]
+  },
+  {
+   "id": "puffball2",
+   "name": "Puffball II",
+   "glyph": "🍄",
+   "rarity": 2,
+   "desc": "Every ball 8% bigger (not the Emberball).",
+   "family": "puffball",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "ballSize",
+     "mult": 1.08
+    }
+   ]
+  },
+  {
+   "id": "puffball3",
+   "name": "Puffball III",
+   "glyph": "🍄",
+   "rarity": 3,
+   "desc": "Every ball 12% bigger (not the Emberball).",
+   "family": "puffball",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "ballSize",
+     "mult": 1.12
+    }
+   ]
+  },
+  {
+   "id": "puffball4",
+   "name": "Puffball IV",
+   "glyph": "🍄",
+   "rarity": 4,
+   "desc": "Every ball 16% bigger (not the Emberball).",
+   "family": "puffball",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "ballSize",
+     "mult": 1.16
+    }
+   ]
+  },
+  {
+   "id": "puffball5",
+   "name": "Puffball V",
+   "glyph": "🍄",
+   "rarity": 5,
+   "desc": "Every ball 20% bigger (not the Emberball).",
+   "family": "puffball",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "ballSize",
+     "mult": 1.2
+    }
+   ]
+  },
+  {
+   "id": "risingsap",
+   "name": "Rising Sap I",
+   "glyph": "🌱",
+   "rarity": 1,
+   "desc": "Every 8th shot: the multiplier is one step higher for that shot.",
+   "family": "risingsap",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 8,
+     "give": "surge",
+     "label": "Rising Sap!"
+    }
+   ]
+  },
+  {
+   "id": "risingsap2",
+   "name": "Rising Sap II",
+   "glyph": "🌱",
+   "rarity": 2,
+   "desc": "Every 7th shot: the multiplier is one step higher for that shot.",
+   "family": "risingsap",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 7,
+     "give": "surge",
+     "label": "Rising Sap!"
+    }
+   ]
+  },
+  {
+   "id": "risingsap3",
+   "name": "Rising Sap III",
+   "glyph": "🌱",
+   "rarity": 3,
+   "desc": "Every 6th shot: the multiplier is one step higher for that shot.",
+   "family": "risingsap",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 6,
+     "give": "surge",
+     "label": "Rising Sap!"
+    }
+   ]
+  },
+  {
+   "id": "risingsap4",
+   "name": "Rising Sap IV",
+   "glyph": "🌱",
+   "rarity": 4,
+   "desc": "Every 5th shot: the multiplier is one step higher for that shot.",
+   "family": "risingsap",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 5,
+     "give": "surge",
+     "label": "Rising Sap!"
+    }
+   ]
+  },
+  {
+   "id": "risingsap5",
+   "name": "Rising Sap V",
+   "glyph": "🌱",
+   "rarity": 5,
+   "desc": "Every 4th shot: the multiplier is one step higher for that shot.",
+   "family": "risingsap",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 4,
+     "give": "surge",
+     "label": "Rising Sap!"
+    }
+   ]
+  },
+  {
+   "id": "stormspark",
+   "name": "Storm Spark I",
+   "glyph": "⚡",
+   "rarity": 1,
+   "desc": "Boss levels: every 8th orange peg you light sends one more spark into the boss.",
+   "family": "stormspark",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 8,
+     "give": "boss",
+     "n": 1,
+     "label": "Storm Spark!"
+    }
+   ]
+  },
+  {
+   "id": "stormspark2",
+   "name": "Storm Spark II",
+   "glyph": "⚡",
+   "rarity": 2,
+   "desc": "Boss levels: every 7th orange peg you light sends one more spark into the boss.",
+   "family": "stormspark",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 7,
+     "give": "boss",
+     "n": 1,
+     "label": "Storm Spark!"
+    }
+   ]
+  },
+  {
+   "id": "stormspark3",
+   "name": "Storm Spark III",
+   "glyph": "⚡",
+   "rarity": 3,
+   "desc": "Boss levels: every 6th orange peg you light sends one more spark into the boss.",
+   "family": "stormspark",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 6,
+     "give": "boss",
+     "n": 1,
+     "label": "Storm Spark!"
+    }
+   ]
+  },
+  {
+   "id": "stormspark4",
+   "name": "Storm Spark IV",
+   "glyph": "⚡",
+   "rarity": 4,
+   "desc": "Boss levels: every 5th orange peg you light sends one more spark into the boss.",
+   "family": "stormspark",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 5,
+     "give": "boss",
+     "n": 1,
+     "label": "Storm Spark!"
+    }
+   ]
+  },
+  {
+   "id": "stormspark5",
+   "name": "Storm Spark V",
+   "glyph": "⚡",
+   "rarity": 5,
+   "desc": "Boss levels: every 4th orange peg you light sends one more spark into the boss.",
+   "family": "stormspark",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 4,
+     "give": "boss",
+     "n": 1,
+     "label": "Storm Spark!"
+    }
+   ]
+  },
+  {
+   "id": "twinpetal",
+   "name": "Twin Petal I",
+   "glyph": "🔗",
+   "rarity": 1,
+   "desc": "Every 10th orange peg you light lights another orange peg too.",
+   "family": "twinpetal",
+   "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 10,
+     "give": "buddy",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "twinpetal2",
+   "name": "Twin Petal II",
+   "glyph": "🔗",
+   "rarity": 2,
+   "desc": "Every 9th orange peg you light lights another orange peg too.",
+   "family": "twinpetal",
+   "tier": 2,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 9,
+     "give": "buddy",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "twinpetal3",
+   "name": "Twin Petal III",
+   "glyph": "🔗",
+   "rarity": 3,
+   "desc": "Every 8th orange peg you light lights another orange peg too.",
+   "family": "twinpetal",
+   "tier": 3,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 8,
+     "give": "buddy",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "twinpetal4",
+   "name": "Twin Petal IV",
+   "glyph": "🔗",
+   "rarity": 4,
+   "desc": "Every 7th orange peg you light lights another orange peg too.",
+   "family": "twinpetal",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 7,
+     "give": "buddy",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "twinpetal5",
+   "name": "Twin Petal V",
+   "glyph": "🔗",
+   "rarity": 5,
+   "desc": "Every 6th orange peg you light lights another orange peg too.",
+   "family": "twinpetal",
+   "tier": 5,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "peg",
+     "color": "orange",
+     "every": 6,
+     "give": "buddy",
      "n": 1
     }
    ]

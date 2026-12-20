@@ -15,7 +15,9 @@ const BOOST: Record<BoostPower, 'starfallOrange' | 'arrowDirs' | 'shadowRepeat' 
   { starfall: 'starfallOrange', arrow: 'arrowDirs', shadowstep: 'shadowRepeat', vinechain: 'vineExtra', farsight: 'farsightExtra', lilypad: 'lilyExtra' };
 /** Factors that change a level's own numbers. */
 const LEVEL_FACTORS = { bucketSpeed: 'bucketSpeed', bucketScale: 'bucketScale', gravity: 'gravity', rumbleRadius: 'rumbleRadius',
-  emberRadius: 'emberRadius', paddleLength: 'paddleLength', jackpot: 'jackpotMult', redChance: 'redBadMult' } as const;
+  emberRadius: 'emberRadius', paddleLength: 'paddleLength', jackpot: 'jackpotMult', redChance: 'redBadMult', ballSize: 'ballRadius' } as const;
+/** What a reward inside a level can give. */
+const LEVEL_GIFTS: readonly string[] = ['charges', 'points', 'coins', 'clones', 'balls', 'boss', 'buddy', 'surge', 'double'];
 
 /** The level the effects are for: whether the run's hero has a power that keeps charges, whether it is an elite. */
 export interface LevelContext { charged: boolean; elite: boolean }
@@ -23,8 +25,8 @@ export interface LevelContext { charged: boolean; elite: boolean }
 /** A reward that goes off inside a level, as the Game reads it (only the settings its trigger and gift use). */
 export function levelRule(e: Effect): RewardRule | null {
   if (!LEVEL_TRIGGERS.includes(e.when as LevelTrigger)) return null;
-  if (e.give !== 'charges' && e.give !== 'points' && e.give !== 'coins' && e.give !== 'clones' && e.give !== 'balls') return null;
-  const r: RewardRule = { when: e.when as LevelTrigger, give: e.give, n: e.n ?? 0 };
+  if (!e.give || !LEVEL_GIFTS.includes(e.give)) return null;
+  const r: RewardRule = { when: e.when as LevelTrigger, give: e.give as RewardRule['give'], n: e.n ?? 0 };
   if (e.when === 'peg') {
     r.color = e.color ?? 'any';
     if (e.at) r.at = Math.max(1, e.at);
@@ -69,6 +71,8 @@ export function applyEffect(m: Mods, e: Effect, at: LevelContext) {
     case 'pegs':
       if (!isKind(c)) break;
       if (e.per === 'shot') { if (c === 'purple') m.extraPurple += n; else m.shotPegs[c] = (m.shotPegs[c] ?? 0) + n; }
+      // orange pegs with a chance (Blossom Seed): rolled by the Game from the level's seed
+      else if (c === 'orange' && e.chance !== undefined && e.chance < 100) { if (e.chance > 0 && n > 0) m.orangeChance.push({ n, chance: e.chance }); }
       else if (LEVEL_PEGS[c]) m[LEVEL_PEGS[c]!] += n;
       else m.stagePegs[c] = (m.stagePegs[c] ?? 0) + n;
       break;
@@ -89,6 +93,7 @@ export function applyEffect(m: Mods, e: Effect, at: LevelContext) {
       break;
     case 'redRemoveBad': m.redRemoveBad += n; break;
     case 'bossDmg': m.bossDmg += n; break;
+    case 'magnet': m.magnet = Math.min(1, m.magnet + Math.max(0, pct) / 100); break;
     case 'shotBonus': m.shotBonus += pct / 100; break;
     case 'brittle': m.brittle = true; break;
   }

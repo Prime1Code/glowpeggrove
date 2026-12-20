@@ -134,14 +134,14 @@ export const worldMethods = {
     const maxHits = extended ? 3 : 1;
     const steps = Math.round((extended ? 8 : 2) / DT);
     let t = st.time, slow = 0, len = 0, lag = st.lag;
-    const stunned = this.mod === 'stun', magnet = this.mod === 'magnet';
+    const stunned = this.mod === 'stun', magnet = this.mod === 'magnet' ? 1 : this.mods.magnet;
     for (let i = 0; i < steps; i++) {
       t += DT;
       stepNo = i;
       lag = lagStep(lag, stunned);
       drive(t, ws.bucket, ws.movers, this.finaleActive, this.bucketMin(ws.flippers.length > 0), this.bucketSpeed, lag, this.bucketOff);
       ws.world.step(DT, 8, 3);
-      if (magnet) pull(ball, this.magnetTargets(ws.bodies));
+      if (magnet > 0) pull(ball, this.magnetTargets(ws.bodies), magnet);
       if (lilyHit && ws.lily) { ws.world.destroyBody(ws.lily); ws.lily = null; }
       const q = ball.getPosition(), last = pts[pts.length - 1];
       len += Math.hypot(q.x - last.x, q.y - last.y);

@@ -274,12 +274,13 @@ export function makeBall(world: World, x: number, y: number, vx: number, vy: num
 }
 
 /** Magnet Ball: a pull towards the nearest target, stronger close by */
-export function pull(body: Body, targets: { x: number; y: number }[]) {
+/** Magnet Ball: the ball is drawn to the nearest target (`strength`: a share of the full pull, Lodestone's). */
+export function pull(body: Body, targets: { x: number; y: number }[], strength = 1) {
   const q = body.getPosition();
   let best = null as { x: number; y: number } | null, d = Infinity;
   for (const t of targets) { const e = Math.hypot(t.x - q.x, t.y - q.y); if (e < d) { d = e; best = t; } }
   if (!best || d < 0.05) return;
-  const a = MAGNET * Math.min(1, 4 / d) * body.getMass();
+  const a = MAGNET * strength * Math.min(1, 4 / d) * body.getMass();
   body.applyForceToCenter(new Vec2(((best.x - q.x) / d) * a, ((best.y - q.y) / d) * a), true);
 }
 

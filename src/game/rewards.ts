@@ -14,7 +14,8 @@ import type { PegColor, RewardRule, TrickId } from './mods';
 import type { Game } from './Game';
 
 /** where a reward's text pops up, and in which colour */
-const LOSE_COLOR = '#ff8aa0', CLONE_COLOR = '#ffe6a0', LAST_BALL_COLOR = '#fff3b0', CHARGE_COLOR = '#9fe8ff', COIN_COLOR = '#ffd76a', POINTS_COLOR = '#ffe066';
+const LOSE_COLOR = '#ff8aa0', CLONE_COLOR = '#ffe6a0', LAST_BALL_COLOR = '#fff3b0', CHARGE_COLOR = '#9fe8ff', COIN_COLOR = '#ffd76a', POINTS_COLOR = '#ffe066',
+  SPARK_COLOR = '#ffb070', SURGE_COLOR = '#9aff9a';
 
 /** What a player's level rewards leave for after the level: coins from tricks (paid if it is won), the peg kinds lit
  *  in full. */
@@ -178,6 +179,27 @@ export class LevelRewards {
         if (peg && 'kind' in peg && peg.kind === 'gold') { this.goldExtra += n; break; }
         g.coins += n;
         g.ev.popup(r.label ?? `+${n} coin${n === 1 ? '' : 's'}`, x, y + 0.8, COIN_COLOR, true);
+        break;
+      case 'boss': {
+        // a spark into the nearest boss still standing (none: nothing)
+        const B = g.nearBoss(x, y);
+        if (!B || n <= 0) break;
+        g.vineLinks.push({ ax: x, ay: y, bx: B.peg.x, by: B.peg.y, t: g.time, kind: 'spark' });
+        g.ev.popup(r.label ?? 'Storm Spark!', x, y + 1.1, SPARK_COLOR, true);
+        g.damageBoss(B, n, B.peg.x, B.peg.y);
+        break;
+      }
+      case 'buddy':
+        // n other orange pegs lit, as Orange Buddy's spark does (each pops "Buddy!")
+        if (peg && 'kind' in peg) for (let k = 0; k < n; k++) g.buddyFrom(peg as Peg);
+        break;
+      case 'surge':
+        g.shotSurge = true;
+        g.ev.popup(r.label ?? 'Multiplier Surge!', x, y, SURGE_COLOR, true);
+        break;
+      case 'double':
+        g.shotDouble = true;
+        g.ev.popup(r.label ?? 'Lucky Shot!', x, y, POINTS_COLOR, true);
         break;
       case 'clones':
         if (!peg) break;
