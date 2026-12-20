@@ -4,7 +4,7 @@
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import {
-  relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
+  relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, SHRINE_LEGEND_SALT, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
   curseById, NODE_INFO, WAYSIDE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
   type MapNode, tierIndex,
 } from './wildwood';
@@ -119,7 +119,9 @@ export function createWildShop(w: WildCore & CoopLate) {
       R.rerolls--;
       // co-op: not the relics the friend may choose from after the same level
       const other = w.co?.p?.ch && w.co.p.ch.f === R.progress && w.book.coopRun?.ch?.f === R.progress ? w.co.p.ch.choices : [];
-      P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, P.picks !== undefined ? LEGEND_CHANCE : SHRINE_LEGEND_CHANCE, other);
+      // the Legendary roll of where the choice comes from: a level (it has picks), the shrine, or none for the Keepsake
+      const shrine = !keepsake && P.picks === undefined;
+      P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, keepsake ? 0 : shrine ? SHRINE_LEGEND_CHANCE : LEGEND_CHANCE, other, shrine ? SHRINE_LEGEND_SALT : 0);
       if (w.co && w.book.coopRun?.ch?.f === R.progress) w.book.coopRun.ch = { f: R.progress, choices: [...P.choices] };
       rerolled = true;
       save(); rewardScreen();
@@ -231,8 +233,8 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="shop-svcs shrine-opts">
             <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? `${esc(warm)}: your next level starts powered up` : 'Drink and catch your breath'}</small></span></button>
             ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}</b><small>${esc(curseById(R.curses[0]).desc)}</small></span></button>` : ''}
-            <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare relic</small></span></button>
-            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare relic and 30 coins</small></span></button>` : ''}
+            <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare, epic or legendary relic</small></span></button>
+            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare, epic or legendary relic and 30 coins</small></span></button>` : ''}
           </div>
           ${rite ? `<h3 class="shop-h"><span>Shrine Rite · free</span></h3><div class="shop-svcs shrine-opts"><button class="svc" id="b-rite"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Lift ${esc(curseById(R.curses[0]).name)}</b><small>Does not use up your visit</small></span></button></div>` : ''}
           ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.map((hr) => {
@@ -243,7 +245,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>
         </div></div>`);
     wireChips();
-    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'shrine', salt), true, salt, SHRINE_LEGEND_CHANCE), rare: true }; save(); rewardScreen(); };
+    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'shrine', salt), true, salt, SHRINE_LEGEND_CHANCE, [], SHRINE_LEGEND_SALT), rare: true }; save(); rewardScreen(); };
     // like the shop: nothing happens on the first tap, the picked option is shown again and only its button does it
     const pick = (sel: string, ok: string, act: () => void) => on(sel, () => confirmPick($(sel), ok, act));
     pick('#b-rest', 'Rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });

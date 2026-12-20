@@ -377,7 +377,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       const where = here ? 'You are here' : walked ? (rec && !rec.won ? 'Missed' : 'Cleared') : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? levelById(n.stage) : null;
       const shrine = n.kind === 'shrine';
-      const reward = shrine ? `+${shrineRestBalls(R)} balls, −1 curse, or a rare relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)` : T.reward;
+      const reward = shrine ? `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
@@ -432,7 +432,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         hh += `<p>${esc(WAYSIDE_INFO[w.kind].desc)}</p><div class="wm-rows">`;
         if (to) hh += `<div><span>On the trail to</span><span>${esc(nodeName(to))}</span></div>`;
         if (w.or) hh += `<div><span>Before the boss</span><span>Stop at the ${WAYSIDE_INFO.shrine.name} or the ${WAYSIDE_INFO.shop.name}, not both</span></div>`;
-        hh += `<div><span>Reward</span><span>${w.kind === 'shop' ? NODE_TEXT.shop.reward : `+${shrineRestBalls(R)} balls, −1 curse, or a rare relic`}</span></div></div>`;
+        hh += `<div><span>Reward</span><span>${w.kind === 'shop' ? NODE_TEXT.shop.reward : `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)`}</span></div></div>`;
       }
       if (onNext) hh += '<p class="wm-hint">Take its trail: on the way you choose to stop here or walk on.</p>';
       nodeDialog(hh, null);

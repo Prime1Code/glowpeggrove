@@ -138,12 +138,12 @@ export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: st
   stage: { name: 'Level', glyph: '⚑', desc: 'Reach the score target. Then pick a relic.' },
   elite: { name: 'Elite Level', glyph: '☠', desc: 'The season\'s gate: every trail leads through it. A higher target and shielded pegs; a rare relic, extra coins and a Seed of Light.' },
   shop: { name: 'Shop', glyph: '⚖', desc: 'Spend coins on relics, balls or cleansing.' },
-  shrine: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare relic, or accept a curse for a rare relic and 30 coins.' },
+  shrine: { name: 'Shrine', glyph: '⛩', desc: 'One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare, epic or legendary relic, or accept a curse for one and 30 coins.' },
   boss: { name: 'Boss', glyph: '♛', desc: 'Defeat the boss to win the run.' },
 };
 export const WAYSIDE_INFO: Record<WaysideKind, { name: string; desc: string }> = {
   shop: { name: 'Wayside Shop', desc: 'Beside a trail: stop on your way or walk on. Spend coins on relics, balls or cleansing.' },
-  shrine: { name: 'Wayside Shrine', desc: 'Beside a trail: stop on your way or walk on. One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare relic, or accept a curse for a rare relic and 30 coins.' },
+  shrine: { name: 'Wayside Shrine', desc: 'Beside a trail: stop on your way or walk on. One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare, epic or legendary relic, or accept a curse for one and 30 coins.' },
 };
 /** a Wayside Stop's key in the run (`RunState.ways`, `RunState.stop`): its trail and kind */
 export const wayKey = (f: number, i: number, w: Wayside) => `${f}:${i}>${w.to}:${w.kind}`;
@@ -520,14 +520,18 @@ export function levelTarget(run: RunState, node: MapNode) {
 
 /** the chance that a relic choice holds a Legendary relic: after a cleared level, and at a shrine */
 export const LEGEND_CHANCE = RELIC_SETTINGS.legend.stage / 100, SHRINE_LEGEND_CHANCE = RELIC_SETTINGS.legend.shrine / 100;
+/** the shrine's Legendary roll has a salt of its own (relicChoices' `legendSalt`): a Wayside Shrine stands at the level
+ *  just cleared (same Progress step and stop), so with the level's salt it would reuse that level's roll (since build 227) */
+export const SHRINE_LEGEND_SALT = 1;
 /** how often a rarity is drawn: a normal choice (and shops) leans to the common ones, a rare one (elites, the shrine)
  *  draws Rare and Epic only (and the others only once those run out); Legendary only from the 5 % roll */
 const WEIGHT = RELIC_SETTINGS.weights.normal, RARE_WEIGHT = RELIC_SETTINGS.weights.rare;
 
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
  *  `legend`: the chance that one of them is Legendary (a cleared level's choice 2.5 %, a shrine's 5 %, else 0). That
- *  roll depends on the stop alone, so a reroll keeps it. */
-export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0, exclude: readonly string[] = []) {
+ *  roll depends on the stop and `legendSalt` alone (not on `salt`), so a reroll keeps it; the shrine passes
+ *  SHRINE_LEGEND_SALT, so its roll is not the one of the level it stands at. */
+export function relicChoices(run: RunState, n: number, rare: boolean, salt: number, legend = 0, exclude: readonly string[] = [], legendSalt = 0) {
   const rnd = mulberry32(run.seed + run.progress * 977 + run.node * 131 + salt * 7919 + run.rerolls * 31);
   const power = heroById(run.hero).power;
   // a family's next tiers only; the relic's own modes (normal, Mastery Tiers) and its chance to be in the draw
@@ -542,7 +546,7 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   const taken = (id: string) => { const f = relicById(id)?.family; return f ? open.filter((r) => r.family === f) : []; };
   const out: string[] = [];
   if (legend > 0) {
-    const lr = mulberry32(run.seed + run.progress * 977 + run.node * 131 + 4243);
+    const lr = mulberry32(run.seed + run.progress * 977 + run.node * 131 + 4243 + legendSalt * 6007);
     const legends = open.filter((r) => r.rarity === 5);
     if (lr() < legend && legends.length) out.push(legends[Math.floor(lr() * legends.length)].id);
   }
