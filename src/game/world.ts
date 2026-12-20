@@ -54,6 +54,7 @@ export const worldMethods = {
     for (const p of this.pegs) p.body = ws.bodies.get(p) ?? null;
     this.lilyBody = ws.lily;
     this.lilyActive = !!ws.lily;
+    this.lilyLeft = ws.lily ? 1 + this.mods.lilyExtra : 0;
     this.flipperBodies = ws.flippers;
     ws.world.on('begin-contact', (c) => this.onBeginContact(c));
     ws.world.on('pre-solve', (c) => this.onPreSolve(c));
@@ -106,7 +107,8 @@ export const worldMethods = {
     const st = this.captureState();
     const ws = this.buildWorld(st, this.shotLily(), this.shotFlippers());
     const fire = this.shotFire();
-    let hits = 0, newHit = false, caught = false, lilyHit = false;
+    // the lily pad sinks after its last bounce (one, more with Lotus Bloom), as in the real flight
+    let hits = 0, newHit = false, caught = false, lilyHit = false, lilyLeft = 1 + this.mods.lilyExtra, lilyAt = -99;
     // a contact is a visible bounce, not a fixture contact: a curved brick is made of several
     // fixtures, and touching two of them (or two bricks where they meet) is one bounce
     let lastPeg: Peg | null = null, lastHitStep = -99, stepNo = 0;
@@ -119,7 +121,7 @@ export const worldMethods = {
         newHit = true; // counted once per step: touching two bricks where they meet is one bounce
       }
       else if (o?.type === 'bucketSensor') caught = true;
-      else if (o?.type === 'lily') lilyHit = true;
+      else if (o?.type === 'lily' && stepNo - lilyAt > 0.25 / DT) { lilyAt = stepNo; if (--lilyLeft <= 0) lilyHit = true; }
     });
     if (fire) ws.world.on('pre-solve', (ct) => {
       const a = ct.getFixtureA().getUserData() as Tag, b = ct.getFixtureB().getUserData() as Tag;

@@ -55,6 +55,8 @@ export class Game {
   bucketBody!: Body;
   lilyBody: Body | null = null;
   lilyActive = false;
+  /** bounces the lily pad still gives before it sinks (one, more with Lotus Bloom: Mods.lilyExtra) */
+  lilyLeft = 0;
   powerCharges = 0; // generic charge counter per hero
   /** Captain's Wheel: the power the charges currently belong to (null = the hero's own power) */
   spunPower: PowerId | null = null;
@@ -66,8 +68,8 @@ export class Game {
   /** flippers are up for the current shot */
   flippersOn = false;
   flipperBodies: Body[] = [];
-  /** this level's flipper size and position */
-  readonly flip: FlipperGeom;
+  /** this level's flipper size and position (for the player shooting: Long Oars makes them longer) */
+  get flip(): FlipperGeom { return flipperGeom(this.level, this.mods.paddleLength); }
   /** player holds the flip button */
   flipHeld = false;
   /** flips left in this shot (the flippers swing at most MAX_FLIPS times per shot) */
@@ -87,6 +89,9 @@ export class Game {
   finaleBowlHit = -1;
   /** Shadow Step: returns left in this shot without using a charge (a relic, `Mods.shadowRepeat`) */
   shadowFree = 0;
+  /** Shadow Step: where this shot's charge brought the ball back (the rift at the top) and how; Night Veil's returns
+   *  come out of it too, each turned a little more (`k`: returns so far) */
+  shadowPortal: { x: number; vx: number; vy: number; k: number } | null = null;
   /** the rewards of the player at the table (Mods.rewards): their counts this level */
   rewards = new LevelRewards(this);
   /** duel and co-op: each side's own */
@@ -203,7 +208,6 @@ export class Game {
     if (this.mods.morePegs > 0) level = withMorePegs(level, this.mods.morePegs);
     this.level = level;
     this.hero = heroById(heroId);
-    this.flip = flipperGeom(level);
     this.seed = snapshot?.seed ?? seed ?? Math.floor(Math.random() * 1e9);
     this.rng = mulberry32(this.seed);
     this.ballsLeft = level.balls;
@@ -411,6 +415,7 @@ export class Game {
     this.rewards.newShot();
     for (const r of this.duel ? this.sideRewards : [this.rewards]) r.noteTurn(this.pegs);
     this.shadowFree = 0;
+    this.shadowPortal = null;
     this.shotHits = 0;
     this.shotTouches = 0;
     this.shotOrange = 0; this.shotSpark = false; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
@@ -451,11 +456,12 @@ export class Game {
   }
 
   /** the shot ball's radius: Emberball, Giant Ball or the usual */
-  shotRadius(fire: boolean) { return fire ? FIRE_R : this.mod === 'giant' ? GIANT_R : BALL_R; }
+  shotRadius(fire: boolean) { return fire ? FIRE_R * this.mods.emberRadius : this.mod === 'giant' ? GIANT_R : BALL_R; }
 
   spawnBall(x: number, y: number, vx: number, vy: number, clone = false, fire = false, r = fire ? FIRE_R : BALL_R): Ball {
     const ball = { fire, alive: true, slowTime: 0, age: 0, clone, lastHitX: x, lastHitY: y, hasHit: false, prevX: x, prevY: y } as Ball;
-    if (r !== BALL_R && !fire) ball.r = r;
+    // a ball of another size keeps it (an Emberball made bigger by Wildfire too: it burns as wide as it is)
+    if (r !== (fire ? FIRE_R : BALL_R)) ball.r = r;
     ball.body = makeBall(this.world, x, y, vx, vy, { type: 'ball', ball }, r);
     this.balls.push(ball);
     return ball;
@@ -465,6 +471,7 @@ export class Game {
     if (this.lilyBody) return;
     this.lilyBody = addLily(this.world);
     this.lilyActive = true;
+    this.lilyLeft = 1 + this.mods.lilyExtra;
   }
   private removeLily() {
     if (this.lilyBody) this.toDestroy.push(this.lilyBody);
@@ -552,8 +559,12 @@ export class Game {
         this.rewards.onBucket(pos.x, pos.y);
       }
     } else if (other.type === 'lily') {
-      this.ev.power('lilypad', pos.x, 0.2);
-      this.queueLilyRemoval = true;
+      // one bounce per ball contact (a ball touching the pad again right away is the same bounce)
+      if (this.time - (ball.lilyAt ?? -9) > 0.25) {
+        ball.lilyAt = this.time;
+        this.ev.power('lilypad', pos.x, 0.2);
+        if (--this.lilyLeft <= 0) this.queueLilyRemoval = true;
+      }
     } else if (other.type === 'flipper') {
       ball.flipped = true;
       ball.banked = false;
@@ -729,7 +740,7 @@ export class Game {
         for (const p of this.pegs) {
           if (p.removed || p.lit) continue;
           const r = p.def.shape === 'round' ? (p.def.boss ? p.def.boss.r : PEG_R) : (p.def.len ?? 0.8) / 2;
-          if (Math.hypot(p.x - pos.x, p.y - pos.y) < r + FIRE_R) this.hitPeg(p, ball);
+          if (Math.hypot(p.x - pos.x, p.y - pos.y) < r + (ball.r ?? FIRE_R)) this.hitPeg(p, ball);
         }
       }
       // a flipper swing can be very fast: keep the ball at a speed the physics handles well

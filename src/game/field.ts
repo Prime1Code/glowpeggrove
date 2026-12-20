@@ -105,9 +105,11 @@ export function playablePegs(level: LevelDef): PegDef[] {
 }
 
 /** Flipper height and length for a level: as long and as high as possible in the bottom corners while
- *  staying clear of every peg (moving ones over their whole path) through the full swing. */
-export function flipperGeom(level: LevelDef): FlipperGeom {
-  const memo = flipMemo.get(level);
+ *  staying clear of every peg (moving ones over their whole path) through the full swing. `longer` (Long Oars,
+ *  Mods.paddleLength): the paddles may grow up to this much longer than the longest they could be without it, with
+ *  the same swing, as far as the pegs leave room; never shorter than without it. */
+export function flipperGeom(level: LevelDef, longer = 1): FlipperGeom {
+  const memo = flipMemo.get(level)?.get(longer);
   if (memo) return memo;
   const F = FLIPPER, pts: [number, number, number][] = [];
   for (const def of playablePegs(level)) {
@@ -145,14 +147,24 @@ export function flipperGeom(level: LevelDef): FlipperGeom {
         const py = lowest(len) + k * 0.05;
         if (clear(len, py, up)) { best = { len, py, up }; break search; }
       }
+  // Long Oars: from the longest the relic allows down to just above that length, in steps of 0.1, same swing
+  if (longer > 1)
+    grow: for (let len = Math.round(LENS[0] * longer * 10) / 10; len > best.len + 1e-6; len = Math.round((len - 0.1) * 10) / 10) {
+      if (len > best.len * longer + 1e-6) continue;
+      for (let k = 0; k <= 12; k++) {
+        const py = lowest(len) + k * 0.05;
+        if (clear(len, py, best.up)) { best = { len, py, up: best.up }; break grow; }
+      }
+    }
   const tipX = F.px + best.len * Math.max(Math.cos(F.rest), Math.cos(F.up)) + F.r1;
   // the bucket sweeps in until its rim is right under the paddle's tip
   const g: FlipperGeom = { ...F, ...best, bucketMin: tipX + BUCKET_HALF + 0.12 };
-  flipMemo.set(level, g);
+  if (!flipMemo.has(level)) flipMemo.set(level, new Map());
+  flipMemo.get(level)!.set(longer, g);
   return g;
 }
 
-const flipMemo = new WeakMap<LevelDef, FlipperGeom>();
+const flipMemo = new WeakMap<LevelDef, Map<number, FlipperGeom>>();
 
 /** Bucket x position at game time t (it sweeps side to side). */
 export function bucketTargetX(t: number, min = BUCKET_HALF + 0.15) {

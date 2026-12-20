@@ -102,8 +102,10 @@ export const redWheelMethods = {
       this.pendingFreeBalls.push({ reason: "Captain's Wheel!", x: peg.x, y: peg.y });
       this.ev.popup('Free Ball!', peg.x, peg.y + 0.7, '#ffe066', true);
     } else if (outcome === 'jackpot') {
-      this.addScore(LUCKY_JACKPOT);
-      this.ev.popup(`Jackpot! +${LUCKY_JACKPOT.toLocaleString('en-US')}`, peg.x, peg.y + 0.7, '#ffe066', true);
+      // Golden Jackpot pays more (Mods.jackpotMult)
+      const pts = Math.round((LUCKY_JACKPOT * this.mods.jackpotMult) / 10) * 10;
+      this.addScore(pts);
+      this.ev.popup(`Jackpot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.7, '#ffe066', true);
     } else {
       this.ev.power(outcome, peg.x, peg.y);
       if (CHARGED_POWERS.includes(outcome)) this.spinCharged(outcome, peg, ball);

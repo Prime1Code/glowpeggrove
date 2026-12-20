@@ -100,8 +100,10 @@ export interface Ball {
   banked?: boolean;
   /** carries a charged Piercing Arrow, loosed at its first peg contact */
   arrow?: boolean;
-  /** Giant Ball: its radius (else the usual one) */
+  /** Giant Ball, or an Emberball grown by Wildfire: its radius (else the usual one, FIRE_R for an Emberball) */
   r?: number;
+  /** game time of its last bounce off the lily pad (a quick second touch is the same bounce) */
+  lilyAt?: number;
   /** game time of its last boss hit (a contact hurts the boss once, not every step) */
   bossAt?: number;
   /** position before the latest physics step (for render interpolation) */
@@ -191,6 +193,9 @@ export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
 export interface Spot { x: number; y: number }
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers', 'shadowstep'];
 export const LUCKY_JACKPOT = 25000;
+/** Night Veil: each extra Shadow Step return in a shot leaves the rift turned this much more (radians, 12°), by turns
+ *  one way and the other. */
+export const SHADOW_TURN = (12 * Math.PI) / 180;
 /** Brine's flippers swing at most this many times per shot. */
 export const MAX_FLIPS = 5;
 /** Many orange pegs in one shot (any way they light); each step pays its own bonus once per shot.

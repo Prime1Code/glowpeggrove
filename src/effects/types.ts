@@ -20,9 +20,9 @@ export const LEVEL_KINDS = ['stage', 'elite', 'boss'] as const;
 export type LevelKind = (typeof LEVEL_KINDS)[number];
 /** What a factor changes. */
 export type FactorTarget = 'pegPoints' | 'trickPoints' | 'bucketSpeed' | 'bucketScale' | 'gravity' | 'shopPrices' | 'scoreTarget'
-  | 'rumbleRadius' | 'eliteShields' | 'bossHp' | 'redChance';
+  | 'rumbleRadius' | 'emberRadius' | 'paddleLength' | 'jackpot' | 'eliteShields' | 'bossHp' | 'redChance';
 /** The powers a relic can strengthen, and the mod each one raises. */
-export type BoostPower = 'starfall' | 'arrow' | 'shadowstep' | 'vinechain';
+export type BoostPower = 'starfall' | 'arrow' | 'shadowstep' | 'vinechain' | 'farsight' | 'lilypad';
 
 /** One effect block. `key` names the block; the other fields are its settings (which ones a block reads: see
  *  EFFECT_KEYS below and applyEffect / RunRewards). */
@@ -106,5 +106,5 @@ export const INSTANT_OF: Partial<Record<Trigger, readonly Instant[]>> = {
   shot: ['points', 'none'], power: ['points', 'none'], bucket: ['points', 'none'], peg: ['points', 'none'], trick: ['points', 'none'], lastBall: ['points', 'none'],
 };
 export const FACTOR_TARGETS: readonly FactorTarget[] = ['pegPoints', 'trickPoints', 'bucketSpeed', 'bucketScale', 'gravity', 'shopPrices',
-  'scoreTarget', 'rumbleRadius', 'eliteShields', 'bossHp', 'redChance'];
-export const BOOST_POWERS: readonly BoostPower[] = ['starfall', 'arrow', 'shadowstep', 'vinechain'];
+  'scoreTarget', 'rumbleRadius', 'emberRadius', 'paddleLength', 'jackpot', 'eliteShields', 'bossHp', 'redChance'];
+export const BOOST_POWERS: readonly BoostPower[] = ['starfall', 'arrow', 'shadowstep', 'vinechain', 'farsight', 'lilypad'];

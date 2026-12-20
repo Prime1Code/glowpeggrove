@@ -647,6 +647,90 @@
    ]
   },
   {
+   "id": "goldenjackpot",
+   "name": "Golden Jackpot I",
+   "glyph": "💰",
+   "rarity": 3,
+   "desc": "Captain's Wheel: the jackpot pays 30,000 points instead of 25,000.",
+   "family": "goldenjackpot",
+   "tier": 1,
+   "fits": "luckyspin",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "jackpot",
+     "mult": 1.2
+    }
+   ]
+  },
+  {
+   "id": "goldenjackpot2",
+   "name": "Golden Jackpot II",
+   "glyph": "💰",
+   "rarity": 4,
+   "desc": "Captain's Wheel: the jackpot pays 35,000 points instead of 25,000.",
+   "family": "goldenjackpot",
+   "tier": 2,
+   "fits": "luckyspin",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "jackpot",
+     "mult": 1.4
+    }
+   ]
+  },
+  {
+   "id": "goldenjackpot3",
+   "name": "Golden Jackpot III",
+   "glyph": "💰",
+   "rarity": 5,
+   "desc": "Captain's Wheel: the jackpot pays 40,000 points instead of 25,000.",
+   "family": "goldenjackpot",
+   "tier": 3,
+   "fits": "luckyspin",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "jackpot",
+     "mult": 1.6
+    }
+   ]
+  },
+  {
    "id": "honeycomb",
    "name": "Honeycomb I",
    "glyph": "🍯",
@@ -1215,6 +1299,174 @@
    ]
   },
   {
+   "id": "longoars",
+   "name": "Long Oars I",
+   "glyph": "⚓",
+   "rarity": 3,
+   "desc": "Tide Paddles: up to 10% longer, where the pegs leave room.",
+   "family": "longoars",
+   "tier": 1,
+   "fits": "flippers",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "paddleLength",
+     "mult": 1.1
+    }
+   ]
+  },
+  {
+   "id": "longoars2",
+   "name": "Long Oars II",
+   "glyph": "⚓",
+   "rarity": 4,
+   "desc": "Tide Paddles: up to 20% longer, where the pegs leave room.",
+   "family": "longoars",
+   "tier": 2,
+   "fits": "flippers",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "paddleLength",
+     "mult": 1.2
+    }
+   ]
+  },
+  {
+   "id": "longoars3",
+   "name": "Long Oars III",
+   "glyph": "⚓",
+   "rarity": 5,
+   "desc": "Tide Paddles: up to 25% longer, where the pegs leave room.",
+   "family": "longoars",
+   "tier": 3,
+   "fits": "flippers",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "paddleLength",
+     "mult": 1.25
+    }
+   ]
+  },
+  {
+   "id": "lotusbloom",
+   "name": "Lotus Bloom I",
+   "glyph": "🪷",
+   "rarity": 3,
+   "desc": "Lily Leap: the lily pad bounces the ball back twice before it sinks.",
+   "family": "lotusbloom",
+   "tier": 1,
+   "fits": "lilypad",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "lilypad",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "lotusbloom2",
+   "name": "Lotus Bloom II",
+   "glyph": "🪷",
+   "rarity": 4,
+   "desc": "Lily Leap: the lily pad bounces the ball back three times before it sinks.",
+   "family": "lotusbloom",
+   "tier": 2,
+   "fits": "lilypad",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "lilypad",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "lotusbloom3",
+   "name": "Lotus Bloom III",
+   "glyph": "🪷",
+   "rarity": 5,
+   "desc": "Lily Leap: the lily pad bounces the ball back four times before it sinks.",
+   "family": "lotusbloom",
+   "tier": 3,
+   "fits": "lilypad",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "lilypad",
+     "n": 3
+    }
+   ]
+  },
+  {
    "id": "merchant",
    "name": "Merchant's Coin I",
    "glyph": "🪙",
@@ -1669,7 +1921,7 @@
    "name": "Night Veil I",
    "glyph": "🌑",
    "rarity": 3,
-   "desc": "Shadow Step: a charge brings the ball back once more in the same shot.",
+   "desc": "Shadow Step: a charge brings the ball back once more in the same shot, out of the same rift, each time in a slightly different direction.",
    "family": "nightveil",
    "tier": 1,
    "fits": "shadowstep",
@@ -1697,7 +1949,7 @@
    "name": "Night Veil II",
    "glyph": "🌑",
    "rarity": 4,
-   "desc": "Shadow Step: a charge brings the ball back twice more in the same shot.",
+   "desc": "Shadow Step: a charge brings the ball back twice more in the same shot, out of the same rift, each time in a slightly different direction.",
    "family": "nightveil",
    "tier": 2,
    "fits": "shadowstep",
@@ -1717,6 +1969,34 @@
      "key": "powerBoost",
      "power": "shadowstep",
      "n": 2
+    }
+   ]
+  },
+  {
+   "id": "nightveil3",
+   "name": "Night Veil III",
+   "glyph": "🌑",
+   "rarity": 5,
+   "desc": "Shadow Step: a charge brings the ball back three times more in the same shot, out of the same rift, each time in a slightly different direction.",
+   "family": "nightveil",
+   "tier": 3,
+   "fits": "shadowstep",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "shadowstep",
+     "n": 3
     }
    ]
   },
@@ -2412,6 +2692,90 @@
    ]
   },
   {
+   "id": "starchart",
+   "name": "Star Chart I",
+   "glyph": "🗺️",
+   "rarity": 3,
+   "desc": "Far Sight lasts 4 shots instead of 3.",
+   "family": "starchart",
+   "tier": 1,
+   "fits": "farsight",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "farsight",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "starchart2",
+   "name": "Star Chart II",
+   "glyph": "🗺️",
+   "rarity": 4,
+   "desc": "Far Sight lasts 5 shots instead of 3.",
+   "family": "starchart",
+   "tier": 2,
+   "fits": "farsight",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "farsight",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "starchart3",
+   "name": "Star Chart III",
+   "glyph": "🗺️",
+   "rarity": 5,
+   "desc": "Far Sight lasts 6 shots instead of 3.",
+   "family": "starchart",
+   "tier": 3,
+   "fits": "farsight",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "farsight",
+     "n": 3
+    }
+   ]
+  },
+  {
    "id": "sunstone",
    "name": "Sunstone I",
    "glyph": "🌞",
@@ -2609,7 +2973,7 @@
   },
   {
    "id": "thornvine",
-   "name": "Thornvine Seed",
+   "name": "Thornvine I",
    "glyph": "🌿",
    "rarity": 3,
    "desc": "Vine Chain grows one more vine per hit, a little further.",
@@ -2631,7 +2995,65 @@
      "power": "vinechain",
      "n": 1
     }
-   ]
+   ],
+   "family": "thornvine",
+   "tier": 1
+  },
+  {
+   "id": "thornvine2",
+   "name": "Thornvine II",
+   "glyph": "🌿",
+   "rarity": 4,
+   "desc": "Vine Chain grows 2 more vines per hit, further.",
+   "fits": "vinechain",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "vinechain",
+     "n": 2
+    }
+   ],
+   "family": "thornvine",
+   "tier": 2
+  },
+  {
+   "id": "thornvine3",
+   "name": "Thornvine III",
+   "glyph": "🌿",
+   "rarity": 5,
+   "desc": "Vine Chain grows 3 more vines per hit, much further.",
+   "fits": "vinechain",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "powerBoost",
+     "power": "vinechain",
+     "n": 3
+    }
+   ],
+   "family": "thornvine",
+   "tier": 3
   },
   {
    "id": "tremorstone",
@@ -2807,6 +3229,90 @@
      "n": 3,
      "direction": "random",
      "label": "Twin Flame!"
+    }
+   ]
+  },
+  {
+   "id": "wildfire",
+   "name": "Wildfire I",
+   "glyph": "🔥",
+   "rarity": 3,
+   "desc": "Emberball: 20% bigger, it burns a wider path.",
+   "family": "wildfire",
+   "tier": 1,
+   "fits": "emberball",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "emberRadius",
+     "mult": 1.2
+    }
+   ]
+  },
+  {
+   "id": "wildfire2",
+   "name": "Wildfire II",
+   "glyph": "🔥",
+   "rarity": 4,
+   "desc": "Emberball: 25% bigger, it burns a wider path.",
+   "family": "wildfire",
+   "tier": 2,
+   "fits": "emberball",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "emberRadius",
+     "mult": 1.25
+    }
+   ]
+  },
+  {
+   "id": "wildfire3",
+   "name": "Wildfire III",
+   "glyph": "🔥",
+   "rarity": 5,
+   "desc": "Emberball: 30% bigger, it burns a wider path.",
+   "family": "wildfire",
+   "tier": 3,
+   "fits": "emberball",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "emberRadius",
+     "mult": 1.3
     }
    ]
   },

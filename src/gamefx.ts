@@ -1,7 +1,7 @@
 // Effects on top of the field: score popups, banners, power sparks and intros, cash-in of the last ball, coin flip,
 // red and lucky wheels, flashes, jackpots and Grand Finale rockets. Methods of the GameView (see the end of GameView.ts).
 
-import { LUCKY_WHEEL, redMod } from './game/rules';
+import { LUCKY_JACKPOT, LUCKY_WHEEL, redMod } from './game/rules';
 import { heroImg, powerName } from './heroes';
 import { audio, type SfxName } from './audio';
 import type { GameView } from './GameView';
@@ -255,7 +255,9 @@ export const fxMethods = {
   /** Captain's Wheel: a wheel of fortune spins in over the field and stops on the outcome. */
   luckyWheel(this: GameView, index: number, x: number, y: number) {
     const COLS = ['#ff6a5a', '#ffd45a', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a', '#5affd0', '#ff7ab8', '#b8e86a', '#6ab0ff', '#d0a8ff'];
-    const SHORT: Record<string, string> = { twinspark: 'Twin Spark', rumble: 'Rumble', starfall: 'Starfall', farsight: 'Far Sight', arrow: 'Arrow', emberball: 'Emberball', vinechain: 'Vines', flippers: 'Paddles', shadowstep: 'Shadow Step', freeball: 'Free Ball', jackpot: '25K!' };
+    const SHORT: Record<string, string> = { twinspark: 'Twin Spark', rumble: 'Rumble', starfall: 'Starfall', farsight: 'Far Sight', arrow: 'Arrow', emberball: 'Emberball', vinechain: 'Vines', flippers: 'Paddles', shadowstep: 'Shadow Step', freeball: 'Free Ball',
+      // the jackpot's points (Golden Jackpot pays more)
+      jackpot: `${Math.round((LUCKY_JACKPOT * this.game.mods.jackpotMult) / 1000)}K!` };
     const label = (o: string) => o === 'freeball' ? 'Free Ball!' : o === 'jackpot' ? 'Jackpot!' : powerName(o as never);
     this.wheel(LUCKY_WHEEL.map((o) => SHORT[o] ?? o), LUCKY_WHEEL.map((_, k) => COLS[k % COLS.length]), index, label(LUCKY_WHEEL[index]), "Captain's Wheel", '');
     this.r.emit(x, y, 30, '#ffd45a', { speed: 5, life: 0.8, shape: 1 });

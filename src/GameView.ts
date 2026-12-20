@@ -491,7 +491,8 @@ export class GameView {
         audio.play('swell', { volume: 0.4, rate: 1.4 });
         audio.play('magic', { volume: 0.5, rate: 0.7 });
         // the ball sinks into a rift at the bottom and drops out of one at the top (see Game: Shadow Step)
-        this.r.shadowStep(x, 0.45, Math.max(1, Math.min(FIELD_W - 1, x)), FIELD_H - 2.2);
+        // (Night Veil: its returns come out of the same rift as the charge's first one)
+        this.r.shadowStep(x, 0.45, this.game.shadowPortal?.x ?? Math.max(1, Math.min(FIELD_W - 1, x)), FIELD_H - 2.2);
         break;
       default:
         audio.play('spell', { volume: 0.6 });

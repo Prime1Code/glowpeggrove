@@ -93,12 +93,12 @@ export const fieldViewMethods = {
       m.ball.position.set(p.x, p.y, 0.6);
       m.ball.rotation.z += dt * 4;
       m.ball.material = b.fire ? this.fireMat : this.ballMat;
-      const rs = (b.fire ? FIRE_R : b.r ?? BALL_R) / BALL_R;
+      const br = b.r ?? (b.fire ? FIRE_R : BALL_R), rs = br / BALL_R;
       m.ball.scale.setScalar(rs);
       m.shadow.scale.setScalar(rs);
       m.shadow.position.set(p.x + 0.12, p.y - 0.16, -1.9);
       m.glow.position.set(p.x, p.y, 0.4);
-      m.glow.scale.setScalar(b.fire ? 3.4 + Math.sin(t * 30) * 0.25 : 1.6);
+      m.glow.scale.setScalar(b.fire ? (3.4 + Math.sin(t * 30) * 0.25) * (br / FIRE_R) : 1.6);
       (m.glow.material as THREE.SpriteMaterial).opacity = b.fire ? 0.4 : 1;
       (m.glow.material as THREE.SpriteMaterial).color.set(b.fire ? 0xff7a1a : 0xfff0a0);
       if (b.fire) {
@@ -108,8 +108,8 @@ export const fieldViewMethods = {
         // flames stream off the back half of the meteor so its molten face stays visible
         const hx = seg > 1e-4 ? (fx0 - p.x) / seg : 0, hy = seg > 1e-4 ? (fy0 - p.y) / seg : -1;
         for (let k = 0; k < n; k++) {
-          const f = k / n, x = fx0 + (p.x - fx0) * f + hx * FIRE_R, y = fy0 + (p.y - fy0) * f + hy * FIRE_R;
-          const a = Math.atan2(hy, hx) + (Math.random() - 0.5) * 2.4, rx = x + Math.cos(a) * FIRE_R * 0.5, ry = y + Math.sin(a) * FIRE_R * 0.5;
+          const f = k / n, x = fx0 + (p.x - fx0) * f + hx * br, y = fy0 + (p.y - fy0) * f + hy * br;
+          const a = Math.atan2(hy, hx) + (Math.random() - 0.5) * 2.4, rx = x + Math.cos(a) * br * 0.5, ry = y + Math.sin(a) * br * 0.5;
           this.emit(x, y, 1, '#ff9a30', { speed: 0.2, life: 0.2, size: 0.5, grav: 0, drag: 4, shape: 0 });
           this.emit(rx, ry, 1, Math.random() < 0.5 ? '#e8560a' : '#f08a14', { speed: 0.7, life: 0.55, size: 0.75, grav: -1.5, drag: 3, shape: 0, grow: -0.6 });
           this.emit(rx, ry, 1, '#b02a06', { speed: 1.0, life: 0.85, size: 0.65, grav: -2.5, drag: 2.5, shape: 0, grow: -0.4 });

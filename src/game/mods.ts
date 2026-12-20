@@ -77,6 +77,16 @@ export interface Mods {
   shadowRepeat: number;
   /** Rumble Burst: the shockwave's reach, times this */
   rumbleRadius: number;
+  /** Far Sight: it lasts this many shots more (Star Chart) */
+  farsightExtra: number;
+  /** Lily Leap: the lily pad bounces the ball back this many times more before it sinks (Lotus Bloom) */
+  lilyExtra: number;
+  /** Emberball: its size, and so how wide it burns, times this (Wildfire) */
+  emberRadius: number;
+  /** Tide Paddles: paddles up to this much longer, where the level leaves room (Long Oars; see flipperGeom) */
+  paddleLength: number;
+  /** Captain's Wheel: the jackpot's points times this (Golden Jackpot) */
+  jackpotMult: number;
   /** rewards inside a level: when something happens (a bucket catch, a lit peg, a trick, the last ball), give something */
   rewards: RewardRule[];
   /** the chance that the red peg's wheel lands on a bad mod, times this (0: never) */
@@ -144,7 +154,8 @@ const NO_MODS: Mods = {
   luckyCoin: false, guide: 1, bucketScale: 1, extraGreen: 0, noCoin: false, bossHp: 1, bossEvery: 0, morePegs: 0,
   pegMult: 1, shotBonus: 0, extraPurple: 0,
   colorMult: {}, shotPegs: {}, respawn: [], redRemoveBad: 0, coinLuck: 0,
-  stagePegs: {}, starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1, rewards: [], redBadMult: 1, startPoints: 0, trickMult: {},
+  stagePegs: {}, starfallOrange: 0, arrowDirs: 0, shadowRepeat: 0, rumbleRadius: 1,
+  farsightExtra: 0, lilyExtra: 0, emberRadius: 1, paddleLength: 1, jackpotMult: 1, rewards: [], redBadMult: 1, startPoints: 0, trickMult: {},
 };
 
 /** A full set of mods from a partial one. */

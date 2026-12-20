@@ -11,10 +11,11 @@ const isKind = (c: unknown): c is PegColor => PEG_KINDS.includes(c as PegColor);
 const LEVEL_PEGS: Partial<Record<PegColor, 'extraOrange' | 'extraGreen' | 'gold' | 'bomb' | 'ice' | 'portal'>> =
   { orange: 'extraOrange', green: 'extraGreen', gold: 'gold', bomb: 'bomb', ice: 'ice', portal: 'portal' };
 /** The mod each strengthened power raises. */
-const BOOST: Record<BoostPower, 'starfallOrange' | 'arrowDirs' | 'shadowRepeat' | 'vineExtra'> =
-  { starfall: 'starfallOrange', arrow: 'arrowDirs', shadowstep: 'shadowRepeat', vinechain: 'vineExtra' };
+const BOOST: Record<BoostPower, 'starfallOrange' | 'arrowDirs' | 'shadowRepeat' | 'vineExtra' | 'farsightExtra' | 'lilyExtra'> =
+  { starfall: 'starfallOrange', arrow: 'arrowDirs', shadowstep: 'shadowRepeat', vinechain: 'vineExtra', farsight: 'farsightExtra', lilypad: 'lilyExtra' };
 /** Factors that change a level's own numbers. */
-const LEVEL_FACTORS = { bucketSpeed: 'bucketSpeed', bucketScale: 'bucketScale', gravity: 'gravity', rumbleRadius: 'rumbleRadius', redChance: 'redBadMult' } as const;
+const LEVEL_FACTORS = { bucketSpeed: 'bucketSpeed', bucketScale: 'bucketScale', gravity: 'gravity', rumbleRadius: 'rumbleRadius',
+  emberRadius: 'emberRadius', paddleLength: 'paddleLength', jackpot: 'jackpotMult', redChance: 'redBadMult' } as const;
 
 /** The level the effects are for: whether the run's hero has a power that keeps charges, whether it is an elite. */
 export interface LevelContext { charged: boolean; elite: boolean }
