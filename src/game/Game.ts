@@ -468,7 +468,8 @@ export class Game {
   }
 
   spawnLily() {
-    if (this.lilyBody) return;
+    // never during the Grand Finale: the pad would bounce the ball back up and keep it out of the bowls
+    if (this.lilyBody || this.finaleActive) return;
     this.lilyBody = addLily(this.world);
     this.lilyActive = true;
     this.lilyLeft = 1 + this.mods.lilyExtra;
