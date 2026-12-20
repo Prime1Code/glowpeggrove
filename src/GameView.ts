@@ -294,7 +294,7 @@ export class GameView {
    *  score plate, stacked when the row does not fit, and clamped to the screen. */
   duelHtml = '';
   tubeCap = 12;
-  /** ball size in the tube (px): as big as the tube allows, smaller where the level's balls would not all fit */
+  /** ball size in the tube (px): always the tube's full ball size; balls that do not fit stay hidden */
   tubeBall = 0;
 
   // ---------------- input ----------------

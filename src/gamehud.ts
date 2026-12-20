@@ -292,10 +292,9 @@ export const hudMethods = {
     this.placeWatch();
   },
 
-  /** Balls along a tube of length `run`: full size where the balls left all fit, else smaller (down to 8px) */
+  /** Balls along a tube of length `run`: always full size; balls beyond what fits stay hidden (the count shows them) */
   fitTubeBalls(this: GameView, run: number, bs: number) {
-    const want = Math.max(1, this.game.ballsLeft);
-    this.tubeBall = Math.max(Math.min(8, bs), Math.min(bs, (run + 3) / want - 3));
+    this.tubeBall = bs;
     this.tubeCap = Math.floor((run + 3) / (this.tubeBall + 3) + 1e-6);
   },
 
