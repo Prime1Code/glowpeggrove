@@ -35,7 +35,7 @@
  "skills": [
   {
    "id": "pockets1",
-   "name": "Deep Pockets I",
+   "name": "Deep Pockets",
    "desc": "+2 starting balls.",
    "cost": 3,
    "branch": 0,
@@ -54,8 +54,8 @@
   },
   {
    "id": "pockets2",
-   "name": "Deep Pockets II",
-   "desc": "+2 more starting balls.",
+   "name": "Bottomless Pockets",
+   "desc": "+5 more starting balls and +1 ball after every cleared level.",
    "cost": 7,
    "branch": 0,
    "slot": 1,
@@ -69,14 +69,20 @@
      "key": "reward",
      "when": "runStart",
      "give": "balls",
-     "n": 2
+     "n": 5
+    },
+    {
+     "key": "reward",
+     "when": "levelWon",
+     "give": "balls",
+     "n": 1
     }
    ]
   },
   {
    "id": "pockets3",
-   "name": "Deep Pockets III",
-   "desc": "+3 more starting balls and +1 ball after every cleared level.",
+   "name": "Overflow",
+   "desc": "The first bucket catch of every level gives one more free ball.",
    "cost": 14,
    "branch": 0,
    "slot": 2,
@@ -88,22 +94,18 @@
    "effects": [
     {
      "key": "reward",
-     "when": "runStart",
+     "when": "bucket",
      "give": "balls",
-     "n": 3
-    },
-    {
-     "key": "reward",
-     "when": "levelWon",
-     "give": "balls",
-     "n": 1
+     "n": 1,
+     "perLevel": 1,
+     "label": "Overflow!"
     }
    ]
   },
   {
    "id": "bigbucket",
    "name": "Big Bucket",
-   "desc": "The bucket is 25% wider: more free balls.",
+   "desc": "The bucket is 20% wider: more free balls.",
    "cost": 9,
    "branch": 0,
    "slot": 3,
@@ -116,7 +118,7 @@
     {
      "key": "factor",
      "target": "bucketScale",
-     "mult": 1.25
+     "mult": 1.2
     }
    ]
   },
@@ -240,10 +242,10 @@
    ]
   },
   {
-   "id": "reroll2",
-   "name": "Third Look",
-   "desc": "One more reroll per run.",
-   "cost": 9,
+   "id": "ashcharm",
+   "name": "Ash Charm",
+   "desc": "The first curse of each run fizzles.",
+   "cost": 6,
    "branch": 1,
    "slot": 1,
    "needs": [
@@ -253,8 +255,7 @@
    "now": false,
    "effects": [
     {
-     "key": "rerolls",
-     "n": 1
+     "key": "ashCharm"
     }
    ]
   },
@@ -266,7 +267,7 @@
    "branch": 1,
    "slot": 2,
    "needs": [
-    "reroll2"
+    "ashcharm"
    ],
    "any": false,
    "now": false,
@@ -278,20 +279,21 @@
    ]
   },
   {
-   "id": "ashcharm",
-   "name": "Ash Charm",
-   "desc": "The first curse of each run fizzles.",
-   "cost": 6,
+   "id": "reroll2",
+   "name": "Third Look",
+   "desc": "One more reroll per run.",
+   "cost": 9,
    "branch": 1,
    "slot": 3,
    "needs": [
-    "reroll2"
+    "ashcharm"
    ],
    "any": false,
    "now": false,
    "effects": [
     {
-     "key": "ashCharm"
+     "key": "rerolls",
+     "n": 1
     }
    ]
   },
@@ -304,7 +306,7 @@
    "slot": 4,
    "needs": [
     "keepsake",
-    "ashcharm"
+    "reroll2"
    ],
    "any": true,
    "now": true,
@@ -393,14 +395,116 @@
    ]
   },
   {
+   "id": "shelf",
+   "name": "Extra Shelf",
+   "desc": "Shops and shrines offer one more relic.",
+   "cost": 10,
+   "branch": 2,
+   "slot": 1,
+   "needs": [
+    "satchel"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "shopSlots",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "ballbag",
+   "name": "Ball Bag",
+   "desc": "Any relic reward can be swapped for 3 balls.",
+   "cost": 12,
+   "branch": 2,
+   "slot": 2,
+   "needs": [
+    "shelf"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "ballBag",
+     "n": 3
+    }
+   ]
+  },
+  {
+   "id": "longshot",
+   "name": "Long Shot Tips",
+   "desc": "Every long shot pays 25 coins.",
+   "cost": 9,
+   "branch": 2,
+   "slot": 3,
+   "needs": [
+    "shelf"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "reward",
+     "when": "trick",
+     "trick": "longShot",
+     "give": "coins",
+     "n": 25,
+     "label": "Long Shot Tips"
+    }
+   ]
+  },
+  {
+   "id": "goldvein",
+   "name": "Gold Vein",
+   "desc": "Two gold pegs on every level (points and coins).",
+   "cost": 10,
+   "branch": 2,
+   "slot": 4,
+   "needs": [
+    "ballbag",
+    "longshot"
+   ],
+   "any": true,
+   "now": true,
+   "effects": [
+    {
+     "key": "pegs",
+     "color": "gold",
+     "n": 2,
+     "per": "level"
+    }
+   ]
+  },
+  {
+   "id": "pawn",
+   "name": "Pawnbroker",
+   "desc": "Sell relics in shops, for half their price.",
+   "cost": 9,
+   "branch": 2,
+   "slot": 5,
+   "needs": [
+    "goldvein"
+   ],
+   "any": false,
+   "now": true,
+   "effects": [
+    {
+     "key": "pawn",
+     "pct": 50
+    }
+   ]
+  },
+  {
    "id": "haggler",
    "name": "Haggler",
    "desc": "Shop prices 35% lower.",
    "cost": 8,
    "branch": 2,
-   "slot": 1,
+   "slot": 6,
    "needs": [
-    "satchel"
+    "goldvein"
    ],
    "any": false,
    "now": true,
@@ -413,108 +517,6 @@
    ]
   },
   {
-   "id": "shelf",
-   "name": "Extra Shelf",
-   "desc": "Shops and shrines offer one more relic.",
-   "cost": 10,
-   "branch": 2,
-   "slot": 2,
-   "needs": [
-    "haggler"
-   ],
-   "any": false,
-   "now": true,
-   "effects": [
-    {
-     "key": "shopSlots",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "id": "longshot",
-   "name": "Long Shot Tips",
-   "desc": "Every long shot pays 5 coins.",
-   "cost": 9,
-   "branch": 2,
-   "slot": 3,
-   "needs": [
-    "haggler"
-   ],
-   "any": false,
-   "now": true,
-   "effects": [
-    {
-     "key": "reward",
-     "when": "trick",
-     "trick": "longShot",
-     "give": "coins",
-     "n": 5,
-     "label": "Long Shot Tips"
-    }
-   ]
-  },
-  {
-   "id": "pawn",
-   "name": "Pawnbroker",
-   "desc": "Sell relics in shops, for half their price.",
-   "cost": 9,
-   "branch": 2,
-   "slot": 4,
-   "needs": [
-    "shelf",
-    "longshot"
-   ],
-   "any": true,
-   "now": true,
-   "effects": [
-    {
-     "key": "pawn",
-     "pct": 50
-    }
-   ]
-  },
-  {
-   "id": "ballbag",
-   "name": "Ball Bag",
-   "desc": "Any relic reward can be swapped for 3 balls.",
-   "cost": 12,
-   "branch": 2,
-   "slot": 5,
-   "needs": [
-    "pawn"
-   ],
-   "any": false,
-   "now": true,
-   "effects": [
-    {
-     "key": "ballBag",
-     "n": 3
-    }
-   ]
-  },
-  {
-   "id": "goldvein",
-   "name": "Gold Vein",
-   "desc": "Two gold pegs on every level (points and coins).",
-   "cost": 10,
-   "branch": 2,
-   "slot": 6,
-   "needs": [
-    "pawn"
-   ],
-   "any": false,
-   "now": true,
-   "effects": [
-    {
-     "key": "pegs",
-     "color": "gold",
-     "n": 2,
-     "per": "level"
-    }
-   ]
-  },
-  {
    "id": "hoard",
    "name": "Golden Hoard",
    "desc": "After every cleared level, gain 10% of the coins you hold.",
@@ -522,8 +524,8 @@
    "branch": 2,
    "slot": 7,
    "needs": [
-    "ballbag",
-    "goldvein"
+    "pawn",
+    "haggler"
    ],
    "any": true,
    "now": true,

@@ -26,9 +26,12 @@ export const hitMethods = {
     if (peg.kind === 'purple') this.stats.purple++;
     if (peg.kind === 'green') this.stats.greens++;
     const M = this.mods;
+    const blue = 10 * M.blueMult * M.pegMult * this.colorFactor('blue');
     const base = (peg.kind === 'orange' ? 100 * M.orangeMult : peg.kind === 'purple' ? 500 * M.purpleMult
       : peg.kind === 'gold' || peg.kind === 'bomb' || peg.kind === 'ice' || peg.kind === 'portal' ? SPECIAL_POINTS[peg.kind]
-      : peg.kind === 'red' ? 250 : 10 * M.blueMult) * M.pegMult * this.colorFactor(peg.kind);
+      : peg.kind === 'red' ? 250 : 10 * M.blueMult) * M.pegMult * this.colorFactor(peg.kind)
+      // since build 240 a gold peg also counts as much as a blue peg (with everything that changes a blue peg's points)
+      + (peg.kind === 'gold' ? blue : 0);
     const mult = this.multiplier; // multiplier before this hit counts
     // whole points: factors like Sunstone's ×1.1 would otherwise leave 110.00000000000001
     const pts = Math.round(base * mult);
