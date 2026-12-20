@@ -5,7 +5,7 @@ import { World, type Body } from 'planck';
 import { FIELD_H, FIELD_W, type BossAbility, type BossDef, type PegDef } from '../levels';
 import { type PowerId } from '../heroes';
 import { type Mods } from './mods';
-type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
+export type PegKind = 'blue' | 'orange' | 'green' | 'purple' | 'gold' | 'bomb' | 'ice' | 'portal' | 'boss' | 'red';
 
 /** Co-op red peg: its wheel picks a mod for the next shot (the partner's, as the players take turns). */
 export type RedMod = 'stun' | 'bloom' | 'giant' | 'gift' | 'bigbucket' | 'spark' | 'clover' | 'breaker' | 'buddy' | 'magnet' | 'surge'
@@ -145,6 +145,10 @@ export interface GameEvents {
   redSpin?(index: number, x: number, y: number): void;
   /** a red peg's mod takes effect: for the turn now starting */
   modStart?(mod: RedMod): void;
+  /** pegs changed colour, or came back in a colour (see Game.kindWatch): each with the kind it showed before. `why`:
+   *  'wheel' (the red wheel's mod for this turn), 'boss' (a boss's skill, a co-op wave, new orange pegs), 'relic'
+   *  (relics and skills: pegs that come back or turn each turn) */
+  pegsTurned?(list: { peg: Peg; from: PegKind }[], why: 'wheel' | 'boss' | 'relic'): void;
   /** Every peg was hit before the Grand Finale: bonus points. */
   acedBonus(points: number): void;
   /** level cleared with only a few balls: the Sharpshooter bonus */

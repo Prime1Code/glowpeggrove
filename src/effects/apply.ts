@@ -71,8 +71,9 @@ export function applyEffect(m: Mods, e: Effect, at: LevelContext) {
     case 'pegs':
       if (!isKind(c)) break;
       if (e.per === 'shot') { if (c === 'purple') m.extraPurple += n; else m.shotPegs[c] = (m.shotPegs[c] ?? 0) + n; }
-      // orange pegs with a chance (Blossom Seed): rolled by the Game from the level's seed
-      else if (c === 'orange' && e.chance !== undefined && e.chance < 100) { if (e.chance > 0 && n > 0) m.orangeChance.push({ n, chance: e.chance }); }
+      // orange pegs per level (Blossom Seed): blue pegs blossom orange, with a chance rolled by the Game from the level's
+      // seed (none: always); the Game knows them, so the player sees them blossom
+      else if (c === 'orange') { const ch = e.chance ?? 100; if (ch > 0 && n > 0) m.orangeChance.push({ n, chance: Math.min(100, ch) }); }
       else if (LEVEL_PEGS[c]) m[LEVEL_PEGS[c]!] += n;
       else m.stagePegs[c] = (m.stagePegs[c] ?? 0) + n;
       break;

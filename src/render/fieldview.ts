@@ -7,6 +7,10 @@ import { BALL_R, FIRE_R, BRICK_T, BUCKET_HALF, BUCKET_Y, PEG_R, type Peg } from 
 import { PEG_COLORS, KIND_INDEX } from './materials';
 import type { Renderer } from './Renderer';
 
+/** A peg turning colour (Blossom Seed, Orange Bloom, Orange Shuffle): how long it lasts, and when the bud opens in its
+ *  new colour (seconds) */
+const TURN_TIME = 1, TURN_AT = 0.45;
+
 export const fieldViewMethods = {
   renderGame(this: Renderer, g: Game, dt: number, t: number) {
     const { m4, q, sc, pos, col, zAxis } = this;
@@ -18,14 +22,31 @@ export const fieldViewMethods = {
       return 1 + Math.sin(k * Math.PI) * 0.28;
     };
     const cb = this.settings.colorblind;
+    // pegs turning colour (Blossom Seed, Orange Bloom, Orange Shuffle): until their second starts they keep the kind
+    // they had; then the bud swells, opens in the new colour with a puff of petals and settles back to its size
+    const turns = this.pegTurns;
+    if (turns.size) for (const p of g.pegs) {
+      const a = turns.get(p.id);
+      if (!a) continue;
+      if (p.lit || p.removed || t - a.start > TURN_TIME) { turns.delete(p.id); continue; }
+      if (!a.burst && t - a.start >= TURN_AT) {
+        a.burst = true;
+        const toOrange = p.kind === 'orange';
+        this.emit(p.x, p.y, 14, toOrange ? '#ffb0d8' : '#a8d8ff', { speed: 2.6, life: 0.7, size: 0.2, grav: -0.6, drag: 1.5, shape: 1 });
+        this.emit(p.x, p.y, 8, PEG_COLORS[p.kind] ?? PEG_COLORS.blue, { speed: 1.6, life: 0.55, size: 0.18, grav: 0, shape: 1 });
+      }
+    }
+    /** a turning peg: seconds into its turn (negative: not started), and the kind it shows now */
+    const turnOf = (p: Peg) => { const a = turns.size ? turns.get(p.id) : undefined; if (!a) return null; const e = t - a.start; return { e, kind: e < TURN_AT ? a.from : p.kind }; };
     const writeList = (mesh: THREE.InstancedMesh, bezel: THREE.InstancedMesh | null, list: Peg[], brick: boolean) => {
       const glow = mesh.geometry.getAttribute('aGlow') as THREE.InstancedBufferAttribute;
       const mark = mesh.geometry.getAttribute('aMark') as THREE.InstancedBufferAttribute;
       const kind = mesh.geometry.getAttribute('aKind') as THREE.InstancedBufferAttribute;
       list.forEach((p, i) => {
-        const s = hidden(p) ? 0 : popScale(p);
+        const tn = turnOf(p), turning = !!tn && tn.e >= 0, shown = tn ? tn.kind : p.kind;
+        const s = (hidden(p) ? 0 : popScale(p)) * (turning ? 1 + 0.38 * Math.sin(Math.PI * Math.min(1, tn!.e / TURN_TIME)) : 1);
         pos.set(p.x, p.y, -0.05);
-        kind.setX(i, KIND_INDEX[p.kind] ?? 0);
+        kind.setX(i, KIND_INDEX[shown] ?? 0);
         q.setFromAxisAngle(zAxis, brick ? p.angle : 0);
         sc.set(s, s, s);
         m4.compose(pos, q, sc);
@@ -37,8 +58,8 @@ export const fieldViewMethods = {
           bezel.setMatrixAt(i, m4);
         }
         const pulse = 0.85 + 0.15 * Math.sin(t * 8 + p.id);
-        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : p.kind === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3) : 0);
-        mark.setX(i, cb ? (p.kind === 'orange' ? 1 : p.kind === 'purple' ? 2 : 0) : 0);
+        glow.setX(i, p.lit ? pulse * (p.removed ? 1.5 : 1) : turning ? 0.7 * Math.sin(Math.PI * Math.min(1, tn!.e / TURN_TIME)) : shown === 'purple' ? 0.12 + 0.08 * Math.sin(t * 3) : 0);
+        mark.setX(i, cb ? (shown === 'orange' ? 1 : shown === 'purple' ? 2 : 0) : 0);
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (bezel) bezel.instanceMatrix.needsUpdate = true;

@@ -183,6 +183,7 @@ export class GameView {
       luckySpin: (i, x, y) => this.luckyWheel(i, x, y),
       redSpin: (i, x, y) => this.redWheel(i, x, y),
       modStart: (m) => this.onModStart(m),
+      pegsTurned: (list, why) => this.onPegsTurned(list, why),
       acedBonus: (pts) => {
         setTimeout(() => {
           if (this.ended) return;
@@ -255,6 +256,9 @@ export class GameView {
     const intro = extra.intro ?? (duel?.coop && this.game.boss ? [this.game.bossName, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first`] as [string, string] : null);
     if (intro) setTimeout(() => { if (!this.ended) this.banner(intro[0], intro[1]); }, 400);
     if (duel?.online) this.updateWatch();
+    // pegs that relics and skills turned for this level (Blossom Seed, gold, bomb, ice and portal pegs ...) turn before the
+    // player's eyes once the level is up (a fresh level only); Blossom Seed's name pops up over its pegs
+    if (!snapshot && this.game.startTurns.length) this.showTurn(this.game.startTurns, this.game.bloomed ? `Blossom Seed! +${this.game.bloomed} orange` : '', 0.7);
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
   }
@@ -641,8 +645,31 @@ export class GameView {
     // after the turn banner (whose turn it is comes first), and after a boss's rage
     const wait = this.duel ? 900 : 0; // a boss's rage plate shows first: the plates queue up
     setTimeout(() => { if (!this.ended) this.banner(M.name, M.desc, false, `rage mod${M.good ? '' : ' bad'}`); }, wait);
-    if (m === 'bloom' || m === 'shuffle') for (const p of this.game.pegs) if (p.kind === 'orange' && !p.lit && !p.removed) this.r.emit(p.x, p.y, 6, '#ffb070', { speed: 2, life: 0.6, size: 0.2, grav: 0, shape: 1 });
     this.updateHud();
+  }
+
+  /** Pegs changed colour at the start of a turn (the red wheel's Orange Bloom and Orange Shuffle, a boss's skill, relics
+   *  and skills): they change before the player's eyes; the wheel's two also name themselves over the pegs (a boss's
+   *  skill has its own plate). */
+  private onPegsTurned(list: { peg: Peg; from: string }[], why: 'wheel' | 'boss' | 'relic') {
+    const m = this.game.mod, n = list.filter((x) => x.peg.kind === 'orange' && x.from !== 'orange').length;
+    const text = why === 'wheel' && m === 'bloom' ? `Orange Bloom! +${n} orange` : why === 'wheel' && m === 'shuffle' ? 'Orange Shuffle!' : '';
+    // after the turn's plates (whose turn it is, a boss's rage)
+    this.showTurn(list, text, this.duel || why === 'boss' ? 0.9 : 0.3);
+  }
+
+  /** Pegs turning colour: each shows the kind it had until `delay` seconds from now, then for a second swells and opens
+   *  in its new colour with a puff of petals; the text pops up over them, with a soft chime. */
+  private showTurn(list: { peg: Peg; from: string }[], text: string, delay: number) {
+    this.r.turnPegs(list.map((x) => ({ id: x.peg.id, from: x.from })), delay);
+    setTimeout(() => {
+      if (this.ended) return;
+      const ps = list.map((x) => x.peg), x = ps.reduce((a, p) => a + p.x, 0) / ps.length;
+      // over the pegs (a shuffle all over the field: in the middle, above them)
+      const y = ps.length > 4 ? ps.reduce((a, p) => a + p.y, 0) / ps.length + 1.2 : Math.max(...ps.map((p) => p.y)) + 1.1;
+      if (text) this.popup(text, x, y, '#ffb0d8', true);
+      audio.play('magic', { volume: 0.35, rate: 1.4, minGap: 0.2 });
+    }, delay * 1000);
   }
 
   // ---------------- loop ----------------

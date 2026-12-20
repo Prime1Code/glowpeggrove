@@ -4,7 +4,7 @@ import { heroById, type Hero, type PowerId } from '../heroes';
 import type { LevelSnapshot } from '../storage';
 import { mods as fullMods, type Mods } from './mods';
 import {
-  RedMod, RED_GOOD, GIANT_R, BIG_BUCKET_HALF, SMALL_BUCKET_HALF, RACING, CHARGED_POWERS, Peg, Ball, Boss, GameState, GameEvents, BALL_R, FIRE_R,
+  RedMod, type PegKind, RED_GOOD, GIANT_R, BIG_BUCKET_HALF, SMALL_BUCKET_HALF, RACING, CHARGED_POWERS, Peg, Ball, Boss, GameState, GameEvents, BALL_R, FIRE_R,
   PEG_R, LinkKind, CANNON, AIM_MAX, LAUNCH_SPEED, BUCKET_HALF, LAUNCHER_SCALE, FINALE_BOWLS, FlipperGeom, LuckyOutcome, MAX_FLIPS, ACED_BONUS,
   SHARPSHOOTER, DT, mulberry32, KinState, NetEvent, WireKin, NetLink, Tag, newStats, GameStats, DuelSide, FIELD_MODS, Spot,
 } from './rules';
@@ -202,8 +202,29 @@ export class Game {
   get bucketSpeed() { return this.bucketSpeedFor(this.mod, this.curses); }
   /** the aim line is hidden (Fog) */
   get fogged() { return this.mod === 'fog' || this.curses.includes('fog'); }
-  /** Blossom Seed: this many orange pegs more on this level (0: none, or the dice said no) */
+  /** Blossom Seed: this many orange pegs more on this level (0: none, or the dice said no), and which (peg ids; shown
+   *  blossoming at the start, not again when a level is resumed) */
   bloomed = 0;
+  bloomPegs: number[] = [];
+  /** pegs that relics and skills turned at the start of a fresh level (Blossom Seed, gold, bomb, ice, portal pegs ...),
+   *  with the kind they had: the view shows them turning once the level is up */
+  startTurns: { peg: Peg; from: PegKind }[] = [];
+
+  /** Runs `fn` and reports every peg it turned to another colour, or brought back in a colour other than blue (with
+   *  the kind it showed before: blue for one that came back), so the view can animate it. With `collect` the list is
+   *  kept there instead (the level is still being built). Changes nothing in the game itself. */
+  kindWatch(why: 'wheel' | 'boss' | 'relic', fn: () => void, collect?: { peg: Peg; from: PegKind }[]) {
+    const before = this.pegs.map((p) => ({ kind: p.kind, gone: p.removed }));
+    fn();
+    const list: { peg: Peg; from: PegKind }[] = [];
+    this.pegs.forEach((p, i) => {
+      const b = before[i];
+      if (!b || p.removed || p.lit || p.def.boss) return;
+      if (b.gone ? p.kind !== 'blue' : p.kind !== b.kind) list.push({ peg: p, from: b.gone ? 'blue' : b.kind });
+    });
+    if (!list.length) return;
+    if (collect) collect.push(...list); else this.ev.pegsTurned?.(list, why);
+  }
   /** a Wildwood Run level ended because the score target was reached */
   targetMet = false;
 
@@ -244,12 +265,18 @@ export class Game {
     } else {
       const idx = this.shuffle(this.pegs.filter((p) => !p.def.boss).map((p) => p.id));
       // Blossom Seed: orange pegs more with a chance, each rolled from the seed alone (the shuffle's own dice stay as they were)
-      const bloom = this.mods.orangeChance.reduce((a, r, i) => a + (mulberry32((this.seed ^ 0x5bd1e995) + i * 7919)() * 100 < r.chance ? r.n : 0), 0);
-      this.bloomed = bloom;
+      // (an entry that is not two numbers, from a foreign or broken source, adds nothing: never fewer orange pegs)
+      const ok = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+      const bloom = (Array.isArray(this.mods.orangeChance) ? this.mods.orangeChance : []).reduce((a, r, i) =>
+        a + (ok(r?.n) && ok(r?.chance) && r.n > 0 && (r.chance >= 100 || mulberry32((this.seed ^ 0x5bd1e995) + i * 7919)() * 100 < r.chance) ? Math.floor(r.n) : 0), 0);
       const nGreen = 2 + this.mods.extraGreen + (level.green ?? 0), nOrange = Math.min(idx.length - nGreen, level.orangeCount + this.mods.extraOrange + bloom);
       idx.slice(0, nOrange).forEach((i) => (this.pegs[i].kind = 'orange'));
+      // the blossomed ones: the last of the orange pegs (as many as the field had room for)
+      this.bloomPegs = idx.slice(Math.max(0, nOrange - bloom), nOrange);
+      this.bloomed = this.bloomPegs.length;
+      this.startTurns = this.bloomPegs.map((i) => ({ peg: this.pegs[i], from: 'blue' as PegKind }));
       idx.slice(nOrange, nOrange + nGreen).forEach((i) => (this.pegs[i].kind = 'green'));
-      this.assignSpecials();
+      this.kindWatch('relic', () => this.assignSpecials(), this.startTurns);
       if (CHARGED_POWERS.includes(this.hero.power)) this.powerCharges = this.mods.startCharges;
       this.score = this.mods.startPoints;
     }
@@ -262,7 +289,7 @@ export class Game {
     this.world = ws.world;
     this.bucketBody = ws.bucket;
     this.adoptWorld(ws);
-    if (!snapshot) this.turnPegs();
+    if (!snapshot) this.kindWatch('relic', () => this.turnPegs(), this.startTurns);
     this.pickPurple();
     this.pickRed();
   }
@@ -927,14 +954,17 @@ export class Game {
       this.ev.won();
       return;
     }
-    for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
-    // mastery (and the Wildwood Mastery V, Wrath): every few shots each boss also makes a skill call of its own
-    for (const B of this.bosses) {
-      const k = B.def.every ?? (this.mods.bossEvery || undefined);
-      if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0) this.bossAct(B, [this.nextSkill(B)], 'The boss strikes');
-    }
-    this.pegWave();
-    this.bossRefill();
+    // (pegs a boss turns, shuffles or grows back, and a co-op wave's, change colour before the player's eyes)
+    this.kindWatch('boss', () => {
+      for (const B of this.bosses) while (B.rage > 0 && B.hp > 0) this.bossRage(B);
+      // mastery (and the Wildwood Mastery V, Wrath): every few shots each boss also makes a skill call of its own
+      for (const B of this.bosses) {
+        const k = B.def.every ?? (this.mods.bossEvery || undefined);
+        if (k && B.hp > 0 && this.shotIndex > 0 && this.shotIndex % k === 0) this.bossAct(B, [this.nextSkill(B)], 'The boss strikes');
+      }
+      this.pegWave();
+      this.bossRefill();
+    });
     if (this.duel) {
       // players alternate; whoever is out of balls sits out; the round ends when both are out
       this.saveSide();
@@ -952,10 +982,11 @@ export class Game {
       return;
     }
     this.rng = mulberry32(this.seed + this.shotIndex * 7919);
-    this.turnPegs();
+    this.kindWatch('relic', () => this.turnPegs());
+    // (the purple and the red peg wander every turn as they always have: no animation for that)
     this.pickPurple();
     this.pickRed();
-    this.startMod();
+    this.kindWatch('wheel', () => this.startMod());
     this.shotSurge = this.shotDouble = false;
     this.state = 'aim';
     this.ev.turnStart();

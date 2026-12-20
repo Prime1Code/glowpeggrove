@@ -38,6 +38,13 @@ export class Renderer {
   private panelMat: THREE.ShaderMaterial;
   private frameGroup = new THREE.Group();
   roundMesh: THREE.InstancedMesh | null = null;
+  /** Pegs turning colour (Blossom Seed, the red wheel's Orange Bloom and Orange Shuffle): per peg id the kind it showed
+   *  before, the render time its second starts and whether its petals have burst */
+  pegTurns = new Map<number, { from: string; start: number; burst: boolean }>();
+  /** Shows pegs turning from the kind they had (`from`) to the one they have now, `delay` seconds from now. */
+  turnPegs(list: { id: number; from: string }[], delay = 0) {
+    for (const x of list) this.pegTurns.set(x.id, { from: x.from, start: this.time + delay, burst: false });
+  }
   shieldMesh: THREE.InstancedMesh | null = null;
   shieldPegs: Peg[] = [];
   shieldMat = new THREE.MeshBasicMaterial({ map: shieldTexture(), transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
@@ -527,6 +534,7 @@ export class Renderer {
 
   /** Set up level visuals (theme + peg meshes). */
   setLevel(level: LevelDef, game: Game) {
+    this.pegTurns.clear();
     this.setTheme(level);
     this.game = game;
     this.paintExposureTarget = 0.92;

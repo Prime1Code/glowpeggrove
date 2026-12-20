@@ -85,7 +85,8 @@ export interface Mods {
   ballRadius: number;
   /** every ball is drawn towards orange pegs and the boss with this share of the Magnet Ball's pull (0 to 1, Lodestone) */
   magnet: number;
-  /** on every level, with `chance` percent, `n` orange pegs more (Blossom Seed); rolled from the level's seed */
+  /** on every level, with `chance` percent (100: always), `n` blue pegs blossom orange (Blossom Seed); rolled from the
+   *  level's seed */
   orangeChance: { n: number; chance: number }[];
   /** Emberball: its size, and so how wide it burns, times this (Wildfire) */
   emberRadius: number;
