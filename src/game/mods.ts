@@ -183,6 +183,47 @@ export function modDiff(m: Mods): Partial<Mods> {
   return out;
 }
 
+/** What relics and skills change on the field itself (pegs, the bucket): in a co-op level these come from both
+ *  players onto the one field (see fieldSources in wildwood.ts); everything else counts for its owner's shots only. */
+export const FIELD_PARTS = ['extraOrange', 'orangeChance', 'extraGreen', 'gold', 'bomb', 'ice', 'portal', 'extraPurple', 'shotPegs', 'stagePegs',
+  'respawn', 'redRemoveBad', 'bucketSpeed', 'bucketScale'] as const;
+export type FieldPart = Partial<Pick<Mods, (typeof FIELD_PARTS)[number]>>;
+
+/** The field part of a set of mods: only what differs from the defaults. */
+export function fieldPart(m: Mods): FieldPart {
+  const out: Record<string, unknown> = {};
+  for (const k of FIELD_PARTS) if (JSON.stringify(m[k]) !== JSON.stringify(NO_MODS[k])) out[k] = JSON.parse(JSON.stringify(m[k]));
+  return out as FieldPart;
+}
+
+/** Adds a field part (one relic's or skill's, possibly sent by the other device) to `into`: counts add up, factors
+ *  (default 1) multiply, per-kind counts add up, lists join. Anything that is not of the right shape is left out, so a
+ *  broken part never takes pegs or the bucket away. */
+export function addFieldPart(into: Partial<Mods>, part: unknown) {
+  if (!part || typeof part !== 'object' || Array.isArray(part)) return;
+  const p = part as Record<string, unknown>, num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const kind = (k: unknown): k is PegColor => (PEG_KINDS as readonly unknown[]).includes(k);
+  const m = into as unknown as Record<string, unknown>;
+  for (const k of FIELD_PARTS) {
+    const v = p[k], d = NO_MODS[k];
+    if (v === undefined) continue;
+    if (m[k] === undefined) m[k] = JSON.parse(JSON.stringify(d));
+    if (typeof d === 'number') {
+      if (!num(v)) continue;
+      if (d === 1) { if (v > 0 && v < 10) m[k] = (m[k] as number) * v; }
+      else m[k] = (m[k] as number) + Math.max(0, Math.min(50, Math.floor(v)));
+    } else if (k === 'shotPegs' || k === 'stagePegs') {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      const rec = m[k] as Partial<Record<PegColor, number>>;
+      for (const [c, n] of Object.entries(v)) if (kind(c) && num(n) && n > 0) rec[c] = (rec[c] ?? 0) + Math.min(50, Math.floor(n));
+    } else if (k === 'orangeChance' && Array.isArray(v)) {
+      for (const r of v) if (num(r?.n) && num(r?.chance) && r.n > 0 && r.chance > 0) (m[k] as Mods['orangeChance']).push({ n: Math.min(50, Math.floor(r.n)), chance: Math.min(100, r.chance) });
+    } else if (k === 'respawn' && Array.isArray(v)) {
+      for (const r of v) if (kind(r?.color) && num(r?.chance) && num(r?.every)) (m[k] as Mods['respawn']).push({ color: r.color, chance: Math.max(0, Math.min(1, r.chance)), every: Math.max(1, Math.floor(r.every)), same: !!r.same });
+    }
+  }
+}
+
 /** Points for a peg kind before the multiplier. */
 export const SPECIAL_POINTS = { gold: 250, bomb: 50, ice: 300, portal: 50 } as const;
 /** coins (the Wildwood Run currency, stored as coins) for each gold peg */

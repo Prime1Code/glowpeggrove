@@ -120,6 +120,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 |---|---|---|
 | Invite / Join / Decline | Einladung zu einem Level, annehmen, ablehnen | `jointWait(…, invite)`, `invited` |
 | Together (gemeinsam) | Ein Level abwechselnd auf einem Feld, gegen ein Team-Ziel | `joint`, `jointGo`, `jointEnd` |
+| Gemeinsames Feld (Feldteile) | Seit Build 238: was die Relics und Skills beider Spieler aufs Feld bringen (Zusatz-Pegs, Blossom Seed, wiederkehrende Pegs, Tempo und Größe des Buckets, grüner Peg von First Spark / Warm Hands bei Helden ohne Ladungen), gilt im gemeinsamen Level für beide. Dieselbe Relic-Familie oder derselbe Skill zählt einmal (die höhere Stufe), verschiedene Quellen addieren sich. Alles andere gilt nur für die eigenen Schüsse | `FIELD_PARTS`, `fieldPart`, `addFieldPart`, `fieldSources`, `mergeFieldSources`, `CoopReady.field` |
 | Help (helfen) | Mitspielen bei einem Schritt, den man schon hinter sich hat. Kein eigener UI-Text: der Helfer sieht „Join“ | `help`, `helpEnd` |
 | Out of Balls (Dialog) | Schritt geschafft, aber 0 Bälle: 3 Bälle kaufen, gegen ein Relic tauschen oder den Lauf beenden. Seit Build 234 auch im Solo-Lauf, wenn das nächste Level ohne Ball beginnen würde | `outOfBalls`, `soloOutOfBalls` |
 | Run ends for both | Ohne Ball in ein Level: Lauf endet für beide | `meOut`, `friendOut` |

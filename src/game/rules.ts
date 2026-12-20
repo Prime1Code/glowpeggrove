@@ -323,5 +323,5 @@ export interface DuelSide {
   coins?: number;
 }
 /** Wildwood co-op: rule changes that belong to the field, the same for both players (the rest follow whoever shoots). */
-export const FIELD_MODS: (keyof Mods)[] = ['target', 'morePegs', 'shieldExtra', 'extraOrange', 'extraGreen', 'gold', 'bomb', 'ice', 'portal',
+export const FIELD_MODS: (keyof Mods)[] = ['target', 'morePegs', 'shieldExtra', 'extraOrange', 'orangeChance', 'extraGreen', 'gold', 'bomb', 'ice', 'portal',
   'extraPurple', 'shotPegs', 'stagePegs', 'respawn', 'redRemoveBad', 'bossHp', 'bossEvery', 'bucketSpeed', 'bucketScale'];

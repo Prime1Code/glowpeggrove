@@ -8,7 +8,7 @@ import { wayPlacer, WAY_CLEAR, type Pt } from './wildgeom';
 import { BOSS_LEVELS, levelById } from './bosses';
 import { heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS, mulberry32 } from './game/rules';
-import { mods as fullMods, type Mods } from './game/mods';
+import { mods as fullMods, fieldPart, type FieldPart, type Mods } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import { RELICS, RELIC_SETTINGS, relicById, skillById, MASTERY_TIERS, type Relic, type Skill } from './effects/catalog';
 import { LEVEL_TRIGGERS, type Effect, type FactorTarget, type LevelKind } from './effects/types';
@@ -485,6 +485,38 @@ export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed
 export function reachable(run: RunState): number[] {
   if (run.progress < 0) return run.map[0].map((_, i) => i);
   return run.map[run.progress]?.[run.node]?.next ?? [];
+}
+
+/** One relic's or skill's part of a co-op level's field (see FIELD_PARTS): `id` names the relic family or the skill, so
+ *  that the same one of both players counts once (the higher tier). */
+export interface FieldSource { id: string; tier: number; part: FieldPart }
+/** What this run's skills and relics (each relic family's highest tier) put on the field of a level played together,
+ *  for this player's hero (a green peg instead of a charge only for heroes whose power goes off at once) and its rest
+ *  at a shrine (Warm Hands). Mastery is not part of it: the shared field has the run's tier already. */
+export function fieldSources(run: RunState, node?: MapNode): FieldSource[] {
+  const power = heroById(run.hero).power, at = { charged: charged(power), elite: node?.kind === 'elite' };
+  const out: FieldSource[] = [];
+  const add = (id: string, tier: number, effects: readonly Effect[]) => {
+    const m = fullMods();
+    for (const e of effects) {
+      applyEffect(m, e, at);
+      if (run.warm && e.key === 'reward' && e.when === 'rest' && e.give === 'charges') levelStartGift(m, e, at);
+    }
+    const part = fieldPart(m);
+    if (Object.keys(part).length) out.push({ id, tier, part });
+  };
+  for (const s of skillSources(run.skills ?? [])) add(`skill:${(s as Skill).id}`, 1, s.effects);
+  for (const r of activeRelics(run)) add(`relic:${r.family ?? r.id}`, r.tier ?? 1, relicEffects(r, power));
+  return out;
+}
+/** Both players' field parts as one list: the same relic family or skill once (the higher tier), different ones each. */
+export function mergeFieldSources(...lists: FieldSource[][]): FieldSource[] {
+  const out: FieldSource[] = [];
+  for (const s of lists.flat()) {
+    const i = out.findIndex((o) => o.id === s.id);
+    if (i < 0) out.push(s); else if (s.tier > out[i].tier) out[i] = s;
+  }
+  return out;
 }
 
 /** The run's rule changes: every relic and curse together (plus a level kind's own). */
