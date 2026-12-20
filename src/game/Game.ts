@@ -92,8 +92,8 @@ export class Game {
   finaleBowlHit = -1;
   /** Shadow Step: returns left in this shot without using a charge (a relic, `Mods.shadowRepeat`) */
   shadowFree = 0;
-  /** Shadow Step: where this shot's charge brought the ball back (the rift at the top) and how; Night Veil's returns
-   *  come out of it too, each turned a little more (`k`: returns so far) */
+  /** Shadow Step: where this shot's first return brought the ball back (the rift at the top) and how; every later
+   *  return in the shot (another charge or Night Veil) comes out of it too, each turned a little more (`k`: returns so far) */
   shadowPortal: { x: number; vx: number; vy: number; k: number } | null = null;
   /** the rewards of the player at the table (Mods.rewards): their counts this level */
   rewards = new LevelRewards(this);
