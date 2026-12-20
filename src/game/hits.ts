@@ -97,6 +97,8 @@ export const hitMethods = {
       // the flippers fold away so the ball can drop into the bowls
       if (this.flippersOn || this.flipperBodies.length) this.postStep.push(() => this.removeFlippers());
       if (this.chargePower === 'flippers') this.powerCharges = 0;
+      // the lily pad sinks as well: it would bounce the ball back up and keep it out of the bowls
+      if (this.lilyActive || this.lilyBody) this.postStep.push(() => this.removeLily());
       this.ev.grandFinale(peg);
     }
   },

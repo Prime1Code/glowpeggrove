@@ -473,7 +473,7 @@ export class Game {
     this.lilyActive = true;
     this.lilyLeft = 1 + this.mods.lilyExtra;
   }
-  private removeLily() {
+  removeLily() {
     if (this.lilyBody) this.toDestroy.push(this.lilyBody);
     this.lilyBody = null;
     this.lilyActive = false;

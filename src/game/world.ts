@@ -80,7 +80,7 @@ export const worldMethods = {
   },
 
   shotLily(this: Game) {
-    return this.lilyActive || (this.chargePower === 'lilypad' && this.powerCharges > 0);
+    return !this.finaleActive && (this.lilyActive || (this.chargePower === 'lilypad' && this.powerCharges > 0));
   },
 
   shotFlippers(this: Game) {
