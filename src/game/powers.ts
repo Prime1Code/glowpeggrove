@@ -86,26 +86,25 @@ export const powerMethods = {
     this.ev.popup('Piercing Arrow!', x, y + 0.7, '#c8ff9a', true);
   },
 
-  /** Shadow Step (charged): a ball falling out slips through the shadows and drops in again from the top. The shot's
-   *  first return drops in above where the ball fell; that rift then stays put for the rest of the shot. Every further
-   *  return in the same shot, from another charge or from a relic (`Mods.shadowRepeat`, Night Veil), comes out of that
-   *  same rift, each turned a little from the first one's direction (+12°, −12°, +24° …), so the ball takes a new path
-   *  every time. True when it did. */
+  /** Shadow Step (charged): a ball falling out slips through the shadows and drops in again from the top; a relic
+   *  makes one charge do it more than once in the same shot (`Mods.shadowRepeat`, Night Veil). Those returns come out
+   *  of the same rift at the top as the charge's first one (the portal stays put), each turned a little from the
+   *  first one's direction (+12°, −12°, +24° …), so the ball takes a new path every time. True when it did. */
   shadowStep(this: Game, ball: Ball, x: number, vel: Vec2): boolean {
     const y = ball.body.getPosition().y;
     if (!(y < -0.6 && !this.finaleActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0))) return false;
-    // a return from the relic is free; otherwise it takes a charge, and each charge brings the relic's returns again
-    if (this.shadowFree > 0) this.shadowFree--;
-    else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
     const b = ball.body, P = this.shadowPortal;
     let nx: number;
-    if (P) {
-      // a later return in this shot: the same rift, a little turned
+    if (this.shadowFree > 0 && P) {
+      // a return from the relic: the same rift, a little turned
+      this.shadowFree--;
       const k = ++P.k, turn = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * SHADOW_TURN, c = Math.cos(turn), s = Math.sin(turn);
       nx = P.x;
       this.postStep.push(() => { b.setPosition(new Vec2(nx, FIELD_H - 2.2)); b.setLinearVelocity(new Vec2(P.vx * c - P.vy * s, P.vx * s + P.vy * c)); });
     } else {
-      // the shot's first return: the ball drops in again above where it fell, as Shadow Step always did
+      // a charge: the ball drops in again above where it fell, as Shadow Step always did
+      if (this.shadowFree > 0) this.shadowFree--;
+      else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
       nx = Math.max(1, Math.min(FIELD_W - 1, x));
       const portal = { x: nx, vx: 0, vy: -2, k: 0 };
       this.shadowPortal = portal;

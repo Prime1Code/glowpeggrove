@@ -197,8 +197,8 @@ export type LuckyOutcome = PowerId | 'freeball' | 'jackpot';
 export interface Spot { x: number; y: number }
 export const LUCKY_WHEEL: LuckyOutcome[] = ['twinspark', 'jackpot', 'rumble', 'farsight', 'starfall', 'freeball', 'arrow', 'emberball', 'vinechain', 'flippers', 'shadowstep'];
 export const LUCKY_JACKPOT = 25000;
-/** Shadow Step: each further return in a shot (another charge or Night Veil) leaves the rift turned this much more
- *  (radians, 12°), by turns one way and the other. */
+/** Night Veil: each extra Shadow Step return in a shot leaves the rift turned this much more (radians, 12°), by turns
+ *  one way and the other. */
 export const SHADOW_TURN = (12 * Math.PI) / 180;
 /** Brine's flippers swing at most this many times per shot. */
 export const MAX_FLIPS = 5;
