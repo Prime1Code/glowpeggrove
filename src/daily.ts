@@ -10,7 +10,7 @@ interface DailyRule { id: string; name: string; desc: string; mods: Partial<Mods
 const DAILY_RULES: DailyRule[] = [
   { id: 'feather', name: 'Featherfall', desc: 'Low gravity: long, floaty shots.', mods: { gravity: 0.72 } },
   { id: 'heavy', name: 'Stone Rain', desc: 'Heavy gravity: the ball drops like a rock.', mods: { gravity: 1.3 } },
-  { id: 'goldrush', name: 'Gold Rush', desc: 'Six gold pegs worth 260 each.', mods: { gold: 6 } },
+  { id: 'goldrush', name: 'Gold Rush', desc: 'Six gold pegs, worth as much as blue ones.', mods: { gold: 6 } },
   { id: 'powder', name: 'Powder Keg', desc: 'Four bomb pegs blast everything around them.', mods: { bomb: 4 } },
   { id: 'ember', name: 'Ember Hour', desc: 'Every third ball is an Emberball.', mods: { emberEvery: 3 } },
   { id: 'lazy', name: 'Lazy River', desc: 'The bucket barely moves.', mods: { bucketSpeed: 0.45 } },

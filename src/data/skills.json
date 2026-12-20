@@ -55,8 +55,8 @@
   {
    "id": "pockets2",
    "name": "Bottomless Pockets",
-   "desc": "+5 more starting balls and +1 ball after every cleared level.",
-   "cost": 7,
+   "desc": "+3 more starting balls and +1 ball after every cleared level.",
+   "cost": 9,
    "branch": 0,
    "slot": 1,
    "needs": [
@@ -69,7 +69,7 @@
      "key": "reward",
      "when": "runStart",
      "give": "balls",
-     "n": 5
+     "n": 3
     },
     {
      "key": "reward",
@@ -83,7 +83,7 @@
    "id": "pockets3",
    "name": "Overflow",
    "desc": "The first bucket catch of every level gives one more free ball.",
-   "cost": 14,
+   "cost": 12,
    "branch": 0,
    "slot": 2,
    "needs": [
@@ -245,7 +245,7 @@
    "id": "ashcharm",
    "name": "Ash Charm",
    "desc": "The first curse of each run fizzles.",
-   "cost": 6,
+   "cost": 9,
    "branch": 1,
    "slot": 1,
    "needs": [
@@ -282,7 +282,7 @@
    "id": "reroll2",
    "name": "Third Look",
    "desc": "One more reroll per run.",
-   "cost": 9,
+   "cost": 6,
    "branch": 1,
    "slot": 3,
    "needs": [
@@ -398,7 +398,7 @@
    "id": "shelf",
    "name": "Extra Shelf",
    "desc": "Shops and shrines offer one more relic.",
-   "cost": 10,
+   "cost": 8,
    "branch": 2,
    "slot": 1,
    "needs": [
@@ -417,7 +417,7 @@
    "id": "ballbag",
    "name": "Ball Bag",
    "desc": "Any relic reward can be swapped for 3 balls.",
-   "cost": 12,
+   "cost": 10,
    "branch": 2,
    "slot": 2,
    "needs": [
@@ -459,7 +459,7 @@
    "id": "goldvein",
    "name": "Gold Vein",
    "desc": "Two gold pegs on every level (points and coins).",
-   "cost": 10,
+   "cost": 9,
    "branch": 2,
    "slot": 4,
    "needs": [
@@ -481,7 +481,7 @@
    "id": "pawn",
    "name": "Pawnbroker",
    "desc": "Sell relics in shops, for half their price.",
-   "cost": 9,
+   "cost": 12,
    "branch": 2,
    "slot": 5,
    "needs": [
@@ -500,7 +500,7 @@
    "id": "haggler",
    "name": "Haggler",
    "desc": "Shop prices 35% lower.",
-   "cost": 8,
+   "cost": 10,
    "branch": 2,
    "slot": 6,
    "needs": [
