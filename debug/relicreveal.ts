@@ -85,7 +85,8 @@ function show(rerolled = false) {
           <p class="shop-intro">A lantern-lit cart between the roots. Coins only count in this run, so spend them.</p>
           <h3 class="shop-h"><span>Relics</span></h3>
           <div class="shop-wares">${items}</div>
-          <div class="shop-foot"><button class="btn primary" id="b-reveal">Reveal all</button><button class="btn primary" id="b-again">Leave the shop</button></div>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="b-reveal">Reveal all</button></div>
+          <div class="shop-foot"><button class="btn primary" id="b-again">Leave the shop</button></div>
         </div></div>`;
   } else {
     const keepsake = sit === 'keepsake', rare = sit === 'elite' || sit === 'shrine';

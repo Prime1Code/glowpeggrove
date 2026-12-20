@@ -163,6 +163,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           <p class="shop-intro">A lantern-lit cart between the roots. Coins only count in this run, so spend them.</p>
           <h3 class="shop-h"><span>Relics</span></h3>
           <div class="shop-wares">${items}</div>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="b-reveal">Reveal all</button></div>
           <h3 class="shop-h"><span>Supplies</span></h3>
           <div class="shop-svcs">
             <button class="svc" id="b-balls" ${R.coins < pBalls ? 'disabled' : ''}><span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span><span class="svc-t"><b>+3 balls</b><small>${S.balls ? `Bought ${S.balls}× here` : 'As often as you like'}</small></span>${price(pBalls, R.coins >= pBalls)}</button>
@@ -171,7 +172,7 @@ export function createWildShop(w: WildCore & CoopLate) {
             ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < pCleanse ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(pCleanse, R.coins >= pCleanse)}</button>` : ''}
           </div>
           ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${mine.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id)!.glyph}</span><span class="svc-t"><b>${esc(relicById(id)!.name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
-          <div class="shop-foot"><button class="btn primary" id="b-reveal">Reveal all</button><button class="btn primary" id="b-leave">Leave the shop</button></div>
+          <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();
     {
