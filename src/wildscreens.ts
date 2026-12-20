@@ -12,7 +12,7 @@ import {
   loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards, gain, count,
   levelPicks, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, MASTERY_TIERS, PROGRESS_STEPS, shrineRestBalls, choiceCount,
   type WildBook, type MapNode, type LevelRecord, type RunState, type Wayside,
-  runSeed, tierIndex, WAYSIDE_INFO, waysOn, wayKey,
+  runSeed, tierIndex, WAYSIDE_INFO, waysOn, wayKey, supplyPrice, BALLS_PRICE,
 } from './wildwood';
 import { WildMap, SEASONS, seasonOf, NODE_ART, PEG_ART, type MapPick } from './wildview';
 import { closeOn, confetti, fmt, heroMedal, type Ctx } from './screenctx';
@@ -377,7 +377,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       const where = here ? 'You are here' : walked ? (rec && !rec.won ? 'Missed' : 'Cleared') : can ? 'Reachable now' : f <= R.progress ? 'Passed by' : 'Further up';
       const T = NODE_TEXT[n.kind], S = n.stage >= 0 ? levelById(n.stage) : null;
       const shrine = n.kind === 'shrine';
-      const reward = shrine ? `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)` : T.reward;
+      const reward = shrine ? `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (with a curse +30 coins)` : T.reward;
       let hh = `<div class="wm-head">${known ? `<img src="${art(n.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${season.name} · ${n.kind === 'boss' ? 'Boss' : `Progress ${f + 1}/${R.map.length}`} · ${where}</div><h3>${known ? esc(nodeName(n)) : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
@@ -387,7 +387,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         if (rec && rec.target) hh += `<div><span>Score target then</span><span>${fmt(rec.target)} · ${rec.won ? 'reached ✦' : 'missed'}</span></div>`;
         else if (n.target && !rec) hh += `<div><span>Score target</span><b>${fmt(levelTarget(R, n))}</b></div>`;
         { const b = levelStartBalls(R, n); if (b.n) hh += `<div><span>${esc(sourceName(b, 'Relics'))}</span><span>${gain(b.n, 'ball')}</span></div>`; }
-        hh += `<div><span>Reward</span><span>${reward}</span></div><div><span>Danger</span><span class="wm-risk">${shrine ? 'Only what you pay: 4 balls or a curse' : '☠'.repeat(T.risk) || '–'}</span></div>`;
+        hh += `<div><span>Reward</span><span>${reward}</span></div>${shrine ? legendRow() : ''}<div><span>Danger</span><span class="wm-risk">${shrine ? 'Only what you pay: 4 balls or a curse' : '☠'.repeat(T.risk) || '–'}</span></div>`;
         if (can) { const on = waysOn(R, R.progress, R.node, i); if (on.length) hh += `<div><span>On the way</span><span>${on.map((w) => WAYSIDE_INFO[w.kind].name).join(on.some((w) => w.or) ? ' or ' : ', ')}</span></div>`; }
         hh += '</div>';
       }
@@ -432,7 +432,10 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         hh += `<p>${esc(WAYSIDE_INFO[w.kind].desc)}</p><div class="wm-rows">`;
         if (to) hh += `<div><span>On the trail to</span><span>${esc(nodeName(to))}</span></div>`;
         if (w.or) hh += `<div><span>Before the boss</span><span>Stop at the ${WAYSIDE_INFO.shrine.name} or the ${WAYSIDE_INFO.shop.name}, not both</span></div>`;
-        hh += `<div><span>Reward</span><span>${w.kind === 'shop' ? NODE_TEXT.shop.reward : `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (${SHRINE_LEGEND_CHANCE * 100}% Legendary chance; with a curse +30 coins)`}</span></div></div>`;
+        hh += `<div><span>Reward</span><span>${w.kind === 'shop' ? NODE_TEXT.shop.reward : `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (with a curse +30 coins)`}</span></div>`;
+        // a shrine's relic choice may hold a Legendary relic: said in gold, so it stands out on the map
+        if (w.kind === 'shrine') hh += legendRow();
+        hh += '</div>';
       }
       if (onNext) hh += '<p class="wm-hint">Take its trail: on the way you choose to stop here or walk on.</p>';
       nodeDialog(hh, null);
@@ -536,8 +539,40 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     }
   }
 
+  /** Solo: no ball to start this level with (a level won with the last ball): 3 balls bought, or a relic traded for
+   *  them, or the run ends. Without this the level would start with no ball to shoot and the run could not go on. */
+  /** The map dialog's row for a shrine: its relic choice may hold a Legendary relic (in gold). */
+  const legendRow = () => `<div class="wm-legend"><span>Legendary</span><span>✦ ${SHRINE_LEGEND_CHANCE * 100}% chance of a Legendary relic in its relic choice</span></div>`;
+
+  function soloOutOfBalls(n: MapNode) {
+    const R = run(), cost = supplyPrice(R, BALLS_PRICE) * 2, buy = R.coins >= cost, trade = R.relics.some((x) => relicById(x));
+    const box = document.createElement('div');
+    box.className = 'screen wconfirm';
+    box.innerHTML = `<div class="panel wild-panel wconfirm-box"><h2>Out of Balls</h2>
+      <p class="foot" style="text-align:center">You have no ball left to start this level with.</p>
+      <div class="row ob-row">${buy ? `<button class="btn primary" id="b-obbuy">+3 balls · ${cost} coins</button>` : ''}
+      ${trade ? `<button class="btn ${buy ? 'secondary' : 'primary'}" id="b-obtrade">+3 balls for a random relic</button>` : ''}
+      <button class="btn ${buy || trade ? 'secondary' : 'primary'}" id="b-obend">End the Run</button></div></div>`;
+    c.ui.appendChild(box);
+    const done = (msg: string) => { R.balls += 3; save(); box.remove(); toast(msg); playNode(n); };
+    on('#b-obbuy', () => { if (R.coins < cost) return; R.coins -= cost; done('+3 balls'); });
+    on('#b-obtrade', () => {
+      // only a relic still in the data can be traded (an unknown id stays in the save)
+      const mine = R.relics.filter((x) => relicById(x));
+      if (!mine.length) return;
+      const id = mine[Math.floor(Math.random() * mine.length)];
+      R.relics = R.relics.filter((x) => x !== id);
+      done(`${relicById(id)!.name} traded for 3 balls`);
+    });
+    on('#b-obend', () => { box.remove(); R.playing = false; endRun(false); });
+  }
+
   function playNode(n: MapNode) {
     const R = run(), L = levelById(n.stage);
+    if (!co) {
+      const start = R.balls + (again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0);
+      if (start < 1) { soloOutOfBalls(n); return; }
+    }
     if (co) { co.ready = null; coopSt('play'); }
     R.playing = true;
     save();

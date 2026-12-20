@@ -36,6 +36,9 @@ const CHAIN = [
   { rev: 'bbdf6bb', what: 'build 204: ball trail in the save' },
   { rev: 'c1994f4', what: 'build 207: the last build with structure 6' },
   { rev: '551417a', what: 'build 208: structure 7 (masteryWon from 1)' },
+  { rev: '912e850', what: 'build 209: structure 8 (mastery from 1)' },
+  { rev: '3dec501', what: 'build 225' },
+  { rev: '3243b23', what: 'build 233: the last build with structure 8' },
   { rev: null, what: 'working tree' },
 ];
 
@@ -128,7 +131,7 @@ async function writeTestData(m) {
   // Daily Challenge and Wildwood Run of profile A (kept outside the save in this build)
   D.recordDaily(a, DAY, 70000, true);
   const book = W.loadWild(a);
-  Object.assign(book, { seeds: 12, tree: ['springsong'], runs: 3, wins: 1, bestFloor: 6, bestScore: 250000, heatWon: 1, heat: 0 });
+  Object.assign(book, { seeds: 12, tree: ['springsong', 'lastlight'], runs: 3, wins: 1, bestFloor: 6, bestScore: 250000, heatWon: 1, heat: 0 });
   const run = W.newRun(book, 'thistle', undefined, 777);
   Object.assign(run, { floor: 4, node: 0, motes: 33, heat: 1 });
   book.run = run;
@@ -169,7 +172,7 @@ function facts() {
         : { best: sortObj(s.coop?.best), open: s.coop?.open, won: s.coop?.won, mastery: sortObj(s.coop?.mastery) },
       daily: sortObj((legacy ? ncDaily[key]?.days : s.daily) ?? {}),
       wild: {
-        seeds: w.seeds, tree: (w.tree ?? []).map((x) => (x === 'springsong' ? 'shrineblessing' : x)), runs: w.runs, wins: w.wins,
+        seeds: w.seeds, tree: (w.tree ?? []).map((x) => (x === 'springsong' ? 'shrineblessing' : x === 'lastlight' ? 'forkshot' : x)), runs: w.runs, wins: w.wins,
         bestProgress: w.bestProgress ?? w.bestFloor, bestScore: w.bestScore,
         // the highest Mastery tier won, as its number: until structure 6 stored as an index (0 = Mastery I)
         masteryWon: ((x) => (typeof x !== 'number' ? x : (s.v ?? 0) >= 7 ? x : x + 1))(w.masteryWon ?? w.heatWon),
@@ -230,7 +233,7 @@ async function newestReads(label, m, from = null) {
   check(`${label}: every save readable by the newest build`, ok.every(([, s, r]) => !s || !!r));
   check(`${label}: saves stored at structure ${m.storage.SAVE_VERSION}`, raw.slots.every((s) => !s || s.v === m.storage.SAVE_VERSION));
   const txt = localStorage.getItem('glowpeg.saves');
-  check(`${label}: no old names left in the saves`, !/"(adventure|floor|bestFloor|motes|heat|heatWon|levelId|level|springsong)"|"kind":"spring"/.test(txt));
+  check(`${label}: no old names left in the saves`, !/"(adventure|floor|bestFloor|motes|heat|heatWon|levelId|level|springsong|lastlight)"|"kind":"spring"/.test(txt));
   // saves under the keys from before build 99 are not copied into the backups: those keys are left as they were
   const oldKeys = from && from.filter(([k]) => /^glowpeg\.(slots\.v[12]|active\.v1|nc\.)/.test(k));
   if (oldKeys?.length) check(`${label}: the keys from before build 99 left as they were`, oldKeys.every(([k, v]) => localStorage.getItem(k) === v));
@@ -504,7 +507,7 @@ async function main() {
     check('mastery v7 -> 8: book 2 -> 3, run 1 -> 2, co-op run 4 -> 5', u.mastery === 3 && u.run.mastery === 2 && u.coopRun.run.mastery === 5, JSON.stringify(u));
     check('mastery v7 -> 8: off (-1) -> 0 in book and run', v.mastery === 0 && v.run.mastery === 0, JSON.stringify(v));
     check('mastery v7 -> 8: missing stays missing', !('mastery' in x) && !('mastery' in x.run), JSON.stringify(x));
-    check('mastery v7 -> 8: masteryWon, the rest of the book and the active profile unchanged', u.masteryWon === 3 && v.masteryWon === 1 && u.wins === 2 && u.run.coins === 5 && u.coopRun.id === 'x' && o.active === 1 && o.slots.every((q) => q.v === 8));
+    check('mastery v7 -> 8: masteryWon, the rest of the book and the active profile unchanged', u.masteryWon === 3 && v.masteryWon === 1 && u.wins === 2 && u.run.coins === 5 && u.coopRun.id === 'x' && o.active === 1 && o.slots.every((q) => q.v === S.SAVE_VERSION));
     const once = localStorage.getItem('glowpeg.saves');
     await start(newest, null); await start(newest, null);
     check('mastery v7 -> 8: further starts add nothing', localStorage.getItem('glowpeg.saves') === once);
@@ -520,7 +523,7 @@ async function main() {
     // exported files: structure 7 is brought over (+1), structure 8 taken as it is; a v6 file goes through both steps
     check('mastery: import of a v7 file +1, of a v8 file unchanged', S.loadSlot(JSON.parse(JSON.stringify(v7('Testprofil X', { mastery: 1 })))).wild.mastery === 2 && S.loadSlot(JSON.parse(JSON.stringify({ ...v7('Testprofil Y', { mastery: 1 }), v: 8 }))).wild.mastery === 1);
     const six = S.loadSlot(JSON.parse(JSON.stringify({ ...v7('Testprofil Z', { mastery: 0, masteryWon: 0, run: run(0) }), v: 6 })));
-    check('mastery: a v6 file: masteryWon and mastery each +1 once', six.v === 8 && six.wild.masteryWon === 1 && six.wild.mastery === 1 && six.wild.run.mastery === 1, JSON.stringify(six.wild));
+    check('mastery: a v6 file: masteryWon and mastery each +1 once', six.v === S.SAVE_VERSION && six.wild.masteryWon === 1 && six.wild.mastery === 1 && six.wild.run.mastery === 1, JSON.stringify(six.wild));
     // build 208 (structure 7) -> now -> back to 208 (keeps the structure-8 saves as they are) -> now
     globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 0, slots: [v7('Testprofil U', { wins: 2, masteryWon: 3, mastery: 2, run: run(1) }), null, null] })]]);
     const b208 = await build('551417a');
@@ -533,6 +536,63 @@ async function main() {
     check('mastery now -> 208: the structure-8 save kept byte for byte, still active', JSON.stringify(parse('glowpeg.saves').slots[0]) === JSON.stringify(JSON.parse(now).slots[0]) && parse('glowpeg.saves').active === 0);
     await start(newest, null);
     check('mastery now -> 208 -> now: still 3', parse('glowpeg.saves').slots[0].wild.mastery === 3 && parse('glowpeg.saves').slots[0].wild.run.mastery === 2);
+  }
+
+  // 3i. build 234 (structure 9): the skill Last Light is Fork Shot, its id 'lastlight' is 'forkshot' in the Skill Tree,
+  // the run and the Wildwood co-op run; brought over once
+  {
+    const S = newest.storage, W = newest.wildwood;
+    const v8 = (name, wild) => ({ ...S.newSlot(name), v: 8, wild });
+    const run = (skills) => ({ ...(skills ? { skills } : {}), relics: [], map: [], progress: 3, coins: 7, mastery: 2 });
+    const slots = [
+      v8('Testprofil AA', { seeds: 9, wins: 2, mastery: 2, masteryWon: 2, tree: ['pockets1', 'lastlight', 'reroll1'], run: run(['pockets1', 'lastlight']), coopRun: { id: 'y', partner: 'P', ok: [true], run: run(['lastlight']) } }),
+      v8('Testprofil AB', { seeds: 3, wins: 0, tree: ['pockets1', 'unknownskill'], run: run(undefined) }),
+      v8('Testprofil AC', { seeds: 1, tree: 'x' }),
+    ];
+    globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 2, slots })]]);
+    await start(newest, null);
+    let o = parse('glowpeg.saves');
+    const [aa, ab, ac] = o.slots.map((q) => q.wild);
+    check('forkshot v8 -> 9: Skill Tree, run and co-op run', eq(aa.tree, ['pockets1', 'forkshot', 'reroll1']) && eq(aa.run.skills, ['pockets1', 'forkshot']) && eq(aa.coopRun.run.skills, ['forkshot']), JSON.stringify(aa));
+    check('forkshot v8 -> 9: the rest of the book and the run unchanged', aa.seeds === 9 && aa.wins === 2 && aa.mastery === 2 && aa.masteryWon === 2 && aa.run.coins === 7 && aa.run.progress === 3 && aa.run.mastery === 2 && aa.coopRun.id === 'y' && eq(aa.coopRun.ok, [true]));
+    check('forkshot v8 -> 9: other ids, unknown ids and a run without skills left as they were', eq(ab.tree, ['pockets1', 'unknownskill']) && !('skills' in ab.run) && ab.seeds === 3, JSON.stringify(ab));
+    check('forkshot v8 -> 9: a tree that is not a list left as it is', ac.tree === 'x' && ac.seeds === 1);
+    check('forkshot v8 -> 9: structure 9, the active profile unchanged', o.slots.every((q) => q.v === 9) && o.active === 2);
+    const once = localStorage.getItem('glowpeg.saves');
+    await start(newest, null); await start(newest, null);
+    check('forkshot v8 -> 9: further starts change nothing', localStorage.getItem('glowpeg.saves') === once);
+    check('forkshot v8 -> 9: a backup of the v8 saves was kept', (parse('glowpeg.backups') ?? []).some((b) => /"lastlight"/.test(b.saves) && /"v":8/.test(b.saves)));
+    // what the game makes of it: the skill counts in a new run and in the run under way
+    const A = S.loadSlot(JSON.parse(JSON.stringify(o.slots[0]))), bookA = W.loadWild(A);
+    check('forkshot: the skill is known and lit in the book', !!W.skillById('forkshot') && W.hasSkill(bookA, 'forkshot') && !W.skillById('lastlight'));
+    const nr = W.newRun(bookA, 'thistle', undefined, 99);
+    check('forkshot: a new run from the migrated book carries it', nr.skills.includes('forkshot'));
+    // exported files: structure 8 brought over, structure 9 taken as it is; a v7 file goes through every later step
+    check('forkshot: import of a v8 file renamed, of a v9 file unchanged', eq(S.loadSlot(JSON.parse(JSON.stringify(v8('Testprofil AD', { tree: ['lastlight'] })))).wild.tree, ['forkshot'])
+      && eq(S.loadSlot(JSON.parse(JSON.stringify({ ...v8('Testprofil AE', { tree: ['lastlight'] }), v: 9 }))).wild.tree, ['lastlight']));
+    const seven = S.loadSlot(JSON.parse(JSON.stringify({ ...v8('Testprofil AF', { mastery: 1, masteryWon: 1, tree: ['lastlight'], run: run(['lastlight']) }), v: 7 })));
+    check('forkshot: a v7 file: mastery +1 once, masteryWon kept, renamed', seven.v === 9 && seven.wild.mastery === 2 && seven.wild.masteryWon === 1 && eq(seven.wild.tree, ['forkshot']) && eq(seven.wild.run.skills, ['forkshot']), JSON.stringify(seven.wild));
+    // build 233 (structure 8) -> now -> back to 233 (keeps the structure-9 save byte for byte, unread) -> now
+    globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 0, slots: [v8('Testprofil AA', { seeds: 9, wins: 2, tree: ['pockets1', 'lastlight'], run: run(['lastlight']) }), null, null] })]]);
+    const b233 = await build('3243b23');
+    await start(b233, '3243b23');
+    check('forkshot 233: stays lastlight (structure 8)', eq(parse('glowpeg.saves').slots[0].wild.tree, ['pockets1', 'lastlight']));
+    await start(newest, null);
+    const now = localStorage.getItem('glowpeg.saves');
+    check('forkshot 233 -> now: forkshot in the tree and the run', eq(parse('glowpeg.saves').slots[0].wild.tree, ['pockets1', 'forkshot']) && eq(parse('glowpeg.saves').slots[0].wild.run.skills, ['forkshot']));
+    await start(b233, '3243b23');
+    check('forkshot now -> 233: the structure-9 save kept byte for byte, still active', JSON.stringify(parse('glowpeg.saves').slots[0]) === JSON.stringify(JSON.parse(now).slots[0]) && parse('glowpeg.saves').active === 0);
+    await start(newest, null);
+    check('forkshot now -> 233 -> now: still forkshot', eq(parse('glowpeg.saves').slots[0].wild.tree, ['pockets1', 'forkshot']));
+  }
+  // 3j. replays recorded with Last Light: stored as they are, shown as Fork Shot when played back
+  {
+    const R = newest.replay;
+    const old = { rewards: [{ when: 'lastBall', perLevel: 1, give: 'clones', n: 1, direction: 'mirror', label: 'Last Light!' }, { when: 'peg', color: 'gold', give: 'coins', n: 2 }] };
+    const shown = R.shownMods(old);
+    check('replay rules: "Last Light!" shown as "Fork Shot!", the rule itself and the others unchanged', shown.rewards[0].label === 'Fork Shot!' && eq({ ...shown.rewards[0], label: 0 }, { ...old.rewards[0], label: 0 }) && eq(shown.rewards[1], old.rewards[1]));
+    check('replay rules: the stored rules are not changed', old.rewards[0].label === 'Last Light!');
+    check('replay rules: rules without it returned as they are', R.shownMods({ gravity: 1 }).gravity === 1 && R.shownMods({}) !== undefined);
   }
 
   for (const m of servers.values()) await m.server.close();

@@ -8,7 +8,7 @@ import { heroById, heroImg } from './heroes';
 import { modDiff, mods } from './game/mods';
 import { BUILD } from './version';
 import {
-  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplayLink, replayLink, shortId, shortLink, fetchShort, isTwoPlayer, replaysReady,
+  ReplayRecorder, ReplayPlayer, keepReplay, saveReplay, deleteReplay, getReplay, listReplays, unpackReplay, importReplayLink, replayLink, shortId, shortLink, fetchShort, isTwoPlayer, replaysReady, shownMods,
   type ReplayHash, type ReplayHeader, type ReplayMode, type ReplaySide, type ReplayStart, type StoredReplay,
 } from './replay';
 import { fmt, heroMedal, type Ctx } from './screenctx';
@@ -117,7 +117,7 @@ export function createReplayScreens(c: Ctx) {
       ...(hd.mode === 'coop' ? { coop: { balls: hd.balls ?? L.balls } } : {}),
     } : undefined;
     c.startExtraLevel(L, P[two ? first : 0].hero, 'replay', {
-      seed: hd.seed, mods: hd.mods, ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,
+      seed: hd.seed, mods: shownMods(hd.mods), ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,
       label: `Replay · ${whoPlayed(hd)}`, intro: [two ? `${whoPlayed(hd)}` : `${P[0].name}'s replay`, `${hd.title}${subOf(hd) ? ` · ${subOf(hd)}` : ''}`],
     }, (r) => replayEnd(s, r, again, back), { exit: () => { c.leaveLevel(); back(); }, restart: again, challenge: chal, duel });
   }

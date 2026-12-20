@@ -1267,6 +1267,8 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .wm-rows > div > span:first-child { color: var(--muted); }
 .wm-rows b { font-family: var(--display); font-weight: 400; font-size: 17px; }
 .wm-risk { color: #ff8a7a; }
+/* a shrine on the map: the chance of a Legendary relic, in gold */
+.wm-rows .wm-legend span:last-child { color: #ffd45a; font-weight: 800; text-shadow: 0 0 8px rgba(255, 200, 60, 0.55); }
 .wm-toast { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; z-index: 5;
   width: min(92%, 420px); height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 30px 0;
   line-height: 1.05; text-align: center;

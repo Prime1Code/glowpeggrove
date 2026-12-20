@@ -16,7 +16,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Boss | Großer Peg mit Lebenspunkten | `'boss'` |
 | Ball / Balls | Die Kugeln, die man schießt; ihre Zahl ist das Leben in Wildwood | `ball`, `balls`, `ballsLeft` |
 | Noclip (Fallback) | Ein Ball, der zu lange nichts Neues trifft, fällt durch alle Pegs nach unten | `ball.noclip` |
-| Ball clone (Ballklon) | Ein zusätzlicher Ball, der von einem Ball abfliegt (von einem Peg, wenn eine Kraft den Peg getroffen hat), mit dem Tempo des Balls. Richtung `random` (zufällig), `mirror` (gespiegelt zur Flugrichtung) oder `degree` (um so viele Grad gedreht). Machen: Twin Spark, Last Light, Hydra, Twin Flame. | `ball.clone`, `spawnBallClones`, Belohnung mit `give: 'clones'` | |
+| Ball clone (Ballklon) | Ein zusätzlicher Ball, der von einem Ball abfliegt (von einem Peg, wenn eine Kraft den Peg getroffen hat), mit dem Tempo des Balls. Richtung `random` (zufällig), `mirror` (gespiegelt zur Flugrichtung) oder `degree` (um so viele Grad gedreht). Machen: Twin Spark, Fork Shot, Hydra, Twin Flame. | `ball.clone`, `spawnBallClones`, Belohnung mit `give: 'clones'` | |
 | Bucket | Der wandernde Eimer unten; ein Fang gibt einen Freiball | `bucket` |
 | Grand Finale | Startet mit dem letzten orangen Peg (im Boss-Level mit dem Fall des Bosses); der Ball fällt in eine Bowl, dazu die „Ode an die Freude“ | `finaleActive`, `startFinale`, Zustand `'finale'`, `FINALE_BOWLS`, Belohnung `finale: false` (nicht im Grand Finale) |
 | Bowl | Die Bonusschalen unten während des Grand Finale (bis 100K) | `bowl`, `FINALE_BOWLS` |
@@ -64,6 +64,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Wayside Shop / Wayside Shrine | Shop bzw. Shrine am Wegesrand (seit Build 223): steht neben einem Trail, auf dem Weg hält man an („Stop here“) oder geht weiter („Walk on“). Vor dem Boss stehen beide nebeneinander, man hält an höchstens einem | `Wayside`, `MapNode.ways`, `WAYSIDE_INFO` |
 | Wayside Stop | Oberbegriff für Wayside Shop und Wayside Shrine. Gespeichert: getroffen (`run.ways`, 1 angehalten, 0 vorbei), der Trail unterwegs (`run.trail`), der Stop, an dem man steht (`run.stop`) | `wayKey`, `waysOn`, `placeWaysides`, `wayPlacer` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
+| Deaktivierte Relic | Eine Relic, die weder in normalen Läufen noch in einer Mastery-Stufe angeboten wird (`avail.normal` aus, `avail.mastery` leer). Läufe, die sie schon haben, behalten sie samt Wirkung. Im Relic editor rot gestrichelt umrandet („deaktiviert“), nur in manchen Modi angeboten: orange gepunktet; über Bearbeiten → Erscheint wieder einschaltbar | `avail`, `RelicAvail` |
 | Relic editor | Seite zum Bearbeiten von Relics, Skills und Mastery Tiers. Drei Exporte (`relics.json`, `skills.json`, `mastery.json`), die `npm run import -- <Dateien>` prüft und nach `src/data` schreibt | `editor/index.html`, `npm run editor`, `npm run import` |
 | Effekt (Effektblock) | Ein Baustein einer Relic, eines Skills oder einer Mastery-Stufe, `{ key, … }`. Reihenfolge im Lauf: Skills, dann Relics, dann Mastery. Stufen einer Relic-Familie ersetzen sich (die höchste zählt), Skills und Mastery stapeln sich | `Effect`, `EFFECT_KEYS` (src/effects/types.ts), `applyEffect` |
 | Belohnung (Auslöser → Gabe) | Effekt `reward`: wenn `when` (Laufstart, Levelstart, Level geschafft, Level verloren, Rast, Farbe ganz geleert, Schuss, Eimer-Fang, Peg-Treffer, Trick, letzter Ball) → gib `give` (Bälle, Münzen, Ladungen, Punkte, Ball clones). Belohnungen im Level können zusätzlich eine Wahrscheinlichkeit und „nur jede N-te Auslösung“ haben. Helden, deren Kraft sofort wirkt, bekommen statt Ladungen `instant` (Punkte, einen grünen Peg mehr oder nichts) | Effekt `reward`, `RewardRule`, `Mods.rewards`, `LevelRewards` (im Level), `RunRewards` (im Lauf) |
@@ -94,7 +95,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Coins | Geld des Laufs | `coins` |
 | Seeds of Light | Bleibende Währung für den Skill Tree | `seeds` |
 | Skill Tree / Skill | Dauerhafte Verbesserungen (z. B. Shrine Blessing: Rast am Shrine gibt 3 Bälle mehr) | `tree`, `SKILLS` |
-| Last Light | Skill: einmal pro Level schickt der letzte Ball beim ersten Peg einen Ball clone ab, gespiegelt. | Belohnung `lastBall` mit `perLevel: 1`, `give: 'clones'`, `direction: 'mirror'` |
+| Fork Shot | Skill (bis Build 233 „Last Light“, nur der letzte Ball): einmal pro Level teilt sich der 3. Schuss, der einen Peg berührt, und einmal pro Level der letzte Ball, jeweils beim ersten Peg (Farbe egal), gespiegelt. Gespeichert heißt der Skill seit Struktur 9 (Build 234) `forkshot`; ein Spielstand der Struktur 8 oder älter mit `lastlight` (in `wild.tree`, `wild.run.skills`, `wild.coopRun.run.skills`) wird beim Laden oder Import einmal umbenannt. Alte Replays bleiben unverändert gespeichert (Felder `lastLight`, `lastSplit`, Regel „Last Light!“); beim Abspielen zeigt der Run-Kopf „Fork Shot!“ | Skill `forkshot` (bis Struktur 8 `lastlight`), Belohnungen `peg` mit `at: 1`, `every: 3`, `perLevel: 1` und `lastBall` mit `perLevel: 1`, beide `give: 'clones'`, `direction: 'mirror'` |
 | Mastery Tier | Schwierigere Stufe eines Laufs (I–V, z. B. IV Barren Shrines), Daten in `src/data/mastery.json`. Gespeichert heißt sie weiter `mastery`, als Nummer (1 = Mastery I); im Code ist `masteryTier` der Index in `MASTERY_TIERS` (0 = Mastery I), `tierIndex` rechnet um | `masteryTier`, `MASTERY_TIERS`, `MasteryTier` |
 | Ball-Trail | Die Spur hinter den eigenen Bällen, in den Einstellungen gewählt (*Ball trail*). Nur auf dem eigenen Gerät zu sehen, im Grand Finale bleibt der Regenbogen. Gespeichert im Spielstand des Profils als `ballTrail` (seit Build 204; Build 203 speicherte ihn in den Einstellungen, das wird für ein Profil ohne eigene Wahl noch gelesen). Neu freigeschaltet: Hinweis im Endscreen des Runs |  `BALL_TRAILS`, `wornTrail` (src/balltrails.ts), `TRAIL_FX` (src/render/trailfx.ts), `renderer.ballTrail` |
 | Standard (Ball-Trail) | Die eisblauen Funken, die jeder Ball schon immer hat | `'standard'`, `STANDARD_TRAIL` |
@@ -113,7 +114,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Invite / Join / Decline | Einladung zu einem Level, annehmen, ablehnen | `jointWait(…, invite)`, `invited` |
 | Together (gemeinsam) | Ein Level abwechselnd auf einem Feld, gegen ein Team-Ziel | `joint`, `jointGo`, `jointEnd` |
 | Help (helfen) | Mitspielen bei einem Schritt, den man schon hinter sich hat. Kein eigener UI-Text: der Helfer sieht „Join“ | `help`, `helpEnd` |
-| Out of Balls (Dialog) | Schritt geschafft, aber 0 Bälle: 3 Bälle kaufen, gegen ein Relic tauschen oder den Lauf beenden | `outOfBalls` |
+| Out of Balls (Dialog) | Schritt geschafft, aber 0 Bälle: 3 Bälle kaufen, gegen ein Relic tauschen oder den Lauf beenden. Seit Build 234 auch im Solo-Lauf, wenn das nächste Level ohne Ball beginnen würde | `outOfBalls`, `soloOutOfBalls` |
 | Run ends for both | Ohne Ball in ein Level: Lauf endet für beide | `meOut`, `friendOut` |
 | Co-op-Menü | Was beide nach dem Beitreten sehen: eigene Seeds of Light, Siege, bester Fortschritt, Relic Collection; der Host wählt die Mastery und startet mit *New Run*. Ein Co-op-Lauf beginnt immer neu (seit Build 197), Verlassen beendet ihn | `coopMenu` |
 
@@ -131,7 +132,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 
 | Schlüssel / Feld | Inhalt |
 |---|---|
-| `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 6) |
+| `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 9, `SAVE_VERSION`) |
 | `glowpeg.settings` (localStorage) | Einstellungen (Lautstärke, Grafik, Aim Guide …) |
 | `glowpeg.replays` (localStorage) | Gespeicherte Replays |
 | Replay `mods` | Die Regeln eines aufgezeichneten Levels; alle Belohnungen im Level stehen in `rewards`. Gespeicherte Replays mit den Feldern vor Build 176 (`ballClones`, `lastLight`, `bucketCharge`, `chargePoints`, `chargeOnHit`, `echo`, `echoPoints`, `goldCoins`, und die vor Build 172: `hydra`, `split`, `twinBalls`, `lastSplit`) schreibt der Build beim Start einmal um, Replay-Links beim Öffnen (`renameOldMods`, `importReplayLink` in src/replay.ts) |

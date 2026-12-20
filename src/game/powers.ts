@@ -1,7 +1,7 @@
 // Hero powers and the links they draw between pegs: vines, buddies, starfall, arrows. Everything a power does lives
 // here, also the parts that go off later than the green peg: the charged Piercing Arrow (at the ball's first peg
 // contact) and the charged Shadow Step (when a ball falls out). Ball clones from relics and skills (Twin Flame, Hydra,
-// Last Light) are rewards (see rewards.ts); they fly through spawnBallClones here. Methods of the Game (see the end
+// Fork Shot) are rewards (see rewards.ts); they fly through spawnBallClones here. Methods of the Game (see the end
 // of Game.ts).
 
 import { Vec2 } from 'planck';
@@ -120,7 +120,7 @@ export const powerMethods = {
   /** `n` ball clones fly off from where `ball` is, at its speed: a random way, mirrored to its flight (`-vx`, and
    *  upwards at least 3), or turned `degree` degrees from it. A peg lit without a ball (by a power) sends them off from
    *  the peg, as if a ball flew straight up at 6. The random ways come from the seeded random numbers, so replays
-   *  agree. Twin Spark, Last Light, Hydra and Twin Flame all use this. */
+   *  agree. Twin Spark, Fork Shot, Hydra and Twin Flame all use this. */
   spawnBallClones(this: Game, peg: Spot, ball: Ball | null, n: number, direction: CloneDirection, degree = 0) {
     const v = ball ? ball.body.getLinearVelocity() : { x: 0, y: 6 }, pos = ball ? ball.body.getPosition() : peg;
     const x = pos.x, y = pos.y, speed = Math.hypot(v.x, v.y), heading = Math.atan2(v.y, v.x);

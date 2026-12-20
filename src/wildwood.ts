@@ -466,14 +466,15 @@ export function runSeed() {
   return Math.abs(x) % 1e9;
 }
 export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed()): RunState {
-  const fx = bookFx(b), rw = new RunRewards(skillSources(b.tree));
-  const balls = START_BALLS + rw.balls('runStart').n;
-  const masteryTier = tierIndex(b.mastery);
+  const masteryTier = tierIndex(b.mastery), tierOn = masteryTier >= 0 && masteryOpen(b, masteryTier);
+  // the run's start: its skills and (since build 234, Mastery I's balls fewer) its Mastery Tiers; never below 1 ball
+  const fx = bookFx(b), rw = new RunRewards([...skillSources(b.tree), ...(tierOn ? MASTERY_TIERS.slice(0, masteryTier + 1) : [])]);
+  const balls = Math.max(1, START_BALLS + rw.balls('runStart').n);
   const run: RunState = {
     seed, hero, map: makeMap(seed), progress: -1, node: -1, balls, coins: rw.coins('runStart').n,
     relics: [], curses: [], rerolls: fx.n('rerolls'), secondWind: rw.has('levelLost'),
     score: 0, stages: 0, elites: 0, log: [],
-    skills: [...b.tree], mastery: masteryTier >= 0 && masteryOpen(b, masteryTier) ? masteryTier + 1 : 0, path: [], shards: 0, ash: fx.has('ashCharm'),
+    skills: [...b.tree], mastery: tierOn ? masteryTier + 1 : 0, path: [], shards: 0, ash: fx.has('ashCharm'),
   };
   if (hero2) run.hero2 = hero2;
   if (fx.n('startRelic') > 0) run.pending = { kind: 'keepsake', choices: relicChoices(run, fx.n('startRelic'), false, 1) };

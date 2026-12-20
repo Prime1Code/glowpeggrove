@@ -422,6 +422,14 @@ export function newModNames(m: OldMods): Partial<Mods> {
   ];
   return { ...rest, ...(rules.length ? { rewards: rules } : {}) } as Partial<Mods>;
 }
+/** A replay's rules as this build shows them: the skill Last Light is Fork Shot since build 234, so its popup in a
+ *  replay recorded before reads "Fork Shot!". Only for playing it back: the stored replay keeps its text as it is (the
+ *  rule itself, the last ball's split, plays out as it was recorded). */
+export function shownMods(m: Partial<Mods>): Partial<Mods> {
+  const list = (m as { rewards?: unknown }).rewards;
+  if (!Array.isArray(list) || !list.some((r) => (r as RewardRule | null)?.label === 'Last Light!')) return m;
+  return { ...m, rewards: list.map((r) => ((r as RewardRule | null)?.label === 'Last Light!' ? { ...(r as RewardRule), label: 'Fork Shot!' } : r)) } as Partial<Mods>;
+}
 /** A replay link: kept (as saved) with its rules brought up to date. */
 export async function importReplayLink(rep: Replay, d: string) {
   if (!hasOldMods(rep.h.mods)) return importReplay(rep, d);

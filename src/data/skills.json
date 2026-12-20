@@ -76,7 +76,7 @@
   {
    "id": "pockets3",
    "name": "Deep Pockets III",
-   "desc": "+3 more starting balls.",
+   "desc": "+3 more starting balls and +1 ball after every cleared level.",
    "cost": 14,
    "branch": 0,
    "slot": 2,
@@ -84,13 +84,19 @@
     "pockets2"
    ],
    "any": false,
-   "now": false,
+   "now": true,
    "effects": [
     {
      "key": "reward",
      "when": "runStart",
      "give": "balls",
      "n": 3
+    },
+    {
+     "key": "reward",
+     "when": "levelWon",
+     "give": "balls",
+     "n": 1
     }
    ]
   },
@@ -180,9 +186,9 @@
    ]
   },
   {
-   "id": "lastlight",
-   "name": "Last Light",
-   "desc": "Once per level your last ball splits in two on the first peg it hits, blue pegs too.",
+   "id": "forkshot",
+   "name": "Fork Shot",
+   "desc": "Once per level your 3rd shot that touches a peg, and once per level your last ball, split in two on the first peg they light (any colour).",
    "cost": 22,
    "branch": 0,
    "slot": 7,
@@ -195,12 +201,24 @@
    "effects": [
     {
      "key": "reward",
+     "when": "peg",
+     "color": "any",
+     "at": 1,
+     "every": 3,
+     "perLevel": 1,
+     "give": "clones",
+     "n": 1,
+     "direction": "mirror",
+     "label": "Fork Shot!"
+    },
+    {
+     "key": "reward",
      "when": "lastBall",
      "perLevel": 1,
      "give": "clones",
      "n": 1,
      "direction": "mirror",
-     "label": "Last Light!"
+     "label": "Fork Shot!"
     }
    ]
   },
@@ -300,7 +318,7 @@
   {
    "id": "widechoice",
    "name": "Wide Choice",
-   "desc": "Relic rewards after a level show 4 relics instead of 3.",
+   "desc": "Relic rewards after a level show +1 relic.",
    "cost": 12,
    "branch": 1,
    "slot": 5,
@@ -377,7 +395,7 @@
   {
    "id": "haggler",
    "name": "Haggler",
-   "desc": "Shop prices 15% lower.",
+   "desc": "Shop prices 35% lower.",
    "cost": 8,
    "branch": 2,
    "slot": 1,
@@ -390,7 +408,7 @@
     {
      "key": "factor",
      "target": "shopPrices",
-     "mult": 0.85
+     "mult": 0.65
     }
    ]
   },
@@ -478,7 +496,7 @@
   {
    "id": "goldvein",
    "name": "Gold Vein",
-   "desc": "Two more gold pegs on every level (points and coins).",
+   "desc": "Two gold pegs on every level (points and coins).",
    "cost": 10,
    "branch": 2,
    "slot": 6,
@@ -655,7 +673,7 @@
   {
    "id": "deepwell",
    "name": "Deep Well",
-   "desc": "A bucket catch also gives your hero a power charge (Roxy: a spin of the wheel of fortune; other heroes whose power goes off at once: 2,500 points).",
+   "desc": "Once per level a bucket catch also gives your hero a power charge (Roxy: a spin of the wheel of fortune; other heroes whose power goes off at once: 2,500 points).",
    "cost": 16,
    "branch": 3,
    "slot": 6,
@@ -671,7 +689,8 @@
      "give": "charges",
      "n": 1,
      "instant": "points",
-     "points": 2500
+     "points": 2500,
+     "perLevel": 1
     }
    ]
   },

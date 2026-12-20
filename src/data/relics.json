@@ -44,14 +44,8 @@
    "family": "acorns",
    "tier": 1,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -72,14 +66,8 @@
    "family": "acorns",
    "tier": 2,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -96,9 +84,37 @@
    "name": "Amethyst Lens I",
    "glyph": "💜",
    "rarity": 1,
-   "desc": "The bonus peg scores double.",
+   "desc": "The bonus peg scores half again as much.",
    "family": "amethyst",
    "tier": 1,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "factor",
+     "target": "pegPoints",
+     "color": "purple",
+     "mult": 1.5
+    }
+   ]
+  },
+  {
+   "id": "amethyst2",
+   "name": "Amethyst Lens II",
+   "glyph": "💜",
+   "rarity": 2,
+   "desc": "The bonus peg scores double.",
+   "family": "amethyst",
+   "tier": 2,
    "avail": {
     "normal": true,
     "mastery": [
@@ -120,39 +136,11 @@
    ]
   },
   {
-   "id": "amethyst2",
-   "name": "Amethyst Lens II",
-   "glyph": "💜",
-   "rarity": 2,
-   "desc": "The bonus peg scores triple.",
-   "family": "amethyst",
-   "tier": 2,
-   "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
-    "chance": 100
-   },
-   "effects": [
-    {
-     "key": "factor",
-     "target": "pegPoints",
-     "color": "purple",
-     "mult": 3
-    }
-   ]
-  },
-  {
    "id": "amethyst3",
    "name": "Amethyst Lens III",
    "glyph": "💜",
    "rarity": 3,
-   "desc": "The bonus peg scores four times.",
+   "desc": "The bonus peg scores two and a half times.",
    "family": "amethyst",
    "tier": 3,
    "avail": {
@@ -171,7 +159,7 @@
      "key": "factor",
      "target": "pegPoints",
      "color": "purple",
-     "mult": 4
+     "mult": 2.5
     }
    ]
   },
@@ -183,13 +171,7 @@
    "desc": "A shot that touches nothing always wins its coin toss.",
    "avail": {
     "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -318,14 +300,8 @@
    "family": "deepbasket",
    "tier": 1,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -349,14 +325,8 @@
    "family": "deepbasket",
    "tier": 2,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -380,14 +350,8 @@
    "family": "deepbasket",
    "tier": 3,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -633,10 +597,7 @@
     "normal": true,
     "mastery": [
      1,
-     2,
-     3,
-     4,
-     5
+     2
     ],
     "chance": 100
    },
@@ -735,7 +696,7 @@
    "name": "Honeycomb I",
    "glyph": "🍯",
    "rarity": 1,
-   "desc": "Every shot adds 5% of its own points on top.",
+   "desc": "Every shot adds 3% of its own points on top.",
    "family": "honeycomb",
    "tier": 1,
    "avail": {
@@ -752,7 +713,7 @@
    "effects": [
     {
      "key": "shotBonus",
-     "pct": 5
+     "pct": 3
     }
    ]
   },
@@ -761,7 +722,7 @@
    "name": "Honeycomb II",
    "glyph": "🍯",
    "rarity": 2,
-   "desc": "Every shot adds 10% of its own points on top.",
+   "desc": "Every shot adds 6% of its own points on top.",
    "family": "honeycomb",
    "tier": 2,
    "avail": {
@@ -778,7 +739,7 @@
    "effects": [
     {
      "key": "shotBonus",
-     "pct": 10
+     "pct": 6
     }
    ]
   },
@@ -787,7 +748,7 @@
    "name": "Honeycomb III",
    "glyph": "🍯",
    "rarity": 3,
-   "desc": "Every shot adds 15% of its own points on top.",
+   "desc": "Every shot adds 9% of its own points on top.",
    "family": "honeycomb",
    "tier": 3,
    "avail": {
@@ -804,7 +765,7 @@
    "effects": [
     {
      "key": "shotBonus",
-     "pct": 15
+     "pct": 9
     }
    ]
   },
@@ -813,7 +774,7 @@
    "name": "Honeycomb IV",
    "glyph": "🍯",
    "rarity": 4,
-   "desc": "Every shot adds 20% of its own points on top.",
+   "desc": "Every shot adds 12% of its own points on top.",
    "family": "honeycomb",
    "tier": 4,
    "avail": {
@@ -830,7 +791,7 @@
    "effects": [
     {
      "key": "shotBonus",
-     "pct": 20
+     "pct": 12
     }
    ]
   },
@@ -839,7 +800,7 @@
    "name": "Honeycomb V",
    "glyph": "🍯",
    "rarity": 5,
-   "desc": "Every shot adds 25% of its own points on top.",
+   "desc": "Every shot adds 15% of its own points on top.",
    "family": "honeycomb",
    "tier": 5,
    "avail": {
@@ -856,7 +817,7 @@
    "effects": [
     {
      "key": "shotBonus",
-     "pct": 25
+     "pct": 15
     }
    ]
   },
@@ -894,7 +855,7 @@
    "id": "lasting",
    "name": "Lasting Spell I",
    "glyph": "⏳",
-   "rarity": 3,
+   "rarity": 4,
    "desc": "Every time your hero's power goes off it lasts one more shot (Roxy: when her wheel gives a power that keeps charges).",
    "family": "lasting",
    "tier": 1,
@@ -925,7 +886,7 @@
    "id": "lasting2",
    "name": "Lasting Spell II",
    "glyph": "⏳",
-   "rarity": 4,
+   "rarity": 5,
    "desc": "Every time your hero's power goes off it lasts 2 more shots (Roxy: when her wheel gives a power that keeps charges).",
    "family": "lasting",
    "tier": 2,
@@ -962,14 +923,8 @@
    "tier": 3,
    "fits": "charged",
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -1579,7 +1534,7 @@
    "name": "Merchant's Coin V",
    "glyph": "🪙",
    "rarity": 5,
-   "desc": "35% off in shops.",
+   "desc": "25% off in shops.",
    "family": "merchant",
    "tier": 5,
    "avail": {
@@ -1597,7 +1552,7 @@
     {
      "key": "factor",
      "target": "shopPrices",
-     "mult": 0.65
+     "mult": 0.75
     }
    ]
   },
@@ -1606,7 +1561,7 @@
    "name": "Metronome I",
    "glyph": "🥁",
    "rarity": 1,
-   "desc": "Every 5th shot gives 2,500 points as it leaves the cannon.",
+   "desc": "Every 5th shot gives 1,500 points as it leaves the cannon.",
    "family": "metronome",
    "tier": 1,
    "avail": {
@@ -1626,8 +1581,8 @@
      "when": "shot",
      "every": 5,
      "give": "points",
-     "n": 2500,
-     "label": "Metronome +2,500"
+     "n": 1500,
+     "label": "Metronome +1,500"
     }
    ]
   },
@@ -1636,7 +1591,7 @@
    "name": "Metronome II",
    "glyph": "🥁",
    "rarity": 2,
-   "desc": "Every 4th shot gives 2,500 points as it leaves the cannon.",
+   "desc": "Every 4th shot gives 1,500 points as it leaves the cannon.",
    "family": "metronome",
    "tier": 2,
    "avail": {
@@ -1656,8 +1611,8 @@
      "when": "shot",
      "every": 4,
      "give": "points",
-     "n": 2500,
-     "label": "Metronome +2,500"
+     "n": 1500,
+     "label": "Metronome +1,500"
     }
    ]
   },
@@ -1666,7 +1621,7 @@
    "name": "Metronome III",
    "glyph": "🥁",
    "rarity": 3,
-   "desc": "Every 3rd shot gives 2,500 points as it leaves the cannon.",
+   "desc": "Every 3rd shot gives 1,500 points as it leaves the cannon.",
    "family": "metronome",
    "tier": 3,
    "avail": {
@@ -1686,8 +1641,8 @@
      "when": "shot",
      "every": 3,
      "give": "points",
-     "n": 2500,
-     "label": "Metronome +2,500"
+     "n": 1500,
+     "label": "Metronome +1,500"
     }
    ]
   },
@@ -1696,7 +1651,7 @@
    "name": "Metronome IV",
    "glyph": "🥁",
    "rarity": 4,
-   "desc": "Every 2nd shot gives 2,500 points as it leaves the cannon.",
+   "desc": "Every 2nd shot gives 1,500 points as it leaves the cannon.",
    "family": "metronome",
    "tier": 4,
    "avail": {
@@ -1716,8 +1671,8 @@
      "when": "shot",
      "every": 2,
      "give": "points",
-     "n": 2500,
-     "label": "Metronome +2,500"
+     "n": 1500,
+     "label": "Metronome +1,500"
     }
    ]
   },
@@ -1726,7 +1681,7 @@
    "name": "Metronome V",
    "glyph": "🥁",
    "rarity": 5,
-   "desc": "Every shot gives 2,500 points as it leaves the cannon.",
+   "desc": "Every shot gives 1,500 points as it leaves the cannon.",
    "family": "metronome",
    "tier": 5,
    "avail": {
@@ -1745,8 +1700,8 @@
      "key": "reward",
      "when": "shot",
      "give": "points",
-     "n": 2500,
-     "label": "Metronome +2,500"
+     "n": 1500,
+     "label": "Metronome +1,500"
     }
    ]
   },
@@ -1755,18 +1710,12 @@
    "name": "Midas Moth I",
    "glyph": "🦋",
    "rarity": 1,
-   "desc": "Five gold pegs on every level (points and coins).",
+   "desc": "One gold peg on every level (points and coins).",
    "family": "midas",
    "tier": 1,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -1787,14 +1736,8 @@
    "family": "midas",
    "tier": 2,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -1815,14 +1758,8 @@
    "family": "midas",
    "tier": 3,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -1843,14 +1780,8 @@
    "family": "midas",
    "tier": 4,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -1873,11 +1804,7 @@
    "avail": {
     "normal": true,
     "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
+     1
     ],
     "chance": 100
    },
@@ -1900,11 +1827,7 @@
    "avail": {
     "normal": true,
     "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
+     1
     ],
     "chance": 100
    },
@@ -2185,7 +2108,7 @@
    "name": "Power Crystal I",
    "glyph": "🔷",
    "rarity": 2,
-   "desc": "Every purple bonus peg you light has a 50% chance to give your hero a power charge (Roxy: a spin of the wheel).",
+   "desc": "Every purple bonus peg you light has a 10% chance to give your hero a power charge (Roxy: a spin of the wheel).",
    "family": "powercrystal",
    "tier": 1,
    "fits": "charged",
@@ -2206,7 +2129,7 @@
      "when": "peg",
      "color": "purple",
      "finale": false,
-     "chance": 50,
+     "chance": 10,
      "give": "charges",
      "n": 1,
      "instant": "none"
@@ -2218,7 +2141,7 @@
    "name": "Power Crystal II",
    "glyph": "🔷",
    "rarity": 3,
-   "desc": "Every purple bonus peg you light has a 75% chance to give your hero a power charge (Roxy: a spin of the wheel).",
+   "desc": "Every purple bonus peg you light has a 15% chance to give your hero a power charge (Roxy: a spin of the wheel).",
    "family": "powercrystal",
    "tier": 2,
    "fits": "charged",
@@ -2239,7 +2162,7 @@
      "when": "peg",
      "color": "purple",
      "finale": false,
-     "chance": 75,
+     "chance": 15,
      "give": "charges",
      "n": 1,
      "instant": "none"
@@ -2251,7 +2174,7 @@
    "name": "Power Crystal III",
    "glyph": "🔷",
    "rarity": 4,
-   "desc": "Every purple bonus peg you light gives your hero a power charge (Roxy: a spin of the wheel).",
+   "desc": "Every purple bonus peg you light has a 20% chance to give your hero a power charge (Roxy: a spin of the wheel).",
    "family": "powercrystal",
    "tier": 3,
    "fits": "charged",
@@ -2274,7 +2197,8 @@
      "finale": false,
      "give": "charges",
      "n": 1,
-     "instant": "none"
+     "instant": "none",
+     "chance": 20
     }
    ]
   },
@@ -2424,14 +2348,8 @@
    "tier": 1,
    "fits": "charged",
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -2454,14 +2372,8 @@
    "tier": 2,
    "fits": "charged",
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -2479,9 +2391,40 @@
    "name": "Spark Wick I",
    "glyph": "🕯️",
    "rarity": 3,
-   "desc": "Every 4th shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
+   "desc": "Every 5th shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
    "family": "sparkwick",
    "tier": 1,
+   "fits": "charged",
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "reward",
+     "when": "shot",
+     "every": 5,
+     "give": "charges",
+     "n": 1,
+     "instant": "none"
+    }
+   ]
+  },
+  {
+   "id": "sparkwick2",
+   "name": "Spark Wick II",
+   "glyph": "🕯️",
+   "rarity": 4,
+   "desc": "Every 4th shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
+   "family": "sparkwick",
+   "tier": 2,
    "fits": "charged",
    "avail": {
     "normal": true,
@@ -2506,13 +2449,13 @@
    ]
   },
   {
-   "id": "sparkwick2",
-   "name": "Spark Wick II",
+   "id": "sparkwick3",
+   "name": "Spark Wick III",
    "glyph": "🕯️",
-   "rarity": 4,
+   "rarity": 5,
    "desc": "Every 3rd shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
    "family": "sparkwick",
-   "tier": 2,
+   "tier": 3,
    "fits": "charged",
    "avail": {
     "normal": true,
@@ -2537,37 +2480,6 @@
    ]
   },
   {
-   "id": "sparkwick3",
-   "name": "Spark Wick III",
-   "glyph": "🕯️",
-   "rarity": 5,
-   "desc": "Every 2nd shot gives your hero a power charge (for the shots after it; Roxy: a spin of the wheel).",
-   "family": "sparkwick",
-   "tier": 3,
-   "fits": "charged",
-   "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
-    "chance": 100
-   },
-   "effects": [
-    {
-     "key": "reward",
-     "when": "shot",
-     "every": 2,
-     "give": "charges",
-     "n": 1,
-     "instant": "none"
-    }
-   ]
-  },
-  {
    "id": "splinter",
    "name": "Splinter Shot I",
    "glyph": "✴️",
@@ -2576,14 +2488,8 @@
    "family": "splinter",
    "tier": 1,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -2607,14 +2513,8 @@
    "family": "splinter",
    "tier": 2,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -2638,14 +2538,8 @@
    "family": "splinter",
    "tier": 3,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -2669,14 +2563,8 @@
    "family": "splinter",
    "tier": 4,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -2924,14 +2812,8 @@
    "family": "thickmoss",
    "tier": 1,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [
@@ -2952,14 +2834,8 @@
    "family": "thickmoss",
    "tier": 2,
    "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
+    "normal": false,
+    "mastery": [],
     "chance": 100
    },
    "effects": [

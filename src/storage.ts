@@ -70,7 +70,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -190,9 +190,11 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   // each step brings a save one structure further, so every older save goes through every later step once
-  const to8 = (x: SaveSlot) => normalizeSlot(migrateMastery(x as unknown as Obj));
+  const to9 = (x: SaveSlot) => normalizeSlot(migrateForkShot(x as unknown as Obj));
+  const to8 = (x: SaveSlot) => to9(migrateMastery(x as unknown as Obj));
   const to7 = (x: SaveSlot) => to8(migrateMasteryWon(x as unknown as Obj));
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
+  if (o.v === 8) return to9(o as unknown as SaveSlot);
   if (o.v === 7) return to8(o as unknown as SaveSlot);
   if (o.v === 6) return to7(o as unknown as SaveSlot);
   if (o.v === 5) return to7(dropQuickCopies(migrateShrine(o)));
@@ -277,6 +279,23 @@ function migrateMastery(o: Obj): SaveSlot {
     up(wild);
     up(wild.run);
     up((wild.coopRun as Obj | undefined)?.run);
+  }
+  o.v = SAVE_VERSION;
+  return o as unknown as SaveSlot;
+}
+
+// ---------------- migration of saves from before build 234 (structure 9) ----------------
+// The skill Last Light became Fork Shot in build 234; since structure 9 the save says so too: the skill id 'lastlight'
+// is 'forkshot' in the Skill Tree (`wild.tree`), in the run (`wild.run.skills`) and in the Wildwood co-op run
+// (`wild.coopRun.run.skills`). Safe to run on a save that already has the new id; anything else is left as it is.
+function migrateForkShot(o: Obj): SaveSlot {
+  const wild = o.wild as Obj | undefined;
+  const ids = (l: unknown) => { if (Array.isArray(l)) for (let i = 0; i < l.length; i++) if (l[i] === 'lastlight') l[i] = 'forkshot'; };
+  const runOf = (r: unknown) => { if (r && typeof r === 'object') ids((r as Obj).skills); };
+  if (wild && typeof wild === 'object') {
+    ids(wild.tree);
+    runOf(wild.run);
+    runOf((wild.coopRun as Obj | undefined)?.run);
   }
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;

@@ -6,12 +6,18 @@
   {
    "name": "Mastery I",
    "title": "Bad Luck",
-   "desc": "A shot that touches nothing never wins its coin toss. The Wildwood boss has 6 more hit points.",
+   "desc": "A shot that touches nothing never wins its coin toss. Runs start with 2 balls fewer. The Wildwood boss has 6 more hit points.",
    "bonus": 0.25,
    "effects": [
     {
      "key": "coinToss",
      "pct": -100
+    },
+    {
+     "key": "reward",
+     "when": "runStart",
+     "give": "balls",
+     "n": -2
     },
     {
      "key": "bossHpPlus",
@@ -22,13 +28,13 @@
   {
    "name": "Mastery II",
    "title": "Greedy Roots",
-   "desc": "Score targets 15% higher. The Wildwood boss has 6 more hit points.",
+   "desc": "Score targets 20% higher. The Wildwood boss has 6 more hit points.",
    "bonus": 0.5,
    "effects": [
     {
      "key": "factor",
      "target": "scoreTarget",
-     "mult": 1.15
+     "mult": 1.2
     },
     {
      "key": "bossHpPlus",
@@ -56,14 +62,19 @@
   {
    "name": "Mastery IV",
    "title": "Barren Shrines",
-   "desc": "Resting at a shrine gives 2 balls less. The Wildwood boss has 6 more hit points.",
+   "desc": "Resting at a shrine gives 3 balls less. Shop prices 50% higher. The Wildwood boss has 6 more hit points.",
    "bonus": 1.2,
    "effects": [
     {
      "key": "reward",
      "when": "rest",
      "give": "balls",
-     "n": -2
+     "n": -3
+    },
+    {
+     "key": "factor",
+     "target": "shopPrices",
+     "mult": 1.5
     },
     {
      "key": "bossHpPlus",
@@ -74,7 +85,7 @@
   {
    "name": "Mastery V",
    "title": "Wrath",
-   "desc": "The boss has 10% more hit points and also uses a skill every 3rd shot. Every 5th shot of a level costs a ball. The Wildwood boss has 6 more hit points.",
+   "desc": "The boss has 10% more hit points and also uses a skill every 3rd shot. Every 6th shot of a level costs a ball. The Wildwood boss has 6 more hit points.",
    "bonus": 2,
    "effects": [
     {
@@ -89,7 +100,7 @@
     {
      "key": "reward",
      "when": "shot",
-     "every": 5,
+     "every": 6,
      "give": "balls",
      "n": -1,
      "label": "Wrath: −1 ball"
