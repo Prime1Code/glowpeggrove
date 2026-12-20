@@ -102,7 +102,10 @@ export function createWildShop(w: WildCore & CoopLate) {
     {
       // everywhere the cards wait face down for the player: a tap turns one, Reveal all the rest (src/relicreveal.ts).
       // Cards already turned in this choice stay face up when it is drawn again.
-      const at = `${R.seed}:${R.progress}:${R.node}:${P.kind}`;
+      // keyed by where the choice comes from too: a Wayside Shrine stands on the trail after a level, at the same
+      // Progress step and stop, and its relics must all lie face down even if one was turned in that level's choice
+      const from = P.kind === 'keepsake' ? 'keepsake' : P.picks === undefined ? `shrine:${R.stop ?? ''}` : 'level';
+      const at = `${R.seed}:${R.progress}:${R.node}:${from}`;
       if (revealed.at !== at || rerolled) revealed = { at, ids: new Set<string>() };
       rerolled = false;
       const screen = c.ui.querySelector<HTMLElement>('.screen'), wares = c.ui.querySelector<HTMLElement>('.shop-wares');
