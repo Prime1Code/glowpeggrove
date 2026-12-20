@@ -5,11 +5,12 @@
 import type { GameResult, LevelExtras } from './GameView';
 import type { NetMsg } from './net/room';
 import { addFieldPart, type Mods } from './game/mods';
+import type { SideCurse } from './game/rules';
 import { levelById } from './bosses';
 import { HEROES, heroById } from './heroes';
 import {
   loadWild, runMods, levelTarget, relicChoices, LEGEND_CHANCE, supplyPrice, relicById, levelStartBalls, MASTERY_TIERS, BALLS_PRICE, choiceCount, masteryOpen,
-  coopRunOf, runSeed, fieldSources, mergeFieldSources, type FieldSource, type MapNode, type RunState,
+  coopRunOf, runSeed, fieldSources, mergeFieldSources, curseField, type FieldSource, type MapNode, type RunState,
 } from './wildwood';
 import { fmt, heroMedal } from './screenctx';
 
@@ -21,10 +22,10 @@ import type { WildShop } from './wildshop';
  *  name), `help`: this player is already through the step and only lends the friend a hand */
 /** `rs`: this player's build lays out a level played together from the seed the host sends with it (CoopGo.seed),
  *  so a try again gets new colours; a build without it works the seed out from the run and the stop. */
-interface CoopReady { f: number; i: number; hero: string; balls: number; mods: Partial<Mods>; target: number; inv?: string; help?: boolean; rs?: 1; field?: FieldSource[] }
+interface CoopReady { f: number; i: number; hero: string; balls: number; mods: Partial<Mods>; target: number; inv?: string; help?: boolean; rs?: 1; field?: FieldSource[]; cu?: SideCurse }
 /** `seed`: the level's seed, drawn anew by the host for every start; only sent when both players' builds read it
  *  (both ready messages carry `rs`), otherwise both work it out from the run and the stop, as before. */
-interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number; seed?: number }
+interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number; seed?: number; cu?: [SideCurse, SideCurse] }
 interface CoopPartner { f: number; i: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null; out: boolean }
 export interface CoopState {
   link: CoopLink;
@@ -213,6 +214,11 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       return o && typeof o.id === 'string' && typeof o.tier === 'number' && Number.isFinite(o.tier) && part ? [{ id: o.id.slice(0, 64), tier: o.tier, part }] : [];
     });
   }
+  /** A player's curses on the field as sent (Game.startDuel checks the ranges). */
+  function curseOf(v: unknown): SideCurse {
+    const o = objOrNull(v), n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
+    return o ? { bucketSpeed: n(o.bucketSpeed), shieldExtra: n(o.shieldExtra) } : {};
+  }
   /** The friend's state: their step, their results so far, and whether they wait at a level to play it together. */
   function coopStatus(m: NetMsg) {
     const C = w.co!;
@@ -222,7 +228,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     C.p = {
       f: num(m.f, -2), i: num(m.i, -1), ok, done: ok.length - 1, st: String(m.st ?? ''),
       hero: typeof m.hero === 'string' && HEROES.some((x) => x.id === m.hero) ? m.hero : undefined, balls: num(m.balls, 0),
-      ready: rd && typeof rd.hero === 'string' && HEROES.some((x) => x.id === rd.hero) ? { f: num(rd.f, -9), i: num(rd.i, -9), hero: rd.hero, balls: Math.max(1, num(rd.balls, 1)), mods: objOrNull(rd.mods) ?? {}, target: num(rd.target, 0), inv: typeof rd.inv === 'string' ? rd.inv.slice(0, 16) : undefined, help: rd.help === true, rs: rd.rs === 1 ? 1 : undefined, field: fieldList(rd.field) } : null,
+      ready: rd && typeof rd.hero === 'string' && HEROES.some((x) => x.id === rd.hero) ? { f: num(rd.f, -9), i: num(rd.i, -9), hero: rd.hero, balls: Math.max(1, num(rd.balls, 1)), mods: objOrNull(rd.mods) ?? {}, target: num(rd.target, 0), inv: typeof rd.inv === 'string' ? rd.inv.slice(0, 16) : undefined, help: rd.help === true, rs: rd.rs === 1 ? 1 : undefined, field: fieldList(rd.field), cu: curseOf(rd.cu) } : null,
       ch: ch ? { f: num(ch.f, -9), choices: strs(ch.choices) } : null, dec: typeof m.dec === 'string' ? m.dec.slice(0, 16) : null, out: m.out === true,
     };
     coopTick();
@@ -371,7 +377,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const C = w.co!, R = run(), bark = w.again !== `${R.progress}:${R.node}` ? levelStartBalls(R, n).n : 0;
     const f = help ? help.f : R.progress, i = help ? help.i : R.node;
     const inv = invite ? Math.random().toString(36).slice(2, 10) : undefined;
-    C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? levelTarget(R, n) : 0, inv, help: help ? true : undefined, rs: 1, field: fieldSources(R, n) };
+    C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? levelTarget(R, n) : 0, inv, help: help ? true : undefined, rs: 1, field: fieldSources(R, n), cu: curseField(R) };
     coopSt('wait');
     let shown = '';
     const back = () => { if (w.co !== C) return; C.ready = null; if (help) mapScreen(); else coopEnter(n); };
@@ -438,7 +444,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     for (const s of mergeFieldSources(a.field ?? [], b.field ?? [])) addFieldPart(field, s.part);
     const target = a.target || b.target ? Math.round(((a.target + b.target) / 2 * 1.1) / 500) * 500 : 0;
     field.target = target;
-    const g: CoopGo = { rid: Math.random().toString(36).slice(2, 10), f: a.f, i: a.i, heroes: [a.hero, b.hero], balls: [a.balls, b.balls], mods: [a.mods, b.mods], field, target };
+    const g: CoopGo = { rid: Math.random().toString(36).slice(2, 10), f: a.f, i: a.i, heroes: [a.hero, b.hero], balls: [a.balls, b.balls], mods: [a.mods, b.mods], field, target, cu: [a.cu ?? {}, b.cu ?? {}] };
     // every start of the level (a try again too) gets new colours, if the friend's build reads the seed sent with it
     if (a.rs === 1 && b.rs === 1) g.seed = runSeed();
     C.link.send({ t: 'wgo', ...g });
@@ -469,7 +475,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     };
     c.startExtraLevel(L, g.heroes[0], 'wild', extra, (r) => (help ? helpEnd(n, g, r) : jointEnd(n, g, r)), {
       exit: () => coopLeaveNow(),
-      duel: { heroes: [g.heroes[0], g.heroes[1]], names, first: 0, round: 1, online: { link: C.link.duel(g.rid), me, seed, trail: C.link.partnerTrail }, coop: { balls: [g.balls[0], g.balls[1]], mods: [g.mods[0], g.mods[1]] } },
+      duel: { heroes: [g.heroes[0], g.heroes[1]], names, first: 0, round: 1, online: { link: C.link.duel(g.rid), me, seed, trail: C.link.partnerTrail }, coop: { balls: [g.balls[0], g.balls[1]], mods: [g.mods[0], g.mods[1]], curses: [curseOf(g.cu?.[0]), curseOf(g.cu?.[1])] } },
     });
   }
   /** Host: the friend could not start the level after all (they had just gone alone): back to the stop. */

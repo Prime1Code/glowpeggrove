@@ -68,7 +68,7 @@ export const netSyncMethods = {
       ...((this.sideMods ?? [this.mods]).some((m) => countsMatter(m.rewards)) ? { rw: (this.duel ? this.sideRewards : [this.rewards]).map((r) => r.counts()) } : {}),
       ...(this.waves ? { gr: this.pegs.filter((p) => p.kind === 'green').map((p) => p.id), wv: this.waves } : {}),
       ...(this.level.masteryTier || this.waves ? { bt: this.bosses.map((b) => b.turn), orange: this.pegs.filter((p) => p.kind === 'orange').map((p) => p.id), cu: [this.nextCurses.join(','), this.curses.join(',')] as [string, string] } : {}),
-      ...(this.level.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : {}),
+      ...(this.level.red || this.redPool.length ? { red: [this.redLeft, this.nextMod ?? '', this.mod ?? '', Math.round(this.bossLag * 1000), Math.round(this.bucketOff * 1000), this.redLastBad ? 1 : 0] as [number, string, string, number, number, number] } : this.bucketOff ? { bo: Math.round(this.bucketOff * 1000) } : {}),
     };
   },
 
@@ -92,7 +92,7 @@ export const netSyncMethods = {
       this.bossLag = d.red[3] / 1000;
       this.bucketOff = (d.red[4] ?? 0) / 1000;
       this.redLastBad = !!d.red[5];
-    }
+    } else if (typeof d.bo === 'number' && Number.isFinite(d.bo)) this.bucketOff = d.bo / 1000;
     if (d.red && !this.redPool.length) this.redPool = this.makeRedPool();
     if (d.wv !== undefined) this.waves = d.wv;
     if (d.gr) {

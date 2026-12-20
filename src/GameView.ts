@@ -1,7 +1,7 @@
 import type { TrailId } from './render/trailfx';
 import * as THREE from 'three';
 import { Game } from './game/Game';
-import { CANNON, redMod, type GameEvents, type Peg, type DuelSide, type RedMod } from './game/rules';
+import { CANNON, redMod, type GameEvents, type Peg, type DuelSide, type RedMod, type SideCurse } from './game/rules';
 import { Renderer } from './render/Renderer';
 import { HERO_THEMES } from './music';
 import { PEG_COLORS } from './render/materials';
@@ -74,7 +74,7 @@ export interface DuelSetup {
   online?: { link: OnlineDuel; me: number; seed: number; trail?: () => TrailId };
   /** co-op: both players fight one boss together, with this many balls each (Wildwood co-op: each their own number
    *  of balls and their own rule changes) */
-  coop?: { balls: number | [number, number]; mods?: [Partial<Mods>, Partial<Mods>] };
+  coop?: { balls: number | [number, number]; mods?: [Partial<Mods>, Partial<Mods>]; curses?: [SideCurse, SideCurse] };
 }
 
 /** Endless mode: this level is one wave of a longer run. */
@@ -229,7 +229,7 @@ export class GameView {
     this.game = new Game(level, heroId, ev, snapshot, duel?.online?.seed ?? extra.seed, extra.mods);
     this.game.settingsSlowMo = settings.slowMo;
     if (duel?.coop) this.game.coop = true;
-    if (duel) { this.game.startDuel(duel.heroes, duel.coop?.balls ?? DUEL_BALLS, duel.first, duel.coop?.mods); this.duelTurn = duel.first; }
+    if (duel) { this.game.startDuel(duel.heroes, duel.coop?.balls ?? DUEL_BALLS, duel.first, duel.coop?.mods, duel.coop?.curses); this.duelTurn = duel.first; }
     if (duel?.online) { this.game.net = duel.online.link; duel.online.link.game = this.game; }
     if (endless) {
       this.game.score = endless.score;

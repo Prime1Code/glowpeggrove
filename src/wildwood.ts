@@ -7,7 +7,7 @@ import { LEVELS } from './levels';
 import { wayPlacer, WAY_CLEAR, type Pt } from './wildgeom';
 import { BOSS_LEVELS, levelById } from './bosses';
 import { heroById, type PowerId } from './heroes';
-import { CHARGED_POWERS, mulberry32 } from './game/rules';
+import { CHARGED_POWERS, mulberry32, type SideCurse } from './game/rules';
 import { mods as fullMods, fieldPart, type FieldPart, type Mods } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
 import { RELICS, RELIC_SETTINGS, relicById, skillById, MASTERY_TIERS, type Relic, type Skill } from './effects/catalog';
@@ -508,6 +508,13 @@ export function fieldSources(run: RunState, node?: MapNode): FieldSource[] {
   for (const s of skillSources(run.skills ?? [])) add(`skill:${(s as Skill).id}`, 1, s.effects);
   for (const r of activeRelics(run)) add(`relic:${r.family ?? r.id}`, r.tier ?? 1, relicEffects(r, power));
   return out;
+}
+/** What this run's curses do to the field of a level played together: they count on this player's own turns only
+ *  (the bucket's speed factor, crystal shields; see Game.startDuel). */
+export function curseField(run: RunState): SideCurse {
+  const m = fullMods();
+  for (const id of run.curses ?? []) curseById(id)?.mod?.(m);
+  return { ...(m.bucketSpeed !== 1 ? { bucketSpeed: m.bucketSpeed } : {}), ...(m.shieldExtra > 0 ? { shieldExtra: m.shieldExtra } : {}) };
 }
 /** Both players' field parts as one list: the same relic family or skill once (the higher tier), different ones each. */
 export function mergeFieldSources(...lists: FieldSource[][]): FieldSource[] {

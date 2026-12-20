@@ -276,6 +276,8 @@ export type Digest = {
   cu?: [string, string];
   /** co-op: where the green pegs are and how often the field has grown back */
   gr?: number[]; wv?: number;
+  /** co-op without red pegs: how far the bucket is shifted (ms of its path; its speed changes with the player) */
+  bo?: number;
 };
 /**
  * Online duel: the device whose turn it is plays as usual and reports what it does; the other replays it
@@ -322,6 +324,9 @@ export interface DuelSide {
   /** Wildwood co-op: coins this player picked up */
   coins?: number;
 }
+/** Wildwood co-op: what a player's curses do to the field, on that player's own turns only: the bucket's speed
+ *  factor (Racing Bucket) and how many pegs wear their crystal shields (Iron Crystals). */
+export interface SideCurse { bucketSpeed?: number; shieldExtra?: number }
 /** Wildwood co-op: rule changes that belong to the field, the same for both players (the rest follow whoever shoots). */
 export const FIELD_MODS: (keyof Mods)[] = ['target', 'morePegs', 'shieldExtra', 'extraOrange', 'orangeChance', 'extraGreen', 'gold', 'bomb', 'ice', 'portal',
   'extraPurple', 'shotPegs', 'stagePegs', 'respawn', 'redRemoveBad', 'bossHp', 'bossEvery', 'bucketSpeed', 'bucketScale'];

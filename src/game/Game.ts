@@ -6,7 +6,7 @@ import { mods as fullMods, type Mods } from './mods';
 import {
   RedMod, type PegKind, RED_GOOD, GIANT_R, BIG_BUCKET_HALF, SMALL_BUCKET_HALF, RACING, CHARGED_POWERS, Peg, Ball, Boss, GameState, GameEvents, BALL_R, FIRE_R,
   PEG_R, LinkKind, CANNON, AIM_MAX, LAUNCH_SPEED, BUCKET_HALF, LAUNCHER_SCALE, FINALE_BOWLS, FlipperGeom, LuckyOutcome, MAX_FLIPS, ACED_BONUS,
-  SHARPSHOOTER, DT, mulberry32, KinState, NetEvent, WireKin, NetLink, Tag, newStats, GameStats, DuelSide, FIELD_MODS, Spot,
+  SHARPSHOOTER, DT, mulberry32, type SideCurse, KinState, NetEvent, WireKin, NetLink, Tag, newStats, GameStats, DuelSide, FIELD_MODS, Spot,
 } from './rules';
 import { withMorePegs, playablePegs, flipperGeom, bucketTargetX, pegPose, addLily, makeBall, pull, lagStep, drive, multiplierFor } from './field';
 import { bossMethods, bossSkills } from './boss';
@@ -138,6 +138,10 @@ export class Game {
   mods: Mods;
   /** Wildwood co-op: each player's own rule changes (their relics, skills and curses), in force on their own turns */
   sideMods: Mods[] | null = null;
+  /** Wildwood co-op: each player's curses that touch the field, in force on that player's own turns only: their
+   *  crystal shields (Iron Crystals; each with its shield as that player left it) and the bucket's speed factor */
+  curseShields: { peg: Peg; shield: number }[][] = [];
+  curseSide = -1;
   /** Wildwood Run currency picked up in this level (gold pegs) */
   coins = 0;
   /** the bosses of a boss level (their pegs are in `pegs` as kind 'boss'); most have one, a twin map two */
@@ -304,11 +308,27 @@ export class Game {
 
   // ---------- duel ----------
   /** Two players, each with their own hero, balls, score and charges; `first` shoots first. */
-  startDuel(heroIds: [string, string], balls: number | number[], first: number, sideMods?: Partial<Mods>[]) {
+  startDuel(heroIds: [string, string], balls: number | number[], first: number, sideMods?: Partial<Mods>[], curses?: SideCurse[]) {
     if (sideMods) {
       // the field stays as it is for both; everything else is each player's own
       const field = this.mods;
       this.sideMods = sideMods.map((m) => { const o = fullMods(m) as unknown as Record<string, unknown>; for (const k of FIELD_MODS) o[k] = field[k]; return o as unknown as Mods; });
+      // a player's curses count on their own turns only: the bucket goes faster (or slower) by their factor, on top of
+      // the field's (a slower bucket from the field and a faster one from a curse work against each other)
+      const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+      this.sideMods.forEach((m, i) => { const b = curses?.[i]?.bucketSpeed; if (ok(b, 0.1, 10)) m.bucketSpeed *= b as number; });
+      // their crystal shields: own pegs for each player (never the same ones), drawn from a dice of their own so the
+      // level's other draws stay as they are
+      const rnd = mulberry32((this.seed ^ 0x2c1b3c6d) >>> 0), taken = new Set<Peg>();
+      this.curseShields = heroIds.map((_, i) => {
+        const n = curses?.[i]?.shieldExtra;
+        if (!ok(n, 1, 50)) return [];
+        const open = this.pegs.filter((p) => p.def.shape === 'round' && !p.def.boss && !p.shielded && !p.lit && !p.removed && p.kind !== 'ice' && !taken.has(p));
+        for (let k = open.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [open[k], open[j]] = [open[j], open[k]]; }
+        const list = open.slice(0, Math.floor(n as number));
+        list.forEach((p) => taken.add(p));
+        return list.map((peg) => ({ peg, shield: 1 }));
+      });
     }
     this.sideRewards = heroIds.map((_, i) => new LevelRewards(this, i));
     this.duel = {
@@ -348,11 +368,25 @@ export class Game {
     this.spunPower = s.spun; this.stats = s.stats;
     this.spunChain = s.chain ? s.chain.map((c) => ({ ...c })) : [];
     this.rewards = this.sideRewards[i];
-    if (this.sideMods) { this.mods = this.sideMods[i]; this.coins = s.coins ?? 0; }
+    if (this.sideMods) {
+      // the bucket keeps its place when its speed changes with the player
+      const was = this.bucketSpeed;
+      this.mods = this.sideMods[i]; this.coins = s.coins ?? 0;
+      this.bucketOff += this.time * (was - this.bucketSpeed);
+      this.curseTurn(i);
+    }
     // a lily pad or flippers belong to the player who charged them
     if (this.lilyActive && !s.lily) this.removeLily();
     else if (!this.lilyActive && s.lily) this.spawnLily();
     if (this.flipperBodies.length && !(this.chargePower === 'flippers' && this.powerCharges > 0)) this.removeFlippers();
+  }
+
+  /** Co-op: the crystal shields of the player whose turn it is are on, the other player's off (kept as they were). */
+  curseTurn(i: number) {
+    if (this.curseSide === i || !this.curseShields.length) return;
+    for (const e of this.curseShields[this.curseSide] ?? []) { e.shield = e.peg.shield; e.peg.shielded = false; e.peg.shield = 0; }
+    for (const e of this.curseShields[i] ?? []) if (!e.peg.lit && !e.peg.removed) { e.peg.shielded = true; e.peg.shield = Math.max(e.peg.shield, e.shield); }
+    this.curseSide = i;
   }
 
   snapshot(): LevelSnapshot {
