@@ -1,10 +1,11 @@
 // Spending in a Wildwood Run, shown: coins fly from the run bar's coin counter to what was bought in the shop, and the
 // balls offered at a shrine float from the ball counter to the offering and sink there in rings of water, then a glow
-// rises. Only a show: the purchase or offering is done and saved before it starts, so closing the game halfway loses
+// rises; balls gained (+3 balls in the shop, Rest at a shrine) fly to the ball counter. Sounds: `coin`, `sink`, `chimes`
+// and `ballin`, recordings from the VSCO library (tools/spendsfx.py). Only a show: the purchase or offering is done and saved before it starts, so closing the game halfway loses
 // nothing. The pieces fly in a layer of their own on the page (outside the screens, which are drawn anew after a
 // purchase); a tap anywhere ends the show at once, and with reduced motion only the counter changes.
 
-import { audio, type SfxName } from './audio';
+import { audio } from './audio';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -83,7 +84,7 @@ export function coinFlight(counter: HTMLElement | null, to: Element | null, spen
     make: () => { const c = document.createElement('img'); c.src = coinImg; c.alt = ''; c.className = 'spend-coin'; return c; },
     land: (k) => {
       num.textContent = String(Math.round(before - spent * (k + 1) / n));
-      audio.play('gem', { volume: 0.3, rate: 1.5 + (k % 3) * 0.12, minGap: 0.03 });
+      audio.play('coin', { volume: 0.55, rate: 0.94 + (k % 3) * 0.06, minGap: 0.03 });
     },
     end: (cut) => { num.textContent = String(after); counter.classList.remove('spending'); then?.(cut); },
   });
@@ -111,7 +112,7 @@ export function ballOffering(counter: HTMLElement | null, to: HTMLElement | null
       ring.style.left = `${p.x}px`; ring.style.top = `${p.y + 6}px`;
       layer().appendChild(ring);
       setTimeout(() => ring.remove(), 900);
-      audio.play('drop', { volume: 0.45, rate: 0.8 + k * 0.06 });
+      audio.play('sink', { volume: 0.7, rate: 0.94 + k * 0.04 });
       if (k === n - 1 && !glowed) {
         glowed = true;
         const g = document.createElement('i');
@@ -119,7 +120,7 @@ export function ballOffering(counter: HTMLElement | null, to: HTMLElement | null
         g.style.left = `${p.x}px`; g.style.top = `${p.y}px`;
         layer().appendChild(g);
         setTimeout(() => g.remove(), 1100);
-        audio.play('magic', { volume: 0.5, rate: 1.1, delay: 0.15 });
+        audio.play('chimes', { volume: 0.7, delay: 0.15 });
       }
     },
     end: () => {
@@ -129,8 +130,11 @@ export function ballOffering(counter: HTMLElement | null, to: HTMLElement | null
   });
 }
 
+/** a step up the pentatonic scale for each ball that arrives */
+const STEPS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2];
+
 /** Balls gained (bought in the shop, rested at a shrine): they float from `from` to the ball counter (`counter`, its
- *  number in a <b>), which counts up from `before` as they arrive, each with a rising note; then `done`. `block`: the
+ *  number in a <b>), which counts up from `before` as they arrive, each with a glockenspiel note a step higher; then `done`. `block`: the
  *  screen takes no other pick meanwhile (the shrine, whose next screen comes after). At most 8 balls fly; the counter
  *  still counts all of them. */
 export function ballGain(counter: HTMLElement | null, from: Element | null, gained: number, before: number, done?: () => void, block = false) {
@@ -147,7 +151,7 @@ export function ballGain(counter: HTMLElement | null, from: Element | null, gain
     make: () => { const b = document.createElement('i'); b.className = 'ico-ball spend-ball'; return b; },
     land: (k) => {
       num.textContent = String(Math.round(before + gained * (k + 1) / n));
-      audio.play(`note${String(6 + Math.min(k, 9)).padStart(2, '0')}` as SfxName, { volume: 0.45, minGap: 0.03 });
+      audio.play('ballin', { volume: 0.6, rate: STEPS[k], minGap: 0.03 });
     },
     end: () => { num.textContent = String(after); counter.classList.remove('gaining'); wall?.remove(); done?.(); },
   });

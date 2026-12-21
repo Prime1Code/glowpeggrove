@@ -93,6 +93,10 @@ flame and air noise), mixed with a synthetic plate reverb:
 - Card flip `flip` (swish) and `flipland` (snap), relic reveal: the library has no paper or playing card, so a shaker rustle (Camo's Shaker) for
   the swish of the turning card and a quiet slapstick, its wooden body filtered away, for the snap as it lands
   (`tools/cardflip.py`).
+- Spending and gaining in a Wildwood Run (`src/spendfx.ts`): `coin` a finger cymbal ting for each coin that lands,
+  `ballin` a glockenspiel G5 for each ball that arrives (raised a step of the scale per ball), `sink` a short burst of
+  bubbles (Miscellania) for each ball offered at a shrine, `chimes` ascending wind chimes for the glow rising from its
+  water. Each is one recording, only cut, faded and normalised (`tools/spendsfx.py`).
 
 Files were re-encoded to MP3 for the web.
 
