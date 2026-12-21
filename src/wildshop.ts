@@ -261,7 +261,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           </div>
           ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.map((hr) => {
             // every hero is shown, the locked ones as ??? with the Hero Trail level they join in (the run's own heroes never count as locked)
-            const locked = !c.heroUnlocked(hr.id) && hr.id !== R.hero && hr.id !== R.hero2;
+            const locked = !w.heroOpen(hr.id) && hr.id !== R.hero && hr.id !== R.hero2;
             return `<div class="hero-card ${hr.id === R.hero ? 'picked' : ''} ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}"><img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : esc(hr.name)}</b>${locked ? `<small>${c.joinsText(hr.id)}</small>` : ''}<span class="pw">${locked ? '???' : esc(hr.powerName)}</span></div></div>`;
           }).join('')}</div>` : ''}
           <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>

@@ -53,6 +53,8 @@ export interface CoopState {
   final: { f: number; i: number; ok: boolean[]; out?: boolean } | null;
   /** the friend's invitations this player declined (the last one goes to the friend) */
   dec: string[];
+  /** guest: the heroes the host shares (unlocked on the host's Hero Trail; empty when the host does not share them) */
+  hs: string[];
 }
 
 export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string, lit?: string | null): void }) {
@@ -78,7 +80,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     coopEnd();
     w.book = loadWild(me());
     const timer = setInterval(() => { if (w.co && w.co.timer === timer) coopSend(); }, 2000);
-    w.co = { link, id: null, hi: null, wrun: null, p: null, st: 'hi', ready: null, nr: null, joint: null, gone: false, timer, onP: null, final: null, setup: false, dec: [] };
+    w.co = { link, id: null, hi: null, wrun: null, p: null, st: 'hi', ready: null, nr: null, joint: null, gone: false, timer, onP: null, final: null, setup: false, dec: [], hs: [] };
     // a saved co-op run this version cannot read (from a newer one) is never replaced: no co-op until the game is updated
     if (w.book.coopRun !== undefined && w.book.coopRun !== null && !coopRunOf(w.book)) {
       clearInterval(timer);
@@ -129,7 +131,8 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     if (!C) return;
     // a co-op run always starts anew (it cannot be made sure the same friend comes back): no saved run is offered, so a
     // host with an older build does not carry one on either
-    if (!C.id) { C.link.send({ t: 'whi', has: null, mo: masteryTop() }); return; }
+    // the host's hello also carries the heroes they share with the friend (if they ticked it before the invite)
+    if (!C.id) { C.link.send({ t: 'whi', has: null, mo: masteryTop(), hs: C.link.share ? HEROES.filter((x) => c.heroUnlocked(x.id)).map((x) => x.id) : [] }); return; }
     if (C.final) { C.link.send({ t: 'wst', id: C.id, ...C.final, st: 'over', ok: C.final.ok }); return; }
     const R = coopHere(), K = R ? w.book.coopRun! : null;
     C.link.send({ t: 'wst', id: C.id, f: R ? R.progress : -2, i: R ? R.node : -1, ok: K?.ok ?? [], st: C.st, hero: R?.hero, balls: R?.balls, ready: C.ready, ch: K?.ch ?? null, dec: C.dec[C.dec.length - 1] ?? null });
@@ -142,6 +145,8 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     if (m.t === 'whi') {
       const first = !C.hi;
       C.hi = { has: typeof m.has === 'string' ? m.has : null, mo: num(m.mo, -1) };
+      // guest: the host's shared heroes (only known ones; the host's later hellos replace the list)
+      if (!C.link.host) C.hs = strs(m.hs).filter((id) => HEROES.some((x) => x.id === id));
       if (C.link.host) { if (C.wrun) C.link.send(C.wrun); else if (!C.setup) coopMenu(-1); }
       else if (first && !C.setup && C.st === 'hi') coopMenu(-1);
     } else if (m.t === 'wrun') { if (!C.link.host) guestRun(m); }

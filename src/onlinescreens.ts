@@ -42,6 +42,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
   function coopLink(n: NonNullable<typeof app.net>): CoopLink {
     return {
       host: n.host,
+      share: n.host && !!n.share,
       partner: n.host ? n.room.peerList.find(([id]) => id === n.peer)?.[1].name ?? n.L.names[1] : n.L.names[0],
       send: (m) => { if (app.net === n && n.peer && !n.wildGone) n.room.send(m, n.peer); },
       duel: (rid) => (n.link = new OnlineDuel(n.room, n.host ? 0 : 1, rid)),
@@ -59,6 +60,9 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
       <div class="panel online-panel" style="max-width:520px">
         <h2>${kind === 'coop' ? 'Online Co-op' : kind === 'wild' ? 'Wildwood Co-op' : kind === 'duel' ? 'Online Duel' : 'Play Online'}</h2>
         <p class="foot" style="margin:-6px 0 14px">${kind === 'coop' ? 'Team up against a boss, each on your own phone or computer' : kind === 'wild' ? 'Walk a Wildwood Run with a friend, each on your own phone or computer' : 'Duel a friend on their own phone or computer'}: open a room and send them the invite link.${kind === 'wild' ? ' To carry on a saved co-op run, open a room with the same friend again.' : ''}</p>
+        ${kind === 'wild' ? `<div class="settings" style="margin:0 0 16px">
+          <label for="s-share">Friend may pick my heroes</label><input type="checkbox" class="toggle" id="s-share"/>
+        </div>` : ''}
         <div class="menu" style="margin:auto">
           <button class="btn primary" id="b-create">Open a Room</button>
         </div>
@@ -69,7 +73,8 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
         </form>
       </div></div>`);
     on('#b-back', () => { leaveRoom(); multiplayerScreen(); });
-    on('#b-create', () => void openRoom(newRoomKey(), true, kind ?? 'duel'));
+    // Wildwood co-op: whether the friend may pick this player's heroes is decided before the room (and its invite) is made
+    on('#b-create', () => void openRoom(newRoomKey(), true, kind ?? 'duel', kind === 'wild' && !!ui.querySelector<HTMLInputElement>('#s-share')?.checked));
     $('#f-join').addEventListener('submit', (e) => {
       e.preventDefault();
       const v = ($('#i-join') as HTMLInputElement).value.trim();
@@ -79,12 +84,12 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
     });
   }
 
-  async function openRoom(key: string, host: boolean, kind: 'duel' | 'coop' | 'wild' = 'duel') {
+  async function openRoom(key: string, host: boolean, kind: 'duel' | 'coop' | 'wild' = 'duel', share = false) {
     leaveRoom();
     // the hello carries the ball trail this player wears, so the friend's game shows it on this player's balls
     const room = new Room(key, () => ({ name: myName(), host, ver: VERSION, trail: wornTrail(profile(), app.settings.ballTrail) }));
     const n = (app.net = {
-      room, host, peer: null, L: newLobby(kind), link: null, choice: RANDOM, ended: '', since: Date.now(), verClash: '',
+      room, host, peer: null, L: newLobby(kind), link: null, choice: RANDOM, ended: '', since: Date.now(), verClash: '', share: host && share,
       timer: setInterval(() => {
         if (app.net !== n) return;
         if (n.host && n.peer) sendLobby(); // the host repeats the lobby state now and then (cheap, and heals anything lost)

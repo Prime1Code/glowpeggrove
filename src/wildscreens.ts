@@ -26,6 +26,8 @@ import { createWildTree, type WildTree } from './wildtree';
 /** Wildwood co-op: the room with the friend, as main.ts hands it over. */
 export interface CoopLink {
   host: boolean;
+  /** host: the friend may pick the heroes this player has unlocked (ticked before the room was opened) */
+  share: boolean;
   /** the friend's name */
   partner: string;
   send(m: NetMsg): void;
@@ -67,6 +69,8 @@ export interface WildCore {
   startRun(): void;
   leaveTree(): void;
   wildHeroPick(first?: string): void;
+  /** a hero this player may pick: unlocked on their own Hero Trail, or (co-op guest) shared by the host */
+  heroOpen(id: string): boolean;
   resumeRun(): void;
   relicChip(id: string): string;
   curseChip(id: string): string;
@@ -166,6 +170,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     treeFrom = 'start';
     wildTree();
   }
+  const heroOpen = (id: string) => c.heroUnlocked(id) || !!co?.hs.includes(id);
   /** Back from the Skill Tree opened on the map. */
   const leaveTree = () => resumeRun();
 
@@ -173,16 +178,17 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     const twin = bookFx(book).has('twinSouls');
     // every hero is shown, the locked ones as ??? with the Hero Trail level they join in (as in the other hero picks)
     const heroes = HEROES.filter((x) => x.id !== first);
-    const open = heroes.filter((x) => c.heroUnlocked(x.id));
+    const open = heroes.filter((x) => heroOpen(x.id));
     h(`<div class="screen">
         ${c.backBtn()}
         <div class="panel levels" style="max-width:900px">
           <h2>${first ? 'Your second soul' : 'Choose your hero'}</h2>
           ${twin ? `<p class="foot" style="margin:-4px 0 10px">Twin Souls: ${first ? `${esc(heroById(first).name)} travels with a second hero. Switch between them on the map.` : 'pick two heroes for this run.'}</p>` : ''}
           <div class="heroes">${open.length ? c.randomCard(false) : ''}${heroes.map((hr) => {
-            const locked = !c.heroUnlocked(hr.id);
+            const locked = !heroOpen(hr.id);
             return `<div class="hero-card ${locked ? 'locked' : ''}" data-id="${hr.id}" data-locked="${locked}"><img src="${heroImg(hr)}" alt=""/><div><b>${locked ? '???' : esc(hr.name)}</b><small>${locked ? c.joinsText(hr.id) : esc(hr.title)}</small><span class="pw">${locked ? '???' : esc(hr.powerName)}</span></div></div>`;
           }).join('')}</div>
+          ${co?.hs.some((id) => !c.heroUnlocked(id)) ? `<div class="foot">${esc(co.link.partner || 'Your friend')} shares their heroes with you for this run.</div>` : ''}
           ${open.length < heroes.length ? '<div class="foot">Unlock more heroes on the Hero Trail.</div>' : ''}
         </div></div>`);
     on('#b-back', first ? () => wildHeroPick() : co ? () => wildTree() : startRun);
@@ -691,7 +697,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   // The shop and shrine, Wildwood Co-op and the Skill Tree are made in files of their own. They get what they share
   // with these screens as `w`: the state through getters and setters, the rest as it is.
   const w = {
-    $, bossName, c, curseChip, esc, h, leaveTree, levelEnd, mapScreen, me, nodeName, on, playNode, relicChip, relicChips, resumeRun, run, runBar, save, startRun, toast, wildHeroPick, wildMenu, wireChips, bookStats, relicCollection,
+    $, bossName, c, curseChip, esc, h, leaveTree, levelEnd, mapScreen, me, nodeName, on, playNode, relicChip, relicChips, resumeRun, run, runBar, save, startRun, toast, wildHeroPick, heroOpen, wildMenu, wireChips, bookStats, relicCollection,
     get book() { return book; }, set book(v: WildBook) { book = v; },
     get co() { return co; }, set co(v: CoopState | null) { co = v; },
     get again() { return again; }, set again(v: string | null) { again = v; },

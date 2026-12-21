@@ -758,6 +758,8 @@ let net: {
   /** Wildwood co-op: the run has been handed to the Wildwood screens / the friend has left (the room takes no one new) */
   wild?: boolean;
   wildGone?: boolean;
+  /** Wildwood co-op, host: the friend may pick the heroes this player has unlocked (ticked before the invite) */
+  share?: boolean;
 } | null = null;
 
 const JOIN_KEY = 'gg-join';
