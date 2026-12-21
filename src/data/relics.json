@@ -369,7 +369,7 @@
   {
    "id": "feather",
    "name": "Featherfall I",
-   "glyph": "🎈",
+   "glyph": "🪶",
    "rarity": 1,
    "desc": "Gravity 15% lower: longer, floatier shots.",
    "family": "feather",
@@ -396,7 +396,7 @@
   {
    "id": "feather2",
    "name": "Featherfall II",
-   "glyph": "🎈",
+   "glyph": "🪶",
    "rarity": 2,
    "desc": "Gravity 25% lower: longer, floatier shots.",
    "family": "feather",
@@ -423,7 +423,7 @@
   {
    "id": "feather3",
    "name": "Featherfall III",
-   "glyph": "🎈",
+   "glyph": "🪶",
    "rarity": 3,
    "desc": "Gravity 35% lower: longer, floatier shots.",
    "family": "feather",

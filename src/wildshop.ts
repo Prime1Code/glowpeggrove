@@ -14,6 +14,7 @@ import { closeOn, confetti, fmt, heroMedal } from './screenctx';
 import type { WildCore } from './wildscreens';
 import { revealRelics } from './relicreveal';
 import { RARITY, wareInner } from './relicmarkup';
+import { glyphHtml } from './viewshared';
 import { ballGain, ballOffering, coinFlight } from './spendfx';
 
 /** what these screens use of Wildwood Co-op (made after them, so called through `w`) */
@@ -172,7 +173,7 @@ export function createWildShop(w: WildCore & CoopLate) {
             ${here.ids.map((k) => `<button class="svc sold" disabled><span class="svc-ico curse">${curseById(k).glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curseById(k).name)} is lifted</small></span><span class="ware-sold">Sold</span></button>`).join('')}
             ${curse ? `<button class="svc" id="b-cleanse" ${R.coins < pCleanse ? 'disabled' : ''}><span class="svc-ico curse">${curse.glyph}</span><span class="svc-t"><b>Cleanse a curse</b><small>${esc(curse.name)} is lifted</small></span>${price(pCleanse, R.coins >= pCleanse)}</button>` : ''}
           </div>
-          ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${mine.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${relicById(id)!.glyph}</span><span class="svc-t"><b>${esc(relicById(id)!.name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
+          ${pawn ? `<h3 class="shop-h"><span>Pawnbroker</span></h3><div class="shop-svcs">${mine.map((id) => `<button class="svc sell" data-sell="${id}"><span class="svc-ico">${glyphHtml(relicById(id)!.glyph)}</span><span class="svc-t"><b>${esc(relicById(id)!.name)}</b><small>Sell for half its price</small></span><span class="price plus"><img src="${PEG_ART.gold}" alt=""/>+${sellPrice(id)}</span></button>`).join('')}</div>` : ''}
           <div class="shop-foot"><button class="btn primary" id="b-leave">Leave the shop</button></div>
         </div></div>`);
     wireChips();

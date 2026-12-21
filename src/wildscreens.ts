@@ -16,7 +16,7 @@ import {
 } from './wildwood';
 import { WildMap, SEASONS, seasonOf, NODE_ART, PEG_ART, type MapPick } from './wildview';
 import { closeOn, confetti, fmt, heroMedal, type Ctx } from './screenctx';
-import { chipTip } from './viewshared';
+import { chipTip, glyphArt, glyphHtml } from './viewshared';
 import type { ReplayScreens } from './replayscreens';
 import type { SaveSlot } from './storage';
 import { createWildShop, type WildShop } from './wildshop';
@@ -240,7 +240,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   }
 
   // a relic's or curse's name and text show in a tooltip over the chip: on a tap, and with a mouse on hover
-  const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" aria-label="${esc(`${r.name}: ${r.desc}`)}" data-tip="r${r.rarity}" data-name="${esc(r.name)}" data-label="${RARITY[r.rarity]}" data-desc="${esc(r.desc)}">${r.glyph}</button>` : ''; };
+  const relicChip = (id: string) => { const r = relicById(id); return r ? `<button class="relic r${r.rarity}" aria-label="${esc(`${r.name}: ${r.desc}`)}" data-tip="r${r.rarity}" data-name="${esc(r.name)}" data-label="${RARITY[r.rarity]}" data-desc="${esc(r.desc)}"${glyphArt(r.glyph) ? ` data-img="${esc(glyphArt(r.glyph)!)}"` : ''}>${glyphHtml(r.glyph)}</button>` : ''; };
   const curseChip = (id: string) => { const k = curseById(id); return k ? `<button class="relic curse" aria-label="${esc(`${k.name}: ${k.desc}`)}" data-tip="curse" data-name="${esc(k.name)}" data-label="Curse" data-desc="${esc(k.desc)}">${k.glyph}</button>` : ''; };
   const relicChips = (R: RunState) => R.relics.map(relicChip).join('') + R.curses.map(curseChip).join('') || undefined;
   const COINS_HELP = 'Coins are the run\'s money. Every cleared level pays 15 plus 2 for each step of Progress (elites 30 more), gold pegs pay too, and skipping a relic gives 15. Spend them in shops on relics, balls or a cleansing. They are gone when the run ends: Seeds of Light are what you keep.';

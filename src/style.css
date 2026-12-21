@@ -1173,6 +1173,7 @@ select {
 /* a longer tooltip (the coins, the mastery tiers in the run bar): wider, but never wider than the screen */
 .chip-tip.wide { max-width: min(400px, calc(100vw - 16px)); }
 .ct-glyph img { display: block; width: 24px; height: 24px; }
+.glyph-img { display: block; width: 1.2em; height: 1.2em; }
 .ct-head .ware-rar:empty { display: none; }
 .chip-tip p b { font-weight: 700; color: #ffd76a; }
 .chip-tip.mastery { border-color: #ff9a80; }
