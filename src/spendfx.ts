@@ -4,7 +4,7 @@
 // nothing. The pieces fly in a layer of their own on the page (outside the screens, which are drawn anew after a
 // purchase); a tap anywhere ends the show at once, and with reduced motion only the counter changes.
 
-import { audio } from './audio';
+import { audio, type SfxName } from './audio';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -21,23 +21,23 @@ const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 let stop: (() => void) | null = null;
 
 /** pieces flying from `from` to `to` in an arc, one after another; `land(k)` when piece k (0 ...) arrives;
- *  `end` once all have (or the show was cut short); returns the pieces' elements for the caller's own finish */
+ *  `end(cut)` once all have, or at once with `cut` true when a tap (or the next show) ended it early */
 function fly(opts: {
   from: Element; to: Element; n: number; make: () => HTMLElement; gap: number; time: number; lift: number;
-  land: (k: number) => void; end: () => void; sink?: number;
+  land: (k: number) => void; end: (cut: boolean) => void; sink?: number;
 }) {
   stop?.();
   const L = layer(), a = centre(opts.from), b = centre(opts.to);
   const pieces = Array.from({ length: opts.n }, () => { const p = opts.make(); p.style.opacity = '0'; L.appendChild(p); return p; });
   const t0 = performance.now(), sink = opts.sink ?? 0, total = (opts.n - 1) * opts.gap + opts.time + sink;
   let landed = 0, raf = 0, over = false;
-  const finish = () => {
+  const finish = (cut: unknown = true) => {
     if (over) return;
     over = true; cancelAnimationFrame(raf); removeEventListener('pointerdown', finish, true);
     for (; landed < opts.n; landed++) opts.land(landed);
     pieces.forEach((p) => p.remove());
     if (stop === finish) stop = null;
-    opts.end();
+    opts.end(cut === true || cut instanceof Event);
   };
   stop = finish;
   addEventListener('pointerdown', finish, true);
@@ -61,19 +61,20 @@ function fly(opts: {
       p.style.opacity = String(Math.min(1, s * 6));
       p.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${1 + 0.25 * Math.sin(Math.PI * t)})`;
     });
-    if (e >= total) { finish(); return; }
+    if (e >= total) { finish(false); return; }
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
 }
 
 /** Coins spent in the shop: `spent` coins fly from the coin counter (`counter`, its number in a <b>, already showing
- *  what is left) to `to`; the number counts down from `before` as they land. */
-export function coinFlight(counter: HTMLElement | null, to: Element | null, spent: number, before: number, coinImg: string) {
+ *  what is left) to `to`; the number counts down from `before` as they land. `then(cut)` once they have (`cut`: a tap
+ *  ended it early, or there was no show) */
+export function coinFlight(counter: HTMLElement | null, to: Element | null, spent: number, before: number, coinImg: string, then?: (cut: boolean) => void) {
   const num = counter?.querySelector('b');
-  if (!counter || !num || !to || spent <= 0) return;
+  if (!counter || !num || !to || spent <= 0) { then?.(true); return; }
   const after = before - spent;
-  if (reduced()) { num.textContent = String(after); return; }
+  if (reduced()) { num.textContent = String(after); then?.(true); return; }
   const n = Math.max(4, Math.min(8, Math.round(spent / 15)));
   num.textContent = String(before);
   counter.classList.add('spending');
@@ -84,7 +85,7 @@ export function coinFlight(counter: HTMLElement | null, to: Element | null, spen
       num.textContent = String(Math.round(before - spent * (k + 1) / n));
       audio.play('gem', { volume: 0.3, rate: 1.5 + (k % 3) * 0.12, minGap: 0.03 });
     },
-    end: () => { num.textContent = String(after); counter.classList.remove('spending'); },
+    end: (cut) => { num.textContent = String(after); counter.classList.remove('spending'); then?.(cut); },
   });
 }
 
@@ -125,5 +126,29 @@ export function ballOffering(counter: HTMLElement | null, to: HTMLElement | null
       // the glow rises a moment longer; the screen stays blocked until the next one is up
       setTimeout(() => { block.remove(); to.classList.remove('offering'); done(); }, glowed ? 380 : 0);
     },
+  });
+}
+
+/** Balls gained (bought in the shop, rested at a shrine): they float from `from` to the ball counter (`counter`, its
+ *  number in a <b>), which counts up from `before` as they arrive, each with a rising note; then `done`. `block`: the
+ *  screen takes no other pick meanwhile (the shrine, whose next screen comes after). At most 8 balls fly; the counter
+ *  still counts all of them. */
+export function ballGain(counter: HTMLElement | null, from: Element | null, gained: number, before: number, done?: () => void, block = false) {
+  const num = counter?.querySelector('b');
+  const after = before + gained;
+  if (!counter || !num || !from || gained <= 0 || reduced()) { if (num) num.textContent = String(after); done?.(); return; }
+  const n = Math.min(8, gained);
+  num.textContent = String(before);
+  counter.classList.add('gaining');
+  const wall = block ? document.createElement('div') : null;
+  if (wall) { wall.className = 'spend-block'; document.body.appendChild(wall); }
+  fly({
+    from, to: counter, n, gap: 110, time: 560, lift: 60,
+    make: () => { const b = document.createElement('i'); b.className = 'ico-ball spend-ball'; return b; },
+    land: (k) => {
+      num.textContent = String(Math.round(before + gained * (k + 1) / n));
+      audio.play(`note${String(6 + Math.min(k, 9)).padStart(2, '0')}` as SfxName, { volume: 0.45, minGap: 0.03 });
+    },
+    end: () => { num.textContent = String(after); counter.classList.remove('gaining'); wall?.remove(); done?.(); },
   });
 }

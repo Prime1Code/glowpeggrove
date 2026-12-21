@@ -14,7 +14,7 @@ import { closeOn, confetti, fmt, heroMedal } from './screenctx';
 import type { WildCore } from './wildscreens';
 import { revealRelics } from './relicreveal';
 import { RARITY, wareInner } from './relicmarkup';
-import { ballOffering, coinFlight } from './spendfx';
+import { ballGain, ballOffering, coinFlight } from './spendfx';
 
 /** what these screens use of Wildwood Co-op (made after them, so called through `w`) */
 interface CoopLate {
@@ -201,10 +201,21 @@ export function createWildShop(w: WildCore & CoopLate) {
       save(); shopScreen();
     })));
     // coins spent fly from the coin counter to what was bought (on the shop drawn anew, the counter showing what is left)
-    const spent = (cost: number, to: string | (() => Element | null)) =>
-      coinFlight(c.ui.querySelector<HTMLElement>('#rb-coins'), typeof to === 'string' ? c.ui.querySelector(to) : to(), cost, run().coins + cost, PEG_ART.gold);
+    const spent = (cost: number, to: string | (() => Element | null), then?: (cut: boolean) => void) =>
+      coinFlight(c.ui.querySelector<HTMLElement>('#rb-coins'), typeof to === 'string' ? c.ui.querySelector(to) : to(), cost, run().coins + cost, PEG_ART.gold, then);
     const buy = (sel: string, act: () => void) => on(sel, () => confirmPick($(sel), 'Buy', act));
-    buy('#b-balls', () => { if (R.coins >= pBalls) { R.coins -= pBalls; R.balls += 3; S.balls++; save(); shopScreen(); spent(pBalls, '#b-balls .svc-ico'); } });
+    buy('#b-balls', () => {
+      if (R.coins < pBalls) return;
+      R.coins -= pBalls; R.balls += 3; S.balls++; save(); shopScreen();
+      // the coins fly to the balls first, then the 3 balls fly from there to the ball counter (it shows the old number
+      // until they come; a tap shows the new one at once)
+      const balls = c.ui.querySelector<HTMLElement>('#rb-balls'), num = balls?.querySelector('b');
+      if (num) num.textContent = String(R.balls - 3);
+      spent(pBalls, '#b-balls .svc-ico', (cut) => {
+        if (cut) { if (num) num.textContent = String(run().balls); return; }
+        ballGain(balls, c.ui.querySelector('#b-balls .svc-ico'), 3, run().balls - 3);
+      });
+    });
     buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; w.book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light'); save(); shopScreen(); spent(pSeed, '#b-seed .svc-ico'); } });
     buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; here.ids.push(k); toast(`${curseById(k).name} is gone`); save(); shopScreen(); spent(pCleanse, () => [...c.ui.querySelectorAll('.shop-svcs .svc.sold .svc-ico')].pop() ?? null); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
@@ -260,7 +271,12 @@ export function createWildShop(w: WildCore & CoopLate) {
     const relic = (salt: number, show = rewardScreen) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'shrine', salt), true, salt, SHRINE_LEGEND_CHANCE, [], SHRINE_LEGEND_SALT), rare: true }; save(); show(); };
     // like the shop: nothing happens on the first tap, the picked option is shown again and only its button does it
     const pick = (sel: string, ok: string, act: () => void) => on(sel, () => confirmPick($(sel), ok, act));
-    pick('#b-rest', 'Rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
+    pick('#b-rest', 'Rest', () => {
+      const before = R.balls;
+      R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save();
+      // saved; the balls float from the shrine to the ball counter, then the map
+      ballGain(c.ui.querySelector<HTMLElement>('#rb-balls'), c.ui.querySelector('#b-rest .svc-ico'), n, before, mapScreen, true);
+    });
     pick('#b-wash', 'Wash away', () => {
       if (!R.curses.length) return;
       const k = R.curses.shift()!;

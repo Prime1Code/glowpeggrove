@@ -1747,4 +1747,5 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 @keyframes spendGlow { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1.8); } }
 .spend-block { position: fixed; inset: 0; z-index: 59; }
 .rb-pill.spending b { color: #ffe27a; }
+.rb-pill.gaining b { color: #b8ffd0; }
 .svc-ico.offering { border-color: rgba(150, 255, 200, 0.9); box-shadow: 0 0 18px rgba(120, 255, 180, 0.55); }
