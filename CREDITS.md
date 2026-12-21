@@ -93,10 +93,11 @@ flame and air noise), mixed with a synthetic plate reverb:
 - Card flip `flip` (swish) and `flipland` (snap), relic reveal: the library has no paper or playing card, so a shaker rustle (Camo's Shaker) for
   the swish of the turning card and a quiet slapstick, its wooden body filtered away, for the snap as it lands
   (`tools/cardflip.py`).
-- Spending and gaining in a Wildwood Run (`src/spendfx.ts`): `coin` a finger cymbal ting for each coin that lands,
-  `ballin` a glockenspiel G5 for each ball that arrives (raised a step of the scale per ball), `sink` a short burst of
-  bubbles (Miscellania) for each ball offered at a shrine, `chimes` ascending wind chimes for the glow rising from its
-  water. Each is one recording, only cut, faded and normalised (`tools/spendsfx.py`).
+- Spending and gaining in a Wildwood Run (`src/spendfx.ts`, `tools/spendsfx.py`), built like the other effects (layered
+  VSCO samples in C major pentatonic, stereo plate reverb): `coin` glockenspiel C7 and a soft triangle for each coin
+  that lands, `till` sleigh bells and a glockenspiel arpeggio C-E-G-C when a purchase is done, `sink` the game's own
+  water drop (lowered) and a soft glockenspiel G4 for each ball offered at a shrine, `glow` a harp arpeggio C-E-G-D-C
+  and a bell tree for the glow rising from its water. A ball that arrives plays the peg notes, a step higher each.
 
 Files were re-encoded to MP3 for the web.
 
