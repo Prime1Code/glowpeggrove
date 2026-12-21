@@ -535,11 +535,18 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         M.setPartner(P && !C.gone && ph && Number.isInteger(P.f) && Number.isInteger(P.i) && P.f >= -1 ? { f: P.f, i: P.i, src: heroImg(ph), name: C.link.partner || 'Friend' } : null);
       };
       mate();
+      // the friend's status comes every two seconds: only what changed is touched (redrawing the whole map each
+      // time made it flicker)
+      const seen = () => `${C.p?.f}:${C.p?.i}|${coopBlock() ?? ''}`;
+      let was = seen();
       C.onP = () => {
         if (co !== C || (C.st !== 'map' && C.st !== 'trail') || wmap !== M) return;
         mate();
-        const line = c.ui.querySelector('#wc-line');
-        if (line) line.innerHTML = partnerLine();
+        const line = c.ui.querySelector('#wc-line'), text = partnerLine();
+        if (line && line.innerHTML !== text) line.innerHTML = text;
+        const now = seen();
+        if (now === was) return;
+        was = now;
         if (!c.ui.querySelector('.wm-dlg')) info(cur);
       };
     }

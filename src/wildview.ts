@@ -240,9 +240,11 @@ export class WildMap {
       txt(b, '', { class: 'wm-mname', y: -76, 'font-size': 14, 'stroke-width': 3.5 });
       this.mate = h;
     }
-    this.mate.querySelector('.wm-mface')!.setAttribute('href', p.src);
+    // set again only when changed (it comes with every status of the friend; a picture set anew can blink)
+    const face = this.mate.querySelector('.wm-mface')!, nm = this.mate.querySelector('.wm-mname')!;
+    if (face.getAttribute('href') !== p.src) face.setAttribute('href', p.src);
     const n = p.name.length > 14 ? `${p.name.slice(0, 13)}…` : p.name;
-    this.mate.querySelector('.wm-mname')!.textContent = n;
+    if (nm.textContent !== n) nm.textContent = n;
     this.mateAt = { f: p.f, i: p.i };
     this.placeMate();
   }

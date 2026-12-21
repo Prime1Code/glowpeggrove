@@ -26,7 +26,8 @@ interface CoopReady { f: number; i: number; hero: string; balls: number; mods: P
 /** `seed`: the level's seed, drawn anew by the host for every start; only sent when both players' builds read it
  *  (both ready messages carry `rs`), otherwise both work it out from the run and the stop, as before. */
 interface CoopGo { rid: string; f: number; i: number; heroes: [string, string]; balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; field: Partial<Mods>; target: number; seed?: number; cu?: [SideCurse, SideCurse] }
-interface CoopPartner { f: number; i: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null; out: boolean }
+/** `pv`: the stop they came from on the step before (-1: none, at the camp or on the first step) */
+interface CoopPartner { f: number; i: number; pv: number; ok: boolean[]; done: number; st: string; hero?: string; balls: number; ready: CoopReady | null; ch: { f: number; choices: string[] } | null; dec: string | null; out: boolean }
 export interface CoopState {
   link: CoopLink;
   /** the run's id (null until the host has said which run is played) */
@@ -135,7 +136,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     if (!C.id) { C.link.send({ t: 'whi', has: null, mo: masteryTop(), hs: C.link.share ? HEROES.filter((x) => c.heroUnlocked(x.id)).map((x) => x.id) : [] }); return; }
     if (C.final) { C.link.send({ t: 'wst', id: C.id, ...C.final, st: 'over', ok: C.final.ok }); return; }
     const R = coopHere(), K = R ? w.book.coopRun! : null;
-    C.link.send({ t: 'wst', id: C.id, f: R ? R.progress : -2, i: R ? R.node : -1, ok: K?.ok ?? [], st: C.st, hero: R?.hero, balls: R?.balls, ready: C.ready, ch: K?.ch ?? null, dec: C.dec[C.dec.length - 1] ?? null });
+    C.link.send({ t: 'wst', id: C.id, f: R ? R.progress : -2, i: R ? R.node : -1, pv: R ? prevStop(R) : -1, ok: K?.ok ?? [], st: C.st, hero: R?.hero, balls: R?.balls, ready: C.ready, ch: K?.ch ?? null, dec: C.dec[C.dec.length - 1] ?? null });
   }
   const coopSt = (st: string) => { if (w.co) { w.co.st = st; w.co.onP = null; coopSend(); } };
 
@@ -231,7 +232,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     const ok = Array.isArray(m.ok) ? m.ok.map((x) => x === true) : [];
     const rd = objOrNull(m.ready), ch = objOrNull(m.ch);
     C.p = {
-      f: num(m.f, -2), i: num(m.i, -1), ok, done: ok.length - 1, st: String(m.st ?? ''),
+      f: num(m.f, -2), i: num(m.i, -1), pv: num(m.pv, -1), ok, done: ok.length - 1, st: String(m.st ?? ''),
       hero: typeof m.hero === 'string' && HEROES.some((x) => x.id === m.hero) ? m.hero : undefined, balls: num(m.balls, 0),
       ready: rd && typeof rd.hero === 'string' && HEROES.some((x) => x.id === rd.hero) ? { f: num(rd.f, -9), i: num(rd.i, -9), hero: rd.hero, balls: Math.max(1, num(rd.balls, 1)), mods: objOrNull(rd.mods) ?? {}, target: num(rd.target, 0), inv: typeof rd.inv === 'string' ? rd.inv.slice(0, 16) : undefined, help: rd.help === true, rs: rd.rs === 1 ? 1 : undefined, field: fieldList(rd.field), cu: curseOf(rd.cu) } : null,
       ch: ch ? { f: num(ch.f, -9), choices: strs(ch.choices) } : null, dec: typeof m.dec === 'string' ? m.dec.slice(0, 16) : null, out: m.out === true,
@@ -323,17 +324,26 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     return `${pn()}${p.hero ? ` · ${esc(heroById(p.hero).name)}` : ''} · Progress ${Math.max(1, p.f + 1)} · ${esc(where)} · ${COOP_ST[p.st] ?? 'on the way'} · ${p.balls} balls${C.link.away() ? ' · connection dropped' : ''}`;
   };
 
+  /** The stop this player came from on the step before (-1: none). */
+  function prevStop(R: RunState) { return R.progress > 0 ? (R.path ?? [])[R.progress - 1] ?? -1 : -1; }
   /** Where a player stands in the run, for who can play a stop together. */
-  interface Spot { f: number; i: number; done: number; balls: number }
-  const mine = (): Spot => { const R = run(); return { f: R.progress, i: R.node, done: w.book.coopRun!.ok.length - 1, balls: R.balls }; };
-  const theirs = (): Spot | null => { const p = w.co?.p; return p && p.f >= -1 ? { f: p.f, i: p.i, done: p.done, balls: p.balls } : null; };
+  interface Spot { f: number; i: number; pv: number; done: number; balls: number }
+  const mine = (): Spot => { const R = run(); return { f: R.progress, i: R.node, pv: prevStop(R), done: w.book.coopRun!.ok.length - 1, balls: R.balls }; };
+  const theirs = (): Spot | null => { const p = w.co?.p; return p && p.f >= -1 ? { f: p.f, i: p.i, pv: p.pv, done: p.done, balls: p.balls } : null; };
   /** Can this player play stop (f, i) of the shared map? 'join': it is their stop too (they stand on it, or their
-   *  trail leads there on this step); 'help': they are through this step already and lend a hand with their balls;
-   *  null: not now. */
+   *  trail leads there on this step, or they stand on another stop of this step not played yet that the same stop
+   *  before leads to as well: they go over to it); 'help': they are through this step already and lend a hand with
+   *  their balls; null: not now. */
   function joinable(a: Spot | null, f: number, i: number): 'join' | 'help' | null {
     if (!a || a.balls < 1) return null;
     if (a.done >= f) return 'help';
-    if (a.f === f) return a.i === i ? 'join' : null;
+    if (a.f === f) {
+      if (a.i === i) return 'join';
+      // another stop of this step, not played yet: the stop they came from leads here too
+      if (a.done < f - 1) return null;
+      const from = f === 0 ? run().map[0].map((_, k) => k) : a.pv >= 0 ? run().map[f - 1]?.[a.pv]?.next ?? [] : [];
+      return from.includes(i) ? 'join' : null;
+    }
     if (a.f !== f - 1 || a.done < f - 1) return null;
     const next = f === 0 ? run().map[0].map((_, k) => k) : run().map[f - 1]?.[a.i]?.next ?? [];
     return next.includes(i) ? 'join' : null;
