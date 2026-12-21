@@ -7,7 +7,7 @@
 import { Vec2 } from 'planck';
 import { FIELD_H, FIELD_W } from '../levels';
 import type { PowerId } from '../heroes';
-import { Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS, CHARGED_POWERS, SHADOW_TURN, type Spot } from './rules';
+import { Peg, Ball, ARROW_SPEED, LUCKY_WHEEL, VINE_PER_HIT, RUMBLE_RADIUS, CHARGED_POWERS, SHADOW_SPEED, type Spot } from './rules';
 import type { Game } from './Game';
 import type { CloneDirection } from './mods';
 
@@ -86,31 +86,22 @@ export const powerMethods = {
     this.ev.popup('Piercing Arrow!', x, y + 0.7, '#c8ff9a', true);
   },
 
-  /** Shadow Step (charged): a ball falling out slips through the shadows and drops in again from the top; a relic
-   *  makes one charge do it more than once in the same shot (`Mods.shadowRepeat`, Night Veil). Those returns come out
-   *  of the same rift at the top as the charge's first one (the portal stays put), each turned a little from the
-   *  first one's direction (+12°, −12°, +24° …), so the ball takes a new path every time. True when it did. */
+  /** Shadow Step (charged): a ball falling out slips through the shadows and drops in again from the top, above
+   *  where it fell, flying on the way it fell, at most at SHADOW_SPEED. A relic makes one charge do it more than once
+   *  in the same shot (`Mods.shadowRepeat`, Night Veil): each of those returns is just the power again. True when it did. */
   shadowStep(this: Game, ball: Ball, x: number, vel: Vec2): boolean {
     const y = ball.body.getPosition().y;
     if (!(y < -0.6 && !this.finaleActive && this.chargePower === 'shadowstep' && (this.shadowFree > 0 || this.powerCharges > 0))) return false;
-    const b = ball.body, P = this.shadowPortal;
-    let nx: number;
-    if (this.shadowFree > 0 && P) {
-      // a return from the relic: the same rift, a little turned
-      this.shadowFree--;
-      const k = ++P.k, turn = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * SHADOW_TURN, c = Math.cos(turn), s = Math.sin(turn);
-      nx = P.x;
-      this.postStep.push(() => { b.setPosition(new Vec2(nx, FIELD_H - 2.2)); b.setLinearVelocity(new Vec2(P.vx * c - P.vy * s, P.vx * s + P.vy * c)); });
-    } else {
-      // a charge: the ball drops in again above where it fell, as Shadow Step always did
-      if (this.shadowFree > 0) this.shadowFree--;
-      else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
-      nx = Math.max(1, Math.min(FIELD_W - 1, x));
-      const portal = { x: nx, vx: 0, vy: -2, k: 0 };
-      this.shadowPortal = portal;
-      // `vel` is the ball's own velocity, read after the physics step (as always; replays rely on it)
-      this.postStep.push(() => { portal.vx = vel.x * 0.4; b.setPosition(new Vec2(nx, FIELD_H - 2.2)); b.setLinearVelocity(new Vec2(portal.vx, portal.vy)); });
-    }
+    // a return from the relic is free; otherwise it takes a charge, and each charge brings the relic's returns again
+    if (this.shadowFree > 0) this.shadowFree--;
+    else { this.powerCharges--; this.shadowFree = this.mods.shadowRepeat; }
+    const b = ball.body, nx = Math.max(1, Math.min(FIELD_W - 1, x));
+    // `vel` is the ball's own velocity, read after the physics step (replays rely on it)
+    this.postStep.push(() => {
+      const l = Math.hypot(vel.x, vel.y), k = l > SHADOW_SPEED ? SHADOW_SPEED / l : 1;
+      b.setPosition(new Vec2(nx, FIELD_H - 2.2));
+      b.setLinearVelocity(new Vec2(vel.x * k, vel.y * k));
+    });
     this.ev.power('shadowstep', x, 0.2);
     ball.slowTime = 0;
     this.ev.popup('Shadow Step!', nx, FIELD_H - 2.6, '#d0a8ff', true);
