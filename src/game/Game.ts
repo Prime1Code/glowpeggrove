@@ -830,7 +830,7 @@ export class Game {
         for (let f = ball.body.getFixtureList(); f; f = f.getNext()) f.setSensor(true);
       }
       // charged Shadow Step: a ball falling out drops in again from the top (powers.ts)
-      if (this.shadowStep(ball, pos.x, vel)) continue;
+      if (this.shadowStep(ball, pos.x)) continue;
       if (pos.y < -1.2) {
         ball.alive = false;
         this.ev.ballOut(pos.x);

@@ -126,17 +126,22 @@ export const hitMethods = {
       const to = this.pegs[peg.partner];
       if (!to || to.removed) return;
       if (ball && ball.alive && !ball.fire) {
-        // the ball comes out of the other portal with the same speed, just beyond it
+        // the ball comes out of the other portal just beyond it
         const v = ball.body.getLinearVelocity(), l = Math.max(0.5, v.length());
-        const x = to.x + (v.x / l) * (PEG_R + BALL_R + 0.08), y = to.y + (v.y / l) * (PEG_R + BALL_R + 0.08);
-        const b = ball.body;
-        this.postStep.push(() => { b.setPosition(new Vec2(x, y)); });
-        ball.prevX = x; ball.prevY = y;
+        this.portalJump(ball, to.x + (v.x / l) * (PEG_R + BALL_R + 0.08), to.y + (v.y / l) * (PEG_R + BALL_R + 0.08));
         ball.lastHitX = to.x; ball.lastHitY = to.y;
         this.ev.special?.('portal', peg.x, peg.y, to.x, to.y);
       }
       if (!to.lit) this.hitPeg(to, null, true);
     }
+  },
+
+  /** A portal (portal peg, Shadow Step's rift) moves the ball to (x, y), after the physics step; it keeps its speed
+   *  and direction, and is drawn there at once (no streak across the field). */
+  portalJump(this: Game, ball: Ball, x: number, y: number) {
+    const b = ball.body;
+    this.postStep.push(() => { b.setPosition(new Vec2(x, y)); });
+    ball.prevX = x; ball.prevY = y;
   },
 
   /** Gold, bomb, ice and portal pegs from the mods, on blue round pegs picked by the seed. */
