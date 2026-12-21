@@ -84,7 +84,7 @@
    "name": "Amethyst Lens I",
    "glyph": "💜",
    "rarity": 1,
-   "desc": "The bonus peg scores half again as much.",
+   "desc": "The bonus peg scores 1.5x.",
    "family": "amethyst",
    "tier": 1,
    "avail": {
@@ -112,7 +112,7 @@
    "name": "Amethyst Lens II",
    "glyph": "💜",
    "rarity": 2,
-   "desc": "The bonus peg scores double.",
+   "desc": "The bonus peg scores 2x.",
    "family": "amethyst",
    "tier": 2,
    "avail": {
@@ -140,7 +140,7 @@
    "name": "Amethyst Lens III",
    "glyph": "💜",
    "rarity": 3,
-   "desc": "The bonus peg scores two and a half times.",
+   "desc": "The bonus peg scores 2.5x.",
    "family": "amethyst",
    "tier": 3,
    "avail": {
@@ -270,7 +270,7 @@
    "name": "Heartwood Crown",
    "glyph": "👑",
    "rarity": 5,
-   "desc": "Every peg scores double.",
+   "desc": "Every peg scores 2x.",
    "avail": {
     "normal": true,
     "mastery": [
@@ -2936,7 +2936,7 @@
    "name": "Tremor Stone I",
    "glyph": "🪨",
    "rarity": 3,
-   "desc": "Rumble Burst: the shockwave reaches a quarter further.",
+   "desc": "Rumble Burst: the shockwave reaches 1.25x as far.",
    "family": "tremorstone",
    "tier": 1,
    "fits": "rumble",
@@ -2964,7 +2964,7 @@
    "name": "Tremor Stone II",
    "glyph": "🪨",
    "rarity": 4,
-   "desc": "Rumble Burst: the shockwave reaches half again as far.",
+   "desc": "Rumble Burst: the shockwave reaches 1.5x as far.",
    "family": "tremorstone",
    "tier": 2,
    "fits": "rumble",
@@ -2992,7 +2992,7 @@
    "name": "Tremor Stone III",
    "glyph": "🪨",
    "rarity": 5,
-   "desc": "Rumble Burst: the shockwave reaches three quarters further.",
+   "desc": "Rumble Burst: the shockwave reaches 1.75x as far.",
    "family": "tremorstone",
    "tier": 3,
    "fits": "rumble",
@@ -3606,7 +3606,7 @@
    "name": "Lucky Shot I",
    "glyph": "🎲",
    "rarity": 1,
-   "desc": "3% of your shots score double: every point of that shot counts twice.",
+   "desc": "3% of your shots score 2x.",
    "family": "luckyshot",
    "tier": 1,
    "avail": {
@@ -3635,7 +3635,7 @@
    "name": "Lucky Shot II",
    "glyph": "🎲",
    "rarity": 2,
-   "desc": "6% of your shots score double: every point of that shot counts twice.",
+   "desc": "6% of your shots score 2x.",
    "family": "luckyshot",
    "tier": 2,
    "avail": {
@@ -3664,7 +3664,7 @@
    "name": "Lucky Shot III",
    "glyph": "🎲",
    "rarity": 3,
-   "desc": "9% of your shots score double: every point of that shot counts twice.",
+   "desc": "9% of your shots score 2x.",
    "family": "luckyshot",
    "tier": 3,
    "avail": {
@@ -3693,7 +3693,7 @@
    "name": "Lucky Shot IV",
    "glyph": "🎲",
    "rarity": 4,
-   "desc": "12% of your shots score double: every point of that shot counts twice.",
+   "desc": "12% of your shots score 2x.",
    "family": "luckyshot",
    "tier": 4,
    "avail": {
@@ -3722,7 +3722,7 @@
    "name": "Lucky Shot V",
    "glyph": "🎲",
    "rarity": 5,
-   "desc": "15% of your shots score double: every point of that shot counts twice.",
+   "desc": "15% of your shots score 2x.",
    "family": "luckyshot",
    "tier": 5,
    "avail": {
