@@ -244,7 +244,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     const pips = Array.from({ length: N }, (_, k) => `<i class="${k < step ? 'on' : ''}${k === N - 1 ? ' boss' : ''}"></i>`).join('');
     return `<div class="run-bar">
       <span class="rb-heroes"><img src="${heroImg(hr)}" alt="" title="${esc(hr.name)}"/>${h2 ? `<button class="rb-swap" id="b-swap" ${map ? '' : 'disabled'} title="Twin Souls: switch to ${esc(h2.name)}"><img src="${heroImg(h2)}" alt=""/></button>` : ''}</span>
-      <span class="rb-pill" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
+      <span class="rb-pill" id="rb-balls" title="Balls"><i class="ico-ball"></i><b>${R.balls}</b><small>balls</small></span>
       <span class="rb-pill gold" id="rb-coins" data-tip="coins" data-wide data-name="Coins" data-img="${PEG_ART.gold}" data-desc="${esc(COINS_HELP)}"><img class="ico-peg" src="${PEG_ART.gold}" alt=""/><b>${R.coins}</b><small>coins</small><button class="qm" id="b-coins" aria-label="What are coins?">?</button></span>
       ${masteryTier >= 0 ? `<span class="rb-mastery" tabindex="0" role="button" aria-label="${esc(`${MASTERY_TIERS[masteryTier].name}: ${MASTERY_TIERS.slice(0, masteryTier + 1).map((t) => `${t.title}: ${t.desc}`).join(' ')}`)}"
         data-tip="mastery" data-wide data-name="${esc(MASTERY_TIERS[masteryTier].name)}" data-label="This run" data-img="${PEG_ART.red}"

@@ -1,0 +1,129 @@
+// Spending in a Wildwood Run, shown: coins fly from the run bar's coin counter to what was bought in the shop, and the
+// balls offered at a shrine float from the ball counter to the offering and sink there in rings of water, then a glow
+// rises. Only a show: the purchase or offering is done and saved before it starts, so closing the game halfway loses
+// nothing. The pieces fly in a layer of their own on the page (outside the screens, which are drawn anew after a
+// purchase); a tap anywhere ends the show at once, and with reduced motion only the counter changes.
+
+import { audio } from './audio';
+
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** the layer the pieces fly in (above every screen, never in the way of a tap) */
+function layer() {
+  let el = document.querySelector<HTMLElement>('.spend-fx');
+  if (!el) { el = document.createElement('div'); el.className = 'spend-fx'; document.body.appendChild(el); }
+  return el;
+}
+const centre = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+/** One show at a time: a new one (or a tap) ends the one running, its counter at its final number. */
+let stop: (() => void) | null = null;
+
+/** pieces flying from `from` to `to` in an arc, one after another; `land(k)` when piece k (0 ...) arrives;
+ *  `end` once all have (or the show was cut short); returns the pieces' elements for the caller's own finish */
+function fly(opts: {
+  from: Element; to: Element; n: number; make: () => HTMLElement; gap: number; time: number; lift: number;
+  land: (k: number) => void; end: () => void; sink?: number;
+}) {
+  stop?.();
+  const L = layer(), a = centre(opts.from), b = centre(opts.to);
+  const pieces = Array.from({ length: opts.n }, () => { const p = opts.make(); p.style.opacity = '0'; L.appendChild(p); return p; });
+  const t0 = performance.now(), sink = opts.sink ?? 0, total = (opts.n - 1) * opts.gap + opts.time + sink;
+  let landed = 0, raf = 0, over = false;
+  const finish = () => {
+    if (over) return;
+    over = true; cancelAnimationFrame(raf); removeEventListener('pointerdown', finish, true);
+    for (; landed < opts.n; landed++) opts.land(landed);
+    pieces.forEach((p) => p.remove());
+    if (stop === finish) stop = null;
+    opts.end();
+  };
+  stop = finish;
+  addEventListener('pointerdown', finish, true);
+  // a little spread, so the pieces do not fly as one
+  const jitter = pieces.map((_, k) => ({ dx: ((k * 37) % 11 - 5) * 2.4, lift: opts.lift * (0.85 + ((k * 53) % 7) / 20) }));
+  const frame = (now: number) => {
+    const e = now - t0;
+    pieces.forEach((p, k) => {
+      const s = (e - k * opts.gap) / opts.time;
+      if (s < 0) return;
+      if (s >= 1) {
+        if (k >= landed) { landed = k + 1; opts.land(k); }
+        // sinking (the shrine): shrinks and fades where it landed
+        const q = sink ? Math.min(1, (e - k * opts.gap - opts.time) / sink) : 1;
+        p.style.opacity = String(1 - q);
+        p.style.transform = `translate(${b.x}px, ${b.y + q * 10}px) translate(-50%, -50%) scale(${1 - q * 0.6})`;
+        return;
+      }
+      const t = ease(s), j = jitter[k];
+      const x = a.x + (b.x - a.x) * t + j.dx * Math.sin(Math.PI * t), y = a.y + (b.y - a.y) * t - j.lift * Math.sin(Math.PI * t);
+      p.style.opacity = String(Math.min(1, s * 6));
+      p.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${1 + 0.25 * Math.sin(Math.PI * t)})`;
+    });
+    if (e >= total) { finish(); return; }
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}
+
+/** Coins spent in the shop: `spent` coins fly from the coin counter (`counter`, its number in a <b>, already showing
+ *  what is left) to `to`; the number counts down from `before` as they land. */
+export function coinFlight(counter: HTMLElement | null, to: Element | null, spent: number, before: number, coinImg: string) {
+  const num = counter?.querySelector('b');
+  if (!counter || !num || !to || spent <= 0) return;
+  const after = before - spent;
+  if (reduced()) { num.textContent = String(after); return; }
+  const n = Math.max(4, Math.min(8, Math.round(spent / 15)));
+  num.textContent = String(before);
+  counter.classList.add('spending');
+  fly({
+    from: counter, to, n, gap: 70, time: 520, lift: 70,
+    make: () => { const c = document.createElement('img'); c.src = coinImg; c.alt = ''; c.className = 'spend-coin'; return c; },
+    land: (k) => {
+      num.textContent = String(Math.round(before - spent * (k + 1) / n));
+      audio.play('gem', { volume: 0.3, rate: 1.5 + (k % 3) * 0.12, minGap: 0.03 });
+    },
+    end: () => { num.textContent = String(after); counter.classList.remove('spending'); },
+  });
+}
+
+/** Balls offered at a shrine: `n` balls float from the ball counter (`counter`, its number in a <b>, still showing
+ *  `before`) to the offering `to`, sink there in rings of water, a glow rises from the water; then `done` (also at once
+ *  on a tap, and with reduced motion). */
+export function ballOffering(counter: HTMLElement | null, to: HTMLElement | null, n: number, before: number, done: () => void) {
+  const num = counter?.querySelector('b');
+  if (!counter || !num || !to || reduced()) { done(); return; }
+  to.classList.add('offering');
+  // nothing else on the screen can be picked while the offering sinks (a tap only ends the show)
+  const block = document.createElement('div');
+  block.className = 'spend-block';
+  document.body.appendChild(block);
+  let glowed = false;
+  fly({
+    from: counter, to, n, gap: 170, time: 650, lift: 60, sink: 420,
+    make: () => { const b = document.createElement('i'); b.className = 'ico-ball spend-ball'; return b; },
+    land: (k) => {
+      num.textContent = String(before - k - 1);
+      const p = centre(to), ring = document.createElement('i');
+      ring.className = 'spend-ripple';
+      ring.style.left = `${p.x}px`; ring.style.top = `${p.y + 6}px`;
+      layer().appendChild(ring);
+      setTimeout(() => ring.remove(), 900);
+      audio.play('drop', { volume: 0.45, rate: 0.8 + k * 0.06 });
+      if (k === n - 1 && !glowed) {
+        glowed = true;
+        const g = document.createElement('i');
+        g.className = 'spend-glow';
+        g.style.left = `${p.x}px`; g.style.top = `${p.y}px`;
+        layer().appendChild(g);
+        setTimeout(() => g.remove(), 1100);
+        audio.play('magic', { volume: 0.5, rate: 1.1, delay: 0.15 });
+      }
+    },
+    end: () => {
+      // the glow rises a moment longer; the screen stays blocked until the next one is up
+      setTimeout(() => { block.remove(); to.classList.remove('offering'); done(); }, glowed ? 380 : 0);
+    },
+  });
+}

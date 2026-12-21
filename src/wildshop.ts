@@ -14,6 +14,7 @@ import { closeOn, confetti, fmt, heroMedal } from './screenctx';
 import type { WildCore } from './wildscreens';
 import { revealRelics } from './relicreveal';
 import { RARITY, wareInner } from './relicmarkup';
+import { ballOffering, coinFlight } from './spendfx';
 
 /** what these screens use of Wildwood Co-op (made after them, so called through `w`) */
 interface CoopLate {
@@ -190,7 +191,7 @@ export function createWildShop(w: WildCore & CoopLate) {
       if (R.coins < price || S.sold.includes(r.id)) return;
       R.coins -= price; gainRelic(R, r.id); S.sold.push(r.id);
       audio.play('gem', { volume: 0.6 });
-      save(); shopScreen();
+      save(); shopScreen(); spent(price, `.ware[data-id="${r.id}"]`);
     })));
     c.ui.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => el.addEventListener('click', () => confirmPick(el, 'Sell', () => {
       const id = el.dataset.sell!;
@@ -199,10 +200,13 @@ export function createWildShop(w: WildCore & CoopLate) {
       toast(`${relicById(id)!.name} sold`);
       save(); shopScreen();
     })));
+    // coins spent fly from the coin counter to what was bought (on the shop drawn anew, the counter showing what is left)
+    const spent = (cost: number, to: string | (() => Element | null)) =>
+      coinFlight(c.ui.querySelector<HTMLElement>('#rb-coins'), typeof to === 'string' ? c.ui.querySelector(to) : to(), cost, run().coins + cost, PEG_ART.gold);
     const buy = (sel: string, act: () => void) => on(sel, () => confirmPick($(sel), 'Buy', act));
-    buy('#b-balls', () => { if (R.coins >= pBalls) { R.coins -= pBalls; R.balls += 3; S.balls++; save(); shopScreen(); } });
-    buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; w.book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light'); save(); shopScreen(); } });
-    buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; here.ids.push(k); toast(`${curseById(k).name} is gone`); save(); shopScreen(); } });
+    buy('#b-balls', () => { if (R.coins >= pBalls) { R.coins -= pBalls; R.balls += 3; S.balls++; save(); shopScreen(); spent(pBalls, '#b-balls .svc-ico'); } });
+    buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; w.book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light'); save(); shopScreen(); spent(pSeed, '#b-seed .svc-ico'); } });
+    buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; here.ids.push(k); toast(`${curseById(k).name} is gone`); save(); shopScreen(); spent(pCleanse, () => [...c.ui.querySelectorAll('.shop-svcs .svc.sold .svc-ico')].pop() ?? null); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 
@@ -252,7 +256,8 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="shop-foot"><button class="btn secondary" id="b-pass">Walk on</button></div>
         </div></div>`);
     wireChips();
-    const relic = (salt: number) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'shrine', salt), true, salt, SHRINE_LEGEND_CHANCE, [], SHRINE_LEGEND_SALT), rare: true }; save(); rewardScreen(); };
+    // the relic choice is saved at once; `show` then leads to it (the offering first lets its balls sink)
+    const relic = (salt: number, show = rewardScreen) => { R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'shrine', salt), true, salt, SHRINE_LEGEND_CHANCE, [], SHRINE_LEGEND_SALT), rare: true }; save(); show(); };
     // like the shop: nothing happens on the first tap, the picked option is shown again and only its button does it
     const pick = (sel: string, ok: string, act: () => void) => on(sel, () => confirmPick($(sel), ok, act));
     pick('#b-rest', 'Rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
@@ -263,7 +268,12 @@ export function createWildShop(w: WildCore & CoopLate) {
       if (rite) { R.log.push(`Shrine Rite: ${curseById(k).name} washed away`); save(); shrineScreen(true); toast(`${curseById(k).name} washed away · the shrine is still yours`); return; }
       R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); toast(`${curseById(k).name} washed away`);
     });
-    pick('#b-blood', 'Offer', () => { if (R.balls <= 4) return; R.balls -= 4; relic(9); });
+    pick('#b-blood', 'Offer', () => {
+      if (R.balls <= 4) return;
+      const before = R.balls;
+      R.balls -= 4;
+      relic(9, () => ballOffering(c.ui.querySelector<HTMLElement>('#rb-balls'), c.ui.querySelector<HTMLElement>('#b-blood .svc-ico'), 4, before, rewardScreen));
+    });
     pick('#b-pact', 'Accept', () => { const fizzled = !!curse && addCurse(curse); R.coins += 30; relic(11); if (fizzled) toast(`Ash Charm: ${curseById(curse!).name} fizzles`); });
     on('#b-pass', () => mapScreen());
     c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
