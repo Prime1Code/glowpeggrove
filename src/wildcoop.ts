@@ -354,8 +354,9 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
   const sameStop = (rd: CoopReady | null | undefined, f: number, i: number) => !!rd && rd.f === f && rd.i === i;
 
   /** A level reached on the map (or tried again): alone, or with the friend after an invitation. Elites and the boss
-   *  are played together whenever the friend can. */
-  function coopEnter(n: MapNode) {
+   *  are played together whenever the friend can. `note`: a line shown above the choice (the friend declined this
+   *  player's invitation); it stays until this player chooses. */
+  function coopEnter(n: MapNode, note = '') {
     const C = w.co!, R = run(), f = R.progress, i = R.node;
     if (R.balls < 1) { meOut(); return; }
     R.playing = true;
@@ -371,7 +372,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       if (w.co !== C || C.st !== 'choose') return;
       const wt = waiting();
       const can = joinable(theirs(), f, i), free = !!can && partnerFree();
-      const html = `<div class="run-log coop-line">${partnerLine()}</div>${wt ? `<div class="run-log">${pn()} is waiting to play ${n.kind === 'boss' ? 'this fight' : 'this level'} with you</div>` : ''}`;
+      const html = `<div class="run-log coop-line">${partnerLine()}</div>${note && !wt ? `<div class="run-log">${note}</div>` : ''}${wt ? `<div class="run-log">${pn()} is waiting to play ${n.kind === 'boss' ? 'this fight' : 'this level'} with you</div>` : ''}`;
       const first = wt ? `<button class="btn primary" id="b-wcwith">Join ${pn()}</button>` : `<button class="btn primary" id="b-wcinv" ${free ? '' : 'disabled'}>Invite ${pn()}</button>`;
       const btns = `${first}${must ? '' : '<button class="btn secondary" id="b-wcalone">Play alone</button>'}`;
       if (html + btns === shown && c.ui.querySelector('.coop-note')) return;
@@ -395,11 +396,12 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
     C.ready = { f, i, hero: R.hero, balls: Math.max(1, R.balls + (help ? 0 : bark)), mods: runMods(R, n), target: n.target ? levelTarget(R, n) : 0, inv, help: help ? true : undefined, rs: 1, field: fieldSources(R, n), cu: curseField(R) };
     coopSt('wait');
     let shown = '';
-    const back = () => { if (w.co !== C) return; C.ready = null; if (help) mapScreen(); else coopEnter(n); };
+    const back = (note = '') => { if (w.co !== C) return; C.ready = null; if (help) mapScreen(); else coopEnter(n, note); };
     const draw = () => {
       if (w.co !== C || C.st !== 'wait') return;
       const p = C.p;
-      if (inv && p?.dec === inv) { toast(`${C.link.partner || 'Your friend'} declined`); back(); return; }
+      // the decline stays written on the choice: a toast alone went with the screen drawn anew right after it
+      if (inv && p?.dec === inv) { back(`${pn()} declined your invitation`); return; }
       // the invitation is answered by coming here; the friend went off to something else (or invites to another
       // stop themselves: the host's invitation stands, the guest's gives way)
       const away = p && !C.gone && !['map', 'trail', 'choose', 'invited', 'wait'].includes(p.st);
@@ -411,7 +413,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       shown = html;
       const title = n.kind === 'boss' ? esc(bossName(n)) : esc(levelById(n.stage).name);
       coopNote(title, html, C.gone ? '' : `<button class="btn secondary" id="b-wccancel">${help ? 'Back' : 'Cancel'}</button>`);
-      on('#b-wccancel', back);
+      on('#b-wccancel', () => back());
     };
     draw();
     C.onP = draw;
