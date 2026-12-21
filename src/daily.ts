@@ -18,9 +18,9 @@ const DAILY_RULES: DailyRule[] = [
   { id: 'crystal', name: 'Crystal Day', desc: 'Ten more pegs wear crystal shields.', mods: { shieldExtra: 10 } },
   { id: 'frost', name: 'Hoarfrost', desc: 'Five ice pegs: two hits each, 300 points.', mods: { ice: 5 } },
   { id: 'portals', name: 'Fox Gates', desc: 'Three pairs of portal pegs.', mods: { portal: 3 } },
-  { id: 'bloom', name: 'Bonus Bloom', desc: 'The bonus peg scores triple.', mods: { purpleMult: 3 } },
+  { id: 'bloom', name: 'Bonus Bloom', desc: 'The bonus peg scores 3x.', mods: { purpleMult: 3 } },
   { id: 'grove', name: 'Orange Grove', desc: 'Five more orange pegs, each worth 150.', mods: { extraOrange: 5, orangeMult: 1.5 } },
-  { id: 'thrift', name: 'Thrift', desc: 'Only 7 balls, but every orange peg is worth double.', mods: { orangeMult: 2 }, balls: 7 },
+  { id: 'thrift', name: 'Thrift', desc: 'Only 7 balls, but every orange peg is worth 2x.', mods: { orangeMult: 2 }, balls: 7 },
   { id: 'lucky', name: 'Lucky Day', desc: 'A shot that misses everything always wins its coin toss.', mods: { luckyCoin: true } },
 ];
 

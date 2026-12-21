@@ -92,9 +92,6 @@ export class Game {
   finaleBowlHit = -1;
   /** Shadow Step: returns left in this shot without using a charge (a relic, `Mods.shadowRepeat`) */
   shadowFree = 0;
-  /** Shadow Step: where this shot's charge brought the ball back (the rift at the top) and how; Night Veil's returns
-   *  come out of it too, each turned a little more (`k`: returns so far) */
-  shadowPortal: { x: number; vx: number; vy: number; k: number } | null = null;
   /** the rewards of the player at the table (Mods.rewards): their counts this level */
   rewards = new LevelRewards(this);
   /** duel and co-op: each side's own */
@@ -485,7 +482,6 @@ export class Game {
     this.rewards.newShot();
     for (const r of this.duel ? this.sideRewards : [this.rewards]) r.noteTurn(this.pegs);
     this.shadowFree = 0;
-    this.shadowPortal = null;
     this.shotHits = 0;
     this.shotTouches = 0;
     this.shotOrange = 0; this.shotSpark = false; this.rapid = []; this.rushStep = 0; this.whirlStep = 0;
@@ -834,7 +830,7 @@ export class Game {
         for (let f = ball.body.getFixtureList(); f; f = f.getNext()) f.setSensor(true);
       }
       // charged Shadow Step: a ball falling out drops in again from the top (powers.ts)
-      if (this.shadowStep(ball, pos.x, vel)) continue;
+      if (this.shadowStep(ball, pos.x)) continue;
       if (pos.y < -1.2) {
         ball.alive = false;
         this.ev.ballOut(pos.x);

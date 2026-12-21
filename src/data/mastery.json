@@ -45,7 +45,7 @@
   {
    "name": "Mastery III",
    "title": "Iron Bark",
-   "desc": "Elite levels carry twice the crystal shields. The Wildwood boss has 6 more hit points.",
+   "desc": "Elite levels carry 2x the crystal shields. The Wildwood boss has 6 more hit points.",
    "bonus": 0.8,
    "effects": [
     {
