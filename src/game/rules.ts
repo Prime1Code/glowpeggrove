@@ -287,6 +287,8 @@ export interface NetLink {
   target(): number;
   /** watcher: run whatever the shooter did at this step (before the next step) */
   due(step: number): void;
+  /** watcher: the shot ran ahead on its own and must now wait for the shooter (a wheel turns, the shot is over) */
+  hold?(): boolean;
   /** shooter: report something that happened */
   local(e: NetEvent): void;
 }

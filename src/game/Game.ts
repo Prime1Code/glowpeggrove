@@ -12,7 +12,7 @@ import { withMorePegs, playablePegs, flipperGeom, bucketTargetX, pegPose, addLil
 import { bossMethods, bossSkills } from './boss';
 import { redWheelMethods } from './redwheel';
 import { powerMethods } from './powers';
-import { netSyncMethods } from './netsync';
+import { netSyncMethods, sameKey } from './netsync';
 import { worldMethods } from './world';
 import { hitMethods } from './hits';
 import { LevelRewards } from './rewards';
@@ -704,6 +704,7 @@ export class Game {
       for (let n = 0; this.step < Math.floor(goal) && n < 40 && this.net?.watching; n++) {
         this.fixedStep();
         net.due(this.step);
+        if (net.hold?.()) break;
       }
       this.interp = this.step < Math.floor(goal) ? 1 : Math.min(1, Math.max(0, goal - this.step));
     } else {
@@ -871,7 +872,20 @@ export class Game {
       if (this.shotEnded) this.report({ t: 'shotEnd', s: this.step, d: this.digest() });
       else if ((this.state === 'shot' || this.state === 'finale') && this.step % 12 === 0) this.report({ t: 'ck', s: this.step, ...this.checkpoint() });
     }
+    else if (this.shotEnded) this.ownEnd = sameKey(this.digest()); // watcher: to compare with the shooter's, which may come later
     this.shotEnded = false;
+  }
+
+  /** watcher: this device's own result of the shot just over (null once compared) */
+  ownEnd: string | null = null;
+  /** the hit pegs are still being removed, or a coin is in the air */
+  get clearingBusy() {
+    return this.state === 'clearing' && (this.removeQueue.length > 0 || this.removeTimer > -0.25 || this.coinHold > 0);
+  }
+
+  /** Only a few hits from the end of the level (more than one step of a shot can bring). */
+  get nearlyOver() {
+    return this.bosses.length ? this.bosses.reduce((a, b) => a + Math.max(0, b.hp), 0) <= 6 * (1 + this.mods.bossDmg) : this.orangeLeft <= 2;
   }
 
   /** The peg whose hit would win the level (slow motion as a ball comes close), if there is one. */

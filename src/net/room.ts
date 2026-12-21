@@ -7,7 +7,8 @@
 //
 // Delivery: every message carries the sender's running number. The receiver delivers them in order, drops
 // duplicates (they arrive once per broker) and asks for anything missing to be sent again, so a short
-// connection drop loses nothing.
+// connection drop loses nothing. After a drop, what could not be sent goes out first, then a hello that asks for one
+// back: the running numbers of both show each side at once what it missed.
 
 import { MqttConn, type MqttState, type Bytes } from './mqtt';
 import { b64url, unb64url } from '../base64url';
@@ -80,6 +81,10 @@ export async function openEnvelope(aes: CryptoKey, data: Bytes): Promise<Envelop
 interface PeerInfo { name: string; host: boolean; ver: string; trail: string; joined: number }
 
 const HELLO_EVERY = 2000;
+/** a message is missing: ask for it after this long (it may just be overtaken), then again, less and less often */
+const NACK_AFTER = 120, NACK_AGAIN = 400, NACK_MOST = 1500;
+/** how many messages are kept to be sent right after a reconnect (the other side asks for the rest) */
+const UNSENT = 64;
 /** a peer that has not been heard of for this long counts as away (the game shows "waiting for …") */
 const PEER_TIMEOUT = 6000;
 /** after this long its state is forgotten (until then, a returning peer resumes without losing a message) */
@@ -92,11 +97,13 @@ export class Room {
   private aes!: CryptoKey;
   private topic = '';
   private seq = 0;
+  /** what could not be sent, no broker being connected */
+  private unsent: Bytes[] = [];
   /** what this browser sent, by running number (to send again on request) */
   private log = new Map<number, Bytes>();
   /** nonces of the messages already received: a copy (one per broker, or sent again) is dropped before decrypting */
   private seenIv = new Set<string>();
-  private peers = new Map<string, { info: PeerInfo; next: number; buf: Map<number, Envelope>; seen: number; gapSince: number; away: boolean }>();
+  private peers = new Map<string, { info: PeerInfo; next: number; buf: Map<number, Envelope>; seen: number; nack: ReturnType<typeof setTimeout> | null; away: boolean }>();
   private gone = new Set<string>();
   private timers: ReturnType<typeof setInterval>[] = [];
   private closed = false;
@@ -150,20 +157,27 @@ export class Room {
     this.closed = true;
     setTimeout(() => { for (const c of this.conns) c.close(); }, 300);
     for (const t of this.timers) clearInterval(t);
+    for (const p of this.peers.values()) if (p.nack) clearTimeout(p.nack);
   }
 
   private publish(data: Bytes) {
-    for (const c of this.conns) c.publish(this.topic, data);
+    let sent = false;
+    for (const c of this.conns) sent = c.publish(this.topic, data) || sent;
+    if (!sent && this.unsent.length < UNSENT) this.unsent.push(data);
   }
 
   private stateChanged(s: MqttState) {
-    if (s === 'online') this.hello();
+    if (s === 'online') {
+      for (const d of this.unsent.splice(0)) this.publish(d);
+      this.hello(true);
+    }
     this.onStatus();
   }
 
-  private hello() {
+  /** `ask`: the others answer with a hello of their own */
+  private hello(ask = false) {
     const i = this.info();
-    this.send({ t: 'hello', name: i.name, host: i.host, ver: i.ver, trail: i.trail ?? '' });
+    this.send({ t: 'hello', name: i.name, host: i.host, ver: i.ver, trail: i.trail ?? '', ...(ask ? { ask } : {}) });
   }
 
   private async encrypt(env: Envelope) {
@@ -187,7 +201,7 @@ export class Room {
     let peer = this.peers.get(env.p);
     if (!peer) {
       // first contact: start with whatever arrives (what it sent before we were here was not meant for us)
-      peer = { info: { name: '?', host: false, ver: '', trail: '', joined: Date.now() }, next: env.q, buf: new Map(), seen: Date.now(), gapSince: 0, away: false };
+      peer = { info: { name: '?', host: false, ver: '', trail: '', joined: Date.now() }, next: env.q, buf: new Map(), seen: Date.now(), nack: null, away: false };
       this.peers.set(env.p, peer);
     }
     peer.seen = Date.now();
@@ -202,7 +216,23 @@ export class Room {
       peer.next++;
       this.deliver(e);
     }
-    peer.gapSince = peer.buf.size ? peer.gapSince || Date.now() : 0;
+    if (!peer.buf.size) { if (peer.nack) clearTimeout(peer.nack); peer.nack = null; }
+    else if (!peer.nack) this.askLater(env.p, NACK_AFTER);
+  }
+
+  /** Messages of this peer are missing: ask for those after `ms`, and again until they are here. */
+  private askLater(id: string, ms: number) {
+    const p = this.peers.get(id);
+    if (!p) return;
+    p.nack = setTimeout(() => {
+      p.nack = null;
+      if (this.closed || this.peers.get(id) !== p || !p.buf.size) return;
+      const miss: number[] = [];
+      const top = Math.max(...p.buf.keys());
+      for (let q = p.next; q < top && miss.length < 64; q++) if (!p.buf.has(q)) miss.push(q);
+      if (this.online) this.send({ t: 'nack', to: id, miss });
+      this.askLater(id, Math.min(NACK_MOST, Math.max(NACK_AGAIN, ms * 1.5)));
+    }, ms);
   }
 
   private deliver(env: Envelope) {
@@ -212,6 +242,7 @@ export class Room {
       const fresh = peer.info.name === '?';
       peer.info = { name: String(m.name).slice(0, 24), host: !!m.host, ver: String(m.ver), trail: typeof m.trail === 'string' ? m.trail.slice(0, 24) : '', joined: peer.info.joined };
       if (fresh) this.onPeers();
+      if (m.ask) this.hello();
       return;
     }
     if (m.t === 'bye') { this.peers.delete(env.p); this.gone.add(env.p); this.onPeers(); return; }
@@ -230,14 +261,6 @@ export class Room {
     for (const [id, p] of this.peers) {
       if (now - p.seen > PEER_FORGET) { this.peers.delete(id); this.gone.add(id); this.onPeers(); continue; }
       if (!p.away && now - p.seen > PEER_TIMEOUT) { p.away = true; this.onPeers(); }
-      // messages are missing: ask for those again (at most every 1.5 s)
-      if (p.buf.size && now - p.gapSince > 700) {
-        p.gapSince = now + 800;
-        const miss: number[] = [];
-        const top = Math.max(...p.buf.keys());
-        for (let q = p.next; q < top && miss.length < 64; q++) if (!p.buf.has(q)) miss.push(q);
-        this.send({ t: 'nack', to: id, miss });
-      }
     }
   }
 }

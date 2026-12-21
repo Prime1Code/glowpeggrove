@@ -7,6 +7,9 @@ import { RedMod, CANNON, KinState, NetEvent, WireKin, Digest } from './rules';
 import type { Game } from './Game';
 import { countsMatter } from './rewards';
 
+/** A digest as text, to compare two of them (without the game state: a watcher may be a moment behind). */
+export const sameKey = (d: Digest) => JSON.stringify({ ...d, state: 0 });
+
 export const netSyncMethods = {
   // ---------- online duel ----------
   toWire(this: Game, st: KinState): WireKin {
@@ -75,12 +78,11 @@ export const netSyncMethods = {
   /** Watcher: take over the shooter's results (normally they are identical already). Returns whether anything differed. */
   applyDigest(this: Game, d: Digest) {
     const mine = this.digest();
-    const same = JSON.stringify({ ...mine, state: 0 }) === JSON.stringify({ ...d, state: 0 });
-    if (same) return false;
+    if (sameKey(mine) === sameKey(d)) return false;
     const lit = new Set(d.lit), removed = new Set(d.removed), broken = new Set(d.broken), shieldedIds = d.shielded ? new Set(d.shielded) : null;
     for (const p of this.pegs) {
       if (removed.has(p.id) && !p.removed) this.removePeg(p);
-      else if (!removed.has(p.id) && p.removed && !p.body) { p.removed = false; p.removing = 0; } // regrown by a boss
+      else if (!removed.has(p.id) && p.removed && !p.body && !lit.has(p.id)) { p.removed = false; p.removing = 0; } // regrown by a boss (a lit one is only already gone here: it stays gone)
       p.lit = lit.has(p.id) || removed.has(p.id);
       if (shieldedIds) p.shielded = shieldedIds.has(p.id);
       if (p.shielded) p.shield = broken.has(p.id) ? 0 : 1;
@@ -124,6 +126,10 @@ export const netSyncMethods = {
 
   /** Watcher: the shot is over where the shooter says so (if the replay still has a ball in play, it ends now). */
   remoteShotEnd(this: Game, d: Digest) {
+    // this device was there first and came to the same result: its pegs are already going, nothing to do
+    const own = this.ownEnd;
+    this.ownEnd = null;
+    if (own !== null && this.state !== 'shot' && this.state !== 'finale' && own === sameKey(d)) return;
     if (this.state === 'shot' || this.state === 'finale') {
       for (const b of this.balls) { b.alive = false; if (b.body) this.world.destroyBody(b.body); }
       this.balls = [];

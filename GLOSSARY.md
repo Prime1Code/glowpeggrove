@@ -138,6 +138,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Relic-Aufdecken (Testseite) | Debug-Seite (nur Dev-Server): die Relic-Auswahl, Shrine und Shop mit Renderer, Stylesheet, Tönen und Aufdecken des Spiels; Situation und Seltenheit jeder Karte wählbar, schreibt nichts in den Speicher | `debug/relicreveal.html` |
 | Net Inspector | Debug-Seite (nur Dev-Server): liest die Nachrichten eines Online-Raums per Einladungslink entschlüsselt mit, sendet selbst nie | `debug/netinspector.ts` |
 | Broker | MQTT-Server, der die verschlüsselten Nachrichten eines Raums weiterleitet (öffentliche in `BROKERS`, eigener: `server/mqtt/`) | `BROKERS`, `MqttConn` |
+| Zuschauer-Takt | Online: Das zuschauende Gerät spielt nach der Uhr des Schützen ab (`w` in den Nachrichten `g` und `tk`), rund 0,4 s später (seit Build 258) | `OnlineDuel.target`, `DELAY` |
+| Weiterlaufen (Schuss) | Online: Kommt nichts Neues an, rechnet das zuschauende Gerät den Schuss selbst weiter (nicht bei Flippern, Rad, Grand Finale und kurz vor der Entscheidung) | `OnlineDuel.free`, `mayRun`, `nearlyOver` |
 | Capture (Mitschnitt) | Vom Net Inspector exportierte JSON-Datei mit den entschlüsselten Nachrichten (ohne Raumschlüssel) | `glowpeg-netcapture` |
 | Desktop-App | Das Spiel als Programm für Windows und Linux (Electron, Prototyp für Steam): zeigt den Web-Build unter der festen Adresse `app://glowpeg` | `electron/`, `window.glowpegDesktop`, `desktop()`, `pageUrl()` |
 
