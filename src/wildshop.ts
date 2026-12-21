@@ -213,15 +213,19 @@ export function createWildShop(w: WildCore & CoopLate) {
     infoDialog('Map Info', `<div class="info-rows">${rows}</div>`);
   }
 
-  /** a new curse, unless Ash Charm burns the first one */
+  /** a new curse, unless Ash Charm burns the first one (then the run's log says so and true comes back, so the caller
+   *  can show it once the next screen is up: a toast made before that screen would vanish with the old one) */
   function addCurse(id: string) {
     const R = run();
-    if (R.ash) { R.ash = false; toast(`Ash Charm: ${curseById(id).name} fizzles`); return; }
+    if (R.ash) { R.ash = false; R.log.push(`Ash Charm: ${curseById(id).name} fizzled`); return true; }
     R.curses.push(id);
+    return false;
   }
 
   /** The shrine: one thing per visit, rest, wash away a curse, offer balls
-   *  or make a pact. Shrine Rite (lift a curse) and Kindred (swap the hero) come on top and do not use up the visit. */
+   *  or make a pact. Shrine Rite (lift a curse) and Kindred (swap the hero) come on top and do not use up the visit.
+   *  With Shrine Rite unused, washing away the curse is the rite itself: free, and the shrine stays open (not a second
+   *  button for the same curse that ends the visit). */
   function shrineScreen(riteDone = false) {
     const R = run(), n = shrineRestBalls(R);
     if (w.co) coopSt('shop');
@@ -236,11 +240,10 @@ export function createWildShop(w: WildCore & CoopLate) {
           <p class="foot" style="text-align:center">Clear water and old stones. Choose one thing, then walk on.</p>
           <div class="shop-svcs shrine-opts">
             <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? `${esc(warm)}: your next level starts powered up` : 'Drink and catch your breath'}</small></span></button>
-            ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}</b><small>${esc(curseById(R.curses[0]).desc)}</small></span></button>` : ''}
+            ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}${rite ? ' · free' : ''}</b><small>${esc(curseById(R.curses[0]).desc)}${rite ? ' · Shrine Rite: does not use up your visit' : ''}</small></span></button>` : ''}
             <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare, epic or legendary relic · <span class="legend-note">${SHRINE_LEGEND_CHANCE * 100}% Legendary chance</span></small></span></button>
-            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${esc(curseById(curse).desc)} · gain a rare, epic or legendary relic and 30 coins · <span class="legend-note">${SHRINE_LEGEND_CHANCE * 100}% Legendary chance</span></small></span></button>` : ''}
+            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${R.ash ? '<b>Ash Charm: this curse fizzles, it never takes hold</b> · ' : ''}${esc(curseById(curse).desc)} · gain a rare, epic or legendary relic and 30 coins · <span class="legend-note">${SHRINE_LEGEND_CHANCE * 100}% Legendary chance</span></small></span></button>` : ''}
           </div>
-          ${rite ? `<h3 class="shop-h"><span>Shrine Rite · free</span></h3><div class="shop-svcs shrine-opts"><button class="svc" id="b-rite"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Lift ${esc(curseById(R.curses[0]).name)}</b><small>Does not use up your visit</small></span></button></div>` : ''}
           ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.map((hr) => {
             // every hero is shown, the locked ones as ??? with the Hero Trail level they join in (the run's own heroes never count as locked)
             const locked = !c.heroUnlocked(hr.id) && hr.id !== R.hero && hr.id !== R.hero2;
@@ -253,10 +256,15 @@ export function createWildShop(w: WildCore & CoopLate) {
     // like the shop: nothing happens on the first tap, the picked option is shown again and only its button does it
     const pick = (sel: string, ok: string, act: () => void) => on(sel, () => confirmPick($(sel), ok, act));
     pick('#b-rest', 'Rest', () => { R.balls += n; if (warm) R.warm = true; R.log.push(`Rested at the shrine: +${n} balls${warm ? ', your next level starts powered up' : ''}`); save(); mapScreen(); });
-    pick('#b-wash', 'Wash away', () => { if (!R.curses.length) return; const k = R.curses.shift()!; R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); });
+    pick('#b-wash', 'Wash away', () => {
+      if (!R.curses.length) return;
+      const k = R.curses.shift()!;
+      // Shrine Rite: free, the shrine stays open for one more thing (the next curse is then washed away the usual way)
+      if (rite) { R.log.push(`Shrine Rite: ${curseById(k).name} washed away`); save(); shrineScreen(true); toast(`${curseById(k).name} washed away · the shrine is still yours`); return; }
+      R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); toast(`${curseById(k).name} washed away`);
+    });
     pick('#b-blood', 'Offer', () => { if (R.balls <= 4) return; R.balls -= 4; relic(9); });
-    pick('#b-pact', 'Accept', () => { if (curse) addCurse(curse); R.coins += 30; relic(11); });
-    pick('#b-rite', 'Lift', () => { if (!R.curses.length) return; const k = R.curses.shift()!; R.log.push(`Shrine Rite: ${curseById(k).name} lifted`); toast(`${curseById(k).name} lifted`); save(); shrineScreen(true); });
+    pick('#b-pact', 'Accept', () => { const fizzled = !!curse && addCurse(curse); R.coins += 30; relic(11); if (fizzled) toast(`Ash Charm: ${curseById(curse!).name} fizzles`); });
     on('#b-pass', () => mapScreen());
     c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.id!;

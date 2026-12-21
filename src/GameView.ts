@@ -257,8 +257,11 @@ export class GameView {
     if (intro) setTimeout(() => { if (!this.ended) this.banner(intro[0], intro[1]); }, 400);
     if (duel?.online) this.updateWatch();
     // pegs that relics and skills turned for this level (Blossom Seed, gold, bomb, ice and portal pegs ...) turn before the
-    // player's eyes once the level is up (a fresh level only); Blossom Seed's name pops up over its pegs
-    if (!snapshot && this.game.startTurns.length) this.showTurn(this.game.startTurns, this.game.bloomed ? `Blossom Seed! +${this.game.bloomed} orange` : '', 0.7);
+    // player's eyes once the level is up (a fresh level only); Blossom Seed's name pops up over its pegs. A start banner
+    // (Wildwood level, co-op, Daily, Endless wave, duel round) covers the field from 0.4 s to about 2.6 s: then the pegs
+    // turn only as it fades out, so they are not hidden behind it
+    const covered = !!(challenge || endless || (duel && !duel.coop) || intro);
+    if (!snapshot && this.game.startTurns.length) this.showTurn(this.game.startTurns, this.game.bloomed ? `Blossom Seed! +${this.game.bloomed} orange` : '', covered ? 2.5 : 0.7);
     // entrance sparkle
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
   }
