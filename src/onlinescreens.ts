@@ -7,7 +7,6 @@ import { type CoopLink } from './wildscreens';
 import { levelById, COOP_LEVELS, MASTERY_NAMES } from './bosses';
 import { Room, newRoomKey, validRoomKey, ROOM_CODE, type NetMsg } from './net/room';
 import { OnlineDuel } from './net/online';
-import qrcode from 'qrcode-generator';
 import type { DuelSide } from './game/rules';
 import { LEVELS } from './levels';
 import { HEROES, heroById, heroImg } from './heroes';
@@ -417,14 +416,9 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
     const url = inviteUrl(n.room.key);
     let body = '';
     if (n.host && !n.peer) {
-      const qr = qrcode(0, 'M');
-      qr.addData(url);
-      qr.make();
       body = `<div class="invite">
         <p>Send this link to a friend. Whoever opens it joins your room.</p>
         <div class="join-row"><input id="i-url" type="text" readonly value="${esc(url)}" aria-label="Invite link" /><button class="btn small" id="b-copy">Copy</button>${typeof navigator.share === 'function' ? '<button class="btn small" id="b-share">Share…</button>' : ''}</div>
-        <div class="qr" aria-label="QR code of the invite link">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
-        <small>Or let them scan the code with their phone camera.</small>
       </div>`;
     } else if (!n.peer) {
       body = `<p class="lobby-wait" id="l-wait">Looking for your friend's room…</p>`;

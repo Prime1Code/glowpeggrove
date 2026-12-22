@@ -1002,9 +1002,6 @@ select {
 .join-row input[type='text'] { flex: 1; min-width: 0; font-family: var(--body); font-size: 15px; padding: 9px 12px; text-align: left; }
 .invite { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 6px auto 4px; max-width: 520px; text-align: center; }
 .invite p { margin: 0; }
-.invite small { color: var(--muted); font-size: 13px; }
-.invite .qr { width: min(220px, 60vw); aspect-ratio: 1; background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 0 0 3px #7a3c10, 0 6px 14px rgba(0, 0, 0, 0.35); }
-.invite .qr svg { width: 100%; height: 100%; display: block; }
 .lobby h3 { font-family: var(--display); font-weight: 400; font-size: 22px; color: #fff; text-shadow: var(--stroke-sm); text-align: center; margin: 6px 0 12px; }
 .lobby-wait { text-align: center; color: var(--muted); font-size: 18px; margin: 18px 0; animation: pulseText 1.6s ease-in-out infinite; }
 @keyframes pulseText { 50% { opacity: 0.55; } }
