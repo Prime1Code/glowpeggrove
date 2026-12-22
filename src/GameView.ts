@@ -352,6 +352,12 @@ export class GameView {
     const g = this.game;
     return (g.state === 'shot' || g.state === 'finale') && g.flippersOn && g.flipperBodies.length > 0;
   }
+  /** The page is hidden: what is held down now is let go elsewhere, and this page never hears of it. */
+  letGo() {
+    this.keys.clear();
+    this.pointerDown = false;
+    if (this.flipPointer || this.flipKey) { this.flipPointer = this.flipKey = false; this.game.setFlip(false); }
+  }
   private onResize = () => {
     this.hideTip();
     this.r.resize();

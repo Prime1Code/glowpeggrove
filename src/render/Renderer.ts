@@ -805,7 +805,8 @@ export class Renderer {
     pu.uSlow.value = (this.zoom - 1) / 1.1;
     pu.uAberr.value = this.shake * 1.5 + this.finale * 0.4;
 
-    this.composer.render(dt);
+    // hidden page: everything above goes on, only the picture nobody sees is not drawn
+    if (!document.hidden) this.composer.render(dt);
   }
 
   m4 = new THREE.Matrix4();

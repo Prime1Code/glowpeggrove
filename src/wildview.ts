@@ -3,6 +3,7 @@
 // travelling along) and the skill tree
 // (a glowing tree in the night grove whose pegs you light with Seeds of Light). Only static art: no tinting.
 
+import { nextFrame } from './background';
 import { paintTerrain, rng } from './wildterrain';
 import { BRANCHES, SKILLS, waysOn, wayKey, type RunState, type MapNode, type NodeKind, type Wayside } from './wildwood';
 import { BORDER, BOSS_Y, MAP_H as H, MAP_W as W, START, WAY_R, curveD, mapEdges, nodePositions, spurD, type Pt } from './wildgeom';
@@ -394,14 +395,14 @@ export class WildMap {
       const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       const p = path.getPointAtLength(l0 + (l1 - l0) * e);
       this.placeHero({ x: p.x, y: p.y - Math.sin(Math.PI * e * 3) ** 2 * 10 }, z);
-      if (t < 1) requestAnimationFrame(step);
+      if (t < 1) nextFrame(step);
       else if (part.to) { this.busy = false; done(); }
       else {
         const to = this.at(f, i), fx = el('circle', { class: 'wv-burst', cx: to.x, cy: to.y, r: 30, fill: 'none', stroke: '#ffd23a', 'stroke-width': 6 }, this.svg.querySelector('.wm-top')!);
         setTimeout(() => { fx.remove(); this.busy = false; done(); }, 450);
       }
     };
-    requestAnimationFrame(step);
+    nextFrame(step);
   }
 
   /** The hero steps along the side path from the trail to a Wayside Stop. */
@@ -412,13 +413,13 @@ export class WildMap {
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       this.placeHero({ x: a.x + (w.x - a.x) * e, y: a.y + (w.y - a.y) * e - Math.sin(Math.PI * e) * 8 }, z);
-      if (t < 1) requestAnimationFrame(step);
+      if (t < 1) nextFrame(step);
       else {
         const fx = el('circle', { class: 'wv-burst', cx: w.x, cy: w.y, r: 20, fill: 'none', stroke: '#ffd23a', 'stroke-width': 5 }, this.svg.querySelector('.wm-top')!);
         setTimeout(() => { fx.remove(); this.busy = false; done(); }, 350);
       }
     };
-    requestAnimationFrame(step);
+    nextFrame(step);
   }
 }
 

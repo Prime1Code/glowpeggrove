@@ -33,6 +33,7 @@ import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
 import { wornTrail } from './balltrails';
 import { keepScreenOn } from './wakelock';
+import { mayGoOn, nextFrame } from './background';
 import {
   starsFor, challengeLevel, recordRun, syncAchievements, addStats, countGame, type PlayMode, type RunStats, type Challenge, type Achievement,
 } from './progress';
@@ -859,7 +860,7 @@ function results(r: GameResult) {
     if (!el.isConnected) return;
     const k = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - k, 3);
     el.textContent = Math.round(r.score * e).toLocaleString();
-    if (k < 1) requestAnimationFrame(tick); else el.classList.add('done');
+    if (k < 1) nextFrame(tick); else el.classList.add('done');
   };
   setTimeout(tick, 350);
   // keep fireworks going behind a win
@@ -926,11 +927,42 @@ const { endlessScreen, nextWave, endlessWave } = Object.assign(shared, createEnd
 const { onlineMenu, openRoom, onlineRoundEnd, onlinePause } = Object.assign(shared, createOnlineScreens(shared));
 
 let last = performance.now();
+/** the page was hidden since the last visible frame */
+let wasHidden = document.hidden;
+/** hidden page: a longer gap than this means that the system put the page to sleep */
+const ASLEEP_MS = 3000;
+/** The pause menu, except in an online game (it goes on without this device, there is nothing to pause). */
+function pauseLocal() {
+  if (view && !view.paused && !view.online && mode !== 'online') pause();
+}
+/** Hidden page: the game goes on in real time, in steps no longer than a visible frame may be. */
+function hiddenFrame(ms: number) {
+  for (let left = ms / 1000; left > 0; left -= 0.05) {
+    const dt = Math.min(0.05, left);
+    if (view) view.update(dt);
+    else renderer.render(dt, { aiming: false, guide: [], guideExtended: false });
+  }
+}
 function frame(now: number) {
+  // the system had put the page to sleep (a phone does): nothing went on, so the player gets the pause menu, not a ball
+  // that flies on the moment the game is back
+  if (wasHidden && now - last > ASLEEP_MS) {
+    last = now;
+    pauseLocal();
+  }
   // frame rate limit: skip display refreshes until the next frame is due (a little slack keeps
   // a 60 FPS limit on a 120 Hz screen at every second refresh instead of drifting)
   const minMs = 1000 / settings.fpsLimit;
-  if (now - last < minMs - 2) { requestAnimationFrame(frame); return; }
+  if (now - last < minMs - 2) { nextFrame(frame); return; }
+  if (document.hidden) {
+    const ms = now - last;
+    last = now;
+    nextFrame(frame); // first, so that an error in one step does not end the loop unseen
+    // another page of the game is in front: this one stands still, or both would write their saves over each other
+    if (mayGoOn()) hiddenFrame(ms); else pauseLocal();
+    return;
+  }
+  if (wasHidden) { wasHidden = false; fpsFrames = 0; fpsSince = now; }
   renderer.adapt(now - last, minMs);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -941,9 +973,9 @@ function frame(now: number) {
   }
   if (view) view.update(dt);
   else renderer.render(dt, { aiming: false, guide: [], guideExtended: false });
-  requestAnimationFrame(frame);
+  nextFrame(frame);
 }
-requestAnimationFrame(frame);
+nextFrame(frame);
 window.addEventListener('resize', () => { if (!view) renderer.resize(); });
 // the tap zoom on touch screens: a button grows while the finger is on it, at least briefly for a quick tap,
 // and shrinks back once it lifts (CSS :hover would keep the last tapped button enlarged)
@@ -960,8 +992,13 @@ document.addEventListener('pointerdown', (e) => {
   window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
 }, { passive: true });
 document.addEventListener('visibilitychange', () => {
-  // (an online duel goes on without this device: no pause menu to dismiss when coming back)
-  if (document.hidden && view && !view.paused && mode !== 'online') pause();
+  if (!document.hidden) return;
+  wasHidden = true;
+  if (!view) return;
+  view.letGo();
+  // the game goes on in the background (src/background.ts); only a shot with flippers needs the player's hand, so it
+  // waits in the pause menu (an online game goes on in any case, and a replay swings them itself)
+  if (view.flipping() && !view.watching) pauseLocal();
 });
 
 // an update never reloads the page in the middle of a level or while in an online room

@@ -6,6 +6,7 @@
 // nothing. The pieces fly in a layer of their own on the page (outside the screens, which are drawn anew after a
 // purchase); a tap anywhere ends the show at once, and with reduced motion only the counter changes.
 
+import { cancelFrame, nextFrame } from './background';
 import { audio } from './audio';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,7 +37,7 @@ function fly(opts: {
   let landed = 0, raf = 0, over = false;
   const finish = (cut: unknown = true) => {
     if (over) return;
-    over = true; cancelAnimationFrame(raf); removeEventListener('pointerdown', finish, true);
+    over = true; cancelFrame(raf); removeEventListener('pointerdown', finish, true);
     for (; landed < opts.n; landed++) opts.land(landed, 0);
     pieces.forEach((p) => p.remove());
     if (stop === finish) stop = null;
@@ -66,9 +67,9 @@ function fly(opts: {
       p.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${1 + 0.25 * Math.sin(Math.PI * t)})`;
     });
     if (e >= total) { finish(false); return; }
-    raf = requestAnimationFrame(frame);
+    raf = nextFrame(frame);
   };
-  raf = requestAnimationFrame(frame);
+  raf = nextFrame(frame);
 }
 
 /** Coins spent in the shop: `spent` coins fly from the coin counter (`counter`, its number in a <b>, already showing

@@ -115,6 +115,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Sonnengold / Sungold | Ball-Trail für Mastery IV (bis Build 207: III): goldenes Band mit Goldstaub | `'gold'` |
 | Sternenschweif / Starlight Comet | Ball-Trail für Mastery V: der Regenbogen des Grand Finale mit Sternen | `'star'` |
 | Wake Lock (Bildschirm bleibt an) | Solange das Spiel offen und sichtbar ist, bittet es den Browser, den Bildschirm nicht abzudunkeln (Screen Wake Lock API) | `keepScreenOn` (src/wakelock.ts) |
+| Weiterlaufen im Hintergrund | Ist die Seite verdeckt (anderer Tab, Fenster minimiert), läuft das Spiel weiter, im Takt eines Web Workers statt der Bildanzeige. Pausiert wird nur bei einem Schuss mit Flippern, nach dem Schlaf der ganzen Seite (Handy) oder wenn ein anderer Tab des Spiels vorne ist | `nextFrame`, `mayGoOn` (src/background.ts), `hiddenFrame` (src/main.ts) |
 | Try Again | Alle Orangen weg, Ziel verfehlt: Level noch einmal mit den übrigen Bällen | `retry` |
 
 ## Wildwood Co-op

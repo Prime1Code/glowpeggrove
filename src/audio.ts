@@ -1,6 +1,7 @@
 // Audio manager: sample-based SFX via Web Audio, streamed music via <audio> elements.
 // Music: Kevin MacLeod (incompetech.com, CC-BY 4.0); Grand Finale: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
 
+import { cancelFrame, nextFrame } from './background';
 import { MUSIC, PLAYLIST, TITLE_MUSIC, type MusicName } from './music';
 
 const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, '0')}` as const);
@@ -163,7 +164,7 @@ class AudioManager {
     const tick = () => {
       const t = Math.min(1, (performance.now() - start) / fadeMs);
       this.setGain(el, v0 * (1 - t));
-      if (t < 1) requestAnimationFrame(tick); else { el.pause(); el.src = ''; }
+      if (t < 1) nextFrame(tick); else { el.pause(); el.src = ''; }
     };
     tick();
   }
@@ -172,7 +173,7 @@ class AudioManager {
     if (name === 'ode' && this.ctx && this.odeBuf) {
       if (this.odeSrc) return;
       if (this.ctx.state === 'suspended') void this.ctx.resume();
-      cancelAnimationFrame(this.fadeTimer);
+      cancelFrame(this.fadeTimer);
       if (this.musicEl) this.fadeOutEl(this.musicEl, fadeMs);
       this.musicEl = null;
       this.musicName = 'ode';
@@ -204,13 +205,13 @@ class AudioManager {
     this.musicName = name;
     void el.play().catch(() => {});
     const start = performance.now();
-    cancelAnimationFrame(this.fadeTimer);
+    cancelFrame(this.fadeTimer);
     const oldVol = old ? this.rel.get(old) ?? 1 : 0;
     const tick = () => {
       const t = Math.min(1, (performance.now() - start) / fadeMs);
       this.setGain(el, this.duck * t);
       if (old) this.setGain(old, oldVol * (1 - t));
-      if (t < 1) this.fadeTimer = requestAnimationFrame(tick);
+      if (t < 1) this.fadeTimer = nextFrame(tick);
       else if (old) { old.pause(); old.src = ''; }
     };
     tick();
