@@ -324,7 +324,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - Since build 263:
   - A level being played is never covered by a screen of the Wildwood modes. Wildwood Co-op: while a player walks to a level (and while a new season is announced), the friend's invitation waits until they arrive; before, joining it on the way started the level and then laid *Invite … / Play alone* over it. As a fallback the game does not draw such a screen while a level runs (a note goes to the console).
   - A level reached with a new season is noted as entered at once, so leaving the map or closing the game in that moment comes back to it.
-  - Hero theme: a level does not begin with it if the level before did (the menu music in between no longer counts), so a run's levels alternate between the theme and a random track.
+  - Level music: every level begins with another track. The hero's theme comes the first time, then random tracks; none comes again until all 24 have been played (kept until the page is reloaded).
   - Free balls won with the same shot (a bucket catch and *Overflow*) share one banner, *2 Free Balls!*; while a ribbon such as *Target Reached!* is up, that banner stands below it.
   - The ribbon's sweeping light is cut to the ribbon's shape, its gem's glow has room above it (art 1200x360), and the active player's glow is a round shadow of its own instead of a filter.
   - A run with Twin Souls shows both heroes on its end screen.
