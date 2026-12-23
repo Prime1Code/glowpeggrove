@@ -245,7 +245,8 @@ export class GameView {
     r.setLevel(level, this.game);
     this.buildHud();
     this.bindInput();
-    audio.playLevel(HERO_THEMES[this.game.hero.id]);
+    // online each device plays its own music: the theme of its own player's hero, whoever shoots first
+    audio.playLevel(HERO_THEMES[duel?.online ? duel.heroes[duel.online.me] : this.game.hero.id]);
     audio.setDuck(1);
     audio.setMusicRate(1);
     this.lastCheckpoint = this.game.snapshot();
