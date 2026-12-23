@@ -321,6 +321,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - animated hero sprites (idle and attack)
 - Jewel pegs use a custom shader. Brick pegs are curved glass segments that follow their arcs.
 - The gold play-field frame, bronze launcher and Grand Finale bowls are modelled in code.
+- The glows of the launcher, catch bowl, score tower (finial and gem markers), hero ring and Grand Finale pillars fade out softly; they no longer end in a hard line at the edge of their pictures (since build 262). The pictures carry extra room for the glow, which `Renderer.ts`, `style.css` and `wildview.ts` allow for.
 - **Rendering**
   - Instanced pegs with hit glow and dissolve.
   - A GPU particle system.
