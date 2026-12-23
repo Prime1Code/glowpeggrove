@@ -6,11 +6,11 @@ import { audio } from './audio';
 import {
   relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, SHRINE_LEGEND_SALT, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
   curseById, NODE_INFO, WAYSIDE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
-  type MapNode, tierIndex,
+  hasSkill, type MapNode, tierIndex,
 } from './wildwood';
 import { PEG_ART } from './wildview';
 import { BALL_TRAILS, trailsFor } from './balltrails';
-import { closeOn, confetti, fmt, heroMedal } from './screenctx';
+import { closeOn, confetti, fmt, heroMedals } from './screenctx';
 import type { WildCore } from './wildscreens';
 import { revealRelics } from './relicreveal';
 import { RARITY, wareInner } from './relicmarkup';
@@ -247,6 +247,11 @@ export function createWildShop(w: WildCore & CoopLate) {
     if (w.co) coopSt('shop');
     const curse = randomCurse(R, 3);
     const fx = runFx(R), warm = shrineWarms(R), kindred = fx.has('heroSwap');
+    // the first curse fizzles with Ash Charm; once it has (or the skill was lit during this run), the next one stays: said
+    // here, or the player takes a second curse for harmless too
+    const charm = R.ash ? '<b>Ash Charm: this curse fizzles, it never takes hold</b> · '
+      : fx.has('ashCharm') ? '<b>Ash Charm is used up: this curse stays</b> · '
+        : hasSkill(w.book, 'ashcharm') ? '<b>Ash Charm works from your next run on: this curse stays</b> · ' : '';
     const rite = !riteDone && fx.has('shrineCleanse') && R.curses.length;
     const balls = '<span class="svc-ico"><i class="ico-ball"></i><i class="ico-ball"></i><i class="ico-ball"></i></span>';
     h(`<div class="screen">
@@ -258,7 +263,7 @@ export function createWildShop(w: WildCore & CoopLate) {
             <button class="svc" id="b-rest">${balls}<span class="svc-t"><b>Rest · +${n} balls</b><small>${warm ? `${esc(warm)}: your next level starts powered up` : 'Drink and catch your breath'}</small></span></button>
             ${R.curses.length ? `<button class="svc" id="b-wash"><span class="svc-ico curse">${curseById(R.curses[0]).glyph}</span><span class="svc-t"><b>Wash away ${esc(curseById(R.curses[0]).name)}${rite ? ' · free' : ''}</b><small>${esc(curseById(R.curses[0]).desc)}${rite ? ' · Shrine Rite: does not use up your visit' : ''}</small></span></button>` : ''}
             <button class="svc" id="b-blood" ${R.balls <= 4 ? 'disabled' : ''}>${balls}<span class="svc-t"><b>Offer 4 balls</b><small>Gain a rare, epic or legendary relic · <span class="legend-note">${SHRINE_LEGEND_CHANCE * 100}% Legendary chance</span></small></span></button>
-            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${R.ash ? '<b>Ash Charm: this curse fizzles, it never takes hold</b> · ' : ''}${esc(curseById(curse).desc)} · gain a rare, epic or legendary relic and 30 coins · <span class="legend-note">${SHRINE_LEGEND_CHANCE * 100}% Legendary chance</span></small></span></button>` : ''}
+            ${curse ? `<button class="svc" id="b-pact"><span class="svc-ico curse">${curseById(curse).glyph}</span><span class="svc-t"><b>Accept ${esc(curseById(curse).name)}</b><small>${charm}${esc(curseById(curse).desc)} · gain a rare, epic or legendary relic and 30 coins · <span class="legend-note">${SHRINE_LEGEND_CHANCE * 100}% Legendary chance</span></small></span></button>` : ''}
           </div>
           ${kindred ? `<h3 class="shop-h"><span>Kindred · swap your hero</span></h3><div class="heroes swap">${HEROES.map((hr) => {
             // every hero is shown, the locked ones as ??? with the Hero Trail level they join in (the run's own heroes never count as locked)
@@ -333,7 +338,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
-          ${heroMedal(heroById(R.hero))}
+          ${heroMedals(heroById(R.hero), R.hero2 ? heroById(R.hero2) : undefined)}
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
           <div class="level-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${masteryTier >= 0 ? ` · ${MASTERY_TIERS[masteryTier].name}` : ''}</div>
           <div class="score-label">Run score</div>

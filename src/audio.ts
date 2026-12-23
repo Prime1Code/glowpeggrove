@@ -35,6 +35,8 @@ class AudioManager {
   private lastPlay = new Map<string, number>();
   /** last level / menu track started (the Grand Finale ode does not count), so a shuffle never repeats it */
   private lastTrack: MusicName | null = null;
+  /** the track the last level began with */
+  private levelTrack: MusicName | null = null;
   private context: 'menu' | 'level' = 'menu';
   /** last title track the menu started, so the menu takes them in turn */
   private lastTitle: MusicName | null = null;
@@ -219,14 +221,16 @@ class AudioManager {
 
   /** A random playlist track, never the one that played last. */
   shuffle(fadeMs = 800) {
-    const pool = PLAYLIST.filter((n) => n !== this.lastTrack && n !== this.musicName);
+    const pool = PLAYLIST.filter((n) => n !== this.lastTrack && n !== this.musicName && n !== this.levelTrack);
     this.playMusic(pool[Math.floor(Math.random() * pool.length)], fadeMs);
   }
-  /** Music for a new level: the hero's theme, unless it was the last track played (then a fresh pick,
-   *  so the same hero's levels alternate theme and shuffle); after it the playlist is shuffled as usual. */
+  /** Music for a new level: the hero's theme, unless it was the last track played or the last level began with it (the
+   *  menu music between two levels does not count): then a fresh pick, so the same hero's levels alternate theme and
+   *  shuffle; after it the playlist is shuffled as usual. */
   playLevel(theme?: MusicName) {
     this.context = 'level';
-    if (theme && theme !== this.lastTrack) this.playMusic(theme); else this.shuffle();
+    if (theme && theme !== this.lastTrack && theme !== this.levelTrack) this.playMusic(theme); else this.shuffle();
+    this.levelTrack = this.lastTrack;
   }
   /** Menu music: the title music, unless menu music is already playing. */
   playMenu() {

@@ -880,8 +880,15 @@ function results(r: GameResult) {
 }
 
 // ---------------- Replays, Daily Challenge, Wildwood Run (their screens live in files of their own) ----------------
+const levelOn = () => !!view && !view.ended;
+/** Fallback: a screen of these modes never covers a level being played (it would come from something that was still
+ *  waiting when the level began). The way there should have been stopped earlier; the console says which screen it was. */
+const screenH = (html: string) => {
+  if (levelOn()) { console.warn('a screen was about to cover the running level, not shown:', /<h2>(.*?)<\/h2>/.exec(html)?.[1] ?? html.slice(0, 80)); return; }
+  h(html);
+};
 const screenCtx: Ctx = {
-  ui, $, h, on, toast, esc, backBtn, profile, renderer, startExtraLevel, leaveLevel,
+  ui, $, h: screenH, levelOn, on, toast, esc, backBtn, profile, renderer, startExtraLevel, leaveLevel,
   modes: () => modesScreen(), home: () => title(),
   heroUnlocked: (id) => heroUnlocked(profile(), id),
   randomCard,

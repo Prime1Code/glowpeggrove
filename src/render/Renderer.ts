@@ -343,8 +343,9 @@ export class Renderer {
       for (const m of [plain, fire]) { m.transparent = true; m.depthTest = false; }
       const ball = new THREE.Mesh(this.ballGeo, plain);
       ball.renderOrder = 12;
+      const soft = glowTexture(true);
       const sprite = (o: number) => {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
         sp.renderOrder = o;
         return sp;
       };

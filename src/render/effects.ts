@@ -78,7 +78,7 @@ export const effectMethods = {
     L.ball.scale.setScalar(power === 'emberball' ? 1.6 : 1);
     L.halo.visible = !!power;
     const style: Record<string, [string, number]> = { emberball: ['#ff6a10', 4.4], farsight: ['#7fd8ff', 2.4], lilypad: ['#6ef0b0', 2.4], vinechain: ['#9aff6a', 2.4], arrow: ['#d8ff8a', 2.4] };
-    const [col, size] = power && style[power] ? style[power] : ['#fff0c0', 1.0];
+    const [col, size] = power && style[power] ? style[power] : ['#fff0c0', 1.4];
     gm.color.set(col); gm.opacity = power ? 0.75 + pulse * 0.25 : 0.35;
     L.glow.scale.setScalar(size * (power ? 1 + pulse * 0.12 : 1));
     hm.color.set(col); hm.opacity = 0.35 + pulse * 0.25;

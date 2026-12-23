@@ -23,6 +23,8 @@ export interface Ctx {
   renderer: Renderer;
   /** play a level; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
   startExtraLevel(L: LevelDef, hero: string, mode: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
+  /** a level is being played right now (its view is open and it has not ended) */
+  levelOn(): boolean;
   /** leave the level view for the menus */
   leaveLevel(): void;
   modes(): void;
@@ -46,6 +48,8 @@ export const confetti = (n = 40) => Array.from({ length: n }, (_, k) => `<i clas
 export const tile = (label: string, value: string) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
 /** the hero's portrait at the top of a results card */
 export const heroMedal = (hero: Hero) => `<div class="medal"><img src="${heroImg(hero)}" alt=""/></div>`;
+/** both heroes of a run with Twin Souls (`second`), the one in play in front; one hero: the single portrait */
+export const heroMedals = (hero: Hero, second?: Hero) => (second ? heroMedal(second).replace('"medal"', '"medal second"') + heroMedal(hero).replace('"medal"', '"medal first"') : heroMedal(hero));
 /** a dialog `box` closes with its Close (.wc-no) button and with a tap beside it */
 export const closeOn = (box: HTMLElement, close: () => void) => {
   box.querySelector<HTMLElement>('.wc-no')!.addEventListener('click', close);

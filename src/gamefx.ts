@@ -145,6 +145,18 @@ export const fxMethods = {
     setTimeout(() => el.remove(), rainbow ? 3000 : 2200);
   },
 
+  /** Free balls won with the same shot (a bucket catch and Overflow, say) come at once: one banner for all of them, so
+   *  they do not lie on top of each other. */
+  freeBallBanner(this: GameView, reason: string) {
+    this.freeBalls.push(reason);
+    if (this.freeBalls.length > 1) return;
+    queueMicrotask(() => {
+      const all = this.freeBalls.splice(0), named = [...new Set(all.filter((x) => x !== 'Free Ball!'))];
+      if (all.length === 1) this.banner(all[0], 'Free Ball');
+      else this.banner(`${all.length} Free Balls!`, named.join(' '));
+    });
+  },
+
   /** One remaining ball flies from the tube into the ball-bonus tally: +10,000 each. */
   cashBall(this: GameView) {
     const g = this.game;

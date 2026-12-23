@@ -357,6 +357,8 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
    *  are played together whenever the friend can. `note`: a line shown above the choice (the friend declined this
    *  player's invitation); it stays until this player chooses. */
   function coopEnter(n: MapNode, note = '') {
+    // never over a level being played (the friend's state stays 'joint' or 'play' too)
+    if (c.levelOn()) { console.warn('the choice of how to play a level was about to cover the running level, not shown'); return; }
     const C = w.co!, R = run(), f = R.progress, i = R.node;
     if (R.balls < 1) { meOut(); return; }
     R.playing = true;

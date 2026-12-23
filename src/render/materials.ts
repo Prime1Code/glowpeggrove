@@ -38,13 +38,15 @@ export function shadowTexture() {
   const t = new THREE.CanvasTexture(c);
   return t;
 }
-export function glowTexture() {
+/** `soft`: the glow runs out in a curve, so not even a faint ring shows where it ends. */
+export function glowTexture(soft = false) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   grd.addColorStop(0, 'rgba(255,255,255,1)');
   grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  if (soft) { grd.addColorStop(0.45, 'rgba(255,255,255,0.27)'); grd.addColorStop(0.65, 'rgba(255,255,255,0.1)'); grd.addColorStop(0.85, 'rgba(255,255,255,0.02)'); }
   grd.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);

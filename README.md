@@ -321,6 +321,15 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - animated hero sprites (idle and attack)
 - Jewel pegs use a custom shader. Brick pegs are curved glass segments that follow their arcs.
 - The gold play-field frame, bronze launcher and Grand Finale bowls are modelled in code.
+- Since build 263:
+  - A level being played is never covered by a screen of the Wildwood modes. Wildwood Co-op: while a player walks to a level (and while a new season is announced), the friend's invitation waits until they arrive; before, joining it on the way started the level and then laid *Invite … / Play alone* over it. As a fallback the game does not draw such a screen while a level runs (a note goes to the console).
+  - A level reached with a new season is noted as entered at once, so leaving the map or closing the game in that moment comes back to it.
+  - Hero theme: a level does not begin with it if the level before did (the menu music in between no longer counts), so a run's levels alternate between the theme and a random track.
+  - Free balls won with the same shot (a bucket catch and *Overflow*) share one banner, *2 Free Balls!*; while a ribbon such as *Target Reached!* is up, that banner stands below it.
+  - The ribbon's sweeping light is cut to the ribbon's shape, its gem's glow has room above it (art 1200x360), and the active player's glow is a round shadow of its own instead of a filter.
+  - A run with Twin Souls shows both heroes on its end screen.
+  - The shrine says whether Ash Charm still makes the offered curse fizzle, is used up, or works only from the next run on.
+  - The *… is playing* label of online games is switched off (`SHOW_WATCH_TAG` in `src/gamehud.ts`).
 - The glows of the launcher, catch bowl, score tower (finial and gem markers), hero ring and Grand Finale pillars fade out softly; they no longer end in a hard line at the edge of their pictures (since build 262). The pictures carry extra room for the glow, which `Renderer.ts`, `style.css` and `wildview.ts` allow for.
 - **Rendering**
   - Instanced pegs with hit glow and dissolve.

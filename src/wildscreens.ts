@@ -317,6 +317,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   }
 
   function mapScreen(sel: MapPick | null = null) {
+    if (c.levelOn()) { console.warn('the map was about to cover the running level, not shown'); return; }
     const R = run();
     // back from a Wayside Stop (its shop left, its shrine used or walked past): the player is on the trail again
     if (R.stop && !R.shop && !R.pending) R.stop = undefined;
@@ -448,11 +449,17 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     };
     /** At the stop the trail leads to: the step is taken. */
     const arrive = (f: number, i: number) => {
+      // the map is gone (co-op: the friend's invitation was taken on the way; or the player left the map): no step
+      if (!M.svg.isConnected || c.levelOn()) return;
       const season0 = seasonOf(R.progress);
       R.progress = f; R.node = i; R.trail = undefined;
       R.path = [...(R.path ?? []).slice(0, f), i];
       const n = R.map[f][i];
+      const level = n.kind === 'stage' || n.kind === 'elite' || n.kind === 'boss';
       const enter = () => {
+        // something else came up while the new season was announced: a level begun with the friend, or another screen
+        // (the level is marked as entered, so the run goes on with it)
+        if (c.levelOn() || (level && (co ? co.st !== 'trail' : !c.ui.querySelector('.wild-map2')))) return;
         if (n.kind === 'shop') { R.shop = { relics: relicChoices(R, choiceCount(R, 'shop', 5), false, 5), sold: [], balls: 0 }; save(); shopScreen(); }
         else if (n.kind === 'shrine') { save(); shrineScreen(); }
         else if (co) coopEnter(n);
@@ -461,6 +468,8 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       // co-op: a shop or shrine stop (maps until build 222) counts as won at once
       if (co && n.kind !== 'stage' && n.kind !== 'elite' && n.kind !== 'boss') markStep(true);
       if (seasonOf(f) !== season0) {
+        // reached, not played yet: leaving the map or closing the game now comes back to this level, never past it
+        if (level) R.playing = true;
         save(); M.render();
         const t = $('#wm-toast');
         t.innerHTML = `<small>SEASON ${['I', 'II', 'III', 'IV'][seasonOf(f)]}</small>${SEASONS[seasonOf(f)].name}`;
@@ -486,6 +495,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     };
     /** At a Wayside Stop on the way: stop here, or walk on (before the boss: the shrine, the shop or neither). */
     const wayAsk = (group: Wayside[]) => {
+      if (!M.svg.isConnected || c.levelOn()) return;
       const key = (w: Wayside) => wayKey(R.progress, R.node, w);
       const pair = group.length > 1, w0 = group[0];
       const title = pair ? `${WAYSIDE_INFO.shrine.name} or ${WAYSIDE_INFO.shop.name}` : WAYSIDE_INFO[w0.kind].name;
@@ -514,6 +524,8 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     const go = (f: number, i: number) => {
       const block = coopBlock();
       if (block) { toast(block); return; }
+      // co-op: under way, the friend's invitations wait until the level is reached (see walk)
+      if (co) { co.st = 'trail'; coopSend(); }
       if (!waysOn(R, R.progress, R.node, i).length) { M.travel(f, i, box, () => arrive(f, i)); return; }
       R.trail = { f, i };
       save();

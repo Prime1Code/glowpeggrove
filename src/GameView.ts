@@ -141,7 +141,7 @@ export class GameView {
       },
       freeBall: (reason, x, y) => {
         audio.play('freeball', { volume: 0.7 });
-        this.banner(reason, 'Free Ball');
+        this.freeBallBanner(reason);
         this.r.emit(x, y, 40, '#fff6a0', { speed: 5, life: 1, shape: 1 });
         this.updateHud();
       },
@@ -639,6 +639,8 @@ export class GameView {
 
   /** how long a boss news plate stays (ms), and when the last queued one is gone */
   plateUntil = 0;
+  /** the free balls of this moment, waiting for their one banner (freeBallBanner) */
+  freeBalls: string[] = [];
 
   private aimBalls = -1;
 

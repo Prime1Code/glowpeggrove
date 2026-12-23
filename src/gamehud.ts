@@ -19,6 +19,9 @@ function tubeSizes(s: number) {
   return { bs, pad: (thick - bs) / 2, cap: thick * 58 / 84 };
 }
 
+/** the “… is playing” label of online games: switched off for now (kept, to switch it on again) */
+const SHOW_WATCH_TAG: boolean = false;
+
 export const hudMethods = {
   /** online duel: the fire button and a small label show whose turn it is */
   updateWatch(this: GameView) {
@@ -29,7 +32,7 @@ export const hudMethods = {
     if (!tag) { tag = this.els['h-watch'] = document.createElement('div'); tag.className = 'watch-tag'; tag.id = 'h-watch'; this.hud.appendChild(tag); }
     const t = this.game.duel?.turn ?? 0;
     tag.innerHTML = w ? `<i style="--pc:${DUEL_COLORS[t]}"></i>${esc(this.duel!.names[t])} is playing…` : '';
-    tag.classList.toggle('hidden', !w);
+    tag.classList.toggle('hidden', !w || !SHOW_WATCH_TAG);
     this.placeWatch();
   },
 
