@@ -11,7 +11,7 @@ import { FIELD_H, FIELD_W, type LevelDef } from '../levels';
 import { type Game } from '../game/Game';
 import { BALL_R, BUCKET_HALF, BUCKET_Y, CANNON, type FlipperGeom, LAUNCHER_SCALE, type Peg } from '../game/rules';
 import type { Settings } from '../storage';
-import { MAX_PARTICLES, BASE, Particle, shadowTexture, glowTexture, shieldTexture, spriteMaterial, PATH_MAX } from './materials';
+import { MAX_PARTICLES, BASE, Particle, shadowTexture, clipAtMuzzle, glowTexture, shieldTexture, spriteMaterial, PATH_MAX } from './materials';
 import { meshMethods } from './meshes';
 import { effectMethods } from './effects';
 import { trailMethods } from './trails';
@@ -79,7 +79,7 @@ export class Renderer {
   moteAcc = 0;
   rainbowCol = new THREE.Color();
   // the ball waiting in the muzzle, dressed up when a hero power is charged for this shot
-  loaded!: { ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.ShaderMaterial };
+  loaded!: { muzzle: { value: THREE.Vector3 }; ball: THREE.Mesh; glow: THREE.Sprite; halo: THREE.Sprite; plain: THREE.MeshStandardMaterial; fire: THREE.ShaderMaterial };
   ballGeo = new THREE.SphereGeometry(BALL_R, 32, 24);
   ballMat: THREE.MeshStandardMaterial;
   fireMat: THREE.ShaderMaterial;
@@ -340,18 +340,19 @@ export class Renderer {
     {
       const plain = this.ballMat.clone(), fire = this.fireMat.clone();
       fire.uniforms = this.fireMat.uniforms;
-      for (const m of [plain, fire]) { m.transparent = true; m.depthTest = false; }
+      // it peeks half out of the barrel
+      const muzzle = { value: new THREE.Vector3() };
+      for (const m of [plain, fire]) { m.transparent = true; m.depthTest = false; clipAtMuzzle(m, muzzle, LAUNCHER_SCALE); }
       const ball = new THREE.Mesh(this.ballGeo, plain);
       ball.renderOrder = 12;
-      const soft = glowTexture(true);
       const sprite = (o: number) => {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
         sp.renderOrder = o;
         return sp;
       };
       const glow = sprite(11), halo = sprite(13);
       this.scene.add(glow, ball, halo);
-      this.loaded = { ball, glow, halo, plain, fire };
+      this.loaded = { muzzle, ball, glow, halo, plain, fire };
     }
 
     // guide

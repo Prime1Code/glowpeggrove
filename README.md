@@ -327,6 +327,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - Level music: the first level of a mode, and of every Wildwood Run, begins with its hero's theme. On the Hero Trail every level does, unless that hero had a level there already. All other levels begin with a random track that has not been played yet, until all 24 have been. The game remembers this until the page is reloaded. Online each device plays its own music, with the theme of its own player's hero.
   - Free balls won with the same shot (a bucket catch and *Overflow*) share one banner, *2 Free Balls!*; while a ribbon such as *Target Reached!* is up, that banner stands below it.
   - The ribbon's sweeping light is cut to the ribbon's shape, its gem's glow has room above it (art 1200x360), and the active player's glow is a round shadow of its own instead of a filter.
+  - The ball waiting in the launcher peeks half out of the barrel instead of lying on top of it (drawing only, shots are unchanged).
   - A run with Twin Souls shows both heroes on its end screen.
   - The shrine says whether Ash Charm still makes the offered curse fizzle, is used up, or works only from the next run on.
   - The *… is playing* label of online games is switched off (`SHOW_WATCH_TAG` in `src/gamehud.ts`).

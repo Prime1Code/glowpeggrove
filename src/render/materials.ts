@@ -38,15 +38,32 @@ export function shadowTexture() {
   const t = new THREE.CanvasTexture(c);
   return t;
 }
-/** `soft`: the glow runs out in a curve, so not even a faint ring shows where it ends. */
-export function glowTexture(soft = false) {
+/** Hides the part of the waiting ball that is still inside the barrel: everything above the near rim of the muzzle's
+ *  opening. `muzzle`: x, y of the ball's place and the barrel's angle. The opening is measured on barrel.png (250 px per
+ *  unit): its middle 2 px below the ball's place, 44 px half wide, 10 px half high. */
+export function clipAtMuzzle(m: THREE.Material, muzzle: { value: THREE.Vector3 }, scale: number) {
+  const px = (n: number) => ((n / 250) * scale).toFixed(5);
+  const atEnd = (src: string, code: string) => { const i = src.lastIndexOf('}'); return `${src.slice(0, i)}${code}\n}`; };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uMuzzle = muzzle;
+    s.vertexShader = 'uniform vec3 uMuzzle; varying vec2 vMuzzle;\n' + atEnd(s.vertexShader, `
+  vec2 mzD = (modelMatrix * vec4(position, 1.)).xy - uMuzzle.xy;
+  float mzC = cos(uMuzzle.z), mzS = sin(uMuzzle.z);
+  vMuzzle = vec2(mzC * mzD.x + mzS * mzD.y, mzC * mzD.y - mzS * mzD.x);`);
+    s.fragmentShader = 'varying vec2 vMuzzle;\n' + atEnd(s.fragmentShader, `
+  float mzX = vMuzzle.x / ${px(44)};
+  float mzRim = ${px(10)} * sqrt(max(0., 1. - mzX * mzX)) - ${px(2)};
+  gl_FragColor.a *= 1. - smoothstep(-${px(1.5)}, ${px(1.5)}, vMuzzle.y - mzRim);`);
+  };
+}
+
+export function glowTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   grd.addColorStop(0, 'rgba(255,255,255,1)');
   grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-  if (soft) { grd.addColorStop(0.45, 'rgba(255,255,255,0.27)'); grd.addColorStop(0.65, 'rgba(255,255,255,0.1)'); grd.addColorStop(0.85, 'rgba(255,255,255,0.02)'); }
   grd.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);
