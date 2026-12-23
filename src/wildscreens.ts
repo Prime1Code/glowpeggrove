@@ -610,7 +610,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       intro: boss ? [L.name, `Defeat ${bossName(n)}!`] : [n.kind === 'elite' ? 'Elite Level' : `Progress ${R.progress + 1}/${R.map.length}`, `Reach ${fmt(levelTarget(R, n))} points`],
     };
     const rec = extra.record = recorder('wild', L, extra, L.name, { sub: `Wildwood · Progress ${R.progress + 1}/${R.map.length}` });
-    c.startExtraLevel(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); levelEnd(n, r, finishRecording(rec, r)); }, { exit: () => { if (co) { coopLeaveNow(); return; } c.leaveLevel(); wildMenu(); } });
+    c.startExtraLevel(L, R.hero, 'wild', extra, (r) => { c.record('wild', R.hero, r); levelEnd(n, r, finishRecording(rec, r)); }, { run: R.seed, exit: () => { if (co) { coopLeaveNow(); return; } c.leaveLevel(); wildMenu(); } });
   }
 
   /** the stop being tried again ("progress:node"), in this session */

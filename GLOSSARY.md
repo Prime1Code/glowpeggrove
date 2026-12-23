@@ -34,7 +34,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Power charge | Eine Ladung der Hero-Kraft, gilt für den nächsten Schuss | `powerCharges` |
 | Trick | Ein besonderer Schuss mit Bonuspunkten und Banner: Long Shot, Bank Shot, Orange Rush, Whirlwind (bis Build 175 „Style Shot“) | `TrickId`, `TRICK_IDS`, `trickShots`, `trick`, Event `trickShot` |
 | Title music | Die Musik im Menü: „Adventures in Adventureland“ und „Glitter Blast“ im Wechsel | `TITLE_MUSIC` (`src/music.ts`), `audio.playMenu()` |
-| Hero theme | Das Musikstück eines Helden: damit beginnt ein Level mit diesem Helden (nur solange es noch in keinem Level lief; danach kommen zufällige Stücke, keines zweimal, bis alle gelaufen sind). Nur im Code, nicht gespeichert | `HERO_THEMES` (`src/music.ts`), `audio.playLevel(theme)` |
+| Hero theme | Das Musikstück eines Helden: damit beginnt das erste Level eines Modus und jedes Wildwood Run, im Hero Trail jedes Level, dessen Held dort noch nicht dran war; sonst kommen zufällige Stücke, keines zweimal, bis alle gelaufen sind. Nur im Code, nicht gespeichert | `HERO_THEMES` (`src/music.ts`), `audio.playLevel(theme)` |
 
 ## Modi
 

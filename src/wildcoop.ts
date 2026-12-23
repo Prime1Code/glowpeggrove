@@ -493,7 +493,7 @@ export function createWildCoop(w: WildCore & WildShop & { wildTree(sel?: string,
       intro: boss ? [L.name, `Defeat ${bossName(n)} together!`] : [n.kind === 'elite' ? 'Elite Level · Together' : 'Together', `Reach ${fmt(g.target)} points as a team`],
     };
     c.startExtraLevel(L, g.heroes[0], 'wild', extra, (r) => (help ? helpEnd(n, g, r) : jointEnd(n, g, r)), {
-      exit: () => coopLeaveNow(),
+      exit: () => coopLeaveNow(), run: R.seed,
       duel: { heroes: [g.heroes[0], g.heroes[1]], names, first: 0, round: 1, online: { link: C.link.duel(g.rid), me, seed, trail: C.link.partnerTrail }, coop: { balls: [g.balls[0], g.balls[1]], mods: [g.mods[0], g.mods[1]], curses: [curseOf(g.cu?.[0]), curseOf(g.cu?.[1])] } },
     });
   }

@@ -21,8 +21,9 @@ export interface Ctx {
   backBtn(): string;
   profile(): SaveSlot | null;
   renderer: Renderer;
-  /** play a level; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar */
-  startExtraLevel(L: LevelDef, hero: string, mode: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup }): void;
+  /** play a level; `end` gets its result, `exit`/`restart` serve the pause menu and the replay bar,
+   *  `run` (its seed) names the run the level belongs to: a new run begins with the hero's theme */
+  startExtraLevel(L: LevelDef, hero: string, mode: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts?: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup; run?: number }): void;
   /** a level is being played right now (its view is open and it has not ended) */
   levelOn(): boolean;
   /** leave the level view for the menus */

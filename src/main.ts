@@ -542,6 +542,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   }
   renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
   renderer.peerTrail = duel?.online?.trail ? { side: 1 - duel.online.me, trail: duel.online.trail } : null;
+  audio.levelOf(duel?.coop ? `${m}:coop` : m);
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),
@@ -568,7 +569,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
 }
 
 /** A level of the new modes (daily, Wildwood, replays): its end and pause menu go to the hooks. */
-function startExtraLevel(L: LevelDef, heroId: string, m: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup } = {}) {
+function startExtraLevel(L: LevelDef, heroId: string, m: LevelMode, extra: LevelExtras, end: (r: GameResult) => void, opts: { exit?: () => void; restart?: () => void; challenge?: Challenge; duel?: DuelSetup; run?: number } = {}) {
   mode = m;
   currentLevel = L.id;
   currentHero = heroId;
@@ -580,6 +581,7 @@ function startExtraLevel(L: LevelDef, heroId: string, m: LevelMode, extra: Level
   renderer.setTheme(L);
   renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
   renderer.peerTrail = opts.duel?.online?.trail ? { side: 1 - opts.duel.online.me, trail: opts.duel.online.trail } : null;
+  audio.levelOf(opts.run === undefined ? m : `${m}:${opts.run}`);
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
     onPause: () => pause(),

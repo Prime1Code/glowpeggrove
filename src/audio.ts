@@ -2,7 +2,7 @@
 // Music: Kevin MacLeod (incompetech.com, CC-BY 4.0); Grand Finale: Beethoven 9/IV, Horenstein 1956 (public domain). SFX: CC0 (built from VSCO 2 CE samples). See CREDITS.md.
 
 import { cancelFrame, nextFrame } from './background';
-import { MUSIC, PLAYLIST, TITLE_MUSIC, type MusicName } from './music';
+import { HERO_THEMES, MUSIC, PLAYLIST, TITLE_MUSIC, type MusicName } from './music';
 
 const NOTES = Array.from({ length: 16 }, (_, i) => `note${String(i).padStart(2, '0')}` as const);
 const SFX = [
@@ -37,6 +37,13 @@ class AudioManager {
   private lastTrack: MusicName | null = null;
   /** the tracks levels have played since all of them were new, in order (not saved: a reload starts over) */
   private heard = new Set<MusicName>();
+  /** what the last level and the coming one belong to (levelOf) */
+  private series = '';
+  private nextSeries = '';
+  /** the hero themes the Hero Trail has begun a level with (not saved) */
+  private trailThemes = new Set<MusicName>();
+  /** tracks the shuffle leaves out while there are others */
+  private spare = new Set<MusicName>();
   private context: 'menu' | 'level' = 'menu';
   /** last title track the menu started, so the menu takes them in turn */
   private lastTitle: MusicName | null = null;
@@ -200,7 +207,7 @@ class AudioManager {
     // tracks do not loop: when one ends, the menu plays the other title track and a level shuffles
     // the next one in (never the same one twice in a row)
     el.addEventListener('ended', () => { if (this.musicEl === el) { if (this.context === 'menu') this.playTitle(400); else this.shuffle(400); } });
-    if (name !== 'ode') { this.lastTrack = name; if (this.context === 'level') this.heard.add(name); }
+    if (name !== 'ode') { this.lastTrack = name; if (this.context === 'level') { this.heard.delete(name); this.heard.add(name); } }
     this.setGain(el, 0);
     this.attach(el);
     this.musicEl = el;
@@ -225,13 +232,25 @@ class AudioManager {
     const fresh = () => PLAYLIST.filter((n) => !this.heard.has(n) && n !== this.lastTrack && n !== this.musicName);
     let pool = fresh();
     if (!pool.length) { this.heard = new Set([...this.heard].slice(-1)); pool = fresh(); }
+    const best = pool.filter((n) => !this.spare.has(n));
+    if (best.length) pool = best;
     this.playMusic(pool[Math.floor(Math.random() * pool.length)], fadeMs);
   }
-  /** Music for a new level: the hero's theme if no level has played it yet, else a track not played yet (see shuffle),
-   *  so every level begins with another one. */
+  /** Before a level: what it belongs to, a mode or one run of it (`wild:<seed>`). See playLevel. */
+  levelOf(series: string) { this.nextSeries = series; }
+  /** Music for a new level. The first level of a mode (or of a Wildwood Run) begins with its hero's theme; on the Hero
+   *  Trail every level does whose hero had none there yet. All others begin with a track not played yet (see shuffle). */
   playLevel(theme?: MusicName) {
     this.context = 'level';
-    if (theme && theme !== this.lastTrack && !this.heard.has(theme)) this.playMusic(theme); else this.shuffle();
+    const first = this.nextSeries !== this.series;
+    this.series = this.nextSeries;
+    const trail = this.series === 'herotrail';
+    // on the trail the random tracks are no hero's theme (as long as there are others), so the next hero's is not used up
+    this.spare = trail ? new Set(Object.values(HERO_THEMES)) : new Set();
+    if (theme && (trail ? !this.trailThemes.has(theme) : first)) {
+      if (trail) this.trailThemes.add(theme);
+      this.playMusic(theme);
+    } else this.shuffle();
   }
   /** Menu music: the title music, unless menu music is already playing. */
   playMenu() {
