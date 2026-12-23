@@ -30,6 +30,9 @@ const ART = {
   lock: `${BASE}ui/lock.webp`, star: `${BASE}ui/star.webp`,
 };
 
+/** The hero ring on the map: 62 units across, plus the picture's room for the gem's glow (30 px round 300). */
+const RING_BOX = { x: -37.2, y: -37.2, width: 74.4, height: 74.4 };
+
 const SYMBOLS = `
   <symbol id="wv-flag" viewBox="-12 -12 24 24" overflow="visible"><path d="M-6 10V-10M-5.5-10 9-5.5-5.5-1Z" stroke-linejoin="round"/></symbol>
   <symbol id="wv-skull" viewBox="-12 -12 24 24" overflow="visible"><path d="M0-10C-6.5-10-9-5.5-9-1.5c0 3 1.5 4.8 3.5 5.8V8h11V4.3C7.5 3.3 9 1.5 9-1.5 9-5.5 6.5-10 0-10ZM-3.6-4a2.4 2.4 0 1 0 .01 0ZM3.6-4a2.4 2.4 0 1 0 .01 0Z" fill-rule="evenodd"/></symbol>
@@ -216,7 +219,7 @@ export class WildMap {
     const face = el('g', { transform: 'translate(0 -50)' }, b);
     el('circle', { r: 24, fill: '#2a1550' }, face);
     el('image', { class: 'wm-face', href: heroSrc, x: -24, y: -24, width: 48, height: 48, 'clip-path': 'url(#wm-face)', preserveAspectRatio: 'xMidYMid slice' }, face);
-    el('image', { href: ART.ring, x: -31, y: -31, width: 62, height: 62 }, face);
+    el('image', { href: ART.ring, ...RING_BOX }, face);
     this.hero = h;
   }
 
@@ -237,7 +240,7 @@ export class WildMap {
       const face = el('g', { transform: 'translate(0 -44) scale(0.82)' }, b);
       el('circle', { r: 24, fill: '#2a1550' }, face);
       el('image', { class: 'wm-mface', x: -24, y: -24, width: 48, height: 48, 'clip-path': 'url(#wm-face)', preserveAspectRatio: 'xMidYMid slice' }, face);
-      el('image', { href: ART.ring, x: -31, y: -31, width: 62, height: 62 }, face);
+      el('image', { href: ART.ring, ...RING_BOX }, face);
       txt(b, '', { class: 'wm-mname', y: -76, 'font-size': 14, 'stroke-width': 3.5 });
       this.mate = h;
     }

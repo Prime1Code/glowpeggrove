@@ -230,7 +230,8 @@ export class Renderer {
       const pivot = new THREE.Group();
       pivot.add(this.barrel);
       this.barrel.userData.pivot = pivot;
-      const hub = new THREE.Mesh(new THREE.PlaneGeometry(420 / PX, 300 / PX), mat(tex('hub.png')));
+      // hub: 420x300 px of art with room for its glow all round (50 px at the sides, 30 above and below)
+      const hub = new THREE.Mesh(new THREE.PlaneGeometry(520 / PX, 360 / PX), mat(tex('hub.png')));
       hub.renderOrder = 8;
       this.heroMat = mat(null);
       this.heroMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.heroMat);
@@ -247,7 +248,8 @@ export class Renderer {
       const t = this.texLoader.load(`${BASE}sprites/bucket.png`);
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
-      const bowl = new THREE.Mesh(new THREE.PlaneGeometry(600 / PX, 230 / PX), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
+      // 600x230 px of art with 50 px of room for its glow all round
+      const bowl = new THREE.Mesh(new THREE.PlaneGeometry(700 / PX, 330 / PX), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
       bowl.position.y = 0.75 - (BUCKET_Y + 0.05) - (115 - 62) / PX; // rim ellipse centre at y 0.75 (rim posts reach 0.97)
       bowl.renderOrder = 9;
       this.bucketGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, map: this.glowTex });
@@ -318,7 +320,8 @@ export class Renderer {
         this.bowlGroup.add(holder);
         this.bowlHolders.push(holder);
       });
-      const pg = new THREE.PlaneGeometry(90 / PXB, 330 / PXB), pm = spriteMat('bowl_pillar.png');
+      // pillar: 90x330 px of art with 30 px of room for its glow all round
+      const pg = new THREE.PlaneGeometry(150 / PXB, 390 / PXB), pm = spriteMat('bowl_pillar.png');
       for (let k = 0; k <= 5; k++) {
         const p = new THREE.Mesh(pg, pm);
         p.position.set(k * (FIELD_W / 5), -0.42 + 165 / PXB, 0.55);
