@@ -18,6 +18,7 @@ import { trailMethods } from './trails';
 import type { Mote, TrailId } from './trailfx';
 import { fieldViewMethods } from './fieldview';
 import { addMethods } from '../methods';
+import { isTouch } from '../viewshared';
 
 export class Renderer {
   renderer: THREE.WebGLRenderer;
@@ -490,28 +491,35 @@ export class Renderer {
   }
 
   /** Render resolution: the device pixel ratio, capped by quality and by a pixel budget
-   *  (a big high-density tablet screen in fullscreen is 4+ megapixels), times the adaptive scale. */
+   *  (a big high-density tablet screen in fullscreen is 4+ megapixels), times the adaptive scale.
+   *  A PC on High gets every pixel of its screen up to 4K, and no adaptive scale. */
   private applyResolution(w: number, h: number) {
     const s = this.settings;
-    const cap = s.quality === 'high' ? 2 : s.quality === 'medium' ? 1.5 : 1;
-    const budget = s.quality === 'high' ? 3.2e6 : s.quality === 'medium' ? 2e6 : 1.1e6;
+    const full = this.fullRes();
+    const scale = full ? 1 : this.resScale;
+    const cap = full ? Infinity : s.quality === 'high' ? 2 : s.quality === 'medium' ? 1.5 : 1;
+    const budget = full ? 8.5e6 : s.quality === 'high' ? 3.2e6 : s.quality === 'medium' ? 2e6 : 1.1e6;
     let dpr = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(budget / Math.max(1, w * h)));
-    dpr = Math.max(0.5, dpr * this.resScale);
+    dpr = Math.max(0.5, dpr * scale);
     this.renderer.setPixelRatio(dpr);
     // anti-aliasing: 4x MSAA on the scene targets (off on low quality, or once the adaptive
     // scale had to step down a lot, to spare weak GPUs)
-    const samples = s.antialias !== false && s.quality !== 'low' && this.resScale > 0.7 ? 4 : 0;
+    const samples = s.antialias !== false && s.quality !== 'low' && scale > 0.7 ? 4 : 0;
     for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) {
       if (t.samples !== samples) { t.samples = samples; t.dispose(); }
     }
   }
 
-  /** Adaptive resolution: frames that take too long lower the render scale; a device that
+  /** Always sharp: a PC (its main pointer is a mouse or touchpad) with graphics quality High. */
+  private fullRes() { return this.settings.quality === 'high' && !isTouch(); }
+
+  /** Adaptive resolution (not on a PC with High, see fullRes): frames that take too long lower the render scale; a device that
    *  keeps up again gets one careful step back up. */
   private resScale = 1;
   private perf = { sum: 0, n: 0, holdUntil: 0, upFailed: false, lastUp: 0 };
   adapt(ms: number, targetMs = 1000 / 60) {
     const P = this.perf, now = performance.now();
+    if (this.fullRes()) return;
     if (ms > 1000 || now < P.holdUntil || (window as { __fixedRes?: boolean }).__fixedRes) return; // hidden tab or just resized
     P.sum += Math.min(ms, 100); P.n++; // a single hitch (loading, GC) must not count for much
     if (P.n < 60 && P.sum < 1500) return;

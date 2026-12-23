@@ -927,6 +927,8 @@ const { endlessScreen, nextWave, endlessWave } = Object.assign(shared, createEnd
 const { onlineMenu, openRoom, onlineRoundEnd, onlinePause } = Object.assign(shared, createOnlineScreens(shared));
 
 let last = performance.now();
+/** when the frame rate limit lets the next frame through */
+let due = 0;
 /** the page was hidden since the last visible frame */
 let wasHidden = document.hidden;
 /** hidden page: a longer gap than this means that the system put the page to sleep */
@@ -951,9 +953,12 @@ function frame(now: number) {
     pauseLocal();
   }
   // frame rate limit: skip display refreshes until the next frame is due (a little slack keeps
-  // a 60 FPS limit on a 120 Hz screen at every second refresh instead of drifting)
+  // a 60 FPS limit on a 120 Hz screen at every second refresh instead of drifting). A late frame does not push the
+  // next ones back: on a screen whose rate is no multiple of the limit (75, 144, 165 Hz) the average stays at the
+  // limit, where counting from the last frame would give only 48 FPS at 144 Hz.
   const minMs = 1000 / settings.fpsLimit;
-  if (now - last < minMs - 2) { nextFrame(frame); return; }
+  if (now < due - 2) { nextFrame(frame); return; }
+  due = now < due ? now + minMs : Math.max(now, due + minMs);
   if (document.hidden) {
     const ms = now - last;
     last = now;
@@ -977,6 +982,13 @@ function frame(now: number) {
 }
 nextFrame(frame);
 window.addEventListener('resize', () => { if (!view) renderer.resize(); });
+// the window moved to a screen with another pixel density: its size may stay the same, so no resize comes by itself
+(function watchDensity() {
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => {
+    watchDensity();
+    window.dispatchEvent(new Event('resize'));
+  }, { once: true });
+})();
 // the tap zoom on touch screens: a button grows while the finger is on it, at least briefly for a quick tap,
 // and shrinks back once it lifts (CSS :hover would keep the last tapped button enlarged)
 document.addEventListener('pointerdown', (e) => {
