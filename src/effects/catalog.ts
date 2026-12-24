@@ -14,8 +14,9 @@ import MASTERY_DATA from '../data/mastery.json';
 
 /** The data versions this build reads (the importer refuses others). */
 /** Version 5 / 3 / 2 (build 200): rewards inside a level may have `chance` and `every`, and the trigger 'shot'.
- *  Version 6 / 4 / 3 (build 201): the trigger 'power', balls inside a level, a second gift (`orGive`); no `power` in effects. */
-export const DATA_VERSIONS = { relics: 7, skills: 4, mastery: 3 } as const;
+ *  Version 6 / 4 / 3 (build 201): the trigger 'power', balls inside a level, a second gift (`orGive`); no `power` in effects.
+ *  Relics version 8 (build 266): `settings.weights` are each rarity's share of the cards; before, a weight per relic. */
+export const DATA_VERSIONS = { relics: 8, skills: 4, mastery: 3 } as const;
 
 // ---------------- relics ----------------
 interface RelicAvail {

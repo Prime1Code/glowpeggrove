@@ -1,13 +1,13 @@
 {
  "format": "glowpeg-relics",
- "version": 7,
+ "version": 8,
  "basedOnBuild": 197,
  "settings": {
   "weights": {
    "normal": [
     0,
-    1,
-    2,
+    60,
+    40,
     0,
     0,
     0
@@ -16,8 +16,8 @@
     0,
     0,
     0,
-    3,
-    1.5,
+    75,
+    25,
     0
    ]
   },

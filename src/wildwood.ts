@@ -563,8 +563,8 @@ export const LEGEND_CHANCE = RELIC_SETTINGS.legend.stage / 100, SHRINE_LEGEND_CH
 /** the shrine's Legendary roll has a salt of its own (relicChoices' `legendSalt`): a Wayside Shrine stands at the level
  *  just cleared (same Progress step and stop), so with the level's salt it would reuse that level's roll (since build 227) */
 export const SHRINE_LEGEND_SALT = 1;
-/** how often a rarity is drawn: a normal choice (and shops) leans to the common ones, a rare one (elites, the shrine)
- *  draws Rare and Epic only (and the others only once those run out); Legendary only from the 5 % roll */
+/** each rarity's share of the cards (since build 266 per rarity, however many relics it holds; before, per relic):
+ *  a normal choice (and shops) draws Common and Uncommon, a rare one (elites, the shrine) Rare and Epic only (and the others only once those run out); Legendary only from the 5 % roll */
 const WEIGHT = RELIC_SETTINGS.weights.normal, RARE_WEIGHT = RELIC_SETTINGS.weights.rare;
 
 /** Relics to choose from: ones the run does not have yet and that help its hero; `rare` draws Rare or better.
@@ -592,10 +592,16 @@ export function relicChoices(run: RunState, n: number, rare: boolean, salt: numb
   }
   const draw = (pool: Relic[], weight: number[]) => {
     while (out.length < n && pool.length) {
-      const w = pool.map((r) => weight[r.rarity]);
-      let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0;
-      while (x > w[i]) { x -= w[i]; i++; }
-      const id = pool.splice(Math.min(i, pool.length - 1), 1)[0].id;
+      // first the rarity, by its weight, among those with a relic left; then any relic of it
+      const there = [1, 2, 3, 4, 5].filter((k) => pool.some((r) => r.rarity === k)), drawn = there.filter((k) => weight[k] > 0);
+      let rarity = there[0]; // only rarities of weight 0 left: the lowest, so a choice is never short of cards
+      if (drawn.length) {
+        let x = rnd() * drawn.reduce((a, k) => a + weight[k], 0), i = 0;
+        while (i < drawn.length - 1 && x >= weight[drawn[i]]) x -= weight[drawn[i++]];
+        rarity = drawn[i];
+      }
+      const same = pool.filter((r) => r.rarity === rarity), id = same[Math.floor(rnd() * same.length)].id;
+      pool.splice(pool.findIndex((r) => r.id === id), 1);
       out.push(id);
       for (const r of taken(id)) { const k = pool.indexOf(r); if (k >= 0) pool.splice(k, 1); }
     }
