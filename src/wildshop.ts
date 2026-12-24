@@ -6,7 +6,7 @@ import { audio } from './audio';
 import {
   relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, SHRINE_LEGEND_SALT, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
   curseById, NODE_INFO, WAYSIDE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
-  hasSkill, type MapNode, tierIndex,
+  hasSkill, type MapNode, type RunState, tierIndex,
 } from './wildwood';
 import { PEG_ART } from './wildview';
 import { BALL_TRAILS, trailsFor } from './balltrails';
@@ -26,7 +26,7 @@ interface CoopLate {
 }
 
 export function createWildShop(w: WildCore & CoopLate) {
-  const { $, c, curseChip, esc, h, mapScreen, on, relicChip, run, runBar, save, startRun, toast, wildMenu, wireChips } = w;
+  const { $, c, curseChip, esc, h, mapScreen, on, relicChip, resumeRun, run, runBar, save, startRun, toast, wildMenu, wireChips } = w;
   // made after these screens, so called through `w`
   const pn = () => w.pn();
   const coopNote = (title: string, body: string, buttons?: string) => w.coopNote(title, body, buttons);
@@ -218,7 +218,7 @@ export function createWildShop(w: WildCore & CoopLate) {
       });
     });
     buy('#b-seed', () => { if (!S.seed && R.coins >= pSeed) { R.coins -= pSeed; S.seed = true; w.book.seeds++; R.found = (R.found ?? 0) + 1; audio.play('gem', { volume: 0.6, rate: 0.9 }); toast('+1 Seed of Light'); save(); shopScreen(); spent(pSeed, '#b-seed .svc-ico'); } });
-    buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; here.ids.push(k); toast(`${curseById(k).name} is gone`); save(); shopScreen(); spent(pCleanse, () => [...c.ui.querySelectorAll('.shop-svcs .svc.sold .svc-ico')].pop() ?? null); } });
+    buy('#b-cleanse', () => { if (R.coins >= pCleanse && R.curses.length) { R.coins -= pCleanse; const k = R.curses.shift()!; here.ids.push(k); noteCurse(k, 'cleansed in the shop'); toast(`${curseById(k).name} is gone`); save(); shopScreen(); spent(pCleanse, () => [...c.ui.querySelectorAll('.shop-svcs .svc.sold .svc-ico')].pop() ?? null); } });
     on('#b-leave', () => { R.shop = undefined; save(); mapScreen(); });
   }
 
@@ -229,12 +229,33 @@ export function createWildShop(w: WildCore & CoopLate) {
     infoDialog('Map Info', `<div class="info-rows">${rows}</div>`);
   }
 
+  /** What happened to the run's curses, in order (the end screen lists it). Kept in memory only, not in the save: it
+   *  starts anew when the page is reloaded, and a new run (another seed) starts a new one. */
+  let curseLog: { seed: number; lines: string[]; ids: string[] } = { seed: -1, lines: [], ids: [] };
+  function noteCurse(id: string, what: string) {
+    const R = run();
+    if (curseLog.seed !== R.seed) curseLog = { seed: R.seed, lines: [], ids: [] };
+    const where = R.stop ? `on the way to Progress ${R.progress + 2}` : `at Progress ${R.progress + 1}`;
+    curseLog.ids.push(id);
+    curseLog.lines.push(`${curseById(id)?.name ?? id} ${what} (${where})`);
+  }
+  /** the end screen's list; a curse the run carries without a line here came before a reload */
+  function curseLines(R: RunState) {
+    const own = curseLog.seed === R.seed ? curseLog : { lines: [] as string[], ids: [] as string[] };
+    return [...R.curses.filter((id) => !own.ids.includes(id)).map((id) => `${curseById(id)?.name ?? id}: not recorded (taken before the game was reloaded?)`), ...own.lines];
+  }
+  /** the shrine visit whose pact was made (one per visit, whatever sets it off): that shrine offers no second one */
+  let pactAt = '';
+  const visitKey = (R: RunState) => `${R.seed}:${R.progress}:${R.node}:${R.stop ?? ''}`;
+
   /** a new curse, unless Ash Charm burns the first one (then the run's log says so and true comes back, so the caller
    *  can show it once the next screen is up: a toast made before that screen would vanish with the old one) */
   function addCurse(id: string) {
     const R = run();
-    if (R.ash) { R.ash = false; R.log.push(`Ash Charm: ${curseById(id).name} fizzled`); return true; }
+    if (R.ash) { R.ash = false; R.log.push(`Ash Charm: ${curseById(id).name} fizzled`); noteCurse(id, 'accepted, Ash Charm made it fizzle'); return true; }
     R.curses.push(id);
+    R.log.push(`${curseById(id).name} accepted: this curse stays`);
+    noteCurse(id, 'accepted, it stays');
     return false;
   }
 
@@ -245,7 +266,7 @@ export function createWildShop(w: WildCore & CoopLate) {
   function shrineScreen(riteDone = false) {
     const R = run(), n = shrineRestBalls(R);
     if (w.co) coopSt('shop');
-    const curse = randomCurse(R, 3);
+    const curse = pactAt === visitKey(R) ? null : randomCurse(R, 3);
     const fx = runFx(R), warm = shrineWarms(R), kindred = fx.has('heroSwap');
     // the first curse fizzles with Ash Charm; once it has (or the skill was lit during this run), the next one stays: said
     // here, or the player takes a second curse for harmless too
@@ -286,6 +307,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     pick('#b-wash', 'Wash away', () => {
       if (!R.curses.length) return;
       const k = R.curses.shift()!;
+      noteCurse(k, rite ? 'washed away by Shrine Rite' : 'washed away');
       // Shrine Rite: free, the shrine stays open for one more thing (the next curse is then washed away the usual way)
       if (rite) { R.log.push(`Shrine Rite: ${curseById(k).name} washed away`); save(); shrineScreen(true); toast(`${curseById(k).name} washed away · the shrine is still yours`); return; }
       R.log.push(`${curseById(k).name} washed away`); save(); mapScreen(); toast(`${curseById(k).name} washed away`);
@@ -296,7 +318,11 @@ export function createWildShop(w: WildCore & CoopLate) {
       R.balls -= 4;
       relic(9, () => ballOffering(c.ui.querySelector<HTMLElement>('#rb-balls'), c.ui.querySelector<HTMLElement>('#b-blood .svc-ico'), 4, before, rewardScreen));
     });
-    pick('#b-pact', 'Accept', () => { const fizzled = !!curse && addCurse(curse); R.coins += 30; relic(11); if (fizzled) toast(`Ash Charm: ${curseById(curse!).name} fizzles`); });
+    pick('#b-pact', 'Accept', () => {
+      if (pactAt === visitKey(R) || R.pending) { console.warn('a second pact at the same shrine, not counted'); resumeRun(); return; }
+      pactAt = visitKey(R);
+      const fizzled = !!curse && addCurse(curse); R.coins += 30; relic(11); if (fizzled) toast(`Ash Charm: ${curseById(curse!).name} fizzles`);
+    });
     on('#b-pass', () => mapScreen());
     c.ui.querySelectorAll<HTMLElement>('.heroes.swap .hero-card').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.id!;
@@ -334,6 +360,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     if (abandoned) return;
     const opened = !wasOpen && masteryOpen(w.book, nextMasteryTier);
     // a Mastery tier won for the first time unlocks its ball trail: said here, chosen in the settings
+    const curses = curseLines(R);
     const newTrails = BALL_TRAILS.slice(trailsBefore, trailsFor(w.book.masteryWon));
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
@@ -347,6 +374,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           ${newTrails.map((t) => `<div class="run-log trail-new"><span class="tn-glyph">${t.glyph}</span> New ball trail cosmetic unlocked: <b>${esc(t.name)}</b>. Choose it in your Settings.</div>`).join('')}
           ${opened ? `<div class="run-log">${MASTERY_TIERS[nextMasteryTier].name} · ${MASTERY_TIERS[nextMasteryTier].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
+          ${curses.length ? `<div class="run-log">${curses.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button></div>`
             : '<div class="row"><button class="btn primary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>'}
         </div></div>`);
