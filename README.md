@@ -321,8 +321,9 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - animated hero sprites (idle and attack)
 - Jewel pegs use a custom shader. Brick pegs are curved glass segments that follow their arcs.
 - The gold play-field frame, bronze launcher and Grand Finale bowls are modelled in code.
+- Since build 265:
+  - What happens to a run's curses is noted in the browser's console only (`[curse] …`); build 264 listed it on the end screen.
 - Since build 264:
-  - The end screen of a Wildwood Run lists what happened to its curses: accepted, made to fizzle by Ash Charm, washed away or cleansed, and where. The list is not saved, it starts anew when the page is reloaded.
   - A shrine's pact counts once per visit, whatever sets it off; that shrine then offers no second one.
 - Since build 263:
   - A level being played is never covered by a screen of the Wildwood modes. Wildwood Co-op: while a player walks to a level (and while a new season is announced), the friend's invitation waits until they arrive; before, joining it on the way started the level and then laid *Invite … / Play alone* over it. As a fallback the game does not draw such a screen while a level runs (a note goes to the console).

@@ -229,20 +229,10 @@ export function createWildShop(w: WildCore & CoopLate) {
     infoDialog('Map Info', `<div class="info-rows">${rows}</div>`);
   }
 
-  /** What happened to the run's curses, in order (the end screen lists it). Kept in memory only, not in the save: it
-   *  starts anew when the page is reloaded, and a new run (another seed) starts a new one. */
-  let curseLog: { seed: number; lines: string[]; ids: string[] } = { seed: -1, lines: [], ids: [] };
+  /** What happens to the run's curses, for finding faults: only in the browser's console, never on a screen or in the save. */
   function noteCurse(id: string, what: string) {
     const R = run();
-    if (curseLog.seed !== R.seed) curseLog = { seed: R.seed, lines: [], ids: [] };
-    const where = R.stop ? `on the way to Progress ${R.progress + 2}` : `at Progress ${R.progress + 1}`;
-    curseLog.ids.push(id);
-    curseLog.lines.push(`${curseById(id)?.name ?? id} ${what} (${where})`);
-  }
-  /** the end screen's list; a curse the run carries without a line here came before a reload */
-  function curseLines(R: RunState) {
-    const own = curseLog.seed === R.seed ? curseLog : { lines: [] as string[], ids: [] as string[] };
-    return [...R.curses.filter((id) => !own.ids.includes(id)).map((id) => `${curseById(id)?.name ?? id}: not recorded (taken before the game was reloaded?)`), ...own.lines];
+    console.info(`[curse] ${curseById(id)?.name ?? id} ${what} (${R.stop ? `on the way to Progress ${R.progress + 2}` : `at Progress ${R.progress + 1}`})`);
   }
   /** the shrine visit whose pact was made (one per visit, whatever sets it off): that shrine offers no second one */
   let pactAt = '';
@@ -254,7 +244,6 @@ export function createWildShop(w: WildCore & CoopLate) {
     const R = run();
     if (R.ash) { R.ash = false; R.log.push(`Ash Charm: ${curseById(id).name} fizzled`); noteCurse(id, 'accepted, Ash Charm made it fizzle'); return true; }
     R.curses.push(id);
-    R.log.push(`${curseById(id).name} accepted: this curse stays`);
     noteCurse(id, 'accepted, it stays');
     return false;
   }
@@ -360,7 +349,6 @@ export function createWildShop(w: WildCore & CoopLate) {
     if (abandoned) return;
     const opened = !wasOpen && masteryOpen(w.book, nextMasteryTier);
     // a Mastery tier won for the first time unlocks its ball trail: said here, chosen in the settings
-    const curses = curseLines(R);
     const newTrails = BALL_TRAILS.slice(trailsBefore, trailsFor(w.book.masteryWon));
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
@@ -374,7 +362,6 @@ export function createWildShop(w: WildCore & CoopLate) {
           ${newTrails.map((t) => `<div class="run-log trail-new"><span class="tn-glyph">${t.glyph}</span> New ball trail cosmetic unlocked: <b>${esc(t.name)}</b>. Choose it in your Settings.</div>`).join('')}
           ${opened ? `<div class="run-log">${MASTERY_TIERS[nextMasteryTier].name} · ${MASTERY_TIERS[nextMasteryTier].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
-          ${curses.length ? `<div class="run-log">${curses.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
           ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button></div>`
             : '<div class="row"><button class="btn primary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>'}
         </div></div>`);
