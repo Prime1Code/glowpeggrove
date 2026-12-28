@@ -75,3 +75,18 @@ node node_modules/.rivallab/rivallab.js taste nyx 12 14 0    # same positions: t
 node node_modules/.rivallab/rivallab.js char nyx 8 10 0      # a hero with its character against the same hero without
 node node_modules/.rivallab/rivallab.js live 8 16            # uneven frames and slow motion: do shots fly as planned?
 ```
+
+# Ball trail drafts
+
+`debug/balltrails/`: eight new ball trails and richer versions of the five Mastery trails (`drafts.ts`), with a page that
+shows them on real levels in the game's own renderer. Not in the game yet, not part of the build; it writes nothing to
+localStorage.
+
+```
+npx vite --config debug/balltrails/balltrails.vite.js
+```
+
+Chosen so far: Evergreen Vine (Mastery I), Firefly (Hero Trail complete), Champion's Banner (all 11 rivals beaten);
+Blossom Drift, Aurora Veil, Sungold and Starlight Comet stay on Mastery II to V. In reserve: Wayfarer's Map, River Run,
+Autumn Gale, Crossed Blades, Thunderclap, Raven's Wake. The stills (`cards/`) are not in the repository: the page
+only shows them in the published preview.
