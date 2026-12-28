@@ -61,3 +61,17 @@ npm run dev
 ```
 
 Welche Töne beim Aufdecken zu welcher Seltenheit gehören, und frühere Zuordnungen zum Zurückholen: `debug/relic-sounds.md`.
+
+# Rival Lab
+
+Lets rivals (heroes played by the computer, `src/rivals.ts`; not in the game yet) play without graphics, in Node, and
+prints what they did. Not part of the build.
+
+```
+npx vite build --ssr debug/rivallab.ts --outDir node_modules/.rivallab --config debug/rivallab.vite.js
+node node_modules/.rivallab/rivallab.js solo all 8 20 0      # hero (or all), shots thought through, games, first game
+node node_modules/.rivallab/rivallab.js step 8 4 22 0        # two strengths against each other
+node node_modules/.rivallab/rivallab.js taste nyx 12 14 0    # same positions: the hero's choice / a neutral one
+node node_modules/.rivallab/rivallab.js char nyx 8 10 0      # a hero with its character against the same hero without
+node node_modules/.rivallab/rivallab.js live 8 16            # uneven frames and slow motion: do shots fly as planned?
+```

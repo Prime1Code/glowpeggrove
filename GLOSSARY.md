@@ -46,6 +46,8 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Wildwood Run | Der Roguelike-Modus | `wild`, `RunState`, `WildBook` |
 | Wildwood Co-op | Wildwood Run zu zweit online | `co`, `CoopState`, `coopRun` |
 | Duel | Zwei Spieler gegeneinander | `duel` |
+| Rival (in Arbeit, noch nicht im Spiel) | Ein vom Computer gespielter Held. Stärke = wie viele Schüsse er vor jedem Zug durchdenkt; Charakter = was er mag (Vorlieben, für jeden Helden eigene); beides ist unabhängig voneinander. Glück (Münzwurf, zufällige Kräfte, Rad) sieht er nie voraus | `src/rivals.ts`, `RIVAL_STYLES`, `Taste`, `think`, `play`, `Game.pilot` |
+| Rival lab | Prüfstand für Rivals ohne Grafik (Node): Stärke, Charakter, Paddel, Genauigkeit | `debug/rivallab.ts` |
 | Co-op (Bosskarten) | Zwei Spieler gegen einen Boss | `coop`, `COOP_LEVELS` |
 | Replays | Aufzeichnung eines Spiels zum Ansehen und Teilen | `replay`, `glowpeg.replays` |
 | Replay-Link, Kurzlink | Geteiltes Replay: der lange Link enthält das ganze Replay (`#replay=…`), der Kurzlink nur seine Kennung auf dem Replay-Server (`#r=…`, server/replays) | `replayLink`, `shortLink`, `shortId`, `fetchShort`, `REPLAY_SERVER` |

@@ -1,0 +1,101 @@
+import { Game } from '../src/game/Game';
+import { LEVELS } from '../src/levels';
+import { mulberry32, type GameEvents } from '../src/game/rules';
+import { HEROES } from '../src/heroes';
+import { think, play, NEUTRAL, RIVAL_STYLES, type Taste, type Worth } from '../src/rivals';
+const ev = new Proxy({}, { get: () => () => {} }) as unknown as GameEvents;
+const KEYS = ['shots', 'orange', 'longShots', 'bankShots', 'rushes', 'whirls', 'purple', 'greens', 'pegsHit', 'bucket', 'freeBalls'] as const;
+export let exact = 0, plans = 0;
+const flying = (g: Game) => (g.state as string) === 'shot' || (g.state as string) === 'finale';
+const settle = (g: Game) => { while (flying(g)) g.update(0.05); };
+const pad = { n: 0, pts: 0, caught: 0, flips: 0, free: 0 };
+declare const process: { argv: string[]; env: Record<string, string | undefined> };
+export function run(g: Game, side: () => { n: number; taste: Taste; worth?: Worth }, r: () => number) {
+  while (g.state !== 'won' && g.state !== 'lost') {
+    if (g.state === 'aim') {
+      const s = side(), t = think(g, s.n, s.taste, r, s.worth); let x = t.next(); while (!x.done) x = t.next();
+      const free0 = g.stats.freeBalls, before = g.score, was = g.shotIndex; play(g, x.value);
+      while (g.shotIndex === was) g.update(0.05);
+      const up = g.flippersOn; settle(g); if (up) { pad.n++; pad.pts += g.score - before; pad.caught += g.pendingFreeBalls.length; pad.flips += 5 - g.flipsLeft; pad.free += g.stats.freeBalls - free0; }
+      plans++; if (g.score - before === x.value.score) exact++;
+      g.pilot = null;
+    }
+    g.update(0.05);
+  }
+}
+const [,, mode, ...a] = process.argv, sum = () => Object.fromEntries(KEYS.map((k) => [k, 0])) as Record<string, number>;
+const add = (t: Record<string, number>, s: any) => KEYS.forEach((k) => (t[k] += s[k]));
+const t0 = performance.now();
+if (mode === 'live') { // live <n> <count>: as in the real game: uneven frames, slow motion, one shot thought through per frame
+  const [n, count] = a, r = mulberry32(3); let ok = 0, all = 0, late = 0;
+  for (let i = 0; i < +count; i++) {
+    const h = HEROES.filter((x) => !['starfall', 'vinechain', 'luckyspin'].includes(x.power))[i % 8].id;
+    const g = new Game(LEVELS[(i * 7) % LEVELS.length], h, ev, undefined, 100 + i); g.startDuel([h, h], 5, 0);
+    const frame = () => g.update(0.004 + r() * 0.03);
+    while (g.state !== 'won' && g.state !== 'lost') {
+      if (g.state === 'aim') {
+        const t = think(g, +n, RIVAL_STYLES[h].taste, r); let x = t.next(); while (!x.done) { frame(); x = t.next(); }
+        if (g.step > x.value.step) late++;
+        const before = g.score, was = g.shotIndex; play(g, x.value); while (g.shotIndex === was) frame(); while (flying(g)) frame();
+        all++; if (g.score - before === x.value.score) ok++; g.pilot = null;
+      }
+      frame();
+    }
+  }
+  console.log(`live: ${ok}/${all} shots scored exactly as planned, ${late} plans too late, ${Math.round((performance.now() - t0) / 1000)}s`);
+}
+if (mode === 'solo') { // solo <hero|all> <n> <count> <offset> [ball] [orange]
+  const [hero, n, count, off, ball, orange] = a; const tot = sum(); let sc = 0, won = 0, stars = 0; const list: number[] = []; let bs = 0;
+  for (let i = 0; i < +count; i++) {
+    const k = i + +off, L = LEVELS[k % LEVELS.length], h = hero === 'all' ? HEROES[(k * 3) % 11].id : hero;
+    const g = new Game(L, h, ev, undefined, 9000 + k); g.settingsSlowMo = false;
+    run(g, () => ({ n: +n, taste: NEUTRAL, worth: ball ? { ball: +ball, orange: +orange } : undefined }), mulberry32(k + 77));
+    while (g.takeBallBonus()) ;
+    const w = g.state === 'won'; won += +w; stars += w ? (g.stats.shots === 1 ? 3 : L.stars.filter((t) => g.score >= t).length) : 0; sc += g.score; list.push(g.score); add(tot, g.stats); bs = Math.max(bs, g.stats.biggestShot);
+  }
+  list.sort((x, y) => x - y);
+  console.log(JSON.stringify({ hero, n: +n, worth: ball ? [ball, orange] : 0, games: +count, off: +off, won, stars: +(stars / +count).toFixed(2), avg: Math.round(sc / +count), median: list[list.length >> 1], ptsPerShot: Math.round(sc / tot.shots), bestShot: bs, paddleShots: pad.n ? { n: pad.n, flips: +(pad.flips / pad.n).toFixed(1), pts: Math.round(pad.pts / pad.n), free: +(pad.free / pad.n).toFixed(2) } : 0, perGame: Object.fromEntries(KEYS.map((k) => [k, +(tot[k] / +count).toFixed(1)])), exact: `${exact}/${plans}`, sec: Math.round((performance.now() - t0) / 1000) }));
+}
+if (mode === 'taste') { // taste <hero> <n> <count> <offset>: the same positions, the hero's choice next to a neutral one
+  const [hero, n, count, off] = a, F: Record<string, [number, number]> = {}; let N = 0; const pts = [0, 0];
+  for (let i = 0; i < +count; i++) {
+    const k = i + +off, r = mulberry32(k + 5), g = new Game(LEVELS[(k * 7) % LEVELS.length], hero, ev, undefined, 4000 + k); g.settingsSlowMo = false; g.startDuel([hero, hero], 5, 0);
+    while (g.state !== 'won' && g.state !== 'lost') {
+      if (g.state === 'aim') {
+        const seed = Math.floor(r() * 1e9), get = (t: Taste) => { const q = think(g, +n, t, mulberry32(seed)); let x = q.next(); while (!x.done) x = q.next(); return x.value; };
+        const mine = get(RIVAL_STYLES[hero].taste), plain = get(NEUTRAL); N++; pts[0] += mine.score; pts[1] += plain.score;
+        for (const f of Object.keys(mine.feats!)) { const e = (F[f] ??= [0, 0]); e[0] += (mine.feats as any)[f]; e[1] += (plain.feats as any)[f]; }
+        play(g, N % 2 ? mine : plain); const was = g.shotIndex; while (g.shotIndex === was) g.update(0.05); settle(g); g.pilot = null;
+      }
+      g.update(0.05);
+    }
+  }
+  console.log(hero, `n=${n} positions=${N}`, 'pts/shot', pts.map((x) => Math.round(x / N)).join(' vs '), '|', Object.entries(F).map(([k, [x, y]]) => `${k} ${(x / N).toFixed(2)}/${(y / N).toFixed(2)}`).join(', '), `${Math.round((performance.now() - t0) / 1000)}s`);
+}
+if (mode === 'step') { // step <n> <n> <count> <offset>: two strengths against each other, same hero, no character
+  const [na, nb, count, off] = a, pts = [0, 0]; let wins = 0, shots = 0;
+  for (let i = 0; i < +count; i++) {
+    const k = i + +off, h = HEROES[k % 11].id, r = mulberry32(k + 5), m = [0, 0];
+    for (const first of [0, 1]) {
+      const g = new Game(LEVELS[(k * 7) % LEVELS.length], h, ev, undefined, 6000 + k * 2 + first); g.settingsSlowMo = false; g.startDuel([h, h], 5, first);
+      run(g, () => ({ n: g.duel!.turn ? +nb : +na, taste: NEUTRAL }), r);
+      g.duelSides.forEach((s, j) => { m[j] += s.score; shots += s.stats.shots; });
+    }
+    if (m[0] > m[1]) wins++; pts[0] += m[0]; pts[1] += m[1];
+  }
+  console.log(`${na} vs ${nb}: ${wins}/${count} wins, points ${pts.map((x) => Math.round(x / +count)).join(' : ')}, shots per player and round ${(shots / +count / 4).toFixed(1)}, ${Math.round((performance.now() - t0) / 1000)}s`);
+}
+if (mode === 'char') { // char <hero> <n> <count> <offset>: its character against the same hero without one
+  const [hero, n, count, off] = a; const T = [sum(), sum()], pts = [0, 0]; let wins = 0;
+  for (let i = 0; i < +count; i++) {
+    const k = i + +off, r = mulberry32(k + 5), m = [0, 0];
+    for (const first of [0, 1]) {
+      const g = new Game(LEVELS[(k * 7) % LEVELS.length], hero, ev, undefined, 4000 + k * 2 + first); g.settingsSlowMo = false; g.startDuel([hero, hero], 5, first);
+      run(g, () => ({ n: +n, taste: g.duel!.turn === 0 ? RIVAL_STYLES[hero].taste : NEUTRAL }), r);
+      g.duelSides.forEach((s, j) => { add(T[j], s.stats); m[j] += s.score; });
+    }
+    if (m[0] > m[1]) wins++; pts[0] += m[0]; pts[1] += m[1];
+  }
+  console.log(JSON.stringify({ hero, n: +n, games: +count, wins, pts: pts.map((x) => Math.round(x / +count)), per100shots: Object.fromEntries(KEYS.slice(1).map((k) => [k, T.map((t) => +(100 * t[k] / t.shots).toFixed(0))])), shotsPerRound: T.map((t) => +(t.shots / +count / 2).toFixed(1)), exact: `${exact}/${plans}`, sec: Math.round((performance.now() - t0) / 1000) }));
+}
+export { think, play };

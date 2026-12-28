@@ -129,6 +129,8 @@ export class Game {
     this.net?.local(e);
     this.tap?.(e);
   }
+  /** a rival (src/rivals.ts) plays this side: called before every physics step, so its shot and flips come exactly at the step it planned */
+  pilot: (() => void) | null = null;
   private wasWatching = false;
   private shotEnded = false;
   /** rule changes (relics, curses, the rule of the day); all neutral by default */
@@ -756,6 +758,7 @@ export class Game {
   }
 
   private fixedStep() {
+    this.pilot?.();
     this.time += DT;
     this.bucketPrevX = this.bucketX;
     for (const b of this.balls) { const q = b.body.getPosition(); b.prevX = q.x; b.prevY = q.y; }
