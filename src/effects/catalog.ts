@@ -4,6 +4,7 @@
 //   src/data/relics.json   format 'glowpeg-relics'   the relics, their prices and how often each rarity is drawn
 //   src/data/skills.json   format 'glowpeg-skills'   the skill tree: four branches, their skills
 //   src/data/mastery.json  format 'glowpeg-mastery'  Mastery Tiers I to V
+//   src/data/trails.json   format 'glowpeg-trails'   the ball trails and which reward unlocks which (read by src/balltrails.ts)
 
 import { CHARGED_POWERS, LUCKY_WHEEL } from '../game/rules';
 import type { PowerId } from '../heroes';
@@ -16,7 +17,7 @@ import MASTERY_DATA from '../data/mastery.json';
 /** Version 5 / 3 / 2 (build 200): rewards inside a level may have `chance` and `every`, and the trigger 'shot'.
  *  Version 6 / 4 / 3 (build 201): the trigger 'power', balls inside a level, a second gift (`orGive`); no `power` in effects.
  *  Relics version 8 (build 266): `settings.weights` are each rarity's share of the cards; before, a weight per relic. */
-export const DATA_VERSIONS = { relics: 8, skills: 4, mastery: 3 } as const;
+export const DATA_VERSIONS = { relics: 8, skills: 4, mastery: 3, trails: 1 } as const;
 
 // ---------------- relics ----------------
 interface RelicAvail {

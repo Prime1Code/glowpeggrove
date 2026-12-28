@@ -7,7 +7,7 @@ import { ACED_BONUS } from './game/rules';
 import { LEVELS } from './levels';
 import { PEG_ART } from './wildview';
 import { loadWild, PROGRESS_STEPS } from './wildwood';
-import { BALL_TRAILS, STANDARD_TRAIL, trailsOpen, trailUnlockText, wornTrail } from './balltrails';
+import { STANDARD_TRAIL, trailChoices, wornTrail } from './balltrails';
 import { chipTip } from './viewshared';
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
@@ -226,16 +226,13 @@ export function createMenuScreens(app: App & CoopScreens) {
       </div></div>`);
     $<HTMLSelectElement>('#s-quality').value = s.quality;
     $<HTMLSelectElement>('#s-fpsLimit').value = String(s.fpsLimit);
-    // ball trails: Standard and one per Mastery tier won; a locked one shows what unlocks it (as relic chips do)
-    const p = profile(), open = trailsOpen(p);
+    // ball trails: Standard, then each reward's; a locked one shows what unlocks it (as relic chips do)
+    const p = profile();
     const trailChips = () => {
       const worn = wornTrail(p, app.settings.ballTrail);
-      $('#s-trails').innerHTML = [STANDARD_TRAIL, ...BALL_TRAILS].map((t, k) => {
-        const i = k - 1, locked = i >= open, label = i < 0 ? 'Standard' : `Mastery ${['I', 'II', 'III', 'IV', 'V'][i]}${locked ? ' · Locked' : ''}`;
-        const desc = locked ? trailUnlockText(i) : t.desc;
-        return `<button type="button" class="relic trail-chip ${locked ? 'locked' : ''} ${t.id === worn ? 'on' : ''}" data-id="${t.id}" data-locked="${locked}"
-          aria-label="${esc(`${t.name}: ${desc}`)}" aria-pressed="${t.id === worn}" data-tip="r${i < 0 ? 1 : i + 1}" data-name="${esc(t.name)}" data-label="${esc(label)}" data-desc="${esc(desc)}">${t.glyph}</button>`;
-      }).join('');
+      $('#s-trails').innerHTML = [{ trail: STANDARD_TRAIL, open: true, label: 'Standard', desc: STANDARD_TRAIL.desc, rank: 1 }, ...trailChoices(p)].map(({ trail: t, open, label, desc, rank }) =>
+        `<button type="button" class="relic trail-chip ${open ? '' : 'locked'} ${t.id === worn ? 'on' : ''}" data-id="${t.id}" data-locked="${!open}"
+          aria-label="${esc(`${t.name}: ${desc}`)}" aria-pressed="${t.id === worn}" data-tip="r${rank}" data-name="${esc(t.name)}" data-label="${esc(label)}" data-desc="${esc(desc)}">${t.glyph}</button>`).join('');
     };
     trailChips();
     let tip: HTMLElement | null = null;

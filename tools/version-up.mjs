@@ -1,7 +1,7 @@
 // Zieht die Version überall hoch, ohne zu bauen, zu committen oder zu pushen: für eine Veröffentlichung, die man selbst
 // hochlädt (zum Beispiel zusammen mit den Exporten des Relic-Editors). Aufruf: `version-up.sh` / `version-up.bat`
 // (Projektordner) oder `npm run version-up -- [Editor-Exporte …] ["was die Version bringt"]`.
-//   1. Editor-Exporte (relics.json, skills.json, mastery.json): als Argument angegeben, oder schon nach src/data kopiert
+//   1. Editor-Exporte (relics.json, skills.json, mastery.json, trails.json): als Argument angegeben, oder schon nach src/data kopiert
 //      (dort erkennt man sie an ihrer Änderungsliste `changes`). Sie gehen durch den Import (tools/import-effects.mjs):
 //      Prüfung mit den Regeln des Spiels, Änderungsliste raus, nach src/data, Editor-Daten neu. Ein Fehler: Abbruch,
 //      nichts geändert.
@@ -20,7 +20,7 @@ const { syncDesktopVersion } = req('./desktop-version.cjs');
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION_FILE = join(ROOT, 'src', 'version.ts');
 const README = join(ROOT, 'README.md');
-const KINDS = { 'glowpeg-relics': 'Relics', 'glowpeg-skills': 'Skills', 'glowpeg-mastery': 'Mastery' };
+const KINDS = { 'glowpeg-relics': 'Relics', 'glowpeg-skills': 'Skills', 'glowpeg-mastery': 'Mastery', 'glowpeg-trails': 'Ball trails' };
 const fail = (msg) => { console.error(`\nABBRUCH: ${msg}`); process.exit(1); };
 
 const args = process.argv.slice(2);
@@ -31,7 +31,7 @@ let text = args.filter((a) => !/\.json$/i.test(a)).join(' ').trim();
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { fail(`${f}: kein lesbares JSON (${e.message}). Nichts geändert.`); } };
 for (const f of files) if (!existsSync(f)) fail(`${f} gibt es nicht. Nichts geändert.`);
 // ohne Argumente: Exporte, die schon in src/data liegen (nur die mit Änderungsliste, die übrigen sind schon importiert)
-if (!files.length) for (const k of ['relics', 'skills', 'mastery']) {
+if (!files.length) for (const k of ['relics', 'skills', 'mastery', 'trails']) {
   const f = join(ROOT, 'src', 'data', `${k}.json`);
   if (Array.isArray(readJson(f).changes)) files.push(f);
 }

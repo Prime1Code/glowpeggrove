@@ -17,9 +17,9 @@ void main(){ trailMain(); float a = gl_FragColor.a;
 
 export const trailMethods = {
   /** The trail behind ball `i`: `style` 'finale' is the Grand Finale's rainbow (the last 0.4 s of the flight), a trail
-   *  id one of the ball trails Mastery unlocks (src/render/trailfx.ts), null none (clears and hides it). */
+   *  id one of the ball trails (src/render/trailfx.ts), null none (clears and hides it). */
   updateTrail(this: Renderer, i: number, p: { x: number; y: number } | null, t: number, style: 'finale' | TrailId | null = 'finale') {
-    const MAX = 96;
+    const MAX = 128; // the longest trail lasts 0.95 s: 114 points at 120 frames per second
     while (this.trails.length <= i) {
       const geo = new THREE.BufferGeometry();
       // a ball trail's ribbon is drawn through 4 points per stored one (smoothed, see below)

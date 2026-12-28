@@ -1,0 +1,29 @@
+{
+ "format": "glowpeg-trails",
+ "version": 1,
+ "basedOnBuild": 267,
+ "rewards": {
+  "mastery1": "vine",
+  "mastery2": "bloom",
+  "mastery3": "aurora",
+  "mastery4": "gold",
+  "mastery5": "star",
+  "herotrail": "firefly",
+  "rivals": "banner"
+ },
+ "trails": [
+  { "id": "vine", "name": "Evergreen Vine", "glyph": "🌿", "desc": "Two vines wind about each other. Leaves come loose behind the ball, and now and then a small white blossom." },
+  { "id": "firefly", "name": "Firefly", "glyph": "💫", "desc": "Three threads of lime light weave about each other among glowing pollen. Fireflies with beating wings stay behind and blink." },
+  { "id": "bloom", "name": "Blossom Drift", "glyph": "🌸", "desc": "Silk from blossom pink to lilac with a golden hem and blossoms woven in. Petals and whole blossoms tumble and sink." },
+  { "id": "aurora", "name": "Aurora Veil", "glyph": "🌌", "desc": "Two curtains of northern lights, teal through blue to violet and pink, with stars shining through." },
+  { "id": "gold", "name": "Sungold", "glyph": "✨", "desc": "Two cords of gold twisted into one, a sheen sweeping over them. Gold dust and little suns trickle behind." },
+  { "id": "star", "name": "Starlight Comet", "glyph": "🌈", "desc": "The Grand Finale's rainbow on every shot, white-rimmed and gleaming, with coloured stars flying off it." },
+  { "id": "banner", "name": "Champion's Banner", "glyph": "🎉", "desc": "Crimson silk with a golden trim, waving in folds. Confetti rains down behind it." },
+  { "id": "map", "name": "Wayfarer's Map", "glyph": "🧭", "desc": "A dashed line as on a treasure map, with compass roses and red crosses along the way." },
+  { "id": "tide", "name": "River Run", "glyph": "🌊", "desc": "A ribbon of deep blue water with white foam at its edges. Bubbles rise from it." },
+  { "id": "autumn", "name": "Autumn Gale", "glyph": "🍁", "desc": "Strands of wind in copper and red, with big maple leaves whirling in them." },
+  { "id": "duel", "name": "Crossed Blades", "glyph": "⚔️", "desc": "A red and a blue blade of light circle each other. Where they meet, it flashes white and sparks fly." },
+  { "id": "storm", "name": "Thunderclap", "glyph": "⚡", "desc": "A jagged violet bolt that takes another path at every flicker and leaves small arcs in the air." },
+  { "id": "raven", "name": "Raven's Wake", "glyph": "🖤", "desc": "Smoke as good as black with a glowing violet rim. Raven feathers sink behind it." }
+ ]
+}

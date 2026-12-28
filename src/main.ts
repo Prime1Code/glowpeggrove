@@ -31,7 +31,7 @@ import { ICONS } from './icons';
 import { BUILD, VERSION } from './version';
 import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
-import { wornTrail } from './balltrails';
+import { newTrailsHTML, noteTrails, trailsOf, wornTrail } from './balltrails';
 import { keepScreenOn } from './wakelock';
 import { mayGoOn, nextFrame } from './background';
 import {
@@ -66,6 +66,9 @@ function savedOrTell(ok: boolean) {
   saveFail.onclick = () => { saveFail?.remove(); saveFail = null; };
   document.body.appendChild(saveFail);
 }
+// what each profile has unlocked by this build's rewards goes into its save (it stays its own if a later build deals the
+// trails out differently)
+for (const s of slots) if (s) noteTrails(s);
 savedOrTell(writeSaves({ active, slots }));
 saveSettings(settings);
 void initReplays();
@@ -108,7 +111,7 @@ const ownerKey = (p: SaveSlot | null) => (p ? `${p.name}|${p.created}` : undefin
 setReplayOwner(ownerKey(profile()));
 function persist() {
   const p = profile();
-  if (p) p.updated = Date.now();
+  if (p) { p.updated = Date.now(); noteTrails(p); }
   setReplayOwner(ownerKey(p));
   savedOrTell(writeSaves({ active, slots }));
 }
@@ -800,6 +803,7 @@ function results(r: GameResult) {
   const starCount = chal ? 0 : starsFor(L, r.score, r.won, r.stats.shots);
   let newBest = false, newStars = false;
   let fresh: Achievement[] = [];
+  const trailsBefore = trailsOf(p);
   if (p) {
     // clearing levels (and unlocking the next one) is Hero Trail progress
     if (r.won && mode === 'herotrail') {
@@ -848,6 +852,7 @@ function results(r: GameResult) {
         ${achHtml}
         ${nextHero && mode === 'herotrail' ? `<div class="unlock"><img src="${heroImg(nextHero)}" alt=""/><span>New hero unlocked: <b>${esc(nextHero.name)}</b>!</span></div>` : ''}
         ${allDone ? `<p class="all-done">You've conquered all ${LEVELS.length} levels. Try for higher scores in Quick Play!</p>` : ''}
+        ${newTrailsHTML(trailsBefore, p)}
         ${replays.replayRowHTML()}
         <div class="row">
           ${!chal && r.won && i + 1 < LEVELS.length && (!p || i + 1 <= p.herotrail.unlocked) ? '<button class="btn primary" id="b-next">Next Level</button>' : ''}

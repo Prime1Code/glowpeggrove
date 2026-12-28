@@ -12,7 +12,7 @@
 // Builds are taken from git into a temporary folder; the newest step is the working tree.
 
 import { execSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
@@ -39,6 +39,7 @@ const CHAIN = [
   { rev: '912e850', what: 'build 209: structure 8 (mastery from 1)' },
   { rev: '3dec501', what: 'build 225' },
   { rev: '3243b23', what: 'build 233: the last build with structure 8' },
+  { rev: '9e84978', what: 'build 266: the last build with structure 9 (Firefly for Mastery I)' },
   { rev: null, what: 'working tree' },
 ];
 
@@ -79,6 +80,8 @@ async function build(rev) {
     version: await load('version'),
     daily: await load('daily'),
     wildwood: await load('wildwood'),
+    // (ball trails: since build 203)
+    trails: existsSync(join(dir, 'src', 'balltrails.ts')) ? await load('balltrails') : null,
     server,
   };
   servers.set(key, m);
@@ -93,6 +96,8 @@ async function start(m, rev) {
     let active = saves.active;
     if (active >= 0 && !saves.slots[active]) active = -1;
     S.backupSaves?.(BUILD);
+    // since structure 10 the start notes the ball trails each profile has unlocked
+    if (m.trails?.noteTrails) for (const x of saves.slots) if (x) m.trails.noteTrails(x);
     S.writeSaves({ active, slots: saves.slots });
     S.saveSettings(S.loadSettings());
     await m.replay.initReplays?.();
@@ -450,7 +455,7 @@ async function main() {
     await start(newest, null);
     o = parse('glowpeg.saves');
     check('ball trail: now -> 203 -> now keeps it', o.slots[0].ballTrail === 'aurora' && o.slots[2].ballTrail === 'nova' && o.active === 0);
-    check('ball trail: unlock count from the save (H: 3, I: 2, J: 5)', T.trailsOpen(L(0)) === 3 && T.trailsOpen(L(1)) === 2 && T.trailsOpen(L(2)) === 5);
+    check('ball trail: unlock count from the save (H: 3, I: 2, J: 5)', T.trailsOf(L(0)).size === 3 && T.trailsOf(L(1)).size === 2 && T.trailsOf(L(2)).size === 5);
   }
 
   // 3g. build 208 (structure 7): `masteryWon` counts from 1 (Mastery I) instead of 0; brought over once
@@ -468,9 +473,9 @@ async function main() {
     check('masteryWon v6 -> 7: further starts add nothing', localStorage.getItem('glowpeg.saves') === once);
     check('masteryWon v6 -> 7: a backup of the v6 saves was kept', (parse('glowpeg.backups') ?? []).some((b) => /"masteryWon":-1/.test(b.saves)));
     const M = S.loadSlot(JSON.parse(JSON.stringify(o.slots[0]))), O = S.loadSlot(JSON.parse(JSON.stringify(o.slots[2])));
-    check('masteryWon 1 (Mastery I won): one ball trail, Mastery II open, Mastery III not', T.trailsOpen(M) === 1 && W.masteryOpen(W.loadWild(M), 1) && !W.masteryOpen(W.loadWild(M), 2));
-    check('masteryWon 5 (Mastery V won): five ball trails', T.trailsOpen(O) === 5);
-    check('masteryWon 0: no ball trail, Mastery I open after a win', T.trailsOpen(S.loadSlot(JSON.parse(JSON.stringify(o.slots[1])))) === 0 && W.masteryOpen(W.loadWild(S.loadSlot(JSON.parse(JSON.stringify(o.slots[1])))), 0));
+    check('masteryWon 1 (Mastery I won): one ball trail by reward and one kept, Mastery II open, Mastery III not', T.trailsOf(M).size === 2 && W.masteryOpen(W.loadWild(M), 1) && !W.masteryOpen(W.loadWild(M), 2));
+    check('masteryWon 5 (Mastery V won): all five Mastery trails and Firefly', T.trailsOf(O).size === 6);
+    check('masteryWon 0: no ball trail, Mastery I open after a win', T.trailsOf(S.loadSlot(JSON.parse(JSON.stringify(o.slots[1])))).size === 0 && W.masteryOpen(W.loadWild(S.loadSlot(JSON.parse(JSON.stringify(o.slots[1])))), 0));
     // without the field, or with something that is not a number: left as it is
     const odd = { ...v6('Testprofil P'), wild: { wins: 1, masteryWon: 'x' } };
     check('masteryWon v6 -> 7: missing stays missing, not a number stays as it is', !('masteryWon' in S.loadSlot(v6('Testprofil Q')).wild) && S.loadSlot(odd).wild.masteryWon === 'x');
@@ -557,7 +562,7 @@ async function main() {
     check('forkshot v8 -> 9: the rest of the book and the run unchanged', aa.seeds === 9 && aa.wins === 2 && aa.mastery === 2 && aa.masteryWon === 2 && aa.run.coins === 7 && aa.run.progress === 3 && aa.run.mastery === 2 && aa.coopRun.id === 'y' && eq(aa.coopRun.ok, [true]));
     check('forkshot v8 -> 9: other ids, unknown ids and a run without skills left as they were', eq(ab.tree, ['pockets1', 'unknownskill']) && !('skills' in ab.run) && ab.seeds === 3, JSON.stringify(ab));
     check('forkshot v8 -> 9: a tree that is not a list left as it is', ac.tree === 'x' && ac.seeds === 1);
-    check('forkshot v8 -> 9: structure 9, the active profile unchanged', o.slots.every((q) => q.v === 9) && o.active === 2);
+    check('forkshot v8 -> 9: current structure, the active profile unchanged', o.slots.every((q) => q.v === S.SAVE_VERSION) && o.active === 2);
     const once = localStorage.getItem('glowpeg.saves');
     await start(newest, null); await start(newest, null);
     check('forkshot v8 -> 9: further starts change nothing', localStorage.getItem('glowpeg.saves') === once);
@@ -571,7 +576,7 @@ async function main() {
     check('forkshot: import of a v8 file renamed, of a v9 file unchanged', eq(S.loadSlot(JSON.parse(JSON.stringify(v8('Testprofil AD', { tree: ['lastlight'] })))).wild.tree, ['forkshot'])
       && eq(S.loadSlot(JSON.parse(JSON.stringify({ ...v8('Testprofil AE', { tree: ['lastlight'] }), v: 9 }))).wild.tree, ['lastlight']));
     const seven = S.loadSlot(JSON.parse(JSON.stringify({ ...v8('Testprofil AF', { mastery: 1, masteryWon: 1, tree: ['lastlight'], run: run(['lastlight']) }), v: 7 })));
-    check('forkshot: a v7 file: mastery +1 once, masteryWon kept, renamed', seven.v === 9 && seven.wild.mastery === 2 && seven.wild.masteryWon === 1 && eq(seven.wild.tree, ['forkshot']) && eq(seven.wild.run.skills, ['forkshot']), JSON.stringify(seven.wild));
+    check('forkshot: a v7 file: mastery +1 once, masteryWon kept, renamed', seven.v === S.SAVE_VERSION && seven.wild.mastery === 2 && seven.wild.masteryWon === 1 && eq(seven.wild.tree, ['forkshot']) && eq(seven.wild.run.skills, ['forkshot']), JSON.stringify(seven.wild));
     // build 233 (structure 8) -> now -> back to 233 (keeps the structure-9 save byte for byte, unread) -> now
     globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active: 0, slots: [v8('Testprofil AA', { seeds: 9, wins: 2, tree: ['pockets1', 'lastlight'], run: run(['lastlight']) }), null, null] })]]);
     const b233 = await build('3243b23');
@@ -595,11 +600,79 @@ async function main() {
     check('replay rules: rules without it returned as they are', R.shownMods({ gravity: 1 }).gravity === 1 && R.shownMods({}) !== undefined);
   }
 
+  // 3k. build 267 (structure 10): the save lists the ball trails unlocked (`trails`); what a profile had by the old rule
+  // (Mastery I to V: Firefly, Blossom Drift, Aurora Veil, Sungold, Starlight Comet) is brought over once
+  {
+    const S = newest.storage, T = newest.trails, OLD = ['firefly', 'bloom', 'aurora', 'gold', 'star'], b266 = await build('9e84978');
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    const v9 = (name, won, ballTrail) => { const s = { ...S.newSlot(name), v: 9 }; delete s.trails; if (won !== undefined) s.wild = { wins: 1, seeds: 4, masteryWon: won }; if (ballTrail) s.ballTrail = ballTrail; return s; };
+    const store = (slots, active = 0, settings) => { globalThis.localStorage = new MemStorage([['glowpeg.saves', JSON.stringify({ active, slots })], ...(settings ? [['glowpeg.settings', JSON.stringify(settings)]] : [])]); };
+    const slotsNow = () => parse('glowpeg.saves').slots;
+    // every Mastery tier, each trail build 266 let the profile wear: the same is worn after the update
+    let had = 0, kept = 0, worn = 0;
+    for (let won = 0; won <= 5; won++) for (const t of [undefined, ...OLD]) {
+      const before = clone(v9('Testprofil BA', won, t)), open = b266.trails.trailsOpen(b266.storage.loadSlot(clone(before))), wore = b266.trails.wornTrail(b266.storage.loadSlot(clone(before)));
+      store([before, null, null]);
+      await start(b266, '9e84978'); await start(newest, null);
+      const s = S.loadSlot(clone(slotsNow()[0])), mine = T.trailsOf(s);
+      had++; if (OLD.slice(0, open).every((x) => mine.has(x) && s.trails.includes(x))) kept++;
+      if (wore === 'standard' || T.wornTrail(s) === wore) worn++;
+    }
+    check(`trails 266 -> now: every trail build 266 had unlocked is still there and listed in the save (${had} cases: no Mastery to V, each choice)`, kept === had, `${kept}/${had}`);
+    check('trails 266 -> now: the trail worn in build 266 is still worn (same cases)', worn === had, `${worn}/${had}`);
+    // the case of the swap: Mastery I won, Firefly worn, Hero Trail not complete; the other profile chose in build 203's settings
+    store([v9('Testprofil BB', 1, 'firefly'), v9('Testprofil BC', 1), v9('Testprofil BD', undefined)], 1, { ballTrail: 'firefly' });
+    await start(newest, null);
+    let [bb, bc, bd] = slotsNow().map((x) => S.loadSlot(clone(x)));
+    check('trails: Mastery I with Firefly: keeps Firefly, wears it, gets Evergreen Vine as well', T.wornTrail(bb) === 'firefly' && eq([...T.trailsOf(bb)].sort(), ['firefly', 'vine']) && bb.ballTrail === 'firefly');
+    check('trails: Firefly chosen only in build 203\'s settings: still worn', T.wornTrail(bc, 'firefly') === 'firefly' && !('ballTrail' in bc));
+    check('trails: no Mastery won: no trail, an empty list', eq(bd.trails, []) && T.trailsOf(bd).size === 0 && T.wornTrail(bd, 'firefly') === 'standard');
+    check('trails: structure 10, the active profile and the rest of the book unchanged', slotsNow().every((x) => x.v === S.SAVE_VERSION) && S.SAVE_VERSION === 10 && parse('glowpeg.saves').active === 1 && bb.wild.masteryWon === 1 && bb.wild.seeds === 4 && bb.wild.wins === 1);
+    check('trails: a backup of the structure-9 saves was kept', (parse('glowpeg.backups') ?? []).some((b) => /"v":9/.test(b.saves) && /Testprofil BB/.test(b.saves)));
+    const once = localStorage.getItem('glowpeg.saves');
+    await start(newest, null); await start(newest, null);
+    check('trails: further starts change nothing', localStorage.getItem('glowpeg.saves') === once);
+    // a player going back to 266 and forward again: the save is kept byte for byte, the list with it
+    await start(b266, '9e84978');
+    check('trails now -> 266: the structure-10 saves kept byte for byte, still active', eq(slotsNow(), JSON.parse(once).slots) && parse('glowpeg.saves').active === 1);
+    await start(newest, null);
+    check('trails now -> 266 -> now: unchanged', eq(slotsNow(), JSON.parse(once).slots));
+    // Sungold was Mastery III's until build 207: a structure-6 save with III won keeps it next to Aurora Veil
+    const six = { ...v9('Testprofil BE', 2, 'gold'), v: 6 }, sixS = S.loadSlot(clone(six));
+    check('trails: a v6 save with Mastery III (index 2) keeps Sungold and Aurora Veil, Sungold worn', ['firefly', 'bloom', 'aurora', 'gold'].every((x) => sixS.trails.includes(x)) && !sixS.trails.includes('star') && T.wornTrail(sixS) === 'gold');
+    // ... also step by step through every build since
+    store([clone(six), null, null]);
+    for (const rev of ['c1994f4', '551417a', '912e850', '3dec501', '3243b23', '9e84978', null]) await start(await build(rev), rev);
+    const step = S.loadSlot(clone(slotsNow()[0]));
+    check('trails: Sungold chosen in build 207 (Mastery III), step by step to now: unlocked and worn again', step.ballTrail === 'gold' && step.wild.masteryWon === 3 && T.wornTrail(step) === 'gold' && eq([...step.trails].sort(), ['aurora', 'bloom', 'firefly', 'gold', 'vine']), JSON.stringify(step.trails));
+    // odd data: nothing is lost, nothing breaks
+    const odd = S.loadSlot({ ...v9('Testprofil BF', 'x', 'nova'), trails: undefined }), odd2 = S.loadSlot({ ...S.newSlot('Testprofil BG'), trails: ['nova', 'vine', 'vine'] });
+    T.noteTrails(odd2);
+    check('trails: a masteryWon that is no number: no trail, the unknown choice stays stored', eq(odd.trails, []) && odd.ballTrail === 'nova' && T.wornTrail(odd) === 'standard');
+    check('trails: an unknown id in the list stays stored, is not offered', odd2.trails.includes('nova') && eq([...T.trailsOf(odd2)], ['vine']));
+    check('trails: import of a v9 file brought over, of a v10 file unchanged', eq(S.loadSlot(clone(v9('Testprofil BH', 2))).trails, ['firefly', 'bloom']) && eq(S.loadSlot(clone({ ...S.newSlot('Testprofil BI'), wild: { masteryWon: 2 }, trails: ['raven'] })).trails, ['raven']));
+    // rewards: all Hero Trail levels cleared unlock Firefly, one missing does not; a Mastery win and what is announced
+    const n = 20, hero = S.newSlot('Testprofil BJ'); for (let i = 0; i < n; i++) hero.herotrail.cleared[i] = true;
+    const less = clone(hero); delete less.herotrail.cleared[7];
+    check('trails: the Hero Trail complete unlocks Firefly, 19 of 20 levels do not', T.trailsOf(hero).has('firefly') && !T.trailsOf(less).has('firefly'));
+    const before = T.trailsOf(less); less.herotrail.cleared[7] = true;
+    check('trails: the last level\'s results announce Firefly once', /Firefly/.test(T.newTrailsHTML(before, less)) && T.newTrailsHTML(T.trailsOf(less), less) === '');
+    // dealt out anew in a later build: what the list holds stays, a trail without a reward too
+    const later = clone(S.newSlot('Testprofil BK')); later.trails = ['raven', 'firefly']; later.ballTrail = 'raven';
+    check('trails: a listed trail stays unlocked, worn and offered without its reward', T.wornTrail(later) === 'raven' && T.trailChoices(later).some((c) => c.trail.id === 'raven' && c.open) && T.trailChoices(later).some((c) => c.trail.id === 'firefly' && c.open));
+    check('trails: the Rival Trail\'s trail is not offered while the mode is not in the game', !T.trailChoices(later).some((c) => c.trail.id === 'banner'));
+    // Restore: from the backups of build 266
+    store([v9('Testprofil BL', 3, 'aurora'), null, null]);
+    await start(newest, null);
+    const back = S.loadSlot(JSON.parse(parse('glowpeg.backups')[0].saves).slots[0]);
+    check('trails: a profile restored from the structure-9 backup has its trails', T.wornTrail(back) === 'aurora' && eq(back.trails, ['firefly', 'bloom', 'aurora']));
+  }
+
   for (const m of servers.values()) await m.server.close();
   rmSync(work, { recursive: true, force: true });
   console.log(results.join('\n'));
   const n = results.filter((r) => /^\s+(ok|FAIL)/.test(r)).length;
-  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to Z).`);
+  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to BL).`);
   process.exit(failures ? 1 : 0);
 }
 main().catch((e) => { console.error(e); rmSync(work, { recursive: true, force: true }); process.exit(1); });

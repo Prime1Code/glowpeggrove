@@ -1,13 +1,15 @@
-// Checks a relic, skill or Mastery file (as the relic editor exports it) before it goes into src/data. Used by
+// Checks a relic, skill, Mastery or ball trail file (as the relic editor exports it) before it goes into src/data. Used by
 // tools/import-effects.mjs; returns the problems found (none: the file can be taken as it is).
 
 import { CLONE_DIRECTIONS, PEG_KINDS, TRICK_IDS } from '../game/mods';
 import { HEROES } from '../heroes';
 import { BOOST_POWERS, EFFECT_KEYS, FACTOR_TARGETS, INSTANT_OF, LEVEL_KINDS, LEVEL_TRIGGERS, REWARD_GIFTS, type Effect, type Trigger } from './types';
 import { DATA_VERSIONS } from './catalog';
+import { TRAIL_REWARDS } from '../balltrails';
+import { TRAIL_IDS } from '../render/trailfx';
 
 export type DataKind = keyof typeof DATA_VERSIONS;
-export const FORMATS: Record<DataKind, string> = { relics: 'glowpeg-relics', skills: 'glowpeg-skills', mastery: 'glowpeg-mastery' };
+export const FORMATS: Record<DataKind, string> = { relics: 'glowpeg-relics', skills: 'glowpeg-skills', mastery: 'glowpeg-mastery', trails: 'glowpeg-trails' };
 const TRICKS: readonly string[] = [...TRICK_IDS, 'any'];
 const KINDS: readonly string[] = LEVEL_KINDS;
 const POWERS: readonly string[] = HEROES.map((h) => h.power);
@@ -77,6 +79,34 @@ export function effectProblems(e: unknown, at: string): string[] {
   return out;
 }
 
+/** The problems of a ball trail file: every trail the game can draw once, with name, icon and text, and every reward
+ *  with one trail of its own (or none). */
+function trailProblems(list: unknown[], rewards: unknown): string[] {
+  const out: string[] = [], look = TRAIL_IDS.filter((id) => id !== 'standard') as string[], ids: string[] = [], names: string[] = [];
+  list.forEach((x, i) => {
+    if (!isObj(x)) { out.push(`trails ${i + 1}: not an object`); return; }
+    const at = String(x.id ?? `trails ${i + 1}`);
+    if (!look.includes(x.id as string)) out.push(`${at}: the game has no such ball trail`);
+    if (ids.includes(x.id as string)) out.push(`${at}: the id is there twice`);
+    ids.push(x.id as string);
+    for (const k of ['name', 'glyph', 'desc']) if (typeof x[k] !== 'string' || !(x[k] as string).trim()) out.push(`${at}: no ${k}`);
+    if (names.includes(x.name as string)) out.push(`${at}: the name "${String(x.name)}" is there twice`);
+    names.push(x.name as string);
+  });
+  for (const id of look) if (!ids.includes(id)) out.push(`the ball trail "${id}" is missing`);
+  if (!isObj(rewards)) return [...out, 'rewards missing'];
+  const known = TRAIL_REWARDS.map((r) => r.id), given: unknown[] = [];
+  for (const k of Object.keys(rewards)) if (!known.includes(k)) out.push(`unknown reward "${k}"`);
+  for (const k of known) {
+    const id = rewards[k];
+    if (id === undefined) out.push(`the reward "${k}" is missing (null: no trail)`);
+    else if (id !== null && !ids.includes(id as string)) out.push(`${k}: unknown ball trail "${String(id)}"`);
+    else if (id !== null && given.includes(id)) out.push(`${k}: "${String(id)}" already belongs to another reward`);
+    given.push(id);
+  }
+  return out;
+}
+
 /** The problems of a whole file of this kind. */
 export function dataProblems(kind: DataKind, d: unknown): string[] {
   const out: string[] = [];
@@ -85,6 +115,7 @@ export function dataProblems(kind: DataKind, d: unknown): string[] {
   if (d.version !== DATA_VERSIONS[kind]) return [`version ${String(d.version)}: this build reads version ${DATA_VERSIONS[kind]}`];
   const list = d[kind];
   if (!Array.isArray(list) || !list.length) return [`no ${kind} in it`];
+  if (kind === 'trails') return trailProblems(list, d.rewards);
   const effects = (x: Obj, at: string) => {
     if (!Array.isArray(x.effects)) { out.push(`${at}: effects is not a list`); return; }
     x.effects.forEach((e, i) => out.push(...effectProblems(e, `${at} effect ${i + 1}`)));

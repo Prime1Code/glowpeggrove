@@ -70,7 +70,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -108,6 +108,9 @@ export interface SaveSlot {
    *  Standard trail, or the one chosen in the settings of build 203). Worn only while the profile has it unlocked; a
    *  trail this build does not know stays stored as it is. Older builds keep the field (they write the save back as read). */
   ballTrail?: string;
+  /** every ball trail this profile ever unlocked (ids; since structure 10). Only added to, see noteTrails in
+   *  src/balltrails.ts: which reward unlocks which trail may change between builds, an unlocked trail stays. */
+  trails: string[];
 }
 
 interface Totals {
@@ -140,6 +143,7 @@ export function newSlot(name: string): SaveSlot {
     achievements: {},
     stats: emptyTotals(),
     seen: { powers: {} },
+    trails: [],
   };
 }
 
@@ -182,6 +186,7 @@ function normalizeSlot(s: SaveSlot): SaveSlot {
   s.achievements ??= {};
   s.stats = { ...emptyTotals(), ...(s.stats ?? {}) };
   s.seen = { ...d.seen, ...(s.seen ?? {}) };
+  s.trails ??= [];
   return s;
 }
 
@@ -190,10 +195,13 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   const o = raw as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   // each step brings a save one structure further, so every older save goes through every later step once
-  const to9 = (x: SaveSlot) => normalizeSlot(migrateForkShot(x as unknown as Obj));
+  let before208 = false;
+  const to10 = (x: SaveSlot) => normalizeSlot(migrateTrails(x as unknown as Obj, before208));
+  const to9 = (x: SaveSlot) => to10(migrateForkShot(x as unknown as Obj));
   const to8 = (x: SaveSlot) => to9(migrateMastery(x as unknown as Obj));
-  const to7 = (x: SaveSlot) => to8(migrateMasteryWon(x as unknown as Obj));
+  const to7 = (x: SaveSlot) => { before208 = true; return to8(migrateMasteryWon(x as unknown as Obj)); };
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
+  if (o.v === 9) return to10(o as unknown as SaveSlot);
   if (o.v === 8) return to9(o as unknown as SaveSlot);
   if (o.v === 7) return to8(o as unknown as SaveSlot);
   if (o.v === 6) return to7(o as unknown as SaveSlot);
@@ -297,6 +305,25 @@ function migrateForkShot(o: Obj): SaveSlot {
     runOf(wild.run);
     runOf((wild.coopRun as Obj | undefined)?.run);
   }
+  o.v = SAVE_VERSION;
+  return o as unknown as SaveSlot;
+}
+
+// ---------------- migration of saves from before build 267 (structure 10) ----------------
+// Until structure 9 the save did not say which ball trails were unlocked: the game worked it out from `masteryWon` (Mastery
+// I to V: Firefly, Blossom Drift, Aurora Veil, Sungold, Starlight Comet). Build 267 deals the trails out anew (Firefly
+// belongs to the Hero Trail), so what a profile had is written down here once, by the old rule, before any new one counts:
+//   - the trails of every Mastery tier won;
+//   - Sungold for a save from before build 208 with Mastery III won (there III unlocked Sungold, IV Aurora Veil);
+//   - the trail it chose: only an unlocked one could be chosen (Sungold chosen before build 208 stays, too).
+// Only adds; `ballTrail` and `masteryWon` are left as they are.
+const TRAILS_UNTIL_266 = ['firefly', 'bloom', 'aurora', 'gold', 'star'];
+function migrateTrails(o: Obj, before208: boolean): SaveSlot {
+  const won = (o.wild as Obj | undefined)?.masteryWon, n = typeof won === 'number' && Number.isFinite(won) ? Math.max(0, Math.floor(won)) : 0;
+  const had = [...(Array.isArray(o.trails) ? o.trails : []), ...TRAILS_UNTIL_266.slice(0, n)];
+  if (before208 && n === 3) had.push('gold');
+  if (TRAILS_UNTIL_266.includes(o.ballTrail as string)) had.push(o.ballTrail);
+  o.trails = [...new Set(had)];
   o.v = SAVE_VERSION;
   return o as unknown as SaveSlot;
 }

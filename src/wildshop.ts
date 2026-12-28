@@ -9,7 +9,7 @@ import {
   hasSkill, type MapNode, type RunState, tierIndex,
 } from './wildwood';
 import { PEG_ART } from './wildview';
-import { BALL_TRAILS, trailsFor } from './balltrails';
+import { newTrailsHTML, trailsOf } from './balltrails';
 import { closeOn, confetti, fmt, heroMedals } from './screenctx';
 import type { WildCore } from './wildscreens';
 import { revealRelics } from './relicreveal';
@@ -337,7 +337,7 @@ export function createWildShop(w: WildCore & CoopLate) {
     w.book.seeds += seeds;
     w.book.runs++;
     if (won) w.book.wins++;
-    const trailsBefore = trailsFor(w.book.masteryWon);
+    const trailsBefore = trailsOf(c.profile());
     // masteryWon and the run's tier are both the tier's number (1 = Mastery I)
     if (won && masteryTier >= 0) w.book.masteryWon = Math.max(w.book.masteryWon ?? 0, masteryTier + 1);
     w.book.bestProgress = Math.max(w.book.bestProgress, R.progress + 1);
@@ -348,8 +348,6 @@ export function createWildShop(w: WildCore & CoopLate) {
     save();
     if (abandoned) return;
     const opened = !wasOpen && masteryOpen(w.book, nextMasteryTier);
-    // a Mastery tier won for the first time unlocks its ball trail: said here, chosen in the settings
-    const newTrails = BALL_TRAILS.slice(trailsBefore, trailsFor(w.book.masteryWon));
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
@@ -359,7 +357,7 @@ export function createWildShop(w: WildCore & CoopLate) {
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
           <div class="daily-stats"><div><b>${R.stages}</b><small>Levels cleared</small></div><div><b>${R.relics.filter((x) => relicById(x)).length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${masteryTier >= 0 ? ` (+${Math.round(MASTERY_TIERS[masteryTier].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
-          ${newTrails.map((t) => `<div class="run-log trail-new"><span class="tn-glyph">${t.glyph}</span> New ball trail cosmetic unlocked: <b>${esc(t.name)}</b>. Choose it in your Settings.</div>`).join('')}
+          ${newTrailsHTML(trailsBefore, c.profile())}
           ${opened ? `<div class="run-log">${MASTERY_TIERS[nextMasteryTier].name} · ${MASTERY_TIERS[nextMasteryTier].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
           ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button></div>`

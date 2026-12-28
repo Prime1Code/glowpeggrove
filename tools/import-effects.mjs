@@ -1,7 +1,7 @@
-// Takes relic editor exports into the game: `npm run import -- relics.json skills.json mastery.json` (one, two or all
-// three, in any order; each file says by its format which one it is). Every file is checked first (format, version,
-// known effect blocks, allowed rewards, ids, skill links); if any has a problem, nothing is written. Then each goes to
-// src/data/<relics|skills|mastery>.json (git keeps the versions) and the editor gets the new data (`npm run editor`).
+// Takes relic editor exports into the game: `npm run import -- relics.json skills.json mastery.json trails.json`
+// (one or more, in any order; each file says by its format which one it is). Every file is checked first (format, version,
+// known effect blocks, allowed rewards, ids, skill links, one ball trail per reward); if any has a problem, nothing is written. Then each goes to
+// src/data/<relics|skills|mastery|trails>.json (git keeps the versions) and the editor gets the new data (`npm run editor`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'vite';
