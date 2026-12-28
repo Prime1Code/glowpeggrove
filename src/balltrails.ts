@@ -58,15 +58,12 @@ export function noteTrails(p: SaveSlot) {
 export const newTrailsHTML = (before: Set<TrailId>, p: SaveSlot | null) => BALL_TRAILS.filter((t) => !before.has(t.id) && trailsOf(p).has(t.id))
   .map((t) => `<div class="run-log trail-new"><span class="tn-glyph">${t.glyph}</span> New ball trail cosmetic unlocked: <b>${esc(t.name)}</b>. Choose it in your Settings.</div>`).join('');
 
-/** The last tile of a trail's selection screen: the ball trail waiting at its end. It goes once the trail is complete
- *  (or the ball trail was already unlocked some other way). `card`: the class of the tiles around it. */
-export function trailHintHTML(p: SaveSlot | null, rewardId: string, text: string, card: 'level-card' | 'hero-card'): string {
+/** The ball trail waiting at the end of a trail, as a plate over the card of its last level (or rival). Without one
+ *  (the trail is complete, or the ball trail was already unlocked some other way) the card stays as it is. */
+export function withTrailHint(card: string, p: SaveSlot | null, rewardId: string): string {
   const r = TRAIL_REWARDS.find((x) => x.id === rewardId), t = trailById(GIVES[rewardId]);
-  if (!p || !r?.live || !t || r.met(p) || trailsOf(p).has(t.id)) return '';
-  const face = `<div class="rnd-face">${t.glyph}</div>`;
-  return card === 'level-card'
-    ? `<div class="level-card random" style="border-style:dashed;cursor:default" data-hint title="${esc(r.how)}">${face}<div class="name">${esc(t.name)}</div><div class="best">${esc(text)}</div></div>`
-    : `<div class="hero-card random" style="outline:3px dashed #ffd45a;outline-offset:-3px;cursor:default" data-hint title="${esc(r.how)}">${face}<div><b>${esc(t.name)}</b><small>${esc(text)}</small></div></div>`;
+  if (!p || !r?.live || !t || r.met(p) || trailsOf(p).has(t.id)) return card;
+  return `<div class="trail-end">${card}<div class="trail-hint" title="${esc(r.how)}">${t.glyph} Ball trail: <b>${esc(t.name)}</b></div></div>`;
 }
 
 /** The settings' chips, in the order of the rewards: the trail, whether it is open, its label and its text. Trails

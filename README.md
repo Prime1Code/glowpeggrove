@@ -322,6 +322,9 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - animated hero sprites (idle and attack)
 - Jewel pegs use a custom shader. Brick pegs are curved glass segments that follow their arcs.
 - The gold play-field frame, bronze launcher and Grand Finale bowls are modelled in code.
+- Since build 268:
+  - The ball trail waiting at the end of the Hero Trail and the Rival Trail is shown on a plate over the last level (or rival), no longer as a tile of its own.
+  - A Wayside Rival on the Wildwood map is shown by the hero's face alone, without the "Rival" label.
 - Since build 267:
   - Ball trails: Mastery I now unlocks the new **Evergreen Vine**; **Firefly** belongs to the Hero Trail with all levels cleared. Nobody loses a trail: whoever had Firefly keeps it. Firefly, Blossom Drift, Aurora Veil, Sungold and Starlight Comet are drawn richer.
   - Six more trails are in the game's files in reserve (Wayfarer's Map, River Run, Autumn Gale, Crossed Blades, Thunderclap, Raven's Wake). They are not shown until a reward gives them.

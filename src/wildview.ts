@@ -351,12 +351,11 @@ export class WildMap {
         el('circle', { r: r + 5, fill: '#8a8070', stroke: '#2e2418', 'stroke-width': 2.5 }, g);
         el('circle', { r: r + 2, fill: 'none', stroke: onNext ? '#ffd76a' : '#b8ac94', 'stroke-width': 2 }, g);
         if (w.kind === 'rival') {
-          // the rival's face as on the hero's token, their name plate above
+          // the rival's face as on the hero's token
           const k = (r + 2) / 24, face = el('g', { transform: `scale(${k.toFixed(3)})` }, g);
           el('circle', { r: 24, fill: '#2a1550' }, face);
           if (w.hero) el('image', { href: heroImg(heroById(w.hero)), x: -24, y: -24, width: 48, height: 48, 'clip-path': 'url(#wm-face)', preserveAspectRatio: 'xMidYMid slice' }, face);
           el('image', { href: ART.ring, ...RING_BOX }, face);
-          plaque(el('g', { transform: `translate(0 ${-r - 15}) scale(.78)` }, g), 'Rival');
         } else {
           peg(g, NODE_ART[w.kind].peg, r);
           icon(g, NODE_ART[w.kind].icon!, 20);

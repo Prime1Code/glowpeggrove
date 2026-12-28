@@ -3,7 +3,7 @@
 
 import { LEVELS } from './levels';
 import { heroById, heroImg } from './heroes';
-import { trailHintHTML } from './balltrails';
+import { withTrailHint } from './balltrails';
 import { STRENGTHS } from './rivals';
 import { STATIONS, matchStars, roundRule, rivalStars, rivalsBeaten, allRivalsBeaten, stationOpen } from './rivaltrail';
 import type { App } from './main';
@@ -27,8 +27,9 @@ export function createRivalScreens(app: App & DuelScreens) {
         <p class="foot" style="margin:-8px 0 12px">${rivalsBeaten(p)} of ${STATIONS.length} rivals beaten · <i class="star on" style="width:18px;height:18px;vertical-align:-3px"></i> ${total} / ${STATIONS.length * 3}</p>
         <div class="heroes">${STATIONS.map((s, i) => {
           const hr = heroById(s.hero), open = stationOpen(p, i), n = rivalStars(p, s.hero);
-          return `<div class="hero-card ${i === next ? 'sel' : ''} ${open ? '' : 'locked'}" data-i="${i}"><img src="${heroImg(hr)}" alt=""/><div><b>${i + 1}. ${esc(hr.name)}</b><small>${esc(s.rule.short)}</small><span class="pw">${n ? `${starsHTML(n)} ` : ''}${STRENGTHS[s.strength].name}</span></div></div>`;
-        }).join('')}${trailHintHTML(p, 'rivals', `Ball trail for all ${STATIONS.length} wins`, 'hero-card')}</div>
+          const card = `<div class="hero-card ${i === next ? 'sel' : ''} ${open ? '' : 'locked'}" data-i="${i}"><img src="${heroImg(hr)}" alt=""/><div><b>${i + 1}. ${esc(hr.name)}</b><small>${esc(s.rule.short)}</small><span class="pw">${n ? `${starsHTML(n)} ` : ''}${STRENGTHS[s.strength].name}</span></div></div>`;
+          return i === STATIONS.length - 1 ? withTrailHint(card, p, 'rivals') : card;
+        }).join('')}</div>
         <div class="foot">Beat a rival to open the next. Losing costs nothing: try as often as you like.</div>
       </div></div>`);
     on('#b-back', modesScreen);

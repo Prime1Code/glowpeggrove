@@ -34,7 +34,7 @@ import { ICONS } from './icons';
 import { BUILD, VERSION } from './version';
 import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
-import { newTrailsHTML, trailHintHTML, noteTrails, trailsOf, wornTrail } from './balltrails';
+import { newTrailsHTML, withTrailHint, noteTrails, trailsOf, wornTrail } from './balltrails';
 import { keepScreenOn } from './wakelock';
 import { mayGoOn, nextFrame } from './background';
 import {
@@ -375,7 +375,7 @@ function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
     const hero = heroById(L.heroId);
     const nStars = rec?.stars[i] ?? 0;
     const stars = [0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('');
-    return `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
+    const card = `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
       <div class="num">${i + 1}</div>
       <img class="hero" src="${heroImg(hero)}" alt=""/>
       <div class="name">${L.name}</div>
@@ -384,6 +384,7 @@ function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
       ${rec ? `<div class="stars" title="Stars at ${L.stars.map((t) => t.toLocaleString()).join(' / ')} points">${stars}</div>` : ''}
       ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}
     </div>`;
+    return m === 'herotrail' && i === LEVELS.length - 1 ? withTrailHint(card, p, 'herotrail') : card;
   }).join('');
   const rnd = m === 'herotrail' ? '' : `<div class="level-card random" data-i="${RANDOM_LEVEL}">
       <div class="rnd-face">?</div>
@@ -394,14 +395,13 @@ function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
       ${backBtn()}
       <div class="panel levels">
         <h2>${m === 'herotrail' ? 'Hero Trail' : m === 'duel' ? 'Local Duel · Choose a Level' : 'Quick Play'}</h2>
-        <div class="level-grid">${rnd}${cards}${m === 'herotrail' ? trailHintHTML(p, 'herotrail', `Ball trail for all ${LEVELS.length} levels`, 'level-card') : ''}</div>
+        <div class="level-grid">${rnd}${cards}</div>
         <div class="foot">${m === 'duel' ? `Both rounds are played on this level. Each player has ${5} balls per round plus the free balls they earn.` : `${m === 'herotrail' ? 'New heroes join along the way. Clear a level to unlock the next.' : 'Play any unlocked level with any unlocked hero.'} Clear a level with a high score to earn up to 3 stars.`}</div>
       </div>
     </div>`);
   on('#b-back', () => (m === 'duel' ? multiplayerScreen() : modesScreen()));
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) =>
     el.addEventListener('click', () => {
-      if (el.dataset.hint !== undefined) return;
       const i = Number(el.dataset.i);
       if (i > p.herotrail.unlocked) { toast('Clear the previous level first!'); return; }
       // (RANDOM_LEVEL is negative, so it is never locked)
