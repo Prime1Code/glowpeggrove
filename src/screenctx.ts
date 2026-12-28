@@ -37,7 +37,7 @@ export interface Ctx {
   /** where a locked hero joins ("Joins in level N") */
   joinsText(id: string): string;
   /** count a finished Daily or Wildwood level in the statistics */
-  record(mode: 'daily' | 'wild', hero: string, r: GameResult): void;
+  record(mode: 'daily' | 'wild' | 'rivals', hero: string, r: GameResult): void;
   bg: string;
 }
 

@@ -12,7 +12,7 @@ import {
   loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards, gain, count,
   levelPicks, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, MASTERY_TIERS, PROGRESS_STEPS, shrineRestBalls, choiceCount,
   type WildBook, type MapNode, type LevelRecord, type RunState, type Wayside,
-  runSeed, tierIndex, WAYSIDE_INFO, waysOn, wayKey, supplyPrice, BALLS_PRICE,
+  runSeed, tierIndex, WAYSIDE_INFO, waysOn, wayKey, trailKey, ambushOn, rivalReady, RIVAL_NEEDS, supplyPrice, BALLS_PRICE,
 } from './wildwood';
 import { WildMap, SEASONS, seasonOf, NODE_ART, PEG_ART, type MapPick } from './wildview';
 import { closeOn, confetti, fmt, heroMedal, type Ctx } from './screenctx';
@@ -22,6 +22,7 @@ import type { SaveSlot } from './storage';
 import { createWildShop, type WildShop } from './wildshop';
 import { createWildCoop, type WildCoop, type CoopState } from './wildcoop';
 import { createWildTree, type WildTree } from './wildtree';
+import { createWildRival } from './wildrival';
 
 /** Wildwood co-op: the room with the friend, as main.ts hands it over. */
 export interface CoopLink {
@@ -208,7 +209,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         if (!co.nr || !co.id || co.gone) return;
         const keep = book.mastery;
         book.mastery = co.nr.mastery + 1; // the room's tier is an index (-1 off), the book keeps the tier's number
-        const R = newRun(book, first ?? id, first ? id : undefined, co.nr.seed);
+        const R = newRun(book, first ?? id, first ? id : undefined, co.nr.seed, false);
         book.mastery = keep;
         book.coopRun = { id: co.id, partner: co.link.partner, run: R, ok: [] };
         co.nr = null;
@@ -225,6 +226,8 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
   function resumeRun() {
     const R = run();
     if (R.pending) { rewardScreen(); return; }
+    // a match against a rival under way, or lost and the relic still owed
+    if (R.match && !co) { rivalResume(); return; }
     if (R.playing) {
       const n = R.map[R.progress][R.node];
       // co-op: back at the stop, together or alone as the friend now stands
@@ -333,7 +336,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       if (coopResolve()) return;
     }
     wmap?.dispose();
-    const art = (k: MapNode['kind']) => PEG_ART[NODE_ART[k].peg];
+    const art = (k: MapNode['kind'] | 'rival') => PEG_ART[NODE_ART[k as MapNode['kind']].peg];
     h(`<div class="screen wild-screen">
         ${c.backBtn()}
         <div class="panel wild-map2">
@@ -431,20 +434,22 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       $('#wm-quick').hidden = true;
       const known = seasonOf(f + 1) <= seasonOf(R.progress) || f === R.progress || f === last - 1 || met !== undefined;
       const onNext = f === R.progress && i === R.node && met === undefined;
-      const where = met === 1 ? 'You stopped here' : met === 0 ? 'Walked past' : onNext ? 'On a trail you can take now' : f < R.progress ? 'Passed by' : 'Further up';
+      const where = met === 1 ? (w.kind === 'rival' ? 'You took the challenge' : 'You stopped here') : met === 0 ? 'Walked past' : onNext ? 'On a trail you can take now' : f < R.progress ? 'Passed by' : 'Further up';
       const to = R.map[f + 1]?.[w.to];
-      let hh = `<div class="wm-head">${known ? `<img src="${art(w.kind)}" alt=""/>` : '<span class="wm-unknown">?</span>'}<div><div class="kick">${SEASONS[seasonOf(f + 1)].name} · Beside a trail · ${where}</div><h3>${known ? WAYSIDE_INFO[w.kind].name : 'Hidden in the mist'}</h3></div></div>`;
+      let hh = `<div class="wm-head">${!known ? '<span class="wm-unknown">?</span>' : w.kind === 'rival' ? rivalFace(w.hero!) : `<img src="${art(w.kind)}" alt=""/>`}<div><div class="kick">${SEASONS[seasonOf(f + 1)].name} · Beside a trail · ${where}</div><h3>${known ? WAYSIDE_INFO[w.kind].name : 'Hidden in the mist'}</h3></div></div>`;
       if (!known) hh += '<p>This season is still covered in mist. Reach it and you see what waits here.</p>';
       else {
         hh += `<p>${esc(WAYSIDE_INFO[w.kind].desc)}</p><div class="wm-rows">`;
         if (to) hh += `<div><span>On the trail to</span><span>${esc(nodeName(to))}</span></div>`;
         if (w.or) hh += `<div><span>Before the boss</span><span>Stop at the ${WAYSIDE_INFO.shrine.name} or the ${WAYSIDE_INFO.shop.name}, not both</span></div>`;
-        hh += `<div><span>Reward</span><span>${w.kind === 'shop' ? NODE_TEXT.shop.reward : `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (with a curse +30 coins)`}</span></div>`;
+        if (w.kind !== 'rival') hh += `<div><span>Reward</span><span>${w.kind === 'shop' ? NODE_TEXT.shop.reward : `+${shrineRestBalls(R)} balls, −1 curse, or a rare, epic or legendary relic (with a curse +30 coins)`}</span></div>`;
         // a shrine's relic choice may hold a Legendary relic: said in gold, so it stands out on the map
         if (w.kind === 'shrine') hh += legendRow();
         hh += '</div>';
+        if (w.kind === 'rival' && met === undefined) hh += rivalRows(w.hero!, f + 1);
       }
-      if (onNext) hh += '<p class="wm-hint">Take its trail: on the way you choose to stop here or walk on.</p>';
+      if (onNext && w.kind === 'rival' && !rivalReady(R)) hh += `<p class="wm-hint">You need ${RIVAL_NEEDS} balls and a relic for the challenge. Without them you just walk past.</p>`;
+      else if (onNext) hh += '<p class="wm-hint">Take its trail: on the way you choose to stop here or walk on.</p>';
       nodeDialog(hh, null);
     };
     /** At the stop the trail leads to: the step is taken. */
@@ -487,10 +492,31 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       if (co) { co.st = 'trail'; coopSend(); }
       const all = waysOn(R, R.progress, R.node, T.i), key = (w: Wayside) => wayKey(R.progress, R.node, w);
       const met = all.filter((w) => R.ways?.[key(w)] !== undefined), ahead = all.filter((w) => R.ways?.[key(w)] === undefined);
-      const from = met.length ? { x: met[met.length - 1].ax, y: met[met.length - 1].ay } : undefined;
+      const trail = trailKey(R.progress, R.node, T.i);
+      const from = met.length ? { x: met[met.length - 1].ax, y: met[met.length - 1].ay } : R.ambush === trail ? M.mid(T.i) : undefined;
+      // once in a run, on a trail without a Wayside Stop: a rival steps out
+      const foe = co ? null : ambushOn(R, T.i);
+      if (foe) {
+        M.travel(T.f, T.i, box, () => {
+          if (!M.svg.isConnected || c.levelOn()) return;
+          rivalAsk(foe, T.f, true, () => { R.ambush = trail; rivalTake(foe, T.f); }, () => { R.ambush = trail; save(); walk(); });
+        }, { to: M.mid(T.i) });
+        return;
+      }
       if (!ahead.length) { M.travel(T.f, T.i, box, () => arrive(T.f, T.i), { from }); return; }
       // the two before the boss stand side by side: one question for both
-      const group = ahead[0].or ? ahead.filter((w) => w.or) : [ahead[0]];
+      const group = ahead[0].or ? ahead.filter((w) => w.or) : [ahead[0]], rival = ahead[0].kind === 'rival' ? ahead[0] : null;
+      if (rival) {
+        const mark = (v: 0 | 1) => { R.ways = { ...R.ways, [key(rival)]: v }; };
+        const on = () => { mark(0); save(); M.render(); walk(); };
+        // too few balls or no relic: nothing to play for, the walk goes on
+        M.travel(T.f, T.i, box, () => {
+          if (!M.svg.isConnected || c.levelOn()) return;
+          if (!rivalReady(R)) { toast(`${heroById(rival.hero!).name} lets you pass: a challenge takes ${RIVAL_NEEDS} balls and a relic`); on(); return; }
+          rivalAsk(rival.hero!, T.f, false, () => { mark(1); rivalTake(rival.hero!, T.f); }, on);
+        }, { from, to: { x: rival.ax, y: rival.ay } });
+        return;
+      }
       M.travel(T.f, T.i, box, () => wayAsk(group), { from, to: { x: group[0].ax, y: group[0].ay } });
     };
     /** At a Wayside Stop on the way: stop here, or walk on (before the boss: the shrine, the shop or neither). */
@@ -526,7 +552,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
       if (block) { toast(block); return; }
       // co-op: under way, the friend's invitations wait until the level is reached (see walk)
       if (co) { co.st = 'trail'; coopSend(); }
-      if (!waysOn(R, R.progress, R.node, i).length) { M.travel(f, i, box, () => arrive(f, i)); return; }
+      if (!waysOn(R, R.progress, R.node, i).length && (co || !ambushOn(R, i))) { M.travel(f, i, box, () => arrive(f, i)); return; }
       R.trail = { f, i };
       save();
       walk();
@@ -725,6 +751,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
     get wmap() { return wmap; }, set wmap(v: WildMap | null) { wmap = v; },
   } satisfies WildCore as Wild;
   const { RARITY, wareInner, infoBtn, rewardScreen, shopScreen, mapInfo, shrineScreen, endRun } = Object.assign(w, createWildShop(w));
+  const { rivalRows, rivalAsk, rivalTake, rivalResume, rivalFace } = createWildRival(w);
   const { pn, coopStart, coopEnd, coopLeaveAsk, coopLeaveNow, coopSend, coopSt, coopMsg, coopResolve, outOfBalls, friendOut, markStep, coopBlock, partnerLine, coopEnter, coopGone } = Object.assign(w, createWildCoop(w));
   const { wildTree } = Object.assign(w, createWildTree(w));
 

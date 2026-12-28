@@ -46,7 +46,14 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Wildwood Run | Der Roguelike-Modus | `wild`, `RunState`, `WildBook` |
 | Wildwood Co-op | Wildwood Run zu zweit online | `co`, `CoopState`, `coopRun` |
 | Duel | Zwei Spieler gegeneinander | `duel` |
-| Rival (in Arbeit, noch nicht im Spiel) | Ein vom Computer gespielter Held. Stärke = wie viele Schüsse er vor jedem Zug durchdenkt; Charakter = was er mag (Vorlieben, für jeden Helden eigene); beides ist unabhängig voneinander. Glück (Münzwurf, zufällige Kräfte, Rad) sieht er nie voraus | `src/rivals.ts`, `RIVAL_STYLES`, `Taste`, `think`, `play`, `Game.pilot` |
+| Rival | Ein vom Computer gespielter Held. Stärke = wie viele Schüsse er vor jedem Zug durchdenkt; Charakter = was er mag (Vorlieben, für jeden Helden eigene); beides ist unabhängig voneinander. Glück (Münzwurf, zufällige Kräfte, Rad) sieht er nie voraus | `src/rivals.ts`, `RIVAL_STYLES`, `Taste`, `think`, `play`, `Game.pilot` |
+| Computer (Gegner, Partner) | Der zweite Platz in Local Duel und Local Co-op, vom Computer gespielt („Human“ / „Computer“) | `duelRun.cpu`, `RivalSeat`, `RivalTurn` (src/rivalturn.ts) |
+| Strength (Stärke) | Wie viele Schüsse der Computer pro Zug durchdenkt: Seedling 1, Sprout 2, Sapling 4, Oak 8, Ancient 24 | `STRENGTHS` |
+| Rival Trail | Modus unter „Play“: alle 11 Helden nacheinander schlagen. Gespeichert sind die Sterne je Held | `STATIONS` (src/rivaltrail.ts), `SaveSlot.rivals.stars` |
+| Station | Ein Platz auf dem Rival Trail: Held, Level, House rule, Strength. Gesprächsbegriff | `Station`, `duelRun.station` |
+| Match | Ein Spiel gegen einen Rival: auf dem Rival Trail zwei Runden (Sterne: gewonnen, beide Runden, doppelt so viele Punkte), im Wildwood Run eine | `matchStars`, `RunState.match` |
+| House rule | Die Regel eines Matches auf dem Rival Trail, gilt für beide Spieler; bei Roxy dreht vor jeder Runde ein Rad | `HouseRule`, `roundRule`, `WHEEL_RULES` |
+| Random Level (Co-op) | Karte in Local Co-op: einer der offenen Bosse, auf der höchsten dort offenen Mastery | `RANDOM_LEVEL`, `randomBoss` |
 | Rival lab | Prüfstand für Rivals ohne Grafik (Node): Stärke, Charakter, Paddel, Genauigkeit | `debug/rivallab.ts` |
 | Co-op (Bosskarten) | Zwei Spieler gegen einen Boss | `coop`, `COOP_LEVELS` |
 | Replays | Aufzeichnung eines Spiels zum Ansehen und Teilen | `replay`, `glowpeg.replays` |
@@ -65,7 +72,10 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Shop | Relics, Bälle oder Reinigung gegen Münzen | `'shop'` |
 | Shrine | Eine Sache pro Besuch: Rast, Fluch abwaschen, Opfer | `'shrine'` |
 | Wayside Shop / Wayside Shrine | Shop bzw. Shrine am Wegesrand (seit Build 223): steht neben einem Trail, auf dem Weg hält man an („Stop here“) oder geht weiter („Walk on“). Vor dem Boss stehen beide nebeneinander, man hält an höchstens einem | `Wayside`, `MapNode.ways`, `WAYSIDE_INFO` |
-| Wayside Stop | Oberbegriff für Wayside Shop und Wayside Shrine. Gespeichert: getroffen (`run.ways`, 1 angehalten, 0 vorbei), der Trail unterwegs (`run.trail`), der Stop, an dem man steht (`run.stop`) | `wayKey`, `waysOn`, `placeWaysides`, `wayPlacer` |
+| Wayside Stop | Oberbegriff für Wayside Shop, Wayside Shrine und Wayside Rival. Gespeichert: getroffen (`run.ways`, 1 angehalten, 0 vorbei), der Trail unterwegs (`run.trail`), der Stop, an dem man steht (`run.stop`) | `wayKey`, `waysOn`, `placeWaysides`, `wayPlacer` |
+| Wayside Rival | Ein Rival neben einem Trail (seit Build 267, einer je Season, nicht im Co-op): eine Runde mit je 3 Bällen. Sieg: Einsatz zurück und Relic-Wahl; Niederlage: ein Relic nach Wahl weg, 1 Ball zurück | `'rival'`, `placeRivals`, src/wildrival.ts |
+| Ambush (Hinterhalt) | Ein Rival tritt auf einen Trail ohne Wayside Stop, höchstens einmal pro Run; man darf ablehnen | `ambushOn`, `RunState.ambush` |
+| Stake (Einsatz) | Die 3 Bälle, die ein Match im Wildwood Run kostet; bezahlt, sobald man annimmt | `RIVAL_STAKE` |
 | Relic | Gegenstand mit Wirkung für den Lauf | `relics`, `relicById` |
 | Deaktivierte Relic | Eine Relic, die weder in normalen Läufen noch in einer Mastery-Stufe angeboten wird (`avail.normal` aus, `avail.mastery` leer). Läufe, die sie schon haben, behalten sie samt Wirkung. Im Relic editor rot gestrichelt umrandet („deaktiviert“), nur in manchen Modi angeboten: orange gepunktet; über Bearbeiten → Erscheint wieder einschaltbar | `avail`, `RelicAvail` |
 | Relic editor | Seite zum Bearbeiten von Relics, Skills, Mastery Tiers und Ball-Trails. Vier Exporte (`relics.json`, `skills.json`, `mastery.json`, `trails.json`), die `npm run import -- <Dateien>` prüft und nach `src/data` schreibt | `editor/index.html`, `npm run editor`, `npm run import` |
@@ -117,7 +127,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Nordlicht / Aurora Veil | Ball-Trail für Mastery III (bis Build 207: IV): zwei Vorhänge aus Polarlicht mit Sternen | `'aurora'` |
 | Sonnengold / Sungold | Ball-Trail für Mastery IV (bis Build 207: III): zwei gedrehte Goldkordeln mit Goldstaub und kleinen Sonnen | `'gold'` |
 | Sternenschweif / Starlight Comet | Ball-Trail für Mastery V: der Regenbogen des Grand Finale mit farbigen Sternen | `'star'` |
-| Siegesbanner / Champion's Banner | Ball-Trail für alle 11 besiegten Rivalen; im Spiel erst zu sehen, wenn es den Rival Trail gibt | `'banner'` |
+| Siegesbanner / Champion's Banner | Ball-Trail für alle 11 besiegten Rivalen (Rival Trail) | `'banner'` |
 | Trails in Reserve | Ball-Trails ohne Belohnung, im Relic editor zuweisbar: Wayfarer's Map, River Run, Autumn Gale, Crossed Blades, Thunderclap, Raven's Wake. Im Spiel nur für Profile, die sie schon haben | `'map'`, `'tide'`, `'autumn'`, `'duel'`, `'storm'`, `'raven'` |
 | Trail-Belohnung | Was einen Ball-Trail freischaltet: Mastery I bis V, Hero Trail komplett (alle Level geschafft), alle 11 Rivalen besiegt. Welcher Trail zu welcher gehört, steht in `src/data/trails.json` | `TRAIL_REWARDS` (src/balltrails.ts) |
 | Freigeschaltete Trails | Liste aller je freigeschalteten Ball-Trails eines Profils im Spielstand (seit Struktur 10). Sie wächst nur; eine neue Zuordnung nimmt nie einen Trail weg | `SaveSlot.trails`, `noteTrails`, `trailsOf` |

@@ -6,7 +6,7 @@
 import { LEVELS } from './levels';
 import { wayPlacer, WAY_CLEAR, type Pt } from './wildgeom';
 import { BOSS_LEVELS, levelById } from './bosses';
-import { heroById, type PowerId } from './heroes';
+import { HEROES, heroById, type PowerId } from './heroes';
 import { CHARGED_POWERS, mulberry32, type SideCurse } from './game/rules';
 import { mods as fullMods, fieldPart, type FieldPart, type Mods } from './game/mods';
 import { saveProfile, type SaveSlot } from './storage';
@@ -125,11 +125,11 @@ export const masteryOpen = (b: WildBook, i: number) => (i === 0 ? b.wins > 0 : (
 
 // ---------------- the map ----------------
 export type NodeKind = 'stage' | 'elite' | 'shop' | 'shrine' | 'boss';
-/** A Wayside Stop (since build 223): a shop or shrine beside the trail to stop `to` of the next step. Where it stands
+/** A Wayside Stop (since build 223): a shop, a shrine or (since build 267) a rival beside the trail to stop `to` of the next step. Where it stands
  *  on the map (x, y) and where its side path leaves the trail (ax, ay) are kept, so the map always looks the same.
  *  `or`: one of the two before the boss, where the player stops at one of them at most. */
-export interface Wayside { to: number; kind: WaysideKind; x: number; y: number; ax: number; ay: number; or?: true }
-export type WaysideKind = 'shop' | 'shrine';
+export interface Wayside { to: number; kind: WaysideKind; x: number; y: number; ax: number; ay: number; or?: true; /** a rival: the hero */ hero?: string }
+export type WaysideKind = 'shop' | 'shrine' | 'rival';
 /** A stop on the map. Since build 223 every stop is a level (or the boss): shops and shrines stand beside the trails
  *  (`ways`); runs started before keep their 'shop' and 'shrine' stops. */
 export interface MapNode { kind: NodeKind; stage: number; next: number[]; target: number; ways?: Wayside[] }
@@ -144,6 +144,7 @@ export const NODE_INFO: Record<NodeKind, { name: string; glyph: string; desc: st
 export const WAYSIDE_INFO: Record<WaysideKind, { name: string; desc: string }> = {
   shop: { name: 'Wayside Shop', desc: 'Beside a trail: stop on your way or walk on. Spend coins on relics, balls or cleansing.' },
   shrine: { name: 'Wayside Shrine', desc: 'Beside a trail: stop on your way or walk on. One thing per visit: rest for balls, wash away a curse, offer 4 balls for a rare, epic or legendary relic, or accept a curse for one and 30 coins.' },
+  rival: { name: 'Wayside Rival', desc: 'Beside a trail: a hero who wants a match, one round against the computer. Take the challenge or walk on.' },
 };
 /** a Wayside Stop's key in the run (`RunState.ways`, `RunState.stop`): its trail and kind */
 export const wayKey = (f: number, i: number, w: Wayside) => `${f}:${i}>${w.to}:${w.kind}`;
@@ -284,6 +285,50 @@ function placeWaysides(steps: MapNode[][], seed: number, rnd: () => number) {
   put(LAST_GATE, 0, 0, 'shop', { side: 1, t: 0.5 });
 }
 
+// ---------------- rivals on the way (since build 267, only in a run played alone) ----------------
+/** a match's stake (balls), the balls each player has in it, and the balls a player must own to be asked */
+export const RIVAL_STAKE = 3, RIVAL_BALLS = 3, RIVAL_NEEDS = 5;
+/** the relic choice after a match won: Rare or better, one Legendary with this chance; its draws have salts of their own */
+export const RIVAL_LEGEND = 0.25, RIVAL_LEGEND_SALT = 2, RIVAL_SALT = 21;
+/** the chance of an ambush on a trail without a Wayside Stop (at most one in a run) */
+const AMBUSH_CHANCE = 0.1;
+/** the player can be asked for a match: enough balls for the stake, and a relic to lose */
+export const rivalReady = (run: RunState) => run.balls >= RIVAL_NEEDS && run.relics.some((id) => relicById(id));
+/** How strong a rival is on the way to step `f` (index of STRENGTHS in rivals.ts): Sprout, Sapling, Oak by season, one
+ *  more with a Mastery Tier. */
+export const rivalStrength = (run: RunState, f: number) => 1 + Math.min(2, Math.max(0, SEASON_STEPS.findIndex((ss) => ss.includes(f)))) + (tierIndex(run.mastery) >= 0 ? 1 : 0);
+/** One rival beside a trail in each season, where there is room (never on a trail with another Wayside Stop). Drawn with
+ *  dice of their own after the map is made, so the map itself is the same as before. */
+export function placeRivals(map: MapNode[][], seed: number, own: readonly string[]) {
+  const rnd = mulberry32((seed ^ 0x51a7) >>> 0), P = wayPlacer(map, seed);
+  const placed: Pt[] = map.flat().flatMap((n) => (n.ways ?? []).map((w) => ({ x: w.x, y: w.y })));
+  const heroes = HEROES.map((x) => x.id).filter((id) => !own.includes(id));
+  SEASON_STEPS.forEach((ss, si) => {
+    const gate = ss[ss.length - 1], spots: { f: number; i: number; j: number; s: ReturnType<typeof P.place> }[] = [];
+    for (let f = si === 0 ? 0 : GATES[si - 1]; f < gate; f++) map[f].forEach((n, i) => n.next.forEach((j) => {
+      if (n.ways?.some((w) => w.to === j)) return;
+      const s = P.place(f, i, j, placed);
+      if (s.score >= WAY_CLEAR) spots.push({ f, i, j, s });
+    }));
+    const hero = heroes.splice(Math.floor(rnd() * heroes.length), 1)[0], at = spots[Math.floor(rnd() * spots.length)];
+    if (!at || !hero) return;
+    const r = (v: number) => Math.round(v * 10) / 10;
+    (map[at.f][at.i].ways ??= []).push({ to: at.j, kind: 'rival', hero, x: r(at.s.p.x), y: r(at.s.p.y), ax: r(at.s.anchor.x), ay: r(at.s.anchor.y) });
+    placed.push(at.s.p);
+  });
+}
+/** a trail's key, for the ambush on it */
+export const trailKey = (f: number, i: number, j: number) => `${f}:${i}>${j}`;
+/** The rival who steps onto the trail from the player's stop to stop `j`, or null. The roll belongs to the trail, so it
+ *  comes out the same however often it is asked. */
+export function ambushOn(run: RunState, j: number): string | null {
+  if (run.ambush || run.progress < 0 || !rivalReady(run) || waysOn(run, run.progress, run.node, j).length) return null;
+  const rnd = mulberry32((run.seed ^ 0x3c6e) + run.progress * 977 + run.node * 131 + j * 17);
+  if (rnd() >= AMBUSH_CHANCE) return null;
+  const heroes = HEROES.map((x) => x.id).filter((id) => id !== run.hero && id !== run.hero2);
+  return heroes[Math.floor(rnd() * heroes.length)];
+}
+
 // ---------------- the run ----------------
 export interface RunState {
   seed: number;
@@ -305,7 +350,7 @@ export interface RunState {
   /** a level is being played (resuming from the menu restarts it) */
   playing?: boolean;
   /** a reward still to be chosen (co-op `hold`: the choice is drawn once the partner's is known, so the two differ) */
-  pending?: { kind: 'relic'; choices: string[]; rare: boolean; picks?: number; hold?: boolean } | { kind: 'keepsake'; choices: string[]; picks?: number };
+  pending?: { kind: 'relic'; choices: string[]; rare: boolean; picks?: number; hold?: boolean; /** won from a rival */ rival?: boolean } | { kind: 'keepsake'; choices: string[]; picks?: number };
   /** the shop the player stands in */
   shop?: { relics: string[]; sold: string[]; balls: number; seed?: boolean };
   /** Wayside Stops met on the way (since build 223), by wayKey: 1 stopped at, 0 walked past */
@@ -314,6 +359,11 @@ export interface RunState {
   trail?: { f: number; i: number };
   /** the Wayside Stop the player stands at (its wayKey): its shop (`shop`) or shrine */
   stop?: string;
+  /** the match against a rival not settled yet (since build 267; its stake is paid): the rival, how strong (index of
+   *  STRENGTHS), the level; `lost`: the relic is still to be given up */
+  match?: { hero: string; strength: number; level: number; lost?: boolean };
+  /** the trail of this run's one ambush (trailKey) */
+  ambush?: string;
   /** the results of the last level, shown once */
   log: string[];
   /** the skills and the mastery tier the run started with (its number: 1 = Mastery I, 0 or none: off; until build
@@ -465,7 +515,7 @@ export function runSeed() {
   try { x ^= crypto.getRandomValues(new Uint32Array(1))[0]; } catch { /* no crypto: Math.random and the clock alone */ }
   return Math.abs(x) % 1e9;
 }
-export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed()): RunState {
+export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed(), alone = true): RunState {
   const masteryTier = tierIndex(b.mastery), tierOn = masteryTier >= 0 && masteryOpen(b, masteryTier);
   // the run's start: its skills and (since build 234, Mastery I's balls fewer) its Mastery Tiers; never below 1 ball
   const fx = bookFx(b), rw = new RunRewards([...skillSources(b.tree), ...(tierOn ? MASTERY_TIERS.slice(0, masteryTier + 1) : [])]);
@@ -477,6 +527,7 @@ export function newRun(b: WildBook, hero: string, hero2?: string, seed = runSeed
     skills: [...b.tree], mastery: tierOn ? masteryTier + 1 : 0, path: [], shards: 0, ash: fx.has('ashCharm'),
   };
   if (hero2) run.hero2 = hero2;
+  if (alone) placeRivals(run.map, seed, [hero, hero2 ?? '']);
   if (fx.n('startRelic') > 0) run.pending = { kind: 'keepsake', choices: relicChoices(run, fx.n('startRelic'), false, 1) };
   return run;
 }

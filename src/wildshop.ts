@@ -4,7 +4,7 @@
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import {
-  relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, SHRINE_LEGEND_SALT, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
+  relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, SHRINE_LEGEND_SALT, RIVAL_LEGEND, RIVAL_LEGEND_SALT, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
   curseById, NODE_INFO, WAYSIDE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
   hasSkill, type MapNode, type RunState, tierIndex,
 } from './wildwood';
@@ -91,7 +91,7 @@ export function createWildShop(w: WildCore & CoopLate) {
         <div class="panel wild-panel" style="max-width:820px">
           <h2>${keepsake ? 'Keepsake' : picks > 1 ? `Choose ${picks} Relics` : 'Choose a Relic'}</h2>
           ${runBar()}
-          <p class="foot" style="text-align:center">${!keepsake && P.choices.some((id) => relicById(id)?.rarity === 5) ? '<b class="legend-note">A Legendary relic glows among them!</b> ' : ''}${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
+          <p class="foot" style="text-align:center">${!keepsake && P.choices.some((id) => relicById(id)?.rarity === 5) ? '<b class="legend-note">A Legendary relic glows among them!</b> ' : ''}${keepsake ? 'Your Keepsake skill lets you start with one of these.' : picks > 1 ? `Take ${picks} with you for the rest of the run.` : P.kind === 'relic' && P.rival ? 'Won from your rival: Rare or better.' : rare ? 'An elite reward: rarer relics.' : 'Take one with you for the rest of the run.'}</p>
           <div class="shop-wares">${P.choices.map(card).join('')}</div>
           <div class="row" style="margin-top:12px">
             <button class="btn primary" id="b-reveal">Reveal all</button>
@@ -106,7 +106,7 @@ export function createWildShop(w: WildCore & CoopLate) {
       // Cards already turned in this choice stay face up when it is drawn again.
       // keyed by where the choice comes from too: a Wayside Shrine stands on the trail after a level, at the same
       // Progress step and stop, and its relics must all lie face down even if one was turned in that level's choice
-      const from = P.kind === 'keepsake' ? 'keepsake' : P.picks === undefined ? `shrine:${R.stop ?? ''}` : 'level';
+      const from = P.kind === 'keepsake' ? 'keepsake' : P.rival ? 'rival' : P.picks === undefined ? `shrine:${R.stop ?? ''}` : 'level';
       const at = `${R.seed}:${R.progress}:${R.node}:${from}`;
       if (revealed.at !== at || rerolled) revealed = { at, ids: new Set<string>() };
       rerolled = false;
@@ -125,8 +125,8 @@ export function createWildShop(w: WildCore & CoopLate) {
       // co-op: not the relics the friend may choose from after the same level
       const other = w.co?.p?.ch && w.co.p.ch.f === R.progress && w.book.coopRun?.ch?.f === R.progress ? w.co.p.ch.choices : [];
       // the Legendary roll of where the choice comes from: a level (it has picks), the shrine, or none for the Keepsake
-      const shrine = !keepsake && P.picks === undefined;
-      P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, keepsake ? 0 : shrine ? SHRINE_LEGEND_CHANCE : LEGEND_CHANCE, other, shrine ? SHRINE_LEGEND_SALT : 0);
+      const rival = P.kind === 'relic' && !!P.rival, shrine = !keepsake && !rival && P.picks === undefined;
+      P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, keepsake ? 0 : rival ? RIVAL_LEGEND : shrine ? SHRINE_LEGEND_CHANCE : LEGEND_CHANCE, other, rival ? RIVAL_LEGEND_SALT : shrine ? SHRINE_LEGEND_SALT : 0);
       if (w.co && w.book.coopRun?.ch?.f === R.progress) w.book.coopRun.ch = { f: R.progress, choices: [...P.choices] };
       rerolled = true;
       save(); rewardScreen();
@@ -226,7 +226,8 @@ export function createWildShop(w: WildCore & CoopLate) {
   function mapInfo(art: (k: MapNode['kind']) => string) {
     const row = (k: MapNode['kind'], name: string, desc: string) => `<div class="info-row"><img src="${art(k)}" alt=""/><div><b>${name}</b><small>${esc(desc)}</small></div></div>`;
     const rows = (['stage', 'elite', 'shop', 'shrine', 'boss'] as const).map((k) => (k === 'shop' || k === 'shrine' ? row(k, WAYSIDE_INFO[k].name, WAYSIDE_INFO[k].desc) : row(k, NODE_INFO[k].name, NODE_INFO[k].desc))).join('');
-    infoDialog('Map Info', `<div class="info-rows">${rows}</div>`);
+    const rival = `<div class="info-row"><img src="${heroImg(heroById('nyx'))}" alt="" style="border-radius:50%"/><div><b>${WAYSIDE_INFO.rival.name}</b><small>${esc(WAYSIDE_INFO.rival.desc)}</small></div></div>`;
+    infoDialog('Map Info', `<div class="info-rows">${rows}${w.co ? '' : rival}</div>`);
   }
 
   /** What happens to the run's curses, for finding faults: only in the browser's console, never on a screen or in the save. */
@@ -373,6 +374,6 @@ export function createWildShop(w: WildCore & CoopLate) {
 
   // ======================= Wildwood co-op =======================
 
-  return { RARITY, wareInner, price, infoBtn, infoDialog, rewardScreen, shopScreen, mapInfo, shrineScreen, endRun };
+  return { confirmPick, RARITY, wareInner, price, infoBtn, infoDialog, rewardScreen, shopScreen, mapInfo, shrineScreen, endRun };
 }
 export type WildShop = ReturnType<typeof createWildShop>;

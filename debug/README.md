@@ -64,7 +64,7 @@ Welche Töne beim Aufdecken zu welcher Seltenheit gehören, und frühere Zuordnu
 
 # Rival Lab
 
-Lets rivals (heroes played by the computer, `src/rivals.ts`; not in the game yet) play without graphics, in Node, and
+Lets rivals (heroes played by the computer, `src/rivals.ts`) play without graphics, in Node, and
 prints what they did. Not part of the build.
 
 ```
@@ -74,4 +74,8 @@ node node_modules/.rivallab/rivallab.js step 8 4 22 0        # two strengths aga
 node node_modules/.rivallab/rivallab.js taste nyx 12 14 0    # same positions: the hero's choice / a neutral one
 node node_modules/.rivallab/rivallab.js char nyx 8 10 0      # a hero with its character against the same hero without
 node node_modules/.rivallab/rivallab.js live 8 16            # uneven frames and slow motion: do shots fly as planned?
+node node_modules/.rivallab/rivallab.js coop 8 8 11 0        # both players of a co-op fight (then: mastery, worth of boss ball orange)
+node node_modules/.rivallab/rivallab.js cost 24              # how long a turn's thinking takes
+node node_modules/.rivallab/rivallab.js station 11 0         # every match of the Rival Trail with its house rule
+node node_modules/.rivallab/rivallab.js way 4 12 0           # wayside matches with random relics and curses
 ```

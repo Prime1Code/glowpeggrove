@@ -660,7 +660,26 @@ async function main() {
     // dealt out anew in a later build: what the list holds stays, a trail without a reward too
     const later = clone(S.newSlot('Testprofil BK')); later.trails = ['raven', 'firefly']; later.ballTrail = 'raven';
     check('trails: a listed trail stays unlocked, worn and offered without its reward', T.wornTrail(later) === 'raven' && T.trailChoices(later).some((c) => c.trail.id === 'raven' && c.open) && T.trailChoices(later).some((c) => c.trail.id === 'firefly' && c.open));
-    check('trails: the Rival Trail\'s trail is not offered while the mode is not in the game', !T.trailChoices(later).some((c) => c.trail.id === 'banner'));
+{
+      // 3h. build 267, structure 10 too: the Rival Trail's stars (SaveSlot.rivals) and a Wildwood run's match and ambush
+      const RT = await newest.server.ssrLoadModule('/src/rivaltrail.ts'), all = RT.STATIONS.map((x) => x.hero), stars = Object.fromEntries(all.map((x, k) => [x, 1 + (k % 3)]));
+      check('rivals: a structure-9 save comes in with none beaten, nothing else lost', eq(S.loadSlot(v9('Testprofil BM', 2, 'bloom')).rivals, { stars: {} }) && T.wornTrail(S.loadSlot(v9('Testprofil BM', 2, 'bloom'))) === 'bloom');
+      const ten = S.newSlot('Testprofil BN'); ten.rivals.stars = { ...stars }; delete ten.rivals.stars.nyx;
+      const W2 = newest.wildwood, book = W2.loadWild(ten); book.run = W2.newRun(book, 'thistle', undefined, 4711);
+      Object.assign(book.run, { match: { hero: 'nyx', strength: 2, level: 6, lost: true }, ambush: '2:0>1', trail: { f: 3, i: 1 }, relics: ['acorns'] }); ten.wild = book;
+      const older = S.newSlot('Testprofil BO'), oldBook = W2.loadWild(older); oldBook.run = W2.newRun(oldBook, 'lumi', undefined, 4712, false); older.wild = oldBook;
+      store([clone(ten), clone(older), null]);
+      await start(newest, null); await start(newest, null);
+      const [a, b] = slotsNow();
+      check('rivals: ten beaten, stored and read again after two starts', eq(a.rivals, ten.rivals) && RT.rivalsBeaten(S.loadSlot(clone(a))) === 10 && !T.trailsOf(S.loadSlot(clone(a))).has('banner'));
+      check('rivals: a run with a lost match, an ambush and its rivals on the map stays as it was', eq(a.wild.run, JSON.parse(JSON.stringify(ten.wild.run))) && a.wild.run.map.flat().flatMap((n) => n.ways ?? []).filter((x) => x.kind === 'rival').length === 3);
+      check('rivals: a run without rivals on its map stays as it was', eq(b.wild.run, JSON.parse(JSON.stringify(older.wild.run))) && !JSON.stringify(b.wild.run.map).includes('rival'));
+      const eleven = S.loadSlot(clone(a)), had = T.trailsOf(eleven); eleven.rivals.stars.nyx = 1;
+      check('rivals: the eleventh unlocks Champion\'s Banner, announced once', RT.allRivalsBeaten(eleven) && T.trailsOf(eleven).has('banner') && /Champion/.test(T.newTrailsHTML(had, eleven)) && T.newTrailsHTML(T.trailsOf(eleven), eleven) === '');
+      const weird = S.loadSlot({ ...clone(ten), rivals: { stars: { nyx: 'x', lumi: 9, nova: 2 }, extra: 1 } }), none = S.loadSlot({ ...clone(ten), rivals: 5 });
+      check('rivals: odd values: read as not beaten or 3 stars at most, unknown ones stay stored', RT.rivalStars(weird, 'nyx') === 0 && RT.rivalStars(weird, 'lumi') === 3 && weird.rivals.stars.nova === 2 && weird.rivals.extra === 1 && eq(none.rivals.stars, {}));
+      check('rivals: stars of a match', RT.matchStars([[5, 6], [3, 1]]) === 1 && RT.matchStars([[5, 4], [3, 1]]) === 2 && RT.matchStars([[9, 5], [3, 1]]) === 3 && RT.matchStars([[5, 5], [3, 3]]) === 0 && RT.matchStars([[1, 9], [2, 1]]) === 0);
+    }
     // Restore: from the backups of build 266
     store([v9('Testprofil BL', 3, 'aurora'), null, null]);
     await start(newest, null);
@@ -672,7 +691,7 @@ async function main() {
   rmSync(work, { recursive: true, force: true });
   console.log(results.join('\n'));
   const n = results.filter((r) => /^\s+(ok|FAIL)/.test(r)).length;
-  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to BL).`);
+  console.log(`\n${n - failures} of ${n} checks passed${failures ? `, ${failures} FAILED` : ''} (Testdaten: Testprofil A to BO).`);
   process.exit(failures ? 1 : 0);
 }
 main().catch((e) => { console.error(e); rmSync(work, { recursive: true, force: true }); process.exit(1); });

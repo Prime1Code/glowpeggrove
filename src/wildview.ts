@@ -5,8 +5,9 @@
 
 import { nextFrame } from './background';
 import { paintTerrain, rng } from './wildterrain';
-import { BRANCHES, SKILLS, waysOn, wayKey, type RunState, type MapNode, type NodeKind, type Wayside } from './wildwood';
-import { BORDER, BOSS_Y, MAP_H as H, MAP_W as W, START, WAY_R, curveD, mapEdges, nodePositions, spurD, type Pt } from './wildgeom';
+import { heroById, heroImg } from './heroes';
+import { BRANCHES, SKILLS, waysOn, wayKey, trailKey, type RunState, type MapNode, type NodeKind, type Wayside } from './wildwood';
+import { curveAt, BORDER, BOSS_Y, MAP_H as H, MAP_W as W, START, WAY_R, curveD, mapEdges, nodePositions, spurD, type Pt } from './wildgeom';
 
 const BASE = import.meta.env.BASE_URL;
 const NS = 'http://www.w3.org/2000/svg';
@@ -139,9 +140,13 @@ export class WildMap {
     if (T && T.f === R.progress + 1) {
       const met = waysOn(R, R.progress, R.node, T.i).filter((w) => R.ways?.[wayKey(R.progress, R.node, w)] !== undefined);
       if (met.length) { const w = met[met.length - 1]; return { x: w.ax, y: w.ay }; }
+      if (R.ambush === trailKey(R.progress, R.node, T.i)) return this.mid(T.i);
     }
     return this.at(R.progress, R.node);
   }
+
+  /** the middle of the trail from the player's stop to stop `j` of the next step (an ambush) */
+  mid(j: number): Pt { const R = this.R, p = curveAt(this.at(R.progress, R.node), this.at(R.progress + 1, j), 0.5); return { x: p.x, y: p.y }; }
 
   private build(heroSrc: string) {
     const svg = this.svg;
@@ -345,8 +350,17 @@ export class WildMap {
       if (show) {
         el('circle', { r: r + 5, fill: '#8a8070', stroke: '#2e2418', 'stroke-width': 2.5 }, g);
         el('circle', { r: r + 2, fill: 'none', stroke: onNext ? '#ffd76a' : '#b8ac94', 'stroke-width': 2 }, g);
-        peg(g, NODE_ART[w.kind].peg, r);
-        icon(g, NODE_ART[w.kind].icon!, 20);
+        if (w.kind === 'rival') {
+          // the rival's face as on the hero's token, their name plate above
+          const k = (r + 2) / 24, face = el('g', { transform: `scale(${k.toFixed(3)})` }, g);
+          el('circle', { r: 24, fill: '#2a1550' }, face);
+          if (w.hero) el('image', { href: heroImg(heroById(w.hero)), x: -24, y: -24, width: 48, height: 48, 'clip-path': 'url(#wm-face)', preserveAspectRatio: 'xMidYMid slice' }, face);
+          el('image', { href: ART.ring, ...RING_BOX }, face);
+          plaque(el('g', { transform: `translate(0 ${-r - 15}) scale(.78)` }, g), 'Rival');
+        } else {
+          peg(g, NODE_ART[w.kind].peg, r);
+          icon(g, NODE_ART[w.kind].icon!, 20);
+        }
         if (visited) {
           el('circle', { cx: r * 0.75, cy: r * 0.75, r: 8, fill: '#4fe04a', stroke: '#0a3a08', 'stroke-width': 2 }, g);
           el('path', { d: `M${r * 0.75 - 4} ${r * 0.75}l3 3 5-6`, stroke: '#fff', 'stroke-width': 2.5, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);

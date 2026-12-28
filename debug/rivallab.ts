@@ -1,9 +1,12 @@
+import { STATIONS, WHEEL_RULES } from '../src/rivaltrail';
+import { RELICS, runMods, curseField, fieldSources } from '../src/wildwood';
+import { addFieldPart } from '../src/game/mods';
 import { Game } from '../src/game/Game';
 import { LEVELS } from '../src/levels';
 import { coopLevel, COOP_LEVELS } from '../src/bosses';
 import { mulberry32, type GameEvents } from '../src/game/rules';
 import { HEROES } from '../src/heroes';
-import { think, play, NEUTRAL, RIVAL_STYLES, type Taste, type Worth } from '../src/rivals';
+import { think, play, tasteOf, NEUTRAL, RIVAL_STYLES, STRENGTHS, type Taste, type Worth } from '../src/rivals';
 const ev = new Proxy({}, { get: () => () => {} }) as unknown as GameEvents;
 const KEYS = ['shots', 'orange', 'longShots', 'bankShots', 'rushes', 'whirls', 'purple', 'greens', 'pegsHit', 'bucket', 'freeBalls'] as const;
 export let exact = 0, plans = 0;
@@ -44,6 +47,33 @@ if (mode === 'live') { // live <n> <count>: as in the real game: uneven frames, 
     }
   }
   console.log(`live: ${ok}/${all} shots scored exactly as planned, ${late} plans too late, ${Math.round((performance.now() - t0) / 1000)}s`);
+}
+if (mode === 'station' || mode === 'way') { // station <count> <offset>: every match of the Rival Trail; way <n> <count> <offset>: a wayside match with random relics
+  // the computer plays both sides here; counted is whether a shot scored what was planned, and whether the round ended
+  const way = mode === 'way', [n, count, off] = way ? a : [0, a[0], a[1]]; let ok = 0, all = 0, ends = 0, rounds = 0; const miss: string[] = [], won: Record<string, number> = {};
+  for (let i = +off; i < +off + +count; i++) {
+    const s = STATIONS[i % STATIONS.length], r = mulberry32(i + 11), h = HEROES[(i * 5 + 3) % 11].id, luck = (x: string) => ['starfall', 'vinechain', 'luckyspin'].includes(HEROES.find((o) => o.id === x)!.power);
+    const rule = s.rule.wheel ? WHEEL_RULES[i % WHEEL_RULES.length] : s.rule;
+    const rel = [...RELICS].sort(() => r() - 0.5).slice(0, 5).map((x) => x.id);
+    const run = { seed: i, hero: h, map: [], progress: 0, node: 0, balls: 15, coins: 0, relics: rel, curses: i % 2 ? ['racing', 'iron'] : [], skills: [], mastery: i % 3, rerolls: 0 } as any, field: any = {};
+    for (const q of fieldSources(run)) addFieldPart(field, q.part);
+    for (const first of way ? [0] : [0, 1]) {
+      const g = new Game(LEVELS[s.level], first ? s.hero : h, ev, undefined, 700 + i * 2 + first, way ? field : rule.mods); g.settingsSlowMo = false;
+      if (way) g.startDuel([h, s.hero], [3, 3], 0, [runMods(run), {}], [curseField(run), {}]); else g.startDuel([h, s.hero], 5, first);
+      let steps = 0; rounds++;
+      while (g.state !== 'won' && g.state !== 'lost' && ++steps < 60000) {
+        if (g.state === 'aim') {
+          const side = g.duel!.turn, hero = g.hero.id, t = think(g, way ? +n : STRENGTHS[s.strength].shots, tasteOf(hero), r); let x = t.next(); while (!x.done) x = t.next();
+          const before = g.score, was = g.shotIndex; play(g, x.value); while (g.shotIndex === was) g.update(0.02); while (flying(g)) g.update(0.02);
+          if (!luck(hero)) { all++; if (g.score - before === x.value.score) ok++; else miss.push(`${way ? 'relics ' + rel.join('+') : rule.id}/${hero}/side${side}: ${x.value.score} -> ${g.score - before}`); }
+          g.pilot = null;
+        }
+        g.update(0.05);
+      }
+      if (g.state === 'won' || g.state === 'lost') ends++;
+    }
+  }
+  console.log(`${mode}: ${ends}/${rounds} rounds ended, ${ok}/${all} shots scored exactly as planned, ${Math.round((performance.now() - t0) / 1000)}s`); miss.sort((x, y) => +y.includes('side1') - +x.includes('side1')).slice(0, 14).forEach((m) => console.log('  ' + m));
 }
 if (mode === 'solo') { // solo <hero|all> <n> <count> <offset> [ball] [orange]
   const [hero, n, count, off, ball, orange] = a; const tot = sum(); let sc = 0, won = 0, stars = 0; const list: number[] = []; let bs = 0;
