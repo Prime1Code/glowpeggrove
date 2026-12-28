@@ -21,10 +21,10 @@ interface RunResult {
   mode?: PlayMode;
 }
 
-/** Every mode the statistics count: solo levels, Endless waves, the Daily Challenge, Wildwood Run levels, duels and co-op fights. */
-export type PlayMode = 'herotrail' | 'quick' | 'challenge' | 'endless' | 'daily' | 'wild' | 'duel' | 'coop';
+/** Every mode the statistics count: solo levels, Endless waves, the Daily Challenge, Wildwood Run levels, duels, co-op fights and matches against rivals (Rival Trail, Wildwood Run). */
+export type PlayMode = 'herotrail' | 'quick' | 'challenge' | 'endless' | 'daily' | 'wild' | 'duel' | 'coop' | 'rivals';
 export const MODE_NAMES: [PlayMode, string][] = [['herotrail', 'Hero Trail'], ['quick', 'Quick Play'], ['challenge', 'Challenges'], ['endless', 'Endless waves'],
-  ['daily', 'Daily Challenge'], ['wild', 'Wildwood Run levels'], ['duel', 'Duels'], ['coop', 'Co-op fights']];
+  ['daily', 'Daily Challenge'], ['wild', 'Wildwood Run levels'], ['duel', 'Duels'], ['coop', 'Co-op fights'], ['rivals', 'Rival matches']];
 
 /** One player's shots, pegs and tricks from any mode, added to the profile's totals. */
 export function addStats(p: SaveSlot, s: RunStats, hero: string, won: boolean) {

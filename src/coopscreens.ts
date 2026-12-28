@@ -17,7 +17,7 @@ import type { DuelScreens } from './duelscreens';
 
 
 export function createCoopScreens(app: App & DuelScreens) {
-  const { BG, backBtn, closeView, esc, fireworks, h, multiplayerScreen, on, persist, profile, renderer, replays, resolveHero, title, toast, track, ui } = app;
+  const { BG, RANDOM_LEVEL, backBtn, closeView, esc, fireworks, h, multiplayerScreen, on, persist, profile, renderer, replays, resolveHero, title, toast, track, ui } = app;
   const { duelHeroes, startDuelRound } = app;
   // ---------------- local co-op ----------------
   /** Co-op on one device: choose one of the boss maps (the same as online). */
@@ -27,17 +27,27 @@ export function createCoopScreens(app: App & DuelScreens) {
       ${backBtn()}
       <div class="panel levels">
         <h2>Local Co-op · Choose a Boss</h2>
-        <div class="level-grid">${coopCards(app.duelRun?.coop ? app.duelRun.level : -1)}</div>
+        <div class="level-grid"><div class="level-card random" data-i="${RANDOM_LEVEL}">
+          <div class="rnd-face">?</div>
+          <div class="name">Random Level</div>
+          <div class="sub">One of your open bosses, on the highest mastery open to you</div>
+        </div>${coopCards(app.duelRun?.coop ? app.duelRun.level : -1)}</div>
       </div></div>`);
     on('#b-back', multiplayerScreen);
     ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) => el.addEventListener('click', () => {
       if (el.dataset.locked) { toast(lockedCoopText(Number(el.dataset.i))); return; }
       const id = Number(el.dataset.i);
+      if (id === RANDOM_LEVEL) { duelHeroes(RANDOM_LEVEL, true); return; }
       pickMastery(id, (m) => duelHeroes(id, true, m));
     }));
   }
   /** Index of the last co-op map this profile has open (they open one by one). */
   const coopOpen = () => Math.min(COOP_LEVELS.length - 1, profile()?.coop.open ?? 0);
+  /** "Random Level": one of the bosses open to this profile, on the highest mastery tier open there (none: as it is) */
+  function randomBoss() {
+    const open = COOP_LEVELS.map((_, i) => i).filter(coopIsOpen), i = open[Math.floor(Math.random() * open.length)] ?? 0;
+    return { level: 200 + i, masteryTier: masteryOpen(i) };
+  }
   const coopBoss = (id: number) => levelById(id).pegs.find((pg) => pg.boss)!.boss!;
   /** a co-op map's bosses: their names and hit points together ("2 bosses" on a twin map) */
   const coopBossInfo = (id: number) => {
@@ -205,18 +215,20 @@ export function createCoopScreens(app: App & DuelScreens) {
     const won = r.won;
     const opened = won ? (unlockCoop(d.level) ?? (localOpened?.level === d.level ? localOpened.def : null)) : null;
     localOpened = null;
-    const hasNext = won && d.level - 200 + 1 < COOP_LEVELS.length;
+    const random = d.levelPick === RANDOM_LEVEL;
+    const hasNext = won && !random && d.level - 200 + 1 < COOP_LEVELS.length;
     const rec = recordCoop(d.level, r.duel, won, d.masteryTier ?? 0);
     track('coop', d.heroes[0], won, r.duel?.[0]?.stats, true);
     h(coopCardHTML({
       masteryTier: d.masteryTier, level: d.level, names: d.names, heroes: d.heroes, sides: r.duel, won, hp: r.boss?.hp, max: r.boss?.max, boss: r.boss?.name, opened, rec, replay: replays.replayRowHTML(),
-      buttons: `${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
+      buttons: `${random && won ? '<button class="btn primary" id="b-crandom">Another Random Boss</button>' : ''}${hasNext ? '<button class="btn primary" id="b-cnext">Next Boss</button>' : ''}${won ? `<button class="btn ${hasNext || random ? 'secondary' : 'primary'}" id="b-cagain">Fight Again</button>` : '<button class="btn primary" id="b-cagain">Try Again</button>'}
       <button class="btn secondary" id="b-csetup">Change Heroes</button><button class="btn secondary" id="b-menu">Menu</button>`,
     }));
     coopFireworks(won);
     const leave = () => closeView();
     replays.wireReplayRow(idP, () => { app.duelRun = null; replays.replaysScreen('recent'); });
     on('#b-cagain', () => { leave(); d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
+    on('#b-crandom', () => { leave(); const b = randomBoss(); d.level = b.level; d.masteryTier = b.masteryTier; d.heroes = [resolveHero(d.picks[0]), resolveHero(d.picks[1])]; startDuelRound(); });
     on('#b-cnext', () => {
       leave();
       d.level += 1;
@@ -229,7 +241,7 @@ export function createCoopScreens(app: App & DuelScreens) {
     on('#b-menu', () => { leave(); app.duelRun = null; renderer.showMenu(); title(); });
   }
 
-  return { coopSelect, coopBalls, coopWonSet, coopIsOpen, lockedCoopText, unlockCoop, recordCoop, masteryOpen, pickMastery, coopCards, coopCardHTML, coopFireworks, coopBossDown, localCoopEnd };
+  return { coopSelect, randomBoss, coopBalls, coopWonSet, coopIsOpen, lockedCoopText, unlockCoop, recordCoop, masteryOpen, pickMastery, coopCards, coopCardHTML, coopFireworks, coopBossDown, localCoopEnd };
 }
 export type CoopScreens = ReturnType<typeof createCoopScreens>;
 export type CoopRec = ReturnType<CoopScreens['recordCoop']>;

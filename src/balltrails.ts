@@ -10,6 +10,7 @@
 import type { SaveSlot } from './storage';
 import { LEVELS } from './levels';
 import { loadWild, MASTERY_TIERS } from './wildwood';
+import { allRivalsBeaten } from './rivaltrail';
 import { esc } from './viewshared';
 import TRAIL_DATA from './data/trails.json';
 import type { TrailId } from './render/trailfx';
@@ -35,7 +36,7 @@ export const TRAIL_REWARDS: TrailReward[] = [
     how: `Win Mastery ${r}${MASTERY_TIERS[i]?.title ? ` (${MASTERY_TIERS[i].title})` : ''} in a Wildwood run to unlock this ball trail.`,
   })),
   { id: 'herotrail', label: 'Hero Trail', live: true, met: (p) => LEVELS.every((_, i) => p.herotrail.cleared[i]), how: `Clear all ${LEVELS.length} levels of the Hero Trail to unlock this ball trail.` },
-  { id: 'rivals', label: 'Rival Trail', live: false, met: () => false, how: 'Beat all 11 rivals on the Rival Trail to unlock this ball trail.' },
+  { id: 'rivals', label: 'Rival Trail', live: true, met: allRivalsBeaten, how: 'Beat all 11 rivals on the Rival Trail to unlock this ball trail.' },
 ];
 /** the trail each reward unlocks (null: none) */
 const GIVES = TRAIL_DATA.rewards as Record<string, string | null | undefined>;
@@ -56,6 +57,17 @@ export function noteTrails(p: SaveSlot) {
 /** the result screens' line for each trail unlocked since `before` (trailsOf taken before the game was booked) */
 export const newTrailsHTML = (before: Set<TrailId>, p: SaveSlot | null) => BALL_TRAILS.filter((t) => !before.has(t.id) && trailsOf(p).has(t.id))
   .map((t) => `<div class="run-log trail-new"><span class="tn-glyph">${t.glyph}</span> New ball trail cosmetic unlocked: <b>${esc(t.name)}</b>. Choose it in your Settings.</div>`).join('');
+
+/** The last tile of a trail's selection screen: the ball trail waiting at its end. It goes once the trail is complete
+ *  (or the ball trail was already unlocked some other way). `card`: the class of the tiles around it. */
+export function trailHintHTML(p: SaveSlot | null, rewardId: string, text: string, card: 'level-card' | 'hero-card'): string {
+  const r = TRAIL_REWARDS.find((x) => x.id === rewardId), t = trailById(GIVES[rewardId]);
+  if (!p || !r?.live || !t || r.met(p) || trailsOf(p).has(t.id)) return '';
+  const face = `<div class="rnd-face">${t.glyph}</div>`;
+  return card === 'level-card'
+    ? `<div class="level-card random" style="border-style:dashed;cursor:default" data-hint title="${esc(r.how)}">${face}<div class="name">${esc(t.name)}</div><div class="best">${esc(text)}</div></div>`
+    : `<div class="hero-card random" style="outline:3px dashed #ffd45a;outline-offset:-3px;cursor:default" data-hint title="${esc(r.how)}">${face}<div><b>${esc(t.name)}</b><small>${esc(text)}</small></div></div>`;
+}
 
 /** The settings' chips, in the order of the rewards: the trail, whether it is open, its label and its text. Trails
  *  unlocked earlier that belong to no reward now come last; a trail neither unlocked nor to be had now is left out. */

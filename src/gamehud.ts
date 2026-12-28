@@ -8,6 +8,7 @@ import { heroById, heroImg, powerName } from './heroes';
 import { audio } from './audio';
 import { goalProgress, goalLabel } from './progress';
 import type { GameView } from './GameView';
+import { RivalTurn } from './rivalturn';
 import { chipTip, esc, isTouch, DUEL_COLORS, TUBE_LAND_MIN, TUBE_PORT, HP_TAG_MS } from './viewshared';
 
 /**
@@ -28,6 +29,12 @@ export const hudMethods = {
     const w = this.watching, fire = this.els['h-fire'];
     this.hud.classList.toggle('watching', w);
     if (fire) { fire.classList.toggle('wait', w); if (w) fire.textContent = 'WAIT'; else if (fire.textContent === 'WAIT') fire.textContent = 'FIRE'; }
+    if (this.cpu) {
+      // against (or with) the computer: what it is doing, and how fast its turns go, on the replay bar
+      this.els['h-replay'].classList.toggle('hidden', !this.cpu.on);
+      this.els['h-rptag'].textContent = `${this.game.hero.name} is ${this.cpu.thinking ? 'thinking' : 'playing'}`;
+      return;
+    }
     let tag = this.els['h-watch'];
     if (!tag) { tag = this.els['h-watch'] = document.createElement('div'); tag.className = 'watch-tag'; tag.id = 'h-watch'; this.hud.appendChild(tag); }
     const t = this.game.duel?.turn ?? 0;
@@ -54,6 +61,8 @@ export const hudMethods = {
       ${this.game.level.red || this.game.coop ? `<div class="mod-chip" id="h-mod" hidden><img src="${import.meta.env.BASE_URL}ui/peg_red.webp" alt=""/><span id="h-modt"></span></div>` : ''}
       ${this.game.mods.target ? '<div class="target-bar" id="h-target"><b>Target</b><div class="hp"><i id="h-targethp"></i></div><span id="h-targetn"></span></div>' : ''}
       ${this.extra.replay ? `<div class="replay-bar" id="h-replay"><span class="rp-tag">◉ Replay</span><div class="rp-track"><i id="h-rpfill"></i></div><button class="btn secondary" id="h-rpspeed">1×</button><button class="btn secondary" id="h-rpexit">Exit</button></div>` : ''}
+      ${this.cpu ? `<div class="replay-bar hidden" id="h-replay" style="width:auto"><span class="rp-tag" id="h-rptag"></span><button class="btn secondary" id="h-rpspeed" title="How fast the computer's turns go">Speed ${RivalTurn.speed}×</button></div>` : ''}
+      ${this.duel?.timer && !this.extra.replay ? '<div class="mod-chip" id="h-timer" hidden></div>' : ''}
       <div class="hud-score" id="h-score"><span id="h-scoreval">0</span>${this.duel ? '<div class="duel-bar" id="h-duel"></div>' : ''}</div>
       <div class="hud-panel" id="h-left">
         <div class="hero-badge" id="h-hero" role="button" aria-label="Hero info" title="Hero info"><img src="${heroImg(h)}" alt="${h.name}"/><i class="ring"></i></div>
@@ -78,10 +87,12 @@ export const hudMethods = {
       sp.onclick = (e) => { e.stopPropagation(); rp.speed = rp.speed >= 4 ? 1 : rp.speed * 2; sp.textContent = `${rp.speed}×`; };
       this.els['h-rpexit'].onclick = (e) => { e.stopPropagation(); this.cb.onReplayExit?.(); };
     }
+    if (this.cpu) this.els['h-rpspeed'].onclick = (e) => { e.stopPropagation(); this.els['h-rpspeed'].textContent = `Speed ${RivalTurn.faster()}×`; };
     this.wireRelics();
     const fire = this.els['h-fire'];
     fire.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      if (this.watching) return;
       if (this.flipping()) { this.game.setFlip(true); this.flipPointer = true; } else this.tryShoot();
     });
     this.hud.classList.remove('hidden');
@@ -213,9 +224,9 @@ export const hudMethods = {
     }
     // the red peg's mod: flush in the top left corner of the frame (walls at x = 0, ceiling at FIELD_H + 0.6),
     // where no map has a peg
-    if (E['h-mod']) {
+    for (const chip of [E['h-mod'], E['h-timer']]) if (chip) {
       const a = this.r.fieldToScreen(0, FIELD_H + 0.6);
-      set(E['h-mod'], { left: px(a.x + 3), top: px(a.y + 3), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
+      set(chip, { left: px(a.x + 3), top: px(a.y + 3), fontSize: px(Math.max(10, Math.min(0.36 * s, 18))) });
     }
     // a Wildwood score target, landscape: beside the score plate, between it and the pause button, in two rows
     // (the target over its bar; the score itself is on the plate). Where that gap is narrow (phones held sideways)
@@ -243,7 +254,7 @@ export const hudMethods = {
     const rb = E['h-replay'];
     if (rb) {
       const a = this.r.fieldToScreen(FIELD_W / 2, 0);
-      set(rb, { left: px(a.x), top: px(Math.min(window.innerHeight - 52, a.y + (port ? 4.2 * s : 0.15 * s))), fontSize: px(Math.max(12, Math.min(18, 0.4 * s))) });
+      set(rb, { left: px(a.x), top: px(Math.min(window.innerHeight - 52, port && this.cpu ? E['h-fire'].offsetTop + Math.max(84, 4.8 * s) + 10 : a.y + (port ? 4.2 * s : 0.15 * s))), fontSize: px(Math.max(12, Math.min(18, 0.4 * s))) });
     }
     // the ball tube keeps its length as balls are used. Portrait: it runs along to FIRE; landscape: down to the
     // frame's bottom rail. It holds as many balls as fit.
@@ -529,8 +540,8 @@ export const hudMethods = {
     if (++this.hudTick % 6 === 0) this.updateHud();
     const fire = this.els['h-fire'];
     if (fire) {
-      const flip = this.flipping();
-      const label = flip ? `FLIP ${this.game.flipsLeft}` : 'FIRE';
+      const flip = this.flipping() && !this.watching;
+      const label = flip ? `FLIP ${this.game.flipsLeft}` : this.watching ? 'WAIT' : 'FIRE';
       if (fire.classList.contains('flip') !== flip || fire.textContent !== label) { fire.classList.toggle('flip', flip); fire.textContent = label; }
       fire.classList.toggle('spent', flip && this.game.flipsLeft <= 0);
     }

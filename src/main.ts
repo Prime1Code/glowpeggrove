@@ -1,3 +1,6 @@
+import { STRENGTHS } from './rivals';
+import { STATIONS, WHEEL_RULES, type HouseRule } from './rivaltrail';
+import { createRivalScreens, type RivalScreens } from './rivalscreens';
 import './style.css';
 import { Renderer } from './render/Renderer';
 import { GameView, type GameResult, type EndlessRun, type DuelSetup, type LevelExtras } from './GameView';
@@ -31,7 +34,7 @@ import { ICONS } from './icons';
 import { BUILD, VERSION } from './version';
 import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
-import { newTrailsHTML, noteTrails, trailsOf, wornTrail } from './balltrails';
+import { newTrailsHTML, trailHintHTML, noteTrails, trailsOf, wornTrail } from './balltrails';
 import { keepScreenOn } from './wakelock';
 import { mayGoOn, nextFrame } from './background';
 import {
@@ -88,7 +91,7 @@ const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
 /** the Duel being played: level, heroes, round (1 or 2) and the finished rounds */
 /** `picks` keeps what the players chose ('random' included), `heroes` who actually plays (a random pick is drawn
  *  when the duel starts, and drawn again for a rematch). */
-let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][]; coop?: boolean; masteryTier?: number } | null = null;
+let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][]; coop?: boolean; masteryTier?: number; /** Player 2 is the computer: its strength (index of STRENGTHS) */ cpu?: number; /** a match on the Rival Trail: its station and the house rule of this round */ station?: number; rule?: HouseRule } | null = null;
 let currentChallenge: Challenge | null = null;
 /** the level started through startLevel (daily, Wildwood, replays): what its end and pause menu do */
 let levelHooks: { end: (r: GameResult) => void; exit?: () => void; restart?: () => void } | null = null;
@@ -315,16 +318,18 @@ function modesScreen() {
         <h2>Play</h2>
         <div class="menu modes">
           ${item('b-trail', 'Hero Trail', 'The levels in order: every one brings a new hero to unlock.', true)}
+          ${item('b-rivals', 'Rival Trail', `Beat all ${STATIONS.length} heroes, one after the other.`)}
           ${item('b-quick', 'Quick Play', 'Any unlocked level with any unlocked hero.')}
           ${item('b-chal', 'Challenges', 'Special tasks with fixed heroes.')}
           ${HIDDEN_MODES.endless ? '' : item('b-endless', 'Endless', 'Random levels, wave after wave.')}
           ${item('b-wild', 'Wildwood Run', 'A roguelike trek: relics, curses, a shop and a boss at the end.')}
           ${HIDDEN_MODES.daily ? '' : item('b-daily', 'Daily Challenge', `Today's level, hero and rule, the same for everyone.`)}
-          ${item('b-multi', 'Multiplayer', 'Duel or co-op with a friend, on one device or online.')}
+          ${item('b-multi', 'Multiplayer', 'A friend or the computer, here or online.')}
         </div>
       </div></div>`);
   on('#b-back', title);
   on('#b-trail', () => levelSelect('herotrail'));
+  on('#b-rivals', () => rivalTrail());
   on('#b-quick', () => levelSelect('quick'));
   on('#b-chal', () => challengesScreen());
   on('#b-endless', () => endlessScreen());
@@ -343,8 +348,8 @@ function multiplayerScreen() {
       <div class="panel modes-panel">
         <h2>Multiplayer</h2>
         <div class="menu modes">
-          ${item('b-lduel', 'Local Duel', 'Two players, one device: one field, two rounds.', true)}
-          ${item('b-lcoop', 'Local Co-op', 'Two players, one device: fight a boss together.')}
+          ${item('b-lduel', 'Local Duel', 'Two players, or you against the computer.', true)}
+          ${item('b-lcoop', 'Local Co-op', 'Two players, or you and the computer.')}
           ${item('b-oduel', 'Online Duel', 'Duel a friend on their own phone or computer.')}
           ${item('b-ocoop', 'Online Co-op', 'Fight a boss together, each on your own device.')}
           ${item('b-owild', 'Wildwood Co-op', 'A Wildwood Run with a friend, each on your own device.')}
@@ -389,13 +394,14 @@ function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
       ${backBtn()}
       <div class="panel levels">
         <h2>${m === 'herotrail' ? 'Hero Trail' : m === 'duel' ? 'Local Duel · Choose a Level' : 'Quick Play'}</h2>
-        <div class="level-grid">${rnd}${cards}</div>
+        <div class="level-grid">${rnd}${cards}${m === 'herotrail' ? trailHintHTML(p, 'herotrail', `Ball trail for all ${LEVELS.length} levels`, 'level-card') : ''}</div>
         <div class="foot">${m === 'duel' ? `Both rounds are played on this level. Each player has ${5} balls per round plus the free balls they earn.` : `${m === 'herotrail' ? 'New heroes join along the way. Clear a level to unlock the next.' : 'Play any unlocked level with any unlocked hero.'} Clear a level with a high score to earn up to 3 stars.`}</div>
       </div>
     </div>`);
   on('#b-back', () => (m === 'duel' ? multiplayerScreen() : modesScreen()));
   ui.querySelectorAll<HTMLElement>('.level-card').forEach((el) =>
     el.addEventListener('click', () => {
+      if (el.dataset.hint !== undefined) return;
       const i = Number(el.dataset.i);
       if (i > p.herotrail.unlocked) { toast('Clear the previous level first!'); return; }
       // (RANDOM_LEVEL is negative, so it is never locked)
@@ -447,8 +453,8 @@ const revealHero = (heroId: string, delay: number, who = '') => {
   setTimeout(() => { if (view === v && v) v.banner(esc(hr.name), `${who ? `${esc(who)} · ` : ''}Random hero · ${esc(hr.powerName)}`); }, delay);
 };
 /** Duel / co-op: reveals each random pick in turn, as the first round starts. */
-const revealPicks = (picks: readonly (string | null)[], heroes: readonly string[], names: readonly string[]) => {
-  let t = 2700; // after the "Round 1" banner
+const revealPicks = (picks: readonly (string | null)[], heroes: readonly string[], names: readonly string[], wait = 0) => {
+  let t = 2700 + wait; // after the "Round 1" banner
   picks.forEach((pk, k) => { if (pk === RANDOM) { revealHero(heroes[k], t, names[k]); t += 2500; } });
 };
 
@@ -524,16 +530,26 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   const L0 = m === 'online' && net?.L.kind === 'coop' ? coopLevel(i, net.L.mastery ?? 0) : m === 'duel' && duelRun?.coop ? coopLevel(i, duelRun.masteryTier ?? 0) : levelById(i);
   renderer.setTheme(L0);
   const L = challengeLevel(L0, currentChallenge, BUILD);
-  const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
+  const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.cpu !== undefined ? { rival: { side: 1, shots: STRENGTHS[duelRun.cpu].shots } } : {}), ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
   // every game started fresh is recorded (a resumed save is not: its start is gone)
   const extra: LevelExtras = {};
+  const match = m === 'duel' && duel && duelRun?.station !== undefined && duelRun.rule ? { ...duelRun, station: duelRun.station, rule: duelRun.rule } : null;
+  if (match) {
+    // the Rival Trail: the house rule holds for both players
+    const spun = !!STATIONS[match.station].rule.wheel, at = WHEEL_RULES.indexOf(match.rule);
+    extra.mods = match.rule.mods;
+    extra.label = `${match.names[1]} · Round ${match.round}`;
+    duel!.note = match.rule.short;
+    duel!.timer = match.rule.timer;
+    if (spun) duel!.wheel = { names: WHEEL_RULES.map((r) => r.slice), index: at, result: match.rule.short, title: 'House Rule' };
+  }
   recording = null;
   if (!snap) {
     const masteryTier = L.masteryTier ?? 0, M = masteryTier ? ` · Mastery ${'I'.repeat(masteryTier)}` : '';
     if (duel) {
       const coop = !!duel.coop;
       recording = replays.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
-        sub: coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
+        sub: match ? `Rival Trail · Round ${duel.round}` : coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
         ...(coop ? { balls: typeof duel.coop!.balls === 'number' ? duel.coop!.balls : duel.coop!.balls[0], ...(masteryTier ? { mastery: masteryTier } : {}) } : { balls: DUEL_BALLS }),
       });
     } else if (m === 'endless' && run) {
@@ -933,9 +949,10 @@ const app = {
   get view() { return view; }, set view(v: typeof view) { view = v; },
 };
 export type App = typeof app;
-const shared = app as App & DuelScreens & CoopScreens & MenuScreens & EndlessScreens & OnlineScreens;
+const shared = app as App & DuelScreens & CoopScreens & MenuScreens & RivalScreens & EndlessScreens & OnlineScreens;
 const { duelHeroes, startDuelRound, duelRoundEnd } = Object.assign(shared, createDuelScreens(shared));
 const { coopSelect, coopBalls, coopBossDown } = Object.assign(shared, createCoopScreens(shared));
+const { rivalTrail } = Object.assign(shared, createRivalScreens(shared));
 const { achUnlocked, achievementsScreen, challengesScreen, profilesScreen, settingsScreen, statsScreen, heroesScreen, howTo, credits, installHelp } = Object.assign(shared, createMenuScreens(shared));
 const { endlessScreen, nextWave, endlessWave } = Object.assign(shared, createEndlessScreens(shared));
 const { onlineMenu, openRoom, onlineRoundEnd, onlinePause } = Object.assign(shared, createOnlineScreens(shared));

@@ -16,7 +16,7 @@ import { fmt, heroMedal, type Ctx } from './screenctx';
 /** The line under a replay's title: a challenge shows its current name (replays keep the name it had when recorded). */
 const subOf = (hd: ReplayHeader) => (hd.chal ? challengeById(hd.chal)?.name : undefined) ?? hd.sub;
 
-const MODE_NAMES: Record<ReplayMode, string> = { herotrail: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op' };
+const MODE_NAMES: Record<ReplayMode, string> = { herotrail: 'Hero Trail', quick: 'Quick Play', challenge: 'Challenge', endless: 'Endless', daily: 'Daily', wild: 'Wildwood', duel: 'Duel', coop: 'Co-op', rivals: 'Rival Trail' };
 
 export function createReplayScreens(c: Ctx) {
   const { h, on, toast, esc } = c;

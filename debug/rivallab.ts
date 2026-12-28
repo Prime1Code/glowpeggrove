@@ -1,5 +1,6 @@
 import { Game } from '../src/game/Game';
 import { LEVELS } from '../src/levels';
+import { coopLevel, COOP_LEVELS } from '../src/bosses';
 import { mulberry32, type GameEvents } from '../src/game/rules';
 import { HEROES } from '../src/heroes';
 import { think, play, NEUTRAL, RIVAL_STYLES, type Taste, type Worth } from '../src/rivals';
@@ -34,7 +35,7 @@ if (mode === 'live') { // live <n> <count>: as in the real game: uneven frames, 
     const frame = () => g.update(0.004 + r() * 0.03);
     while (g.state !== 'won' && g.state !== 'lost') {
       if (g.state === 'aim') {
-        const t = think(g, +n, RIVAL_STYLES[h].taste, r); let x = t.next(); while (!x.done) { frame(); x = t.next(); }
+        const t = think(g, +n, RIVAL_STYLES[h].taste, r); let x = t.next(), k = 0; while (!x.done) { if (++k % 12 === 0) frame(); x = t.next(); }
         if (g.step > x.value.step) late++;
         const before = g.score, was = g.shotIndex; play(g, x.value); while (g.shotIndex === was) frame(); while (flying(g)) frame();
         all++; if (g.score - before === x.value.score) ok++; g.pilot = null;
@@ -97,5 +98,26 @@ if (mode === 'char') { // char <hero> <n> <count> <offset>: its character agains
     if (m[0] > m[1]) wins++; pts[0] += m[0]; pts[1] += m[1];
   }
   console.log(JSON.stringify({ hero, n: +n, games: +count, wins, pts: pts.map((x) => Math.round(x / +count)), per100shots: Object.fromEntries(KEYS.slice(1).map((k) => [k, T.map((t) => +(100 * t[k] / t.shots).toFixed(0))])), shotsPerRound: T.map((t) => +(t.shots / +count / 2).toFixed(1)), exact: `${exact}/${plans}`, sec: Math.round((performance.now() - t0) / 1000) }));
+}
+if (mode === 'coop') { // coop <n> <n> <count> <offset> [mastery] [boss] [ball] [orange]: two strengths side by side against a boss
+  const [na, nb, count, off, m, boss, ball, orange] = a; let won = 0, hp = 0, bal = 0; const lines: string[] = [];
+  for (let i = 0; i < +count; i++) {
+    const k = i + +off, L = coopLevel(200 + (k % COOP_LEVELS.length), +(m ?? 0)), r = mulberry32(k + 5), hs: [string, string] = [HEROES[k % 11].id, HEROES[(k * 4 + 3) % 11].id];
+    const g = new Game(L, hs[0], ev, undefined, 3000 + k); g.settingsSlowMo = false; g.coop = true; g.startDuel(hs, L.balls, k % 2);
+    run(g, () => ({ n: g.duel!.turn ? +nb : +na, taste: RIVAL_STYLES[g.hero.id].taste, worth: boss ? { boss: +boss, ball: +ball, orange: +orange } : undefined }), r);
+    const w = g.state === 'won'; won += +w; hp += g.bossHp / g.bossMax; bal += w ? g.ballBonusLeft : 0;
+    lines.push(`${L.name}:${w ? 'won' : g.bossHp + '/' + g.bossMax}`);
+  }
+  console.log(`co-op ${na}+${nb} mastery ${m ?? 0} worth ${boss ? [boss, ball, orange] : 'default'}: ${won}/${count} won, boss health left ${(100 * hp / +count).toFixed(0)}%, balls left when won ${(bal / Math.max(1, won)).toFixed(1)}, exact ${exact}/${plans}, ${Math.round((performance.now() - t0) / 1000)}s | ${lines.join(', ')}`);
+}
+if (mode === 'cost') { // cost <n>: how long thinking takes, and the longest single step of it
+  const n = +a[0]; let all = 0, max = 0, turns = 0; const steps: number[] = [];
+  for (let i = 0; i < 12; i++) {
+    const L = i < 8 ? LEVELS[(i * 5) % LEVELS.length] : COOP_LEVELS[i % COOP_LEVELS.length], h = HEROES[i % 11].id, g = new Game(L, h, ev, undefined, 50 + i); if (i >= 8) g.coop = true; g.startDuel([h, h], 5, 0);
+    const t = think(g, n, RIVAL_STYLES[h].taste, mulberry32(i)); let done = false; turns++;
+    while (!done) { const s = performance.now(); done = !!t.next().done; const e = performance.now() - s; steps.push(e); all += e; max = Math.max(max, e); }
+  }
+  steps.sort((x, y) => x - y);
+  console.log(`cost n=${n}: ${(all / turns).toFixed(0)} ms per turn, steps median ${steps[steps.length >> 1].toFixed(2)} ms, 99% ${steps[Math.floor(steps.length * 0.99)].toFixed(1)} ms, longest ${max.toFixed(1)} ms`);
 }
 export { think, play };

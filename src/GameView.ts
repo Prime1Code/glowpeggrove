@@ -16,6 +16,7 @@ import type { ReplayPlayer, ReplayRecorder } from './replay';
 import { hudMethods } from './gamehud';
 import { fxMethods } from './gamefx';
 import { addMethods } from './methods';
+import { RivalTurn, type RivalSeat } from './rivalturn';
 import { esc, DUEL_BALLS, DUEL_COLORS } from './viewshared';
 
 export interface GameResult {
@@ -75,7 +76,19 @@ export interface DuelSetup {
   /** co-op: both players fight one boss together, with this many balls each (Wildwood co-op: each their own number
    *  of balls and their own rule changes) */
   coop?: { balls: number | [number, number]; mods?: [Partial<Mods>, Partial<Mods>]; curses?: [SideCurse, SideCurse] };
+  /** one side is played by the computer */
+  rival?: RivalSeat;
+  /** a duel with each side's own number of balls and rule changes (a rival on the Wildwood trail) */
+  own?: { balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; curses: [SideCurse, SideCurse] };
+  /** a house rule: this many seconds per shot (the ball leaves by itself when they are over) */
+  timer?: number;
+  /** said when the round begins, instead of the hero's name (a house rule) */
+  note?: string;
+  /** a wheel spins before the round begins: its slices and where it stops */
+  wheel?: { names: string[]; index: number; result: string; title: string };
 }
+/** seconds the wheel before a round takes */
+const WHEEL_TIME = 3.4;
 
 /** Endless mode: this level is one wave of a longer run. */
 export interface EndlessRun {
@@ -113,6 +126,13 @@ export class GameView {
   ended = false;
   /** Duel: whose turn the HUD last showed */
   private duelTurn = 0;
+  /** the computer's turns (null: nobody is played by the computer) */
+  cpu: RivalTurn | null = null;
+  /** seconds until the round begins (the wheel before it still spins) */
+  private hold = 0;
+  /** the shot timer: seconds left, and the shot they belong to */
+  private clock = 0;
+  private clockShot = -1;
   private keys = new Set<string>();
   private pointerDown = false;
   private bowlLabels: HTMLElement[] = [];
@@ -159,7 +179,7 @@ export class GameView {
       turnStart: () => {
         if (this.duel) this.duelGain();
         if (this.duel && this.game.duel && this.game.duel.turn !== this.duelTurn) this.announceTurn();
-        if (this.duel?.online) this.updateWatch();
+        if (this.duel?.online || this.cpu) this.updateWatch();
         this.updateHud();
         this.lastCheckpoint = this.game.snapshot();
         this.cb.onCheckpoint(this.lastCheckpoint);
@@ -229,7 +249,9 @@ export class GameView {
     this.game = new Game(level, heroId, ev, snapshot, duel?.online?.seed ?? extra.seed, extra.mods);
     this.game.settingsSlowMo = settings.slowMo;
     if (duel?.coop) this.game.coop = true;
-    if (duel) { this.game.startDuel(duel.heroes, duel.coop?.balls ?? DUEL_BALLS, duel.first, duel.coop?.mods, duel.coop?.curses); this.duelTurn = duel.first; }
+    if (duel) { this.game.startDuel(duel.heroes, duel.own?.balls ?? duel.coop?.balls ?? DUEL_BALLS, duel.first, duel.own?.mods ?? duel.coop?.mods, duel.own?.curses ?? duel.coop?.curses); this.duelTurn = duel.first; }
+    if (duel?.rival && !extra.replay) this.cpu = new RivalTurn(this.game, duel.rival);
+    if (duel?.wheel && !extra.replay) this.hold = WHEEL_TIME;
     if (duel?.online) { this.game.net = duel.online.link; duel.online.link.game = this.game; }
     if (endless) {
       this.game.score = endless.score;
@@ -253,10 +275,13 @@ export class GameView {
     if (!snapshot) this.cb.onCheckpoint(this.lastCheckpoint);
     if (challenge) setTimeout(() => { if (!this.ended) this.banner(challenge.name, challenge.desc); }, 400);
     if (endless) setTimeout(() => { if (!this.ended) this.banner(`Wave ${endless.wave}`, level.name); }, 400);
-    if (duel && !duel.coop) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first · ${esc(this.game.hero.name)}`); }, 400);
-    const intro = extra.intro ?? (duel?.coop && this.game.boss ? [this.game.bossName, `${duel.online && duel.first === duel.online.me ? 'You shoot' : `${esc(duel.names[duel.first])} shoots`} first`] as [string, string] : null);
+    const first = duel ? (duel.online && duel.first === duel.online.me) || duel.names[duel.first] === 'You' ? 'You shoot first' : `${esc(duel.names[duel.first])} shoots first` : '';
+    const W = this.hold ? duel!.wheel! : null;
+    if (W) setTimeout(() => { if (!this.ended) this.wheel(W.names, W.names.map((_, k) => ['#ff6a5a', '#ffd45a', '#7fd8ff', '#9aff6a', '#c88aff', '#ff9a4a', '#5affd0', '#ff7ab8', '#b8e86a', '#6ab0ff'][k % 10]), W.index, W.result, W.title, ''); }, 200);
+    if (duel && !duel.coop && !extra.intro) setTimeout(() => { if (!this.ended) this.banner(`Round ${duel.round}`, `${first} · ${esc(duel.note ?? this.game.hero.name)}`); }, 400 + this.hold * 1000);
+    const intro = extra.intro ?? (duel?.coop && this.game.boss ? [this.game.bossName, first] as [string, string] : null);
     if (intro) setTimeout(() => { if (!this.ended) this.banner(intro[0], intro[1]); }, 400);
-    if (duel?.online) this.updateWatch();
+    if (duel?.online || this.cpu) this.updateWatch();
     // pegs that relics and skills turned for this level (Blossom Seed, gold, bomb, ice and portal pegs ...) turn before the
     // player's eyes once the level is up (a fresh level only); Blossom Seed's name pops up over its pegs. A start banner
     // (Wildwood level, co-op, Daily, Endless wave, duel round) covers the field from 0.4 s to about 2.6 s: then the pegs
@@ -267,9 +292,10 @@ export class GameView {
     for (const p of this.game.pegs) if (!p.removed && Math.random() < 0.4) r.emit(p.x, p.y, 2, PEG_COLORS[p.kind], { speed: 1, life: 0.8, grav: 0, shape: 1 });
   }
 
-  /** online duel: the other player is shooting (this device only watches) */
+  /** someone else is shooting (online the other player, or the computer), or the round has not begun yet: this player
+   *  only watches */
   get watching() {
-    return !!this.game.net?.watching;
+    return !!this.game.net?.watching || !!this.cpu?.on || this.hold > 0;
   }
   /** online duel: the game keeps running behind the pause menu (the other player is still playing) */
   get online() {
@@ -339,6 +365,7 @@ export class GameView {
       if (this.paused) return;
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
+        if (this.watching) return;
         if (this.flipping()) { this.flipKey = true; this.game.setFlip(true); } else if (!e.repeat) this.tryShoot();
       }
     } else {
@@ -569,7 +596,7 @@ export class GameView {
     this.duelTurn = t;
     this.aimBalls = this.game.ballsLeft;
     this.lastMult = this.game.multiplier; // each player has their own multiplier: no "x3!" fanfare on a switch
-    const who = d.online ? (t === d.online.me ? 'Your turn' : `${esc(d.names[t])}'s turn`) : `${esc(d.names[t])}'s turn`;
+    const who = t === d.online?.me || d.names[t] === 'You' ? 'Your turn' : `${esc(d.names[t])}'s turn`;
     // whose turn it is matters most: a centre banner still showing (e.g. Free Ball) makes way
     this.fx.querySelectorAll('.banner:not(.rage):not(.style)').forEach((e) => e.remove());
     this.banner(who, `${esc(this.game.hero.name)} · ${this.game.ballsLeft} ball${this.game.ballsLeft === 1 ? '' : 's'} left`);
@@ -697,7 +724,16 @@ export class GameView {
       }
       const rp = this.extra.replay;
       const gdt = rp ? dt * rp.speed : dt;
-      g.update(gdt);
+      if (this.hold > 0 && (this.hold -= dt) <= 0) { this.hold = 0; this.updateWatch(); }
+      // the computer's turn: it thinks, then its shot can be shown faster
+      const cpu = this.cpu, was = cpu?.thinking;
+      if (cpu && this.hold <= 0) cpu.frame(dt);
+      for (let k = 0, n = cpu?.pace ?? 1; k < n && (!k || cpu!.pace > 1); k++) {
+        g.update(gdt);
+        if (k) this.extra.record?.frame(gdt);
+      }
+      if (cpu && was !== cpu.thinking) this.updateWatch();
+      if (this.duel?.timer) this.shotClock(dt);
       this.modChip();
       if (this.hpTags.length) this.placeHpTags();
       online?.link.frame(dt);
@@ -753,6 +789,21 @@ export class GameView {
     // the plain guide is a setting of whoever watches and stays off there, as for any other watched shot
     const showGuide = g.state === 'aim' && !g.fogged && (this.watching ? extended && !!this.extra.replay : this.settings.aimGuide || extended);
     this.r.render(dt, { aiming: showGuide, guide: showGuide ? g.trajectory(extended) : [], guideExtended: extended });
+  }
+
+  /** A house rule: so many seconds per shot. The count waits until the turn banner has gone; at zero the ball leaves. */
+  private shotClock(dt: number) {
+    const g = this.game, el = this.els['h-timer'], mine = g.state === 'aim' && !this.watching && !this.ended;
+    if (mine) {
+      if (this.clockShot !== g.shotIndex) { this.clockShot = g.shotIndex; this.clock = this.duel!.timer! + 1.5; }
+      const before = Math.ceil(this.clock);
+      this.clock -= dt;
+      const n = Math.max(0, Math.ceil(this.clock));
+      if (n !== before && n > 0 && n <= 3) audio.play('tap', { volume: 0.5, rate: 1.5 });
+      if (el) { el.textContent = `⏱ ${Math.min(this.duel!.timer!, n)} s`; el.classList.toggle('bad', n <= 3); }
+      if (this.clock <= 0) this.tryShoot();
+    }
+    if (el) el.hidden = !mine;
   }
 
   /** Flip gauge: on the bottom rail while the flippers are up (or charged for the next shot),

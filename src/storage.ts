@@ -111,6 +111,8 @@ export interface SaveSlot {
   /** every ball trail this profile ever unlocked (ids; since structure 10). Only added to, see noteTrails in
    *  src/balltrails.ts: which reward unlocks which trail may change between builds, an unlocked trail stays. */
   trails: string[];
+  /** Rival Trail: the stars won from each rival (hero id -> 1 to 3; since structure 10) */
+  rivals: { stars: Record<string, number> };
 }
 
 interface Totals {
@@ -144,6 +146,7 @@ export function newSlot(name: string): SaveSlot {
     stats: emptyTotals(),
     seen: { powers: {} },
     trails: [],
+    rivals: { stars: {} },
   };
 }
 
@@ -187,6 +190,8 @@ function normalizeSlot(s: SaveSlot): SaveSlot {
   s.stats = { ...emptyTotals(), ...(s.stats ?? {}) };
   s.seen = { ...d.seen, ...(s.seen ?? {}) };
   s.trails ??= [];
+  s.rivals = { ...d.rivals, ...(s.rivals ?? {}) };
+  if (!s.rivals.stars || typeof s.rivals.stars !== 'object') s.rivals.stars = {};
   return s;
 }
 
