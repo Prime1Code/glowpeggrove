@@ -4,7 +4,7 @@
 import { HEROES, heroById, heroImg } from './heroes';
 import { audio } from './audio';
 import {
-  relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, SHRINE_LEGEND_SALT, RIVAL_LEGEND, RIVAL_LEGEND_SALT, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
+  relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, SHRINE_LEGEND_SALT, rivalLegend, rivalStrength, RIVAL_LEGEND_SALT, randomCurse, relicPrice, supplyPrice, seedsFor, relicById, gainRelic, runFx, fxName, noteFound,
   curseById, NODE_INFO, WAYSIDE_INFO, MASTERY_TIERS, BALLS_PRICE, CLEANSE_PRICE, SEED_PRICE, shrineRestBalls, shrineWarms, choiceCount, masteryOpen, coopRunOf,
   hasSkill, type MapNode, type RunState, tierIndex,
 } from './wildwood';
@@ -126,7 +126,7 @@ export function createWildShop(w: WildCore & CoopLate) {
       const other = w.co?.p?.ch && w.co.p.ch.f === R.progress && w.book.coopRun?.ch?.f === R.progress ? w.co.p.ch.choices : [];
       // the Legendary roll of where the choice comes from: a level (it has picks), the shrine, or none for the Keepsake
       const rival = P.kind === 'relic' && !!P.rival, shrine = !keepsake && !rival && P.picks === undefined;
-      P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, keepsake ? 0 : rival ? RIVAL_LEGEND : shrine ? SHRINE_LEGEND_CHANCE : LEGEND_CHANCE, other, rival ? RIVAL_LEGEND_SALT : shrine ? SHRINE_LEGEND_SALT : 0);
+      P.choices = relicChoices(R, P.choices.length, rare, 2 + R.rerolls * 3, keepsake ? 0 : rival ? rivalLegend(rivalStrength(R.progress + 1)) : shrine ? SHRINE_LEGEND_CHANCE : LEGEND_CHANCE, other, rival ? RIVAL_LEGEND_SALT : shrine ? SHRINE_LEGEND_SALT : 0);
       if (w.co && w.book.coopRun?.ch?.f === R.progress) w.book.coopRun.ch = { f: R.progress, choices: [...P.choices] };
       rerolled = true;
       save(); rewardScreen();

@@ -12,7 +12,7 @@ import {
   loadWild, saveWild, newRun, runMods, levelTarget, relicChoices, LEGEND_CHANCE, SHRINE_LEGEND_CHANCE, canBuySkill, relicById, runFx, bookFx, fxName, runRewards, sourceName, levelStartBalls, wonRewards, gain, count,
   levelPicks, foundRelics, RELICS, type Relic, curseById, NODE_INFO, SKILLS, MASTERY_TIERS, PROGRESS_STEPS, shrineRestBalls, choiceCount,
   type WildBook, type MapNode, type LevelRecord, type RunState, type Wayside,
-  runSeed, tierIndex, WAYSIDE_INFO, waysOn, wayKey, trailKey, ambushOn, rivalReady, RIVAL_NEEDS, supplyPrice, BALLS_PRICE,
+  runSeed, tierIndex, WAYSIDE_INFO, waysOn, wayKey, trailKey, ambushOn, rivalReady, rivalNeeds, rivalStrength, supplyPrice, BALLS_PRICE,
 } from './wildwood';
 import { WildMap, SEASONS, seasonOf, NODE_ART, PEG_ART, type MapPick } from './wildview';
 import { closeOn, confetti, fmt, heroMedal, type Ctx } from './screenctx';
@@ -448,7 +448,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         hh += '</div>';
         if (w.kind === 'rival' && met === undefined) hh += rivalRows(w.hero!, f + 1);
       }
-      if (onNext && w.kind === 'rival' && !rivalReady(R)) hh += `<p class="wm-hint">You need ${RIVAL_NEEDS} balls and a relic for the challenge. Without them you just walk past.</p>`;
+      if (onNext && w.kind === 'rival' && !rivalReady(R, f + 1)) hh += `<p class="wm-hint">You need ${rivalNeeds(rivalStrength(f + 1))} balls and a relic for the challenge. Without them you just walk past.</p>`;
       else if (onNext) hh += '<p class="wm-hint">Take its trail: on the way you choose to stop here or walk on.</p>';
       nodeDialog(hh, null);
     };
@@ -512,7 +512,7 @@ export function createWildwoodScreens(c: Ctx, rp: ReplayScreens) {
         // too few balls or no relic: nothing to play for, the walk goes on
         M.travel(T.f, T.i, box, () => {
           if (!M.svg.isConnected || c.levelOn()) return;
-          if (!rivalReady(R)) { toast(`${heroById(rival.hero!).name} lets you pass: a challenge takes ${RIVAL_NEEDS} balls and a relic`); on(); return; }
+          if (!rivalReady(R, T.f)) { toast(`${heroById(rival.hero!).name} lets you pass: a challenge takes ${rivalNeeds(rivalStrength(T.f))} balls and a relic`); on(); return; }
           rivalAsk(rival.hero!, T.f, false, () => { mark(1); rivalTake(rival.hero!, T.f); }, on);
         }, { from, to: { x: rival.ax, y: rival.ay } });
         return;

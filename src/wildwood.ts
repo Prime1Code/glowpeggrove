@@ -286,14 +286,21 @@ function placeWaysides(steps: MapNode[][], seed: number, rnd: () => number) {
 }
 
 // ---------------- rivals on the way (since build 267, only in a run played alone) ----------------
-/** a match's stake (balls), the balls each player has in it, and the balls a player must own to be asked */
-export const RIVAL_STAKE = 3, RIVAL_BALLS = 3, RIVAL_NEEDS = 5;
-/** the relic choice after a match won: Rare or better, one Legendary with this chance; its draws have salts of their own */
-export const RIVAL_LEGEND = 0.25, RIVAL_LEGEND_SALT = 2, RIVAL_SALT = 21;
+/** the balls each player has in a match */
+export const RIVAL_BALLS = 3;
+/** By the rival's strength (Easy, Medium, Hard; see `rivalStrength`): the stake in balls, and the chance of a Legendary in
+ *  the relic choice after a win. The stronger the rival, the more there is to lose and to win. */
+const RIVAL_STAKES = [3, 4, 5], RIVAL_LEGENDS = [0.2, 0.3, 0.4];
+export const rivalStake = (strength: number) => RIVAL_STAKES[strength] ?? RIVAL_STAKES[0];
+export const rivalLegend = (strength: number) => RIVAL_LEGENDS[strength] ?? RIVAL_LEGENDS[0];
+/** the balls a player must own to be asked: the stake and two more */
+export const rivalNeeds = (strength: number) => rivalStake(strength) + 2;
+/** the relic choice after a match won: Rare or better, one Legendary with `rivalLegend`; its draws have salts of their own */
+export const RIVAL_LEGEND_SALT = 2, RIVAL_SALT = 21;
 /** the chance of an ambush on a trail without a Wayside Stop (at most one in a run) */
 const AMBUSH_CHANCE = 0.1;
-/** the player can be asked for a match: enough balls for the stake, and a relic to lose */
-export const rivalReady = (run: RunState) => run.balls >= RIVAL_NEEDS && run.relics.some((id) => relicById(id));
+/** the player can be asked for a match on the way to step `f`: enough balls for the stake, and a relic to lose */
+export const rivalReady = (run: RunState, f: number) => run.balls >= rivalNeeds(rivalStrength(f)) && run.relics.some((id) => relicById(id));
 /** How strong a rival is on the way to step `f`: Easy, Medium, Hard by season (index of STRENGTHS in rivals.ts). */
 export const rivalStrength = (f: number) => Math.min(2, Math.max(0, SEASON_STEPS.findIndex((ss) => ss.includes(f))));
 /** `RunState.match.strength` keeps the scale of builds 267 and 268 (0 to 4, their Seedling to Ancient): Easy, Medium and
@@ -327,7 +334,7 @@ export const trailKey = (f: number, i: number, j: number) => `${f}:${i}>${j}`;
 /** The rival who steps onto the trail from the player's stop to stop `j`, or null. The roll belongs to the trail, so it
  *  comes out the same however often it is asked. */
 export function ambushOn(run: RunState, j: number): string | null {
-  if (run.ambush || run.progress < 0 || !rivalReady(run) || waysOn(run, run.progress, run.node, j).length) return null;
+  if (run.ambush || run.progress < 0 || !rivalReady(run, run.progress + 1) || waysOn(run, run.progress, run.node, j).length) return null;
   const rnd = mulberry32((run.seed ^ 0x3c6e) + run.progress * 977 + run.node * 131 + j * 17);
   if (rnd() >= AMBUSH_CHANCE) return null;
   const heroes = HEROES.map((x) => x.id).filter((id) => id !== run.hero && id !== run.hero2);

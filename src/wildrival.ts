@@ -1,6 +1,6 @@
 // Wildwood Run: a rival on the way (a hero played by the computer). One stands beside a trail in each season (a Wayside
 // Rival), and now and then one steps onto the trail (an ambush). The player may walk on; who takes the challenge puts
-// up 3 balls and plays one round of 3 balls each. The run's state is saved before every screen, so closing the game
+// up 3 to 5 balls (by the rival's strength) and plays one round of 3 balls each. The run's state is saved before every screen, so closing the game
 // never loses a stake twice and never skips a relic owed. Made by createWildwoodScreens (wildscreens.ts), `w`.
 
 import type { GameResult, LevelExtras } from './GameView';
@@ -15,7 +15,7 @@ import { confetti, fmt, heroMedal } from './screenctx';
 import { DUEL_COLORS } from './viewshared';
 import { wareInner } from './relicmarkup';
 import {
-  RIVAL_BALLS, RIVAL_LEGEND, RIVAL_LEGEND_SALT, RIVAL_SALT, RIVAL_STAKE, choiceCount, count, curseField, fieldSources, relicById, relicChoices, rivalBalls, rivalStrength, storeStrength, readStrength, runMods, runSeed,
+  RIVAL_BALLS, RIVAL_LEGEND_SALT, RIVAL_SALT, choiceCount, count, curseField, fieldSources, relicById, relicChoices, rivalBalls, rivalLegend, rivalStake, rivalStrength, storeStrength, readStrength, runMods, runSeed,
   type RunState,
 } from './wildwood';
 import type { WildCore } from './wildscreens';
@@ -46,14 +46,14 @@ export function createWildRival(w: WildCore & WildShop) {
 
   /** What a match is about, as rows (the map's dialog and the challenge itself). `f`: the step the trail leads to. */
   function rivalRows(hero: string, f: number) {
-    const R = run(), style = RIVAL_STYLES[hero];
+    const R = run(), style = RIVAL_STYLES[hero], s = rivalStrength(f), stake = rivalStake(s);
     return `<div class="wm-rows">
       <div><span>Rival</span><span>${name(hero)}, ${esc(style?.title ?? heroById(hero).title)}</span></div>
-      <div><span>Strength</span><b>${STRENGTHS[rivalStrength(f)].name}</b></div>
+      <div><span>Strength</span><b>${STRENGTHS[s].name}</b></div>
       <div><span>Match</span><span>One round, ${ballsText(R)}. Your relics and skills count.</span></div>
-      <div><span>Your stake</span><span>${count(RIVAL_STAKE, 'ball')}${R.balls > RIVAL_STAKE ? `: ${R.balls} → ${R.balls - RIVAL_STAKE}` : ''}</span></div>
-      <div><span>Win</span><span>Your ${RIVAL_STAKE} balls come back. Choose a relic, Rare or better</span></div>
-      <div class="wm-legend"><span>Legendary</span><span>✦ ${RIVAL_LEGEND * 100}% chance of a Legendary relic among them</span></div>
+      <div><span>Your stake</span><span>${count(stake, 'ball')}${R.balls > stake ? `: ${R.balls} → ${R.balls - stake}` : ''}</span></div>
+      <div><span>Win</span><span>Your ${stake} balls come back. Choose a relic, Rare or better</span></div>
+      <div class="wm-legend"><span>Legendary</span><span>✦ ${Math.round(rivalLegend(s) * 100)}% chance of a Legendary relic among them</span></div>
       <div><span>Lose</span><span>You give up one relic of your choice and get 1 ball back</span></div></div>`;
   }
   /** The challenge on the way: `ambush` if the rival stepped onto the trail. `walk`: the player walks on. */
@@ -77,8 +77,9 @@ export function createWildRival(w: WildCore & WildShop) {
     const R = run();
     // one of the rival's own levels, always the same one at this place
     const own = STATIONS.find((s) => s.hero === hero)?.level ?? 0;
-    R.balls -= RIVAL_STAKE;
-    R.match = { hero, strength: storeStrength(rivalStrength(f)), level: own };
+    const s = rivalStrength(f);
+    R.balls -= rivalStake(s);
+    R.match = { hero, strength: storeStrength(s), level: own };
     save();
     rivalPlay();
   }
@@ -102,14 +103,14 @@ export function createWildRival(w: WildCore & WildShop) {
   }
 
   function rivalEnd(r: GameResult) {
-    const R = run(), M = R.match!, me = r.duel?.[0], they = r.duel?.[1], a = me?.score ?? 0, b = they?.score ?? 0;
+    const R = run(), M = R.match!, strength = readStrength(M.strength), me = r.duel?.[0], they = r.duel?.[1], a = me?.score ?? 0, b = they?.score ?? 0;
     const won = a > b, tie = a === b, lines: string[] = [], coins = me?.coins ?? 0;
     if (coins) { R.coins += coins; lines.push(`+${count(coins, 'coin')} from gold pegs`); }
     if (won || tie) {
-      R.balls += RIVAL_STAKE;
+      R.balls += rivalStake(strength);
       R.match = undefined;
       lines.push(`Your stake is back: ${count(R.balls, 'ball')}`);
-      if (won) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'level', RIVAL_SALT), true, RIVAL_SALT, RIVAL_LEGEND, [], RIVAL_LEGEND_SALT), rare: true, rival: true };
+      if (won) R.pending = { kind: 'relic', choices: relicChoices(R, choiceCount(R, 'level', RIVAL_SALT), true, RIVAL_SALT, rivalLegend(strength), [], RIVAL_LEGEND_SALT), rare: true, rival: true };
     } else {
       R.balls += 1;
       lines.push(`You get 1 ball back: ${count(R.balls, 'ball')}`);
