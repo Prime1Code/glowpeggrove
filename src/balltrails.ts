@@ -58,7 +58,7 @@ export function noteTrails(p: SaveSlot) {
 export const newTrailsHTML = (before: Set<TrailId>, p: SaveSlot | null) => BALL_TRAILS.filter((t) => !before.has(t.id) && trailsOf(p).has(t.id))
   .map((t) => `<div class="run-log trail-new"><span class="tn-glyph">${t.glyph}</span> New ball trail cosmetic unlocked: <b>${esc(t.name)}</b>. Choose it in your Settings.</div>`).join('');
 
-/** The ball trail waiting at the end of a trail, as a plate over the card of its last level (or rival). Without one
+/** The ball trail waiting at the end of a trail, as a plate at the lower edge of its last level's (or rival's) card. Without one
  *  (the trail is complete, or the ball trail was already unlocked some other way) the card stays as it is. */
 export function withTrailHint(card: string, p: SaveSlot | null, rewardId: string): string {
   const r = TRAIL_REWARDS.find((x) => x.id === rewardId), t = trailById(GIVES[rewardId]);
