@@ -1783,3 +1783,42 @@ button.relic { border: 0; padding: 0; cursor: pointer; }
 .rb-pill.spending b { color: #ffe27a; }
 .rb-pill.gaining b { color: #b8ffd0; }
 .svc-ico.offering { border-color: rgba(150, 255, 200, 0.9); box-shadow: 0 0 18px rgba(120, 255, 180, 0.55); }
+
+/* narrow screens: the portrait above the text, each star goal on its own line */
+@media (max-width: 560px) {
+  .intro-hero { flex-direction: column; gap: 12px; }
+  .intro-hero > div { width: 100%; }
+  .intro-hero h3 { text-align: center; }
+  .star-goals { flex-direction: column; gap: 6px; }
+  .star-goals span { gap: 2px; }
+}
+/* phones: portrait and name side by side, the longer text below them over the whole card; settings with a wide control
+   have it on a line of its own */
+@media (max-width: 480px) {
+  .hero-card { display: flow-root; }
+  .hero-card img, .hero-card .rnd-face { float: left; width: 60px; height: 60px; margin: 2px 12px 6px 2px; }
+  .hero-card .pw { display: flow-root; }
+  .duel-slots { flex-direction: column; align-items: stretch; gap: 4px; }
+  .duel-slots .duel-slot { flex: none; }
+  /* results: the player on a line of its own, the points below */
+  .duel-table, .duel-table :is(thead, tbody) { display: block; }
+  .duel-table tr { display: flex; flex-wrap: wrap; }
+  .duel-table thead th:first-child { display: none; }
+  .duel-table tbody th, .duel-table tr.sub td { flex: 1 0 100%; box-sizing: border-box; min-width: 0; }
+  .duel-table :is(td, thead th) { flex: 1 1 0; min-width: 0; }
+  .res-card .ribbon span { font-size: 20px; padding: 8px 18px 10px; }
+  .duel-slots .vs { text-align: center; }
+  .hero-card .pw + small { clear: left; }
+  .btn:not(.small) { padding: 0 2px 4px; font-size: 20px; }
+  .chal-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; }
+  .chal-txt { display: contents; }
+  .chal-txt > * { position: relative; }
+  .chal-txt b { grid-area: 1 / 2; }
+  .chal-txt span, .chal-txt small { grid-column: 1 / -1; }
+  .chal-card .hero { grid-area: 1 / 1; width: 46px; height: 46px; }
+  .chal-state { grid-area: 1 / 3; }
+  .settings { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; }
+  .settings :is(input[type='range'], select, .trail-chips) { grid-column: 1 / -1; width: 100%; max-width: none; box-sizing: border-box; margin-bottom: 6px; }
+  .settings label:has(+ :is(input[type='range'], select, .trail-chips)) { grid-column: 1 / -1; }
+  .settings .trail-chips { justify-content: flex-start; }
+}

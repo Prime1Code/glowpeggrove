@@ -139,8 +139,30 @@ function placeBack() {
   const back = ui.querySelector<HTMLElement>('.panel > .back.on-panel');
   if (!back) return;
   back.style.removeProperty('margin-left');
-  const left = (back.parentElement as HTMLElement).offsetLeft + back.offsetLeft;
+  const board = back.parentElement as HTMLElement, left = board.offsetLeft + board.clientLeft + back.offsetLeft; // (offsetLeft starts inside the board's frame)
   if (left < 6) back.style.marginLeft = `${6 - left}px`;
+  fitTitle(back);
+}
+/** Narrow screens: a title that would run under the back arrow starts beside it, and gets smaller if that is still too
+ *  long; its ribbon stays on the screen. */
+function fitTitle(back: HTMLElement) {
+  const board = back.parentElement as HTMLElement, h2 = board.querySelector<HTMLElement>(':scope > h2');
+  if (!h2) return;
+  h2.removeAttribute('style');
+  const range = document.createRange(), cs = getComputedStyle(h2), cap = 24;
+  range.selectNodeContents(h2);
+  // (measured without the board's pop-in scale)
+  const text = range.getBoundingClientRect().width / (h2.getBoundingClientRect().width / h2.offsetWidth || 1);
+  const mid = board.offsetLeft + board.offsetWidth / 2, from = board.offsetLeft + board.clientLeft + back.offsetLeft + back.offsetWidth + 4, vw = ui.clientWidth;
+  if (!text || (mid - text / 2 >= from && h2.offsetWidth <= vw - 8)) return;
+  const half = Math.min(h2.offsetWidth / 2, vw / 2 - 4), room = mid + half - cap - from, size = parseFloat(cs.fontSize), fit = Math.min(1, room / text);
+  // where the text starts: centred if the arrow leaves it room there, else as near to it as it gets
+  const at = Math.max(from, Math.min(mid - (text * fit) / 2, mid + half - cap - text * fit));
+  h2.style.setProperty('--cap', `${cap}px`);
+  Object.assign(h2.style, {
+    boxSizing: 'border-box', minWidth: '0', width: `${2 * half}px`, textAlign: 'left', paddingRight: '0',
+    paddingLeft: `${Math.max(0, at - (mid - half) - cap)}px`, fontSize: `${size * fit}px`, lineHeight: `${size}px`,
+  });
 }
 addEventListener('resize', placeBack);
 function h(html: string) {
