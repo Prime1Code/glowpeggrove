@@ -322,6 +322,8 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - animated hero sprites (idle and attack)
 - Jewel pegs use a custom shader. Brick pegs are curved glass segments that follow their arcs.
 - The gold play-field frame, bronze launcher and Grand Finale bowls are modelled in code.
+- Since build 270:
+  - **Rival Trail**: no choice of difficulty any more. Every rival plays on Normal (about 8 shots thought through per turn, as strong as *Medium*); only once it is beaten with three stars, the choice of Normal and Mastery I, II and III appears before the match, as in Local Co-op. Three stars won in earlier builds count. The mastery tiers are as in build 269.
 - Since build 269:
   - **Computer**: three strengths instead of five, *Easy*, *Medium* and *Hard* (4, 8 and 16 shots thought through per turn), in Local Duel, Local Co-op, the Rival Trail and the Wildwood Run.
   - **Rival Trail**: every rival is about equally strong; how hard a match is, the player chooses: Easy, Medium, Hard and above them Mastery I, II and III (20, 24 and 28 shots; from Mastery II on the rival has one ball more per round). Three stars on Hard open Mastery I, three stars there the next. The third star asks for twice the rival's points on Easy and Medium, then for both rounds and 1.5 (Hard), 1.25 (I) or 1.1 times (II, III).

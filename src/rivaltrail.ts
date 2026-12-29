@@ -4,8 +4,7 @@
 
 import type { Mods } from './game/mods';
 import type { SaveSlot } from './storage';
-import { MASTERY_MAX, MASTERY_NAMES } from './bosses';
-import { STRENGTHS } from './rivals';
+import { MASTERY_MAX } from './bosses';
 import { DUEL_BALLS } from './viewshared';
 
 /** A rule that holds for both players of a match. `timer`: seconds per shot. `wheel`: another rule is drawn before
@@ -52,36 +51,33 @@ export function rivalStars(p: SaveSlot | null, hero: string): number {
   return typeof n === 'number' && n >= 1 ? Math.min(3, Math.floor(n)) : 0;
 }
 export const allRivalsBeaten = (p: SaveSlot | null) => STATIONS.every((s) => rivalStars(p, s.hero) > 0);
-/** the highest mastery tier won with three stars against a rival (0: Hard, -1: none) */
+/** the highest mastery tier won with three stars against a rival (0: Normal, -1: none). Three stars count as
+ *  Normal won, whatever build they are from. */
 export function rivalMasteryDone(p: SaveSlot | null, hero: string): number {
   const n = (p?.rivals?.mastery as Record<string, unknown> | undefined)?.[hero];
-  return typeof n === 'number' && n >= 0 ? Math.min(MASTERY_MAX, Math.floor(n)) : -1;
+  return typeof n === 'number' && n >= 0 ? Math.min(MASTERY_MAX, Math.floor(n)) : rivalStars(p, hero) >= 3 ? 0 : -1;
 }
-/** the highest mastery tier open against a rival: three stars on Hard open the first, three stars on a tier the next */
+/** the highest mastery tier open against a rival: three stars on Normal open the first, three stars on a tier the next */
 export const rivalMasteryOpen = (p: SaveSlot | null, hero: string) => Math.min(MASTERY_MAX, rivalMasteryDone(p, hero) + 1);
 /** station i can be played: the first, every rival beaten and the one after them */
 export const stationOpen = (p: SaveSlot | null, i: number) => i === 0 || rivalStars(p, STATIONS[i].hero) > 0 || rivalStars(p, STATIONS[i - 1].hero) > 0;
-/** What a match can be played at: Easy, Medium and Hard, always open, then Mastery I to III. `shots`: how many a rival
- *  thinks through; `extra`: balls it has more than the player each round; `star`: the third star asks for so many times
- *  its points (below 2 in a match with both rounds won). Every rival is about equally strong at the same level (measured in
- *  the rival lab, mode `trail`): only the level makes a match harder. */
-export interface TrailLevel { name: string; shots: number; extra: number; star: number }
-export const TRAIL_LEVELS: TrailLevel[] = [
-  ...STRENGTHS.map(({ name, shots }, i) => ({ name, shots, extra: 0, star: i < 2 ? 2 : 1.5 })),
-  { name: MASTERY_NAMES[1], shots: 20, extra: 0, star: 1.25 },
-  { name: MASTERY_NAMES[2], shots: 24, extra: 1, star: 1.1 },
-  { name: MASTERY_NAMES[3], shots: 28, extra: 1, star: 1.1 },
+/** What a match is played at, by mastery tier: 0 is Normal, the only one until the rival is beaten with three stars.
+ *  `shots`: how many a rival thinks through; `extra`: balls it has more than the player each round; `star`: the third star
+ *  asks for so many times its points (below 2 in a match with both rounds won). Every rival is about equally strong on the
+ *  same tier (measured in the rival lab, mode `trail`): only the tier makes a match harder. */
+export const TRAIL_TIERS: { shots: number; extra: number; star: number }[] = [
+  { shots: 8, extra: 0, star: 2 },
+  { shots: 20, extra: 0, star: 1.25 },
+  { shots: 24, extra: 1, star: 1.1 },
+  { shots: 28, extra: 1, star: 1.1 },
 ];
-/** the mastery tier of a level (0: Easy to Hard) and the level of a mastery tier (0: Hard) */
-export const tierOf = (level: number) => Math.max(0, level - HARD);
-export const HARD = STRENGTHS.length - 1;
-export const trailShots = (s: Station, level: number) => Math.round(TRAIL_LEVELS[level].shots * (s.think ?? 1));
-/** balls per round of [player, rival] at a mastery tier (a replay knows the tier) */
-export const trailBalls = (tier: number): [number, number] => [DUEL_BALLS, DUEL_BALLS + (TRAIL_LEVELS[HARD + tier]?.extra ?? 0)];
+export const trailShots = (s: Station, tier: number) => Math.round(TRAIL_TIERS[tier].shots * (s.think ?? 1));
+/** balls per round of [player, rival] at a mastery tier */
+export const trailBalls = (tier: number): [number, number] => [DUEL_BALLS, DUEL_BALLS + (TRAIL_TIERS[tier]?.extra ?? 0)];
 /** Stars of a match from both rounds' points [player, rival]: 1 the match won, 2 both rounds won, 3 so many times the
- *  rival's points as the level asks for. */
-export function matchStars(rounds: [number, number][], level = 0): number {
-  const me = rounds.reduce((a, r) => a + r[0], 0), rival = rounds.reduce((a, r) => a + r[1], 0), { star } = TRAIL_LEVELS[level];
+ *  rival's points as the tier asks for. */
+export function matchStars(rounds: [number, number][], tier = 0): number {
+  const me = rounds.reduce((a, r) => a + r[0], 0), rival = rounds.reduce((a, r) => a + r[1], 0), { star } = TRAIL_TIERS[tier];
   if (me <= rival) return 0;
   const both = rounds.every((r) => r[0] > r[1]);
   return me >= star * rival && (both || star >= 2) ? 3 : both ? 2 : 1;

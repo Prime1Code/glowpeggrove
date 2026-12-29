@@ -1,4 +1,4 @@
-import { STATIONS, tierOf, trailBalls, trailShots, WHEEL_RULES } from '../src/rivaltrail';
+import { STATIONS, trailBalls, trailShots, WHEEL_RULES } from '../src/rivaltrail';
 import { RELICS, runMods, curseField, fieldSources } from '../src/wildwood';
 import { addFieldPart } from '../src/game/mods';
 import { Game } from '../src/game/Game';
@@ -63,7 +63,7 @@ if (mode === 'station' || mode === 'way') { // station <count> <offset>: every m
       let steps = 0; rounds++;
       while (g.state !== 'won' && g.state !== 'lost' && ++steps < 60000) {
         if (g.state === 'aim') {
-          const side = g.duel!.turn, hero = g.hero.id, t = think(g, way ? +n : trailShots(s, 1), tasteOf(hero), r); let x = t.next(); while (!x.done) x = t.next();
+          const side = g.duel!.turn, hero = g.hero.id, t = think(g, way ? +n : trailShots(s, 0), tasteOf(hero), r); let x = t.next(); while (!x.done) x = t.next();
           const before = g.score, was = g.shotIndex; play(g, x.value); while (g.shotIndex === was) g.update(0.02); while (flying(g)) g.update(0.02);
           if (!luck(hero)) { all++; if (g.score - before === x.value.score) ok++; else miss.push(`${way ? 'relics ' + rel.join('+') : rule.id}/${hero}/side${side}: ${x.value.score} -> ${g.score - before}`); }
           g.pilot = null;
@@ -75,7 +75,7 @@ if (mode === 'station' || mode === 'way') { // station <count> <offset>: every m
   }
   console.log(`${mode}: ${ends}/${rounds} rounds ended, ${ok}/${all} shots scored exactly as planned, ${Math.round((performance.now() - t0) / 1000)}s`); miss.sort((x, y) => +y.includes('side1') - +x.includes('side1')).slice(0, 14).forEach((m) => console.log('  ' + m));
 }
-if (mode === 'trail') { // trail <level> <yardstick n> <count> <station offset> <station step> [seed]: is every station equally hard? Its hero at a level (0 Easy to 5 Mastery III) against a yardstick (another hero each match, no character)
+if (mode === 'trail') { // trail <tier> <yardstick n> <count> <station offset> <station step> [seed]: is every station equally hard? Its hero on a mastery tier (0: Normal) against a yardstick (another hero each match, no character)
   const [n, y, count, off, by, seed] = a;
   for (let k = +off; k < STATIONS.length; k += +by) {
     const s = STATIONS[k], pts = [0, 0]; let wins = 0;
@@ -83,13 +83,13 @@ if (mode === 'trail') { // trail <level> <yardstick n> <count> <station offset> 
       const j = i + +(seed ?? 0), r = mulberry32(j * 31 + k), h = HEROES[(j * 4 + 1) % 11].id, m = [0, 0];
       for (const first of [0, 1]) {
         const rule = s.rule.wheel ? WHEEL_RULES[(j + first * 3) % WHEEL_RULES.length] : s.rule;
-        const g = new Game(LEVELS[s.level], first ? s.hero : h, ev, undefined, 8000 + j * 2 + first, rule.mods); g.settingsSlowMo = false; g.startDuel([h, s.hero], trailBalls(tierOf(+n)), first as 0 | 1);
+        const g = new Game(LEVELS[s.level], first ? s.hero : h, ev, undefined, 8000 + j * 2 + first, rule.mods); g.settingsSlowMo = false; g.startDuel([h, s.hero], trailBalls(+n), first as 0 | 1);
         run(g, () => (g.duel!.turn ? { n: trailShots(s, +n), taste: tasteOf(s.hero) } : { n: +y, taste: NEUTRAL }), r);
         g.duelSides.forEach((x, q) => { m[q] += x.score; });
       }
       pts[0] += m[0]; pts[1] += m[1]; if (m[1] > m[0]) wins++;
     }
-    console.log(`${s.hero.padEnd(9)} level ${n} (${trailShots(s, +n)}) vs ${y}: rival wins ${wins}/${count}, per round ${Math.round(pts[1] / +count / 2)} : ${Math.round(pts[0] / +count / 2)}, ratio ${(pts[1] / pts[0]).toFixed(2)}`);
+    console.log(`${s.hero.padEnd(9)} tier ${n} (${trailShots(s, +n)}) vs ${y}: rival wins ${wins}/${count}, per round ${Math.round(pts[1] / +count / 2)} : ${Math.round(pts[0] / +count / 2)}, ratio ${(pts[1] / pts[0]).toFixed(2)}`);
   }
   console.log(`${Math.round((performance.now() - t0) / 1000)}s`);
 }
