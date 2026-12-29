@@ -114,13 +114,22 @@ export const fxMethods = {
     const el = document.createElement('div');
     el.className = `popup${big ? ' big' : ''}`;
     el.textContent = text;
+    const size = big ? Math.max(18, this.r.fieldRect.scale * 0.8) : Math.max(12, this.r.fieldRect.scale * 0.48), ms = big ? 1800 : 1100;
+    // texts of the same moment (a Long Shot that is a Bank Shot too, coins on top) stand one above the other; a peg's
+    // small points only make way for a big text. Sizes are estimated: measuring would cost a layout for every peg.
+    const now = performance.now(), h = size * 1.15, half = (text.length * size * 0.58) / 2;
+    this.popups = this.popups.filter((q) => now < q.born + q.ms);
+    let sy = s.y;
+    const near = this.popups.filter((q) => (big || q.big) && Math.abs(q.x - s.x) < q.half + half)
+      .map((q) => ({ y: q.y - (q.h * (now - q.born)) / q.ms, h: q.h })).sort((a, b) => b.y - a.y); // (they rise by their own height)
+    for (const q of near) if (Math.abs(q.y - sy) < (q.h + h) / 2) sy = q.y - (q.h + h) / 2;
+    this.popups.push({ x: s.x, y: sy, half, h, big, born: now, ms });
     el.style.left = `${s.x}px`;
-    el.style.top = `${s.y}px`;
+    el.style.top = `${sy}px`;
     el.style.color = color;
-    if (big) el.style.fontSize = `${Math.max(18, this.r.fieldRect.scale * 0.8)}px`;
-    else el.style.fontSize = `${Math.max(12, this.r.fieldRect.scale * 0.48)}px`;
+    el.style.fontSize = `${size}px`;
     this.fx.appendChild(el);
-    setTimeout(() => el.remove(), big ? 1800 : 1100);
+    setTimeout(() => el.remove(), ms);
   },
 
   banner(this: GameView, text: string, sub = '', rainbow = false, cls = '') {
