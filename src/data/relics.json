@@ -3476,35 +3476,9 @@
    "name": "Lodestone I",
    "glyph": "🧲",
    "rarity": 1,
-   "desc": "Every ball is drawn towards orange pegs and the boss (25% of the Magnet Ball's pull).",
-   "family": "lodestone",
-   "tier": 1,
-   "avail": {
-    "normal": true,
-    "mastery": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
-    "chance": 100
-   },
-   "effects": [
-    {
-     "key": "magnet",
-     "pct": 25
-    }
-   ]
-  },
-  {
-   "id": "lodestone2",
-   "name": "Lodestone II",
-   "glyph": "🧲",
-   "rarity": 2,
    "desc": "Every ball is drawn towards orange pegs and the boss (40% of the Magnet Ball's pull).",
    "family": "lodestone",
-   "tier": 2,
+   "tier": 1,
    "avail": {
     "normal": true,
     "mastery": [
@@ -3524,13 +3498,13 @@
    ]
   },
   {
-   "id": "lodestone3",
-   "name": "Lodestone III",
+   "id": "lodestone2",
+   "name": "Lodestone II",
    "glyph": "🧲",
-   "rarity": 3,
+   "rarity": 2,
    "desc": "Every ball is drawn towards orange pegs and the boss (55% of the Magnet Ball's pull).",
    "family": "lodestone",
-   "tier": 3,
+   "tier": 2,
    "avail": {
     "normal": true,
     "mastery": [
@@ -3550,13 +3524,13 @@
    ]
   },
   {
-   "id": "lodestone4",
-   "name": "Lodestone IV",
+   "id": "lodestone3",
+   "name": "Lodestone III",
    "glyph": "🧲",
-   "rarity": 4,
+   "rarity": 3,
    "desc": "Every ball is drawn towards orange pegs and the boss (70% of the Magnet Ball's pull).",
    "family": "lodestone",
-   "tier": 4,
+   "tier": 3,
    "avail": {
     "normal": true,
     "mastery": [
@@ -3576,11 +3550,37 @@
    ]
   },
   {
+   "id": "lodestone4",
+   "name": "Lodestone IV",
+   "glyph": "🧲",
+   "rarity": 4,
+   "desc": "Every ball is drawn towards orange pegs and the boss (85% of the Magnet Ball's pull).",
+   "family": "lodestone",
+   "tier": 4,
+   "avail": {
+    "normal": true,
+    "mastery": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "chance": 100
+   },
+   "effects": [
+    {
+     "key": "magnet",
+     "pct": 85
+    }
+   ]
+  },
+  {
    "id": "lodestone5",
    "name": "Lodestone V",
    "glyph": "🧲",
    "rarity": 5,
-   "desc": "Every ball is drawn towards orange pegs and the boss (85% of the Magnet Ball's pull).",
+   "desc": "Every ball is drawn towards orange pegs and the boss (100% of the Magnet Ball's pull).",
    "family": "lodestone",
    "tier": 5,
    "avail": {
@@ -3597,7 +3597,7 @@
    "effects": [
     {
      "key": "magnet",
-     "pct": 85
+     "pct": 100
     }
    ]
   },
