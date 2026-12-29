@@ -78,18 +78,19 @@ if (mode === 'station' || mode === 'way') { // station <count> <offset>: every m
 if (mode === 'trail') { // trail <tier> <yardstick n> <count> <station offset> <station step> [seed]: is every station equally hard? Its hero on a mastery tier (0: Normal) against a yardstick (another hero each match, no character)
   const [n, y, count, off, by, seed] = a;
   for (let k = +off; k < STATIONS.length; k += +by) {
-    const s = STATIONS[k], pts = [0, 0]; let wins = 0;
+    const s = STATIONS[k], pts = [0, 0], three = [1, 1.1, 1.25, 1.5, 2].map((f) => ({ f, both: 0, any: 0 })); let wins = 0;
     for (let i = 0; i < +count; i++) {
-      const j = i + +(seed ?? 0), r = mulberry32(j * 31 + k), h = HEROES[(j * 4 + 1) % 11].id, m = [0, 0];
+      const j = i + +(seed ?? 0), r = mulberry32(j * 31 + k), h = HEROES[(j * 4 + 1) % 11].id, m = [0, 0]; let both = true;
       for (const first of [0, 1]) {
         const rule = s.rule.wheel ? WHEEL_RULES[(j + first * 3) % WHEEL_RULES.length] : s.rule;
         const g = new Game(LEVELS[s.level], first ? s.hero : h, ev, undefined, 8000 + j * 2 + first, rule.mods); g.settingsSlowMo = false; g.startDuel([h, s.hero], trailBalls(+n), first as 0 | 1);
         run(g, () => (g.duel!.turn ? { n: trailShots(s, +n), taste: tasteOf(s.hero) } : { n: +y, taste: NEUTRAL }), r);
-        g.duelSides.forEach((x, q) => { m[q] += x.score; });
+        g.duelSides.forEach((x, q) => { m[q] += x.score; }); both &&= g.duelSides[0].score > g.duelSides[1].score;
       }
+      for (const x of three) if (m[0] > m[1] && m[0] >= x.f * m[1]) { x.any++; if (both) x.both++; }
       pts[0] += m[0]; pts[1] += m[1]; if (m[1] > m[0]) wins++;
     }
-    console.log(`${s.hero.padEnd(9)} tier ${n} (${trailShots(s, +n)}) vs ${y}: rival wins ${wins}/${count}, per round ${Math.round(pts[1] / +count / 2)} : ${Math.round(pts[0] / +count / 2)}, ratio ${(pts[1] / pts[0]).toFixed(2)}`);
+    console.log(`${s.hero.padEnd(9)} tier ${n} (${trailShots(s, +n)}) vs ${y}: rival wins ${wins}/${count}, per round ${Math.round(pts[1] / +count / 2)} : ${Math.round(pts[0] / +count / 2)}, ratio ${(pts[1] / pts[0]).toFixed(2)}; the yardstick's matches at x times the points (with both rounds won): ${three.map((x) => `${x.f}: ${x.any} (${x.both})`).join(', ')}`);
   }
   console.log(`${Math.round((performance.now() - t0) / 1000)}s`);
 }
