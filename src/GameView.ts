@@ -79,7 +79,7 @@ export interface DuelSetup {
   /** one side is played by the computer */
   rival?: RivalSeat;
   /** a duel with each side's own number of balls and rule changes (a rival on the Wildwood trail) */
-  own?: { balls: [number, number]; mods: [Partial<Mods>, Partial<Mods>]; curses: [SideCurse, SideCurse] };
+  own?: { balls: [number, number]; mods?: [Partial<Mods>, Partial<Mods>]; curses?: [SideCurse, SideCurse] };
   /** a house rule: this many seconds per shot (the ball leaves by itself when they are over) */
   timer?: number;
   /** said when the round begins, instead of the hero's name (a house rule) */

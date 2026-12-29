@@ -48,16 +48,18 @@ export function levelCard(c: LevelCard): string {
 export function masterySheet(o: { ui: HTMLElement; toast: (t: string) => void; name: string; open: number; done: number; line: (m: number) => string; go: (m: number) => void }) {
   const { open, done } = o;
   if (open <= 0) { o.go(0); return; }
+  choiceSheet({ ...o, rows: [0, 1, 2, 3].map((m) => ({ chip: roman(m) || '✦', name: MASTERY_NAMES[m], line: o.line(m), mastery: m > 0, done: m > 0 && m <= done, needs: m > open ? MASTERY_NAMES[m - 1] : '' })) });
+}
+export interface Choice { chip: string; name: string; line: string; mastery: boolean; done: boolean; /** locked: the row to win with three stars first */ needs: string }
+/** The sheet itself: one row for each level of difficulty; `go` gets the row's index. */
+export function choiceSheet(o: { ui: HTMLElement; toast: (t: string) => void; name: string; rows: Choice[]; go: (i: number) => void }) {
   const sheet = document.createElement('div');
   sheet.className = 'mpick';
-  sheet.innerHTML = `<div class="panel" role="dialog" aria-label="Choose the mastery tier">
+  sheet.innerHTML = `<div class="panel ${o.rows.length > 4 ? 'many' : ''}" role="dialog" aria-label="Choose the difficulty">
       <h3>${esc(o.name)}</h3>
-      ${[0, 1, 2, 3].map((m) => {
-          const locked = m > open;
-          return `<button class="mopt ${locked ? 'locked' : ''}" data-m="${m}" ${locked ? 'aria-disabled="true"' : ''}>
-          <span class="mchip ${m && m <= done ? 'done' : m ? 'open' : 'normal'}">${m ? roman(m) : '✦'}</span>
-          <span><b>${MASTERY_NAMES[m]}${m && m <= done ? ' ★★★' : ''}</b><small>${locked ? `Win ${MASTERY_NAMES[m - 1]} with three stars to open it` : o.line(m)}</small></span></button>`;
-        }).join('')}
+      ${o.rows.map((r, i) => `<button class="mopt ${r.needs ? 'locked' : ''}" data-m="${i}" ${r.needs ? 'aria-disabled="true"' : ''}>
+          <span class="mchip ${r.mastery ? '' : 'normal'} ${r.done ? 'done' : r.mastery ? 'open' : ''}">${r.chip}</span>
+          <span><b>${r.name}${r.done ? ' ★★★' : ''}</b><small>${r.needs ? `Win ${r.needs} with three stars to open it` : r.line}</small></span></button>`).join('')}
       <button class="btn secondary small" data-close>Cancel</button></div>`;
   o.ui.appendChild(sheet);
   const close = () => sheet.remove();
@@ -66,7 +68,8 @@ export function masterySheet(o: { ui: HTMLElement; toast: (t: string) => void; n
     if (t === sheet || t.closest('[data-close]')) { close(); return; }
     const b = t.closest<HTMLElement>('.mopt');
     if (!b) return;
-    if (b.classList.contains('locked')) { o.toast(`Win ${MASTERY_NAMES[Number(b.dataset.m) - 1]} with three stars first`); return; }
+    const { needs } = o.rows[Number(b.dataset.m)];
+    if (needs) { o.toast(`Win ${needs} with three stars first`); return; }
     close();
     o.go(Number(b.dataset.m));
   });

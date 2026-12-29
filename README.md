@@ -323,7 +323,9 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
 - Jewel pegs use a custom shader. Brick pegs are curved glass segments that follow their arcs.
 - The gold play-field frame, bronze launcher and Grand Finale bowls are modelled in code.
 - Since build 269:
-  - **Rival Trail**: every rival is about equally strong (it weighs about 8 shots per turn, no longer 1 on the first stations). It gets harder only by mastery, chosen as in Local Co-op: Normal, Mastery I, II and III (about 8, 16, 32 and 64 shots). Three stars open the next tier; the third star asks for 2, 1.5, 1.25 or 1.1 times the rival's points (from Mastery I on with both rounds won).
+  - **Computer**: three strengths instead of five, *Easy*, *Medium* and *Hard* (4, 8 and 16 shots thought through per turn), in Local Duel, Local Co-op, the Rival Trail and the Wildwood Run.
+  - **Rival Trail**: every rival is about equally strong; how hard a match is, the player chooses: Easy, Medium, Hard and above them Mastery I, II and III (20, 24 and 28 shots; from Mastery II on the rival has one ball more per round). Three stars on Hard open Mastery I, three stars there the next. The third star asks for twice the rival's points on Easy and Medium, then for both rounds and 1.5 (Hard), 1.25 (I) or 1.1 times (II, III).
+  - **Wildwood Run**: a rival is Easy in the first season, Medium in the second, Hard in the third; in a run with a Mastery Tier it has 4 balls, the player 3.
   - The Rival Trail uses the level cards of the Hero Trail (map, portrait, stars); the line with the rivals beaten and the star total is gone.
   - Level cards of the Hero Trail, Quick Play and Duel are laid out like the Co-op cards, so name, number, best score and stars no longer overlap; the *Random Level* card is as large as the others.
   - The computer's balls wear the Standard ball trail, never the player's, and its Far Sight path is shown.

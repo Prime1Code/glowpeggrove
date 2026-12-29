@@ -4,9 +4,8 @@
 import { LEVELS } from './levels';
 import { heroById, heroImg } from './heroes';
 import { withTrailHint } from './balltrails';
-import { MASTERY_NAMES } from './bosses';
-import { levelCard, masterySheet, roman } from './levelcard';
-import { STATIONS, STAR_FACTOR, matchStars, roundRule, rivalStars, rivalMasteryDone, rivalMasteryOpen, allRivalsBeaten, stationOpen } from './rivaltrail';
+import { levelCard, choiceSheet, roman } from './levelcard';
+import { STATIONS, HARD, TRAIL_LEVELS, tierOf, trailShots, matchStars, roundRule, rivalStars, rivalMasteryDone, rivalMasteryOpen, allRivalsBeaten, stationOpen } from './rivaltrail';
 import type { App } from './main';
 import type { DuelScreens } from './duelscreens';
 
@@ -40,29 +39,35 @@ export function createRivalScreens(app: App & DuelScreens) {
     }));
   }
   /** what each star of a match asks for */
-  const starGoals = (hero: string, tier: number) => ['Win the match', 'Win both rounds', tier ? `Both rounds and ${STAR_FACTOR[tier]} times the points of ${heroById(hero).name}` : `Twice as many points as ${heroById(hero).name}`];
-  /** The mastery tier first (once one is open), then the rival. */
+  const starGoals = (hero: string, level: number) => {
+    const { star } = TRAIL_LEVELS[level], name = heroById(hero).name;
+    return ['Win the match', 'Win both rounds', star < 2 ? `Both rounds and ${star} times the points of ${name}` : `Twice as many points as ${name}`];
+  };
+  /** The level of difficulty first, then the rival. */
   function challenge(i: number) {
-    const p = profile(), hero = STATIONS[i].hero;
-    masterySheet({ ui, toast, name: heroById(hero).name, open: rivalMasteryOpen(p, hero), done: rivalMasteryDone(p, hero), go: (m) => rivalIntro(i, m),
-      line: (m) => m ? `Weighs ${['', 'twice', 'four times', 'eight times'][m]} as many shots · third star at ${STAR_FACTOR[m]} times the points` : 'The rival as it is · third star at twice the points' });
+    const p = profile(), hero = STATIONS[i].hero, open = rivalMasteryOpen(p, hero), done = rivalMasteryDone(p, hero);
+    choiceSheet({ ui, toast, name: heroById(hero).name, go: (level) => rivalIntro(i, level), rows: TRAIL_LEVELS.map((l, k) => {
+      const tier = tierOf(k);
+      return { chip: roman(tier) || l.name[0], name: l.name, mastery: tier > 0, done: tier > 0 ? tier <= done : k === HARD && done >= 0, needs: tier > open ? TRAIL_LEVELS[k - 1].name : '',
+        line: `Weighs ${trailShots(STATIONS[i], k)} shots${l.extra ? ` · +${l.extra} ball` : ''} · ★★★ at ${l.star}× the points` };
+    }) });
   }
 
   /** Before a match: who it is, the house rule and what the stars ask for. */
-  function rivalIntro(i: number, tier: number) {
+  function rivalIntro(i: number, level: number) {
     const s = STATIONS[i], hr = heroById(s.hero), L = LEVELS[s.level];
     renderer.setTheme(L);
     h(`<div class="screen">
       <div class="panel">
         <h2>${i + 1}. ${esc(hr.name)}</h2>
-        <p class="foot" style="margin:-8px 0 16px"><b>${MASTERY_NAMES[tier]}</b> · ${esc(L.name)} · two rounds</p>
+        <p class="foot" style="margin:-8px 0 16px"><b>${TRAIL_LEVELS[level].name}</b> · ${esc(L.name)} · two rounds${TRAIL_LEVELS[level].extra ? ` · ${esc(hr.name)} has ${TRAIL_LEVELS[level].extra} ball more in each` : ''}</p>
         <div class="intro-hero">
           <img src="${heroImg(hr)}" alt=""/>
           <div>
             <h3>${esc(hr.name)}, ${esc(app.rivalTitle(s.hero))}</h3>
             <p><i>“${esc(s.quote)}”</i></p>
             <p>House rule for both of you: <b style="color:var(--orange)">${esc(s.rule.short)}</b>. ${esc(s.rule.text)}</p>
-            <p class="star-goals">${starGoals(s.hero, tier).map((t, k) => `<span>${'<i class="star on"></i>'.repeat(k + 1)} ${t}</span>`).join('')}</p>
+            <p class="star-goals">${starGoals(s.hero, level).map((t, k) => `<span>${'<i class="star on"></i>'.repeat(k + 1)} ${t}</span>`).join('')}</p>
           </div>
         </div>
         <div class="row" style="margin-top:12px">
@@ -71,10 +76,10 @@ export function createRivalScreens(app: App & DuelScreens) {
         </div>
       </div></div>`);
     on('#b-back', rivalTrail);
-    on('#b-go', () => rivalHero(i, tier));
+    on('#b-go', () => rivalHero(i, level));
   }
 
-  function rivalHero(i: number, tier: number) {
+  function rivalHero(i: number, level: number) {
     const p = profile(), rival = heroById(STATIONS[i].hero);
     let sel = lastPick || RANDOM;
     if (sel !== RANDOM && !app.heroUnlocked(p, sel)) sel = RANDOM; // (another profile's choice)
@@ -86,28 +91,28 @@ export function createRivalScreens(app: App & DuelScreens) {
         <div class="heroes">${heroCards(p, sel)}</div>
         <div class="row" style="margin-top:18px"><button class="btn primary" id="b-go">Start the Match</button></div>
       </div></div>`);
-    on('#b-back', () => rivalIntro(i, tier));
+    on('#b-back', () => rivalIntro(i, level));
     const cards = ui.querySelectorAll<HTMLElement>('.hero-card');
     cards.forEach((el) => el.addEventListener('click', () => {
       if (el.dataset.locked === 'true') { toast(`${joinsText(el.dataset.id!)} of the Hero Trail.`); return; }
       sel = el.dataset.id!;
       cards.forEach((c) => c.classList.toggle('sel', c === el));
     }));
-    on('#b-go', () => { lastPick = sel; startMatch(i, sel, tier); });
+    on('#b-go', () => { lastPick = sel; startMatch(i, sel, level); });
   }
-  function startMatch(i: number, pick: string, tier: number) {
+  function startMatch(i: number, pick: string, level: number) {
     const s = STATIONS[i];
-    app.duelRun = { level: s.level, levelPick: s.level, picks: [pick, s.hero], heroes: [resolveHero(pick), s.hero], names: ['You', heroById(s.hero).name], round: 1, rounds: [], masteryTier: tier, station: i, rule: roundRule(s) };
+    app.duelRun = { level: s.level, levelPick: s.level, picks: [pick, s.hero], heroes: [resolveHero(pick), s.hero], names: ['You', heroById(s.hero).name], round: 1, rounds: [], masteryTier: tierOf(level), trailLevel: level, station: i, rule: roundRule(s) };
     startDuelRound();
   }
 
   /** A match is over: its stars go into the profile. Returns what the results card shows for it. */
-  function matchOver(i: number, tier: number, rounds: [number, number][]) {
-    const p = profile(), s = STATIONS[i], name = esc(heroById(s.hero).name), stars = matchStars(rounds, tier), had = rivalStars(p, s.hero), hadAll = allRivalsBeaten(p);
-    const openBefore = rivalMasteryOpen(p, s.hero);
+  function matchOver(i: number, level: number, rounds: [number, number][]) {
+    const p = profile(), s = STATIONS[i], name = esc(heroById(s.hero).name), stars = matchStars(rounds, level), had = rivalStars(p, s.hero), hadAll = allRivalsBeaten(p);
+    const { star } = TRAIL_LEVELS[level], openBefore = rivalMasteryOpen(p, s.hero);
     if (p && stars) {
       if (stars > had) p.rivals.stars[s.hero] = stars;
-      if (stars === 3) p.rivals.mastery[s.hero] = Math.max(rivalMasteryDone(p, s.hero), tier);
+      if (stars === 3 && level >= HARD) p.rivals.mastery[s.hero] = Math.max(rivalMasteryDone(p, s.hero), tierOf(level));
       persist();
     }
     const opened = rivalMasteryOpen(p, s.hero) > openBefore ? rivalMasteryOpen(p, s.hero) : 0;
@@ -115,13 +120,13 @@ export function createRivalScreens(app: App & DuelScreens) {
     const complete = !hadAll && allRivalsBeaten(p), next = stars > 0 && i + 1 < STATIONS.length ? heroById(STATIONS[i + 1].hero) : null;
     return {
       heading: complete ? 'Rival Trail Complete!' : stars ? `${name} is Beaten!` : me === rival ? "It's a Draw!" : `${name} Wins!`,
-      stars: `<div class="stars-row">${['Match', 'Both rounds', tier ? `${STAR_FACTOR[tier]} × points` : 'Twice the points'].map((t, k) => `<div class="star-slot"><i class="star ${k < stars ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${t}</small></div>`).join('')}</div>${stars > had && had ? '<div class="newbest">New Stars!</div>' : ''}`,
-      lines: `${complete ? `<p class="all-done">All ${STATIONS.length} rivals beaten.</p>` : ''}${!stars ? '<p class="foot">Losing costs nothing: try as often as you like.</p>' : stars < 3 ? `<p class="foot">Third star: ${tier ? `win both rounds and score ${STAR_FACTOR[tier]} times` : 'score twice'} as much as ${name} (${Math.ceil(STAR_FACTOR[tier] * rival).toLocaleString()} in this match).</p>` : ''}${opened ? `<div class="unlock"><span class="mchip done big">${roman(opened)}</span><span><b>${MASTERY_NAMES[opened]}</b> is open against ${name}!</span></div>` : ''}${next && !had ? `<div class="unlock"><img src="${heroImg(next)}" alt=""/><span>Next rival: <b>${esc(next.name)}</b>!</span></div>` : ''}`,
+      stars: `<div class="stars-row">${['Match', 'Both rounds', star < 2 ? `${star} × points` : 'Twice the points'].map((t, k) => `<div class="star-slot"><i class="star ${k < stars ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.28}s"></i><small>${t}</small></div>`).join('')}</div>${stars > had && had ? '<div class="newbest">New Stars!</div>' : ''}`,
+      lines: `${complete ? `<p class="all-done">All ${STATIONS.length} rivals beaten.</p>` : ''}${!stars ? '<p class="foot">Losing costs nothing: try as often as you like.</p>' : stars < 3 ? `<p class="foot">Third star: ${star < 2 ? `win both rounds and score ${star} times` : 'score twice'} as much as ${name} (${Math.ceil(star * rival).toLocaleString()} in this match).</p>` : ''}${opened ? `<div class="unlock"><span class="mchip done big">${roman(opened)}</span><span><b>${TRAIL_LEVELS[HARD + opened].name}</b> is open against ${name}!</span></div>` : ''}${next && !had ? `<div class="unlock"><img src="${heroImg(next)}" alt=""/><span>Next rival: <b>${esc(next.name)}</b>!</span></div>` : ''}`,
       buttons: `${next ? `<button class="btn primary" id="b-rnext">Next: ${esc(next.name)}</button>` : ''}<button class="btn ${next ? 'secondary' : 'primary'}" id="b-ragain">${stars ? 'Play Again' : 'Try Again'}</button><button class="btn secondary" id="b-rtrail">Rival Trail</button>`,
       wire: () => {
         const leave = () => { closeView(true); };
         on('#b-rnext', () => { leave(); app.duelRun = null; rivalTrail(); challenge(i + 1); });
-        on('#b-ragain', () => { const pick = app.duelRun!.picks[0]; closeView(); startMatch(i, pick, tier); });
+        on('#b-ragain', () => { const pick = app.duelRun!.picks[0]; closeView(); startMatch(i, pick, level); });
         on('#b-rtrail', () => { leave(); app.duelRun = null; rivalTrail(); });
       },
     };

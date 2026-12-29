@@ -112,7 +112,7 @@ export interface SaveSlot {
    *  src/balltrails.ts: which reward unlocks which trail may change between builds, an unlocked trail stays. */
   trails: string[];
   /** Rival Trail: the stars won from each rival (hero id -> 1 to 3; since structure 10) and the highest mastery tier won with
-   *  three stars (hero id -> 0, Normal, to 3; since structure 11) */
+   *  three stars (hero id -> 0, Hard, to 3; since structure 11) */
   rivals: { stars: Record<string, number>; mastery: Record<string, number> };
 }
 
@@ -203,7 +203,7 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   // each step brings a save one structure further, so every older save goes through every later step once
   let before208 = false;
-  // (structure 11 only adds `rivals.mastery`, which normalizeSlot fills in; without an entry three stars count as Normal won)
+  // (structure 11 only adds `rivals.mastery`, which normalizeSlot fills in)
   const to11 = (x: SaveSlot) => { x.v = SAVE_VERSION; return normalizeSlot(x); };
   const to10 = (x: SaveSlot) => to11(migrateTrails(x as unknown as Obj, before208));
   const to9 = (x: SaveSlot) => to10(migrateForkShot(x as unknown as Obj));

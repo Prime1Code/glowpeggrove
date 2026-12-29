@@ -46,11 +46,9 @@ export const tasteOf = (heroId: string): Taste => RIVAL_STYLES[heroId]?.taste ??
 /** How strong a computer player is: how many shots it thinks through before it fires. */
 export interface Strength { name: string; shots: number; text: string }
 export const STRENGTHS: Strength[] = [
-  { name: 'Seedling', shots: 1, text: 'Plays on instinct. Good for a first duel.' },
-  { name: 'Sprout', shots: 2, text: 'Weighs two shots before it fires.' },
-  { name: 'Sapling', shots: 4, text: 'Weighs four shots and watches the bucket.' },
-  { name: 'Oak', shots: 8, text: 'Weighs eight shots and plans free balls.' },
-  { name: 'Ancient', shots: 24, text: 'Weighs 24 shots. Finds nearly every opening.' },
+  { name: 'Easy', shots: 4, text: 'Weighs four shots before it fires.' },
+  { name: 'Medium', shots: 8, text: 'Weighs eight shots and plans free balls.' },
+  { name: 'Hard', shots: 16, text: 'Weighs 16 shots. Finds most openings.' },
 ];
 
 /** One planned shot: the aim, the physics step of the game it leaves at, and how early each flip of the paddles comes (seconds

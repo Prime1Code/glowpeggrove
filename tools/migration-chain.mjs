@@ -680,7 +680,7 @@ async function main() {
       const weird = S.loadSlot({ ...clone(ten), rivals: { stars: { nyx: 'x', lumi: 9, nova: 2 }, extra: 1 } }), none = S.loadSlot({ ...clone(ten), rivals: 5 });
       check('rivals: odd values: read as not beaten or 3 stars at most, unknown ones stay stored', RT.rivalStars(weird, 'nyx') === 0 && RT.rivalStars(weird, 'lumi') === 3 && weird.rivals.stars.nova === 2 && weird.rivals.extra === 1 && eq(none.rivals.stars, {}));
       check('rivals: stars of a match', RT.matchStars([[5, 6], [3, 1]]) === 1 && RT.matchStars([[5, 4], [3, 1]]) === 2 && RT.matchStars([[9, 5], [3, 1]]) === 3 && RT.matchStars([[5, 5], [3, 3]]) === 0 && RT.matchStars([[1, 9], [2, 1]]) === 0);
-      check('rivals: stars of a match on Mastery I: both rounds and 1.5 times the points', RT.matchStars([[6, 5], [6, 3]], 1) === 3 && RT.matchStars([[6, 5], [5, 3]], 1) === 2 && RT.matchStars([[4, 5], [20, 3]], 1) === 1);
+      check('rivals: stars of a match on Mastery I: both rounds and 1.25 times the points', RT.matchStars([[6, 5], [4, 3]], 3) === 3 && RT.matchStars([[6, 5], [3, 2.9]], 3) === 2 && RT.matchStars([[4, 5], [20, 3]], 3) === 1);
       // 3l. build 269 (structure 11): the highest mastery tier won with three stars against each rival (`rivals.mastery`)
       const v10 = { ...clone(ten), v: 10, name: 'Testprofil BP', trails: ['firefly'], ballTrail: 'firefly' }; delete v10.rivals.mastery;
       store([clone(v10), null, null]); await start(newest, null);
@@ -688,7 +688,8 @@ async function main() {
       check('rival mastery v10 -> 11: stars kept, an empty list added, all else unchanged', c1.v === S.SAVE_VERSION && eq(r1, { stars: r0.stars, mastery: {} }) && eq({ ...rest1, trails: 0 }, { ...rest0, trails: 0 }) && rest1.trails.includes('firefly'));
       check('rival mastery: a backup of the structure-10 saves was kept', (parse('glowpeg.backups') ?? []).some((q) => /"v":10/.test(q.saves) && /Testprofil BP/.test(q.saves)));
       const p1 = S.loadSlot(clone(c1)), three = all.find((x) => r0.stars[x] === 3), one = all.find((x) => r0.stars[x] === 1);
-      check('rival mastery: three stars open Mastery I, one star none', RT.rivalMasteryOpen(p1, three) === 1 && RT.rivalMasteryOpen(p1, one) === 0);
+      check('rival mastery: stars alone (builds 267, 268) open none, three on Hard open Mastery I', RT.rivalMasteryOpen(p1, three) === 0 && RT.rivalMasteryOpen(p1, one) === 0 && RT.rivalMasteryOpen({ rivals: { mastery: { [one]: 0 } } }, one) === 1);
+      check('rivals: a wayside match saved by build 267 or 268 gets a strength of today', eq([0, 1, 2, 3, 4, 'x'].map(W2.readStrength), [0, 0, 0, 1, 2, 0]) && eq([0, 1, 2].map((q) => W2.readStrength(W2.storeStrength(q))), [0, 1, 2]));
       p1.rivals.mastery[three] = 2; p1.rivals.mastery.nova = 1; store([clone(p1), null, null]); await start(newest, null); await start(newest, null);
       const p2 = S.loadSlot(clone(slotsNow()[0]));
       check('rival mastery: stored and read again after two starts, an unknown rival stays', eq(p2.rivals.mastery, { [three]: 2, nova: 1 }) && RT.rivalMasteryOpen(p2, three) === 3);

@@ -15,7 +15,7 @@ import { confetti, fmt, heroMedal } from './screenctx';
 import { DUEL_COLORS } from './viewshared';
 import { wareInner } from './relicmarkup';
 import {
-  RIVAL_BALLS, RIVAL_LEGEND, RIVAL_LEGEND_SALT, RIVAL_SALT, RIVAL_STAKE, choiceCount, count, curseField, fieldSources, relicById, relicChoices, rivalStrength, runMods, runSeed,
+  RIVAL_BALLS, RIVAL_LEGEND, RIVAL_LEGEND_SALT, RIVAL_SALT, RIVAL_STAKE, choiceCount, count, curseField, fieldSources, relicById, relicChoices, rivalBalls, rivalStrength, storeStrength, readStrength, runMods, runSeed,
   type RunState,
 } from './wildwood';
 import type { WildCore } from './wildscreens';
@@ -42,13 +42,15 @@ export function createWildRival(w: WildCore & WildShop) {
   const face = (id: string) => `<img src="${heroImg(heroById(id))}" alt="" class="round"/>`;
   const known = (R: RunState) => R.relics.filter((id) => relicById(id));
 
+  const ballsText = (R: RunState) => (rivalBalls(R) > RIVAL_BALLS ? `${RIVAL_BALLS} balls for you, ${rivalBalls(R)} for the rival` : `${RIVAL_BALLS} balls each`);
+
   /** What a match is about, as rows (the map's dialog and the challenge itself). `f`: the step the trail leads to. */
   function rivalRows(hero: string, f: number) {
     const R = run(), style = RIVAL_STYLES[hero];
     return `<div class="wm-rows">
       <div><span>Rival</span><span>${name(hero)}, ${esc(style?.title ?? heroById(hero).title)}</span></div>
-      <div><span>Strength</span><b>${STRENGTHS[rivalStrength(R, f)].name}</b></div>
-      <div><span>Match</span><span>One round, ${RIVAL_BALLS} balls each. Your relics and skills count.</span></div>
+      <div><span>Strength</span><b>${STRENGTHS[rivalStrength(f)].name}</b></div>
+      <div><span>Match</span><span>One round, ${ballsText(R)}. Your relics and skills count.</span></div>
       <div><span>Your stake</span><span>${count(RIVAL_STAKE, 'ball')}${R.balls > RIVAL_STAKE ? `: ${R.balls} → ${R.balls - RIVAL_STAKE}` : ''}</span></div>
       <div><span>Win</span><span>Your ${RIVAL_STAKE} balls come back. Choose a relic, Rare or better</span></div>
       <div class="wm-legend"><span>Legendary</span><span>✦ ${RIVAL_LEGEND * 100}% chance of a Legendary relic among them</span></div>
@@ -56,7 +58,7 @@ export function createWildRival(w: WildCore & WildShop) {
   }
   /** The challenge on the way: `ambush` if the rival stepped onto the trail. `walk`: the player walks on. */
   function rivalAsk(hero: string, f: number, ambush: boolean, take: () => void, walk: () => void) {
-    const words = WORDS[hero]?.[ambush ? 1 : 0];
+    const said = WORDS[hero]?.[ambush ? 1 : 0], words = rivalBalls(run()) > RIVAL_BALLS ? said?.replace('Three balls each', 'Three balls for you, four for me') : said;
     const box = document.createElement('div');
     box.className = 'screen wconfirm wm-dlg';
     box.innerHTML = `<div class="panel wild-panel wconfirm-box infobox"><div class="wm-head">${face(hero)}<div><div class="kick">${ambush ? `${name(hero)} steps onto the trail` : 'A rival at the wayside'}</div><h3>${ambush ? 'Ambush!' : name(hero)}</h3></div></div>
@@ -76,7 +78,7 @@ export function createWildRival(w: WildCore & WildShop) {
     // one of the rival's own levels, always the same one at this place
     const own = STATIONS.find((s) => s.hero === hero)?.level ?? 0;
     R.balls -= RIVAL_STAKE;
-    R.match = { hero, strength: rivalStrength(R, f), level: own };
+    R.match = { hero, strength: storeStrength(rivalStrength(f)), level: own };
     save();
     rivalPlay();
   }
@@ -88,13 +90,13 @@ export function createWildRival(w: WildCore & WildShop) {
     for (const s of fieldSources(calm)) addFieldPart(field, s.part);
     const extra: LevelExtras = {
       seed, mods: field, carry: true, relics: relicChips(R), label: 'Wildwood · Rival',
-      intro: [heroById(M.hero).name, `One round, ${RIVAL_BALLS} balls each`],
+      intro: [heroById(M.hero).name, `One round, ${ballsText(R)}`],
     };
     c.startExtraLevel(L, R.hero, 'wild', extra, rivalEnd, {
       run: R.seed, exit: () => { c.leaveLevel(); wildMenu(); },
       duel: {
-        heroes: [R.hero, M.hero], names: ['You', heroById(M.hero).name], first: 0, round: 1, rival: { side: 1, shots: (STRENGTHS[M.strength] ?? STRENGTHS[1]).shots },
-        own: { balls: [RIVAL_BALLS, RIVAL_BALLS], mods: [runMods(calm), {}], curses: [curseField(R), {}] },
+        heroes: [R.hero, M.hero], names: ['You', heroById(M.hero).name], first: 0, round: 1, rival: { side: 1, shots: STRENGTHS[readStrength(M.strength)].shots },
+        own: { balls: [RIVAL_BALLS, rivalBalls(R)], mods: [runMods(calm), {}], curses: [curseField(R), {}] },
       },
     });
   }

@@ -1,5 +1,6 @@
 // The Replays screens: recording a level, the list of saved and recent replays, watching and sharing one.
 
+import { trailBalls } from './rivaltrail';
 import type { DuelSetup, GameResult, LevelExtras } from './GameView';
 import type { LevelDef } from './levels';
 import { challengeById, challengeLevel } from './progress';
@@ -117,6 +118,7 @@ export function createReplayScreens(c: Ctx) {
       ...(hd.mode === 'coop' ? { coop: { balls: hd.balls ?? L.balls } } : {}),
       // the computer's side (it wore the Standard ball trail): the names the game gives in matches with it
       ...(P[1].name === 'Computer' || P[0].name === 'You' ? { rival: { side: 1, shots: 0 } } : {}),
+      ...(hd.mode === 'duel' && hd.mastery ? { own: { balls: trailBalls(hd.mastery) } } : {}),
     } : undefined;
     c.startExtraLevel(L, P[two ? first : 0].hero, 'replay', {
       seed: hd.seed, mods: shownMods(hd.mods), ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,

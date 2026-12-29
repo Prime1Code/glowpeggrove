@@ -10,7 +10,7 @@ import { heroById, heroImg } from './heroes';
 import { heroMedal } from './screenctx';
 import { audio } from './audio';
 import { RIVAL_STYLES, STRENGTHS } from './rivals';
-import { STATIONS, roundRule } from './rivaltrail';
+import { STATIONS, TRAIL_LEVELS, roundRule } from './rivaltrail';
 import { newTrailsHTML, trailsOf } from './balltrails';
 import type { RivalScreens } from './rivalscreens';
 import type { App } from './main';
@@ -128,7 +128,7 @@ export function createDuelScreens(app: App & { coopSelect(): void; randomBoss():
     const winner = !final ? -1 : t0 === t1 ? 2 : t0 > t1 ? 0 : 1;
     // this device's profile is player 1's: each round's shots count, the duel once it is decided
     const trailsBefore = trailsOf(p);
-    const M = final && d.station !== undefined ? app.matchOver(d.station, d.masteryTier ?? 0, d.rounds.map((rd) => [rd[0].score, rd[1].score])) : null;
+    const M = final && d.station !== undefined ? app.matchOver(d.station, d.trailLevel ?? 0, d.rounds.map((rd) => [rd[0].score, rd[1].score])) : null;
     track(d.station === undefined ? 'duel' : 'rivals', d.heroes[0], winner === 0, r.duel[0].stats, final);
     const heading = M ? M.heading : !final ? `Round ${d.round} Complete` : winner === 2 ? "It's a Draw!" : winner === 0 && d.cpu !== undefined ? 'You Win the Duel!' : `${d.names[winner as 0 | 1]} Wins!`;
     const rows = [0, 1].map((k) => {
@@ -147,7 +147,7 @@ export function createDuelScreens(app: App & { coopSelect(): void; randomBoss():
       <div class="res-card duel-card">
         ${heroMedal(heroById(d.heroes[winner === 1 ? 1 : 0]))}
         <div class="ribbon"><span>${M ? heading : esc(heading)}</span></div>
-        <div class="level-name">${esc(LEVELS[d.level].name)}${d.station !== undefined && d.masteryTier ? ` · ${MASTERY_NAMES[d.masteryTier]}` : ''}${r.won ? ' · cleared' : ''}</div>
+        <div class="level-name">${esc(LEVELS[d.level].name)}${d.station !== undefined ? ` · ${TRAIL_LEVELS[d.trailLevel ?? 0].name}` : ''}${r.won ? ' · cleared' : ''}</div>
         ${M?.stars ?? ''}
         <table class="duel-table">
           <thead><tr><th></th><th>Round 1</th><th>Round 2</th><th>Total</th></tr></thead>

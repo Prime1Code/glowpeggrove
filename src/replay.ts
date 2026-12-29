@@ -29,7 +29,7 @@ export interface ReplayHeader {
   mode: ReplayMode;
   /** level id (Hero Trail levels 0+, boss levels 100+, co-op maps 200+) */
   stage: number;
-  /** co-op: the mastery tier of the map */
+  /** co-op: the mastery tier of the map; duel: that of a Rival Trail match (the rival's extra ball) */
   mastery?: number;
   /** Daily Challenge: its date (YYYY-MM-DD) */
   day?: string;

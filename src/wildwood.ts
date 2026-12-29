@@ -294,9 +294,14 @@ export const RIVAL_LEGEND = 0.25, RIVAL_LEGEND_SALT = 2, RIVAL_SALT = 21;
 const AMBUSH_CHANCE = 0.1;
 /** the player can be asked for a match: enough balls for the stake, and a relic to lose */
 export const rivalReady = (run: RunState) => run.balls >= RIVAL_NEEDS && run.relics.some((id) => relicById(id));
-/** How strong a rival is on the way to step `f` (index of STRENGTHS in rivals.ts): Sprout, Sapling, Oak by season, one
- *  more with a Mastery Tier. */
-export const rivalStrength = (run: RunState, f: number) => 1 + Math.min(2, Math.max(0, SEASON_STEPS.findIndex((ss) => ss.includes(f)))) + (tierIndex(run.mastery) >= 0 ? 1 : 0);
+/** How strong a rival is on the way to step `f`: Easy, Medium, Hard by season (index of STRENGTHS in rivals.ts). */
+export const rivalStrength = (f: number) => Math.min(2, Math.max(0, SEASON_STEPS.findIndex((ss) => ss.includes(f))));
+/** `RunState.match.strength` keeps the scale of builds 267 and 268 (0 to 4, their Seedling to Ancient): Easy, Medium and
+ *  Hard are stored as 2, 3 and 4, so a match saved by either build is read right by the other. */
+export const storeStrength = (i: number) => i + 2;
+export const readStrength = (n: unknown) => (typeof n === 'number' ? Math.min(2, Math.max(0, Math.floor(n) - 2)) : 0);
+/** with a Mastery Tier the rival has a ball more than the player */
+export const rivalBalls = (run: RunState) => RIVAL_BALLS + (tierIndex(run.mastery) >= 0 ? 1 : 0);
 /** One rival beside a trail in each season, where there is room (never on a trail with another Wayside Stop). Drawn with
  *  dice of their own after the map is made, so the map itself is the same as before. */
 export function placeRivals(map: MapNode[][], seed: number, own: readonly string[]) {
@@ -359,8 +364,8 @@ export interface RunState {
   trail?: { f: number; i: number };
   /** the Wayside Stop the player stands at (its wayKey): its shop (`shop`) or shrine */
   stop?: string;
-  /** the match against a rival not settled yet (since build 267; its stake is paid): the rival, how strong (index of
-   *  STRENGTHS), the level; `lost`: the relic is still to be given up */
+  /** the match against a rival not settled yet (since build 267; its stake is paid): the rival, how strong (see
+   *  storeStrength), the level; `lost`: the relic is still to be given up */
   match?: { hero: string; strength: number; level: number; lost?: boolean };
   /** the trail of this run's one ambush (trailKey) */
   ambush?: string;
