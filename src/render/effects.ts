@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import * as S from './shaders';
 import { HERO_ANIM } from './heroAnim';
 import { type Game } from '../game/Game';
-import { ARROW_SPEED } from '../game/rules';
+import { ARROW_SPEED, BALL_R } from '../game/rules';
 import { MAX_PARTICLES, BASE, SHOW_HERO } from './materials';
 import type { Renderer } from './Renderer';
 
@@ -76,7 +76,8 @@ export const effectMethods = {
     const gm = L.glow.material as THREE.SpriteMaterial, hm = L.halo.material as THREE.SpriteMaterial;
     const pulse = 0.5 + 0.5 * Math.sin(t * 6);
     L.ball.material = power === 'emberball' ? L.fire : L.plain;
-    L.ball.scale.setScalar(power === 'emberball' ? 1.6 : 1);
+    // the size it will fly with (Puffball, Giant Ball); the Emberball keeps its own drawn size
+    L.ball.scale.setScalar(power === 'emberball' ? 1.6 : g.shotRadius(false) / BALL_R);
     L.halo.visible = !!power;
     const style: Record<string, [string, number]> = { emberball: ['#ff6a10', 4.4], farsight: ['#7fd8ff', 2.4], lilypad: ['#6ef0b0', 2.4], vinechain: ['#9aff6a', 2.4], arrow: ['#d8ff8a', 2.4] };
     const [col, size] = power && style[power] ? style[power] : ['#fff0c0', 1.0];
