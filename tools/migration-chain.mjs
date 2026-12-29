@@ -679,8 +679,8 @@ async function main() {
       check('rivals: the eleventh unlocks Champion\'s Banner, announced once', RT.allRivalsBeaten(eleven) && T.trailsOf(eleven).has('banner') && /Champion/.test(T.newTrailsHTML(had, eleven)) && T.newTrailsHTML(T.trailsOf(eleven), eleven) === '');
       const weird = S.loadSlot({ ...clone(ten), rivals: { stars: { nyx: 'x', lumi: 9, nova: 2 }, extra: 1 } }), none = S.loadSlot({ ...clone(ten), rivals: 5 });
       check('rivals: odd values: read as not beaten or 3 stars at most, unknown ones stay stored', RT.rivalStars(weird, 'nyx') === 0 && RT.rivalStars(weird, 'lumi') === 3 && weird.rivals.stars.nova === 2 && weird.rivals.extra === 1 && eq(none.rivals.stars, {}));
-      check('rivals: stars of a match', RT.matchStars([[5, 6], [3, 1]]) === 1 && RT.matchStars([[5, 4], [3, 1]]) === 2 && RT.matchStars([[9, 5], [3, 1]]) === 3 && RT.matchStars([[5, 5], [3, 3]]) === 0 && RT.matchStars([[1, 9], [2, 1]]) === 0);
-      check('rivals: stars of a match on Mastery I: both rounds and 1.25 times the points', RT.matchStars([[6, 5], [4, 3]], 1) === 3 && RT.matchStars([[6, 5], [3, 2.9]], 1) === 2 && RT.matchStars([[4, 5], [20, 3]], 1) === 1);
+      check('rivals: stars of a match', RT.matchStars([[5, 6], [3, 1]], 20) === 1 && RT.matchStars([[5, 4], [3, 1]], 20) === 2 && RT.matchStars([[9, 5], [3, 1]], 12) === 3 && RT.matchStars([[4, 5], [9, 1]], 13) === 3 && RT.matchStars([[5, 5], [3, 3]], 1) === 0 && RT.matchStars([[1, 9], [2, 1]], 1) === 0);
+      check('rivals: every station has a goal for the third star', RT.STATIONS.length === 11 && RT.STATIONS.every((x) => x.goal >= 10000));
       // 3l. build 269 (structure 11): the highest mastery tier won with three stars against each rival (`rivals.mastery`)
       const v10 = { ...clone(ten), v: 10, name: 'Testprofil BP', trails: ['firefly'], ballTrail: 'firefly' }; delete v10.rivals.mastery;
       store([clone(v10), null, null]); await start(newest, null);

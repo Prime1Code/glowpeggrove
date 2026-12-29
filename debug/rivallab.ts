@@ -160,6 +160,23 @@ if (mode === 'coop') { // coop <n> <n> <count> <offset> [mastery] [boss] [ball] 
   }
   console.log(`co-op ${na}+${nb} mastery ${m ?? 0} worth ${boss ? [boss, ball, orange] : 'default'}: ${won}/${count} won, boss health left ${(100 * hp / +count).toFixed(0)}%, balls left when won ${(bal / Math.max(1, won)).toFixed(1)}, exact ${exact}/${plans}, ${Math.round((performance.now() - t0) / 1000)}s | ${lines.join(', ')}`);
 }
+if (mode === 'goal') { // goal <tier> <player n> <count> <station offset> <station step> [seed]: the player's points in each match of a station (negative: lost)
+  const [tier, n, count, off, by, seed] = a;
+  for (let k = +off; k < STATIONS.length; k += +by) {
+    const s = STATIONS[k], all: number[] = [], t = sum();
+    for (let i = 0; i < +count; i++) {
+      const j = i + +(seed ?? 0), r = mulberry32(j * 31 + k), h = HEROES[(j * 4 + 1) % 11].id, m = [0, 0];
+      for (const first of [0, 1]) {
+        const rule = s.rule.wheel ? WHEEL_RULES[(j + first * 3) % WHEEL_RULES.length] : s.rule;
+        const g = new Game(LEVELS[s.level], first ? s.hero : h, ev, undefined, 8000 + j * 2 + first, rule.mods); g.settingsSlowMo = false; g.startDuel([h, s.hero], trailBalls(+tier), first as 0 | 1);
+        run(g, () => (g.duel!.turn ? { n: trailShots(s, +tier), taste: tasteOf(s.hero) } : { n: +n, taste: NEUTRAL }), r);
+        g.duelSides.forEach((x, q) => { m[q] += x.score; add(t, x.stats); });
+      }
+      all.push(m[0] > m[1] ? m[0] : -m[0]);
+    }
+    console.log(JSON.stringify({ hero: s.hero, tier: +tier, n: +n, points: all, longShots: t.longShots, bankShots: t.bankShots }));
+  }
+}
 if (mode === 'ends') { // ends <duel|own|coop> <n> <tries> <hero offset> <hero step>: does a round end? Few orange pegs left, the other player with and without balls
   const [kind, n, tries, off, by] = a;
   for (let k = +off; k < HEROES.length; k += +by) {
