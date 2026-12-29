@@ -78,5 +78,6 @@ node node_modules/.rivallab/rivallab.js coop 8 8 11 0        # both players of a
 node node_modules/.rivallab/rivallab.js cost 24              # how long a turn's thinking takes
 node node_modules/.rivallab/rivallab.js station 11 0         # every match of the Rival Trail with its house rule
 node node_modules/.rivallab/rivallab.js trail 0 8 8 0 4      # Rival Trail: every 4th rival on a mastery tier against a yardstick of 8 shots
+node node_modules/.rivallab/rivallab.js ends duel 8 4 0 1       # does every round end? (duel, own: as in the Wildwood, coop)
 node node_modules/.rivallab/rivallab.js way 4 12 0           # wayside matches with random relics and curses
 ```

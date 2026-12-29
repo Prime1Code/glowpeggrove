@@ -159,6 +159,32 @@ if (mode === 'coop') { // coop <n> <n> <count> <offset> [mastery] [boss] [ball] 
   }
   console.log(`co-op ${na}+${nb} mastery ${m ?? 0} worth ${boss ? [boss, ball, orange] : 'default'}: ${won}/${count} won, boss health left ${(100 * hp / +count).toFixed(0)}%, balls left when won ${(bal / Math.max(1, won)).toFixed(1)}, exact ${exact}/${plans}, ${Math.round((performance.now() - t0) / 1000)}s | ${lines.join(', ')}`);
 }
+if (mode === 'ends') { // ends <duel|own|coop> <n> <tries> <hero offset> <hero step>: does a round end? Few orange pegs left, the other player with and without balls
+  const [kind, n, tries, off, by] = a;
+  for (let k = +off; k < HEROES.length; k += +by) {
+    const h = HEROES[k].id; let games = 0, open = 0, most = 0, all = 0, idle = 0;
+    for (let i = 0; i < +tries; i++) for (const left of [1, 3]) for (const other of [0, 2]) {
+      const coop = kind === 'coop', j = i * 13 + k * 7 + left, L = coop ? coopLevel(200 + (j % COOP_LEVELS.length), 0) : LEVELS[j % LEVELS.length], r = mulberry32(j + other * 100);
+      const g = new Game(L, h, ev, undefined, 5000 + j, i % 2 ? { bucketScale: 1.4 } : {}); g.settingsSlowMo = false; if (coop) g.coop = true;
+      g.startDuel([h, h], coop ? L.balls : kind === 'own' ? 3 : 5, 1);
+      // all but a few orange pegs already gone, and most of the blue ones
+      let keep = left; for (const p of g.pegs) if (!p.def.boss && !p.removed && (p.kind === 'orange' ? keep-- <= 0 : r() < 0.6)) { p.lit = true; p.removed = true; }
+      const ws = g.buildWorld(g.captureState(), false, false); g.world = ws.world; g.bucketBody = ws.bucket; g.adoptWorld(ws);
+      g.duel!.sides[0].balls = other; let shots = 0, dry = 0, run0 = 0; games++;
+      while (g.state !== 'won' && g.state !== 'lost' && shots < 60) {
+        if (g.state === 'aim') {
+          const cpu = g.duel!.turn === 1, t = think(g, cpu ? +n : 4, cpu ? tasteOf(h) : NEUTRAL, r); let x = t.next(); while (!x.done) x = t.next();
+          const was = g.shotIndex, before = g.score; play(g, x.value); while (g.shotIndex === was) g.update(0.05); settle(g); g.pilot = null; shots++;
+          if (cpu) { run0 = g.score - before <= 100 ? run0 + 1 : 0; dry = Math.max(dry, run0); }
+        }
+        g.update(0.05);
+      }
+      if (shots >= 60) open++; most = Math.max(most, shots); all += shots; idle = Math.max(idle, dry);
+    }
+    console.log(`${kind} n=${n} ${h.padEnd(9)} not ended after 60 shots: ${open}/${games}, shots ${(all / games).toFixed(1)} on average, ${most} at most, longest run of empty shots ${idle}`);
+  }
+  console.log(`${Math.round((performance.now() - t0) / 1000)}s`);
+}
 if (mode === 'cost') { // cost <n>: how long thinking takes, and the longest single step of it
   const n = +a[0]; let all = 0, max = 0, turns = 0; const steps: number[] = [];
   for (let i = 0; i < 12; i++) {
