@@ -94,6 +94,8 @@ export interface Ball {
   lastHitX: number;
   lastHitY: number;
   hasHit: boolean;
+  /** the last peg this ball hit was an orange one (Long Shot) */
+  lastOrange?: boolean;
   /** has bounced off a flipper (its speed is capped from then on) */
   flipped?: boolean;
   /** touched a wall since its last peg hit (for bank shots) */

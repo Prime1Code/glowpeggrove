@@ -119,7 +119,7 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - Big single-shot scores also earn free balls.
   - When a shot hits nothing, a lucky coin toss can give one.
 - **Tricks** (a tenth in a duel):
-  - **Long Shot** (+25,000): an orange peg hit far from the previous peg.
+  - **Long Shot** (+25,000): from one orange peg far across the field straight to the next orange peg (until build 269 the first one could be of any colour); off a side wall on the way it is a Bank Shot as well.
   - **Bank Shot** (+5,000): off a side wall straight into an orange peg.
   - **Orange Rush**: 5 / 7 / 10 orange pegs in one shot pay +10,000 / +15,000 / +25,000 (Orange Rush, Orange Frenzy, Orange Avalanche).
   - **Whirlwind**: 5 / 7 / 9 pegs hit by the ball itself within 0.45 s pay +7,500 / +12,500 / +20,000 (Whirlwind, Tornado, Hurricane); powers and the fireball do not count.
@@ -323,6 +323,11 @@ There are **11 heroes**. A green peg triggers the hero's power: a glowing spark 
   - animated hero sprites (idle and attack)
 - Jewel pegs use a custom shader. Brick pegs are curved glass segments that follow their arcs.
 - The gold play-field frame, bronze launcher and Grand Finale bowls are modelled in code.
+- Since build 270:
+  - **Rival Trail**: no choice of difficulty any more. Every rival plays on Normal (about 8 shots thought through per turn, as strong as *Medium*); only once it is beaten with three stars, the choice of Normal and Mastery I, II and III appears before the match, as in Local Co-op. Three stars won in earlier builds count. The mastery tiers are as in build 269.
+  - **Third star** on the Rival Trail: the match won with a fixed number of points in both rounds together, one per rival and the same on every mastery tier (20,000 to 30,000), no longer a multiple of the rival's points. Stars already won stay.
+  - **Long Shot**: only from an orange peg straight to another orange peg, in every mode.
+  - Fixed: texts of the same moment (a Long Shot that is a Bank Shot too, the peg's points, coins) no longer lie on top of each other; they stand one above the other.
 - Since build 269:
   - **Computer**: three strengths instead of five, *Easy*, *Medium* and *Hard* (4, 8 and 16 shots thought through per turn), in Local Duel, Local Co-op, the Rival Trail and the Wildwood Run.
   - **Rival Trail**: every rival is about equally strong; how hard a match is, the player chooses: Easy, Medium, Hard and above them Mastery I, II and III (20, 24 and 28 shots; from Mastery II on the rival has one ball more per round). Three stars on Hard open Mastery I, three stars there the next. The third star asks for twice the rival's points on Easy and Medium, then for both rounds and 1.5 (Hard), 1.25 (I) or 1.1 times (II, III).

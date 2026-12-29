@@ -1,6 +1,6 @@
 import { STRENGTHS } from './rivals';
 import { levelCard } from './levelcard';
-import { STATIONS, TRAIL_LEVELS, trailBalls, trailShots, WHEEL_RULES, type HouseRule } from './rivaltrail';
+import { STATIONS, trailBalls, trailShots, WHEEL_RULES, type HouseRule } from './rivaltrail';
 import { createRivalScreens, type RivalScreens } from './rivalscreens';
 import './style.css';
 import { Renderer } from './render/Renderer';
@@ -20,7 +20,7 @@ import type { MenuScreens } from './menuscreens';
 import type { EndlessScreens } from './endlessscreens';
 import type { OnlineScreens } from './onlinescreens';
 import { createWildwoodScreens } from './wildscreens';
-import { coopLevel, levelById } from './bosses';
+import { MASTERY_NAMES, coopLevel, levelById } from './bosses';
 import { takeReplayHash, setReplayOwner, initReplays, type ReplayRecorder, type ReplayHash } from './replay';
 import type { LevelDef } from './levels';
 import { Room, validRoomKey, ROOM_CODE } from './net/room';
@@ -92,7 +92,7 @@ const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
 /** the Duel being played: level, heroes, round (1 or 2) and the finished rounds */
 /** `picks` keeps what the players chose ('random' included), `heroes` who actually plays (a random pick is drawn
  *  when the duel starts, and drawn again for a rematch). */
-let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][]; coop?: boolean; masteryTier?: number; /** Player 2 is the computer: its strength (index of STRENGTHS) */ cpu?: number; /** a match on the Rival Trail: its level of difficulty (index of TRAIL_LEVELS), its station and the house rule of this round */ trailLevel?: number; station?: number; rule?: HouseRule } | null = null;
+let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][]; coop?: boolean; masteryTier?: number; /** Player 2 is the computer: its strength (index of STRENGTHS) */ cpu?: number; /** a match on the Rival Trail (at mastery `masteryTier`): its station and the house rule of this round */ station?: number; rule?: HouseRule } | null = null;
 let currentChallenge: Challenge | null = null;
 /** the level started through startLevel (daily, Wildwood, replays): what its end and pause menu do */
 let levelHooks: { end: (r: GameResult) => void; exit?: () => void; restart?: () => void } | null = null;
@@ -548,7 +548,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   const L0 = m === 'online' && net?.L.kind === 'coop' ? coopLevel(i, net.L.mastery ?? 0) : m === 'duel' && duelRun?.coop ? coopLevel(i, duelRun.masteryTier ?? 0) : levelById(i);
   renderer.setTheme(L0);
   const L = challengeLevel(L0, currentChallenge, BUILD);
-  const rivalShots = m !== 'duel' || !duelRun ? 0 : duelRun.station !== undefined ? trailShots(STATIONS[duelRun.station], duelRun.trailLevel ?? 0) : duelRun.cpu !== undefined ? STRENGTHS[duelRun.cpu].shots : 0;
+  const rivalShots = m !== 'duel' || !duelRun ? 0 : duelRun.station !== undefined ? trailShots(STATIONS[duelRun.station], duelRun.masteryTier ?? 0) : duelRun.cpu !== undefined ? STRENGTHS[duelRun.cpu].shots : 0;
   const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(rivalShots ? { rival: { side: 1, shots: rivalShots } } : {}), ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
   // every game started fresh is recorded (a resumed save is not: its start is gone)
   const extra: LevelExtras = {};
@@ -569,7 +569,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     if (duel) {
       const coop = !!duel.coop;
       recording = replays.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
-        sub: match ? `Rival Trail · ${TRAIL_LEVELS[match.trailLevel ?? 0].name} · Round ${duel.round}` : coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
+        sub: match ? `Rival Trail${match.masteryTier ? ` · ${MASTERY_NAMES[match.masteryTier]}` : ''} · Round ${duel.round}` : coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
         ...(coop ? { balls: typeof duel.coop!.balls === 'number' ? duel.coop!.balls : duel.coop!.balls[0], ...(masteryTier ? { mastery: masteryTier } : {}) } : { balls: DUEL_BALLS, ...(match?.masteryTier ? { mastery: match.masteryTier } : {}) }),
       });
     } else if (m === 'endless' && run) {

@@ -76,7 +76,7 @@ export const CHALLENGES: Challenge[] = [
   { id: 'purple', name: 'Violet Streak', desc: 'Hit the purple peg 3 times.', level: 2, hero: 'ember', goal: 'purple', n: 3 },
   { id: 'bucket', name: 'Bucket Juggler', desc: 'Catch 3 balls in the moving bucket.', level: 3, hero: 'grumble', goal: 'bucket', n: 3 },
   { id: 'bigshot', name: 'Big Shot', desc: 'Score 25,000 points with a single ball.', level: 2, hero: 'ember', goal: 'shotScore', n: 25000 },
-  { id: 'long', name: 'Long Shot', desc: 'Fly across the field and hit an orange peg far from your last hit.', level: 4, hero: 'bog', goal: 'longShots', n: 1 },
+  { id: 'long', name: 'Long Shot', desc: 'Hit an orange peg, then fly far across the field straight to another one.', level: 4, hero: 'bog', goal: 'longShots', n: 1 },
   { id: 'power', name: 'Quattro Power', desc: 'Trigger your hero power 4 times. This level has 4 green pegs.', level: 5, hero: 'mossbeard', green: { n: 2, since: 206 }, goal: 'powers', n: 4 },
   { id: 'free', name: 'Free Spirit', desc: 'Earn 3 free balls.', level: 3, hero: 'grumble', goal: 'freeBalls', n: 3 },
   { id: 'sprint', name: 'Eight Ball Sprint', desc: 'Clear the level with only 8 balls.', level: 1, hero: 'lumi', balls: 8, goal: 'win', n: 1 },

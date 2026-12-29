@@ -112,7 +112,7 @@ export interface SaveSlot {
    *  src/balltrails.ts: which reward unlocks which trail may change between builds, an unlocked trail stays. */
   trails: string[];
   /** Rival Trail: the stars won from each rival (hero id -> 1 to 3; since structure 10) and the highest mastery tier won with
-   *  three stars (hero id -> 0, Hard, to 3; since structure 11) */
+   *  three stars (hero id -> 0, Normal, to 3; since structure 11) */
   rivals: { stars: Record<string, number>; mastery: Record<string, number> };
 }
 

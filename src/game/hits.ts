@@ -42,10 +42,10 @@ export const hitMethods = {
     // rewards (relics, skills): the last ball's, then the lit peg's (ball clones, charges, points, coins)
     this.rewards.onPeg(peg, ball, chained);
 
-    // Long shot: big distance between consecutive hits with a lit orange.
+    // Long shot: from one orange peg far across the field straight to the next (a wall between them makes it a bank shot too).
     if (ball && !chained) {
       const d = Math.hypot(peg.x - ball.lastHitX, peg.y - ball.lastHitY);
-      if (ball.hasHit && d > 8.5 && peg.kind === 'orange') {
+      if (ball.lastOrange && d > 8.5 && peg.kind === 'orange') {
         this.trick('longShot', 1, 25000, peg, ball, (pts) => this.ev.popup(`Long Shot! +${pts.toLocaleString('en-US')}`, peg.x, peg.y + 0.8, '#ffe066', true));
       }
       // Bank shot: off a wall straight into an orange peg.
@@ -56,6 +56,7 @@ export const hitMethods = {
       ball.lastHitX = peg.x;
       ball.lastHitY = peg.y;
       ball.hasHit = true;
+      ball.lastOrange = peg.kind === 'orange';
     }
 
     if (peg.kind === 'purple') {

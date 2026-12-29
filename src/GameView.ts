@@ -137,6 +137,8 @@ export class GameView {
   private pointerDown = false;
   private bowlLabels: HTMLElement[] = [];
   private winTimer = 0;
+  /** score popups on the screen: middle, half width, height, since when (ms) and for how long */
+  popups: { x: number; y: number; half: number; h: number; big: boolean; born: number; ms: number }[] = [];
   private fireworksLeft = 0;
   private fireworkT = 0;
   private bonusT = 0;
