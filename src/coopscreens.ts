@@ -10,7 +10,7 @@ import { PEG_ART } from './wildview';
 import { heroById, heroImg } from './heroes';
 import { heroMedal } from './screenctx';
 import { audio } from './audio';
-import { ICONS } from './icons';
+import { levelCard, masterySheet, roman } from './levelcard';
 import { starsFor } from './progress';
 import type { App } from './main';
 import type { DuelScreens } from './duelscreens';
@@ -115,50 +115,23 @@ export function createCoopScreens(app: App & DuelScreens) {
   const masteryDone = (i: number) => profile()?.coop.mastery[i] ?? ((profile()?.coop.stars[i] ?? 0) >= 3 ? 0 : -1);
   /** A co-op map with mastery open: choose the mastery tier first (a small sheet over the map list); without: straight on. */
   function pickMastery(id: number, go: (m: number) => void) {
-    const i = id - 200, open = masteryOpen(i), done = masteryDone(i);
-    if (open <= 0) { go(0); return; }
-    const L = levelById(id), hp = coopBossInfo(id).hp;
+    const i = id - 200;
+    const hp = coopBossInfo(id).hp;
     const hpAt = (m: number) => coopLevel(id, m).pegs.reduce((s, p) => s + (p.boss?.hp ?? 0), 0);
     const line = (m: number) => m === 0 ? `The map as it is · ${hp} HP`
       : `${hpAt(m)} HP · uses a skill every ${masteryEvery(m) === 2 ? '2nd' : masteryEvery(m) === 3 ? '3rd' : '4th'} shot · +${m} red peg${m > 1 ? 's' : ''}${m >= 2 ? ' · +1 green peg' : ''}`;
-    const sheet = document.createElement('div');
-    sheet.className = 'mpick';
-    sheet.innerHTML = `<div class="panel" role="dialog" aria-label="Choose the mastery tier">
-      <h3>${esc(L.name)}</h3>
-      ${[0, 1, 2, 3].map((m) => {
-          const locked = m > open;
-          return `<button class="mopt ${locked ? 'locked' : ''}" data-m="${m}" ${locked ? 'aria-disabled="true"' : ''}>
-          <span class="mchip ${m && m <= done ? 'done' : m ? 'open' : 'normal'}">${m ? roman(m) : '✦'}</span>
-          <span><b>${MASTERY_NAMES[m]}${m && m <= done ? ' ★★★' : ''}</b><small>${locked ? `Win ${MASTERY_NAMES[m - 1]} with three stars to open it` : line(m)}</small></span></button>`;
-        }).join('')}
-      <button class="btn secondary small" data-close>Cancel</button></div>`;
-    ui.appendChild(sheet);
-    const close = () => sheet.remove();
-    sheet.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      if (t === sheet || t.closest('[data-close]')) { close(); return; }
-      const b = t.closest<HTMLElement>('.mopt');
-      if (!b) return;
-      if (b.classList.contains('locked')) { toast(`Win ${MASTERY_NAMES[Number(b.dataset.m) - 1]} with three stars first`); return; }
-      close();
-      go(Number(b.dataset.m));
-    });
+    masterySheet({ ui, toast, name: levelById(id).name, open: masteryOpen(i), done: masteryDone(i), line, go });
   }
-  /** Short score for small cards: 174,530 → 175K, 1,234,567 → 1.23M. */
-  const compact = (n: number) => n < 10000 ? n.toLocaleString('en') : n < 1e6 ? `${Math.round(n / 1000)}K` : `${(n / 1e6).toFixed(n < 1e7 ? 2 : 1)}M`;
-  const roman = (m: number) => ['', 'I', 'II', 'III'][m] ?? '';
   function coopCards(sel: number) {
     const won = coopWonSet();
     return COOP_LEVELS.map((Lv, i) => {
-      const b = coopBossInfo(Lv.id), locked = !coopIsOpen(i);
-      const rec = profile()?.coop, best = rec?.best[i] ?? 0, nStars = rec?.stars[i] ?? 0;
-      return `<div class="level-card coop ${Lv.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-i="${Lv.id}" ${locked ? 'data-locked="1"' : ''} style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
-      <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
-      <div class="name">${esc(Lv.name)}</div><div class="sub">${esc(b.name)} · ${b.hp} HP${Lv.red ? ` · <img class="red-dot" src="${PEG_ART.red}" alt="Red pegs" title="Red pegs"/>` : ''}</div>
-      <div class="cfoot"><div class="best"${best ? ` title="Best: ${best.toLocaleString()}"` : ''}>${locked ? 'Locked' : best ? `Best <b>${compact(best)}</b>` : won.has(i) ? 'Defeated ✦' : 'New!'}</div>
-      ${locked ? '' : `<div class="stars" title="Team stars at ${Lv.stars.map((t) => t.toLocaleString()).join(' / ')} points">${[0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('')}</div>`}</div>
-      ${!locked && masteryOpen(i) > 0 ? `<div class="mast" title="Mastery: ${masteryDone(i) > 0 ? `${MASTERY_NAMES[masteryDone(i)]} won with three stars` : 'Mastery I is open'}">${[1, 2, 3].map((m) => `<i class="mchip mini ${m <= masteryDone(i) ? 'done' : m <= masteryOpen(i) ? 'open' : ''}">${roman(m)}</i>`).join('')}</div>` : ''}
-      ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
+      const b = coopBossInfo(Lv.id), rec = profile()?.coop;
+      return levelCard({
+        i: Lv.id, num: i + 1, hero: Lv.heroId, bg: `${BG}${Lv.theme.bg}_thumb.webp`, name: Lv.name, locked: !coopIsOpen(i), sel: Lv.id === sel,
+        sub: `${esc(b.name)} · ${b.hp} HP${Lv.red ? ` · <img class="red-dot" src="${PEG_ART.red}" alt="Red pegs" title="Red pegs"/>` : ''}`,
+        best: rec?.best[i], note: won.has(i) ? 'Defeated ✦' : 'New!', stars: rec?.stars[i] ?? 0,
+        starsTitle: `Team stars at ${Lv.stars.map((t) => t.toLocaleString()).join(' / ')} points`, mastery: { open: masteryOpen(i), done: masteryDone(i) },
+      });
     }).join('');
   }
   /** The co-op results card (local and online). */

@@ -1,6 +1,7 @@
 // Online Duel and Co-op: the room menu, the lobby, the rounds and the results of two devices in one room. Made by
 // main.ts, which hands over what the screens share as `app`.
 
+import { levelCard } from './levelcard';
 import { type GameResult } from './GameView';
 import { DUEL_COLORS, DUEL_BALLS } from './viewshared';
 import { type CoopLink } from './wildscreens';
@@ -428,10 +429,7 @@ export function createOnlineScreens(app: App & CoopScreens & MenuScreens) {
         <div class="level-grid">${coopCards(L.stage)}</div>`;
       } else if (n.host) {
         const cards = LEVELS.map((Lv, i) => {
-          const locked = i > (p?.herotrail.unlocked ?? 0);
-          return `<div class="level-card ${locked ? 'locked' : ''} ${i === L.stage ? 'sel' : ''}" data-i="${i}" style="--bgimg:url(${BG}${Lv.theme.bg}_thumb.webp)">
-          <div class="num">${i + 1}</div><img class="hero" src="${heroImg(heroById(Lv.heroId))}" alt=""/>
-          <div class="name">${Lv.name}</div><div class="sub">${Lv.subtitle}</div>${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}</div>`;
+          return levelCard({ i, num: i + 1, hero: Lv.heroId, bg: `${BG}${Lv.theme.bg}_thumb.webp`, name: Lv.name, sub: Lv.subtitle, locked: i > (p?.herotrail.unlocked ?? 0), sel: i === L.stage, note: '' });
         }).join('');
         body = `<h3>Choose the level</h3>
         <div class="level-grid">

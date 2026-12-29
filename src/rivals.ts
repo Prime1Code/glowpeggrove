@@ -158,13 +158,18 @@ export function* tryShot(g: Game, p: Plan, at: WireKin, taste: Taste, worth: Wor
     orange: d('orange'), longShot: d('longShots'), bankShot: d('bankShots'), rush: d('rushes'), whirl: d('whirls'), purple: d('purple'), green: d('greens'),
     peg: d('pegsHit'), bucket: d('bucket'), loner: c.finaleActive ? 0 : lit.filter((q) => alone(g.pegs[q.id])).length, air: c.time - at.time, flip: pad.flips,
   };
-  for (const [k, n] of Object.entries(taste.likes)) v += p.feats[k as keyof Feats] * n;
+  // (its taste counts less towards the end too: a rival that loves the bucket would drop its ball straight in for ever)
+  const share = g.duel && !g.coop ? ballShare(g) : 1;
+  for (const [k, n] of Object.entries(taste.likes)) v += p.feats[k as keyof Feats] * n * share;
   return v;
 }
 
 /** Duel: how much a ball is still worth: less once few orange pegs are left (else both would only fish for free balls
- *  over an empty field and the round would never end). */
-const ballShare = (g: Game) => Math.min(1, g.orangeLeft / (0.4 * g.orangeTotal));
+ *  over an empty field and the round would never end); nothing at all then, once the other player is out of balls. */
+const ballShare = (g: Game) => {
+  const share = Math.min(1, g.orangeLeft / (0.4 * g.orangeTotal));
+  return share < 1 && g.duel!.sides[1 - g.duel!.turn].balls <= 0 ? 0 : share;
+};
 
 /** `best`: told of every new favourite (the cannon turns to it). `stop`: asked after each shot whether time is up; then
  *  the best shot so far is taken. */
@@ -182,6 +187,9 @@ export function* think(g: Game, shots: number, taste: Taste, rnd: () => number, 
   yield;
   const paddles = g.shotFlippers(), lead = () => (rnd() < 0.12 ? -0.05 : 0.01 + rnd() * 0.1);
   let best: Plan | null = null, bestAt = moments[0];
+  // the angles from wall to wall in random order: a turn cut short has not left one side of the field out
+  const fan = paddles ? Math.ceil(shots / 3) : shots, order = Array.from({ length: fan }, (_, i) => i);
+  for (let i = fan - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   for (let i = 0; i < shots; i++) {
     let p: Plan, m = moments[Math.floor(rnd() * moments.length)];
     if (paddles && best && i >= shots / 3) {
@@ -189,7 +197,7 @@ export function* think(g: Game, shots: number, taste: Taste, rnd: () => number, 
       const k = Math.floor(rnd() * 5);
       p = { ...best, leads: best.leads.map((x, j) => (j < k ? x : lead())) };
       m = bestAt;
-    } else p = { angle: -AIM + (2 * AIM * (i + rnd())) / (paddles ? Math.ceil(shots / 3) : shots), step: m.step, leads: [lead(), lead(), lead(), lead(), lead()], value: 0, score: 0 };
+    } else p = { angle: -AIM + (2 * AIM * (order[i % fan] + rnd())) / fan, step: m.step, leads: [lead(), lead(), lead(), lead(), lead()], value: 0, score: 0 };
     p.value = yield* tryShot(g, p, m.at, taste, worth, Math.floor(rnd() * 1e9));
     if (!best || p.value > best.value) { best = p; bestAt = m; watch.best?.(p); }
     if (watch.stop?.()) break;

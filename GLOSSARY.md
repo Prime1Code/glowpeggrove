@@ -48,10 +48,11 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Duel | Zwei Spieler gegeneinander | `duel` |
 | Rival | Ein vom Computer gespielter Held. Stärke = wie viele Schüsse er vor jedem Zug durchdenkt; Charakter = was er mag (Vorlieben, für jeden Helden eigene); beides ist unabhängig voneinander. Glück (Münzwurf, zufällige Kräfte, Rad) sieht er nie voraus | `src/rivals.ts`, `RIVAL_STYLES`, `Taste`, `think`, `play`, `Game.pilot` |
 | Computer (Gegner, Partner) | Der zweite Platz in Local Duel und Local Co-op, vom Computer gespielt („Human“ / „Computer“) | `duelRun.cpu`, `RivalSeat`, `RivalTurn` (src/rivalturn.ts) |
-| Strength (Stärke) | Wie viele Schüsse der Computer pro Zug durchdenkt: Seedling 1, Sprout 2, Sapling 4, Oak 8, Ancient 24 | `STRENGTHS` |
-| Rival Trail | Modus unter „Play“: alle 11 Helden nacheinander schlagen. Gespeichert sind die Sterne je Held | `STATIONS` (src/rivaltrail.ts), `SaveSlot.rivals.stars` |
-| Station | Ein Platz auf dem Rival Trail: Held, Level, House rule, Strength. Gesprächsbegriff | `Station`, `duelRun.station` |
-| Match | Ein Spiel gegen einen Rival: auf dem Rival Trail zwei Runden (Sterne: gewonnen, beide Runden, doppelt so viele Punkte), im Wildwood Run eine | `matchStars`, `RunState.match` |
+| Strength (Stärke) | Wie viele Schüsse der Computer pro Zug durchdenkt: Seedling 1, Sprout 2, Sapling 4, Oak 8, Ancient 24. Gilt für Local Duel, Local Co-op und Wildwood; der Rival Trail hat stattdessen Mastery | `STRENGTHS` |
+| Rival Trail | Modus unter „Play“: alle 11 Helden nacheinander schlagen. Alle Rivalen sind etwa gleich stark, schwerer wird es nur über die Mastery (Normal, I bis III, wie im Co-op). Gespeichert sind je Held die Sterne und die höchste mit drei Sternen gewonnene Mastery | `STATIONS`, `trailShots` (src/rivaltrail.ts), `SaveSlot.rivals.stars`, `SaveSlot.rivals.mastery` |
+| Level-Karte | Die Kachel eines Levels, Bosses oder Rivals in allen Auswahl-Listen: Nummer, Mastery und Porträt oben, darunter Name, Bestwert und Sterne | `levelCard` (src/levelcard.ts) |
+| Station | Ein Platz auf dem Rival Trail: Held, Level, House rule. Gesprächsbegriff | `Station`, `duelRun.station` |
+| Match | Ein Spiel gegen einen Rival: auf dem Rival Trail zwei Runden (Sterne: gewonnen, beide Runden, doppelt so viele Punkte; ab Mastery I beide Runden und das 1,5-, 1,25- oder 1,1-Fache), im Wildwood Run eine | `matchStars`, `RunState.match` |
 | House rule | Die Regel eines Matches auf dem Rival Trail, gilt für beide Spieler; bei Roxy dreht vor jeder Runde ein Rad | `HouseRule`, `roundRule`, `WHEEL_RULES` |
 | Random Level (Co-op) | Karte in Local Co-op: einer der offenen Bosse, auf der höchsten dort offenen Mastery | `RANDOM_LEVEL`, `randomBoss` |
 | Rival lab | Prüfstand für Rivals ohne Grafik (Node): Stärke, Charakter, Paddel, Genauigkeit | `debug/rivallab.ts` |
@@ -165,7 +166,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 
 | Schlüssel / Feld | Inhalt |
 |---|---|
-| `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 9, `SAVE_VERSION`) |
+| `glowpeg.saves` (localStorage) | `{ active, slots[] }`: aktives Profil und bis zu 3 Spielstände (`SaveSlot`, Version `v` = 11, `SAVE_VERSION`) |
 | `glowpeg.settings` (localStorage) | Einstellungen (Lautstärke, Grafik, Aim Guide …) |
 | `glowpeg.replays` (localStorage) | Gespeicherte Replays |
 | Replay `mods` | Die Regeln eines aufgezeichneten Levels; alle Belohnungen im Level stehen in `rewards`. Gespeicherte Replays mit den Feldern vor Build 176 (`ballClones`, `lastLight`, `bucketCharge`, `chargePoints`, `chargeOnHit`, `echo`, `echoPoints`, `goldCoins`, und die vor Build 172: `hydra`, `split`, `twinBalls`, `lastSplit`) schreibt der Build beim Start einmal um, Replay-Links beim Öffnen (`renameOldMods`, `importReplayLink` in src/replay.ts) |

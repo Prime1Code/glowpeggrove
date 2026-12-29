@@ -1,5 +1,6 @@
 import { STRENGTHS } from './rivals';
-import { STATIONS, WHEEL_RULES, type HouseRule } from './rivaltrail';
+import { levelCard } from './levelcard';
+import { STATIONS, trailShots, WHEEL_RULES, type HouseRule } from './rivaltrail';
 import { createRivalScreens, type RivalScreens } from './rivalscreens';
 import './style.css';
 import { Renderer } from './render/Renderer';
@@ -34,7 +35,7 @@ import { ICONS } from './icons';
 import { BUILD, VERSION } from './version';
 import { desktop } from './desktop';
 import { initPWA, onInstallChange, reloadIfUpdated, installMode } from './pwa';
-import { newTrailsHTML, withTrailHint, noteTrails, trailsOf, wornTrail } from './balltrails';
+import { newTrailsHTML, withTrailHint, noteTrails, trailsOf, wornTrail, STANDARD_TRAIL } from './balltrails';
 import { keepScreenOn } from './wakelock';
 import { mayGoOn, nextFrame } from './background';
 import {
@@ -91,7 +92,7 @@ const ENDLESS_BALLS = 10, ENDLESS_REFILL = 3;
 /** the Duel being played: level, heroes, round (1 or 2) and the finished rounds */
 /** `picks` keeps what the players chose ('random' included), `heroes` who actually plays (a random pick is drawn
  *  when the duel starts, and drawn again for a rematch). */
-let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][]; coop?: boolean; masteryTier?: number; /** Player 2 is the computer: its strength (index of STRENGTHS) */ cpu?: number; /** a match on the Rival Trail: its station and the house rule of this round */ station?: number; rule?: HouseRule } | null = null;
+let duelRun: { level: number; levelPick: number; picks: [string, string]; heroes: [string, string]; names: [string, string]; round: number; rounds: DuelSide[][]; coop?: boolean; masteryTier?: number; /** Player 2 is the computer: its strength (index of STRENGTHS) */ cpu?: number; /** a match on the Rival Trail (at mastery `masteryTier`): its station and the house rule of this round */ station?: number; rule?: HouseRule } | null = null;
 let currentChallenge: Challenge | null = null;
 /** the level started through startLevel (daily, Wildwood, replays): what its end and pause menu do */
 let levelHooks: { end: (r: GameResult) => void; exit?: () => void; restart?: () => void } | null = null;
@@ -371,19 +372,10 @@ function levelSelect(m: 'herotrail' | 'quick' | 'duel') {
     const locked = i > p.herotrail.unlocked;
     // every mode shows its own records
     const rec = m === 'herotrail' ? p.herotrail : m === 'quick' ? p.quick : null;
-    const best = rec ? rec.best[i] : p.duel.best[i];
-    const hero = heroById(L.heroId);
-    const nStars = rec?.stars[i] ?? 0;
-    const stars = [0, 1, 2].map((k) => `<i class="star ${k < nStars ? 'on' : ''}"></i>`).join('');
-    const card = `<div class="level-card ${locked ? 'locked' : ''}" data-i="${i}" style="--bgimg:url(${BG}${L.theme.bg}_thumb.webp)">
-      <div class="num">${i + 1}</div>
-      <img class="hero" src="${heroImg(hero)}" alt=""/>
-      <div class="name">${L.name}</div>
-      <div class="sub">${L.subtitle}</div>
-      <div class="best">${best ? `Best: ${best.toLocaleString()}` : locked ? 'Locked' : 'New!'}</div>
-      ${rec ? `<div class="stars" title="Stars at ${L.stars.map((t) => t.toLocaleString()).join(' / ')} points">${stars}</div>` : ''}
-      ${locked ? `<div class="lock">${ICONS.lock}</div>` : ''}
-    </div>`;
+    const card = levelCard({
+      i, num: i + 1, hero: L.heroId, bg: `${BG}${L.theme.bg}_thumb.webp`, name: L.name, sub: L.subtitle, locked,
+      best: rec ? rec.best[i] : p.duel.best[i], stars: rec ? rec.stars[i] ?? 0 : undefined, starsTitle: `Stars at ${L.stars.map((t) => t.toLocaleString()).join(' / ')} points`,
+    });
     return m === 'herotrail' && i === LEVELS.length - 1 ? withTrailHint(card, p, 'herotrail') : card;
   }).join('');
   const rnd = m === 'herotrail' ? '' : `<div class="level-card random" data-i="${RANDOM_LEVEL}">
@@ -518,6 +510,10 @@ function levelIntro(i: number, heroId: string) {
   on('#b-go', () => startLevel(i, heroId, 'herotrail'));
 }
 
+/** The ball trail of the other side: online the other player's own, the computer's balls always the Standard one. */
+const otherTrail = (d?: DuelSetup): typeof renderer.peerTrail =>
+  d?.online?.trail ? { side: 1 - d.online.me, trail: d.online.trail } : d?.rival ? { side: d.rival.side, trail: () => STANDARD_TRAIL.id } : null;
+
 function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, chal?: Challenge, online?: DuelSetup) {
   mode = m;
   currentLevel = i;
@@ -530,7 +526,8 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   const L0 = m === 'online' && net?.L.kind === 'coop' ? coopLevel(i, net.L.mastery ?? 0) : m === 'duel' && duelRun?.coop ? coopLevel(i, duelRun.masteryTier ?? 0) : levelById(i);
   renderer.setTheme(L0);
   const L = challengeLevel(L0, currentChallenge, BUILD);
-  const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(duelRun.cpu !== undefined ? { rival: { side: 1, shots: STRENGTHS[duelRun.cpu].shots } } : {}), ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
+  const rivalShots = m !== 'duel' || !duelRun ? 0 : duelRun.station !== undefined ? trailShots(STATIONS[duelRun.station], duelRun.masteryTier ?? 0) : duelRun.cpu !== undefined ? STRENGTHS[duelRun.cpu].shots : 0;
+  const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(rivalShots ? { rival: { side: 1, shots: rivalShots } } : {}), ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
   // every game started fresh is recorded (a resumed save is not: its start is gone)
   const extra: LevelExtras = {};
   const match = m === 'duel' && duel && duelRun?.station !== undefined && duelRun.rule ? { ...duelRun, station: duelRun.station, rule: duelRun.rule } : null;
@@ -545,11 +542,11 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   }
   recording = null;
   if (!snap) {
-    const masteryTier = L.masteryTier ?? 0, M = masteryTier ? ` · Mastery ${'I'.repeat(masteryTier)}` : '';
+    const masteryTier = L.masteryTier ?? match?.masteryTier ?? 0, M = masteryTier ? ` · Mastery ${'I'.repeat(masteryTier)}` : '';
     if (duel) {
       const coop = !!duel.coop;
       recording = replays.recorder(coop ? 'coop' : 'duel', L, extra, L.name, {
-        sub: match ? `Rival Trail · Round ${duel.round}` : coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
+        sub: match ? `Rival Trail${M} · Round ${duel.round}` : coop ? `Co-op${M}` : `Duel · Round ${duel.round}`, round: duel.round, first: duel.first,
         ...(coop ? { balls: typeof duel.coop!.balls === 'number' ? duel.coop!.balls : duel.coop!.balls[0], ...(masteryTier ? { mastery: masteryTier } : {}) } : { balls: DUEL_BALLS }),
       });
     } else if (m === 'endless' && run) {
@@ -560,7 +557,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
     extra.record = recording ?? undefined;
   }
   renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
-  renderer.peerTrail = duel?.online?.trail ? { side: 1 - duel.online.me, trail: duel.online.trail } : null;
+  renderer.peerTrail = otherTrail(duel);
   audio.levelOf(duel?.coop ? `${m}:coop` : m);
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),
@@ -599,7 +596,7 @@ function startExtraLevel(L: LevelDef, heroId: string, m: LevelMode, extra: Level
   ui.innerHTML = '';
   renderer.setTheme(L);
   renderer.ballTrail = wornTrail(profile(), settings.ballTrail);
-  renderer.peerTrail = opts.duel?.online?.trail ? { side: 1 - opts.duel.online.me, trail: opts.duel.online.trail } : null;
+  renderer.peerTrail = otherTrail(opts.duel);
   audio.levelOf(opts.run === undefined ? m : `${m}:${opts.run}`);
   view = new GameView(renderer, L, heroId, settings, {
     onEnd: (r) => results(r),

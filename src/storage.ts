@@ -70,7 +70,7 @@ export interface Records {
 export interface DayRec { best: number; tries: number; won: boolean }
 
 /** The structure of a save slot. Older saves are migrated when they are loaded or imported. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 /**
  * A player's save: everything is grouped by mode, plus the achievements, the lifetime statistics and the
@@ -111,8 +111,9 @@ export interface SaveSlot {
   /** every ball trail this profile ever unlocked (ids; since structure 10). Only added to, see noteTrails in
    *  src/balltrails.ts: which reward unlocks which trail may change between builds, an unlocked trail stays. */
   trails: string[];
-  /** Rival Trail: the stars won from each rival (hero id -> 1 to 3; since structure 10) */
-  rivals: { stars: Record<string, number> };
+  /** Rival Trail: the stars won from each rival (hero id -> 1 to 3; since structure 10) and the highest mastery tier won with
+   *  three stars (hero id -> 0, Normal, to 3; since structure 11) */
+  rivals: { stars: Record<string, number>; mastery: Record<string, number> };
 }
 
 interface Totals {
@@ -146,7 +147,7 @@ export function newSlot(name: string): SaveSlot {
     stats: emptyTotals(),
     seen: { powers: {} },
     trails: [],
-    rivals: { stars: {} },
+    rivals: { stars: {}, mastery: {} },
   };
 }
 
@@ -192,6 +193,7 @@ function normalizeSlot(s: SaveSlot): SaveSlot {
   s.trails ??= [];
   s.rivals = { ...d.rivals, ...(s.rivals ?? {}) };
   if (!s.rivals.stars || typeof s.rivals.stars !== 'object') s.rivals.stars = {};
+  if (!s.rivals.mastery || typeof s.rivals.mastery !== 'object') s.rivals.mastery = {};
   return s;
 }
 
@@ -201,11 +203,14 @@ export function loadSlot(raw: unknown): SaveSlot | null {
   if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
   // each step brings a save one structure further, so every older save goes through every later step once
   let before208 = false;
-  const to10 = (x: SaveSlot) => normalizeSlot(migrateTrails(x as unknown as Obj, before208));
+  // (structure 11 only adds `rivals.mastery`, which normalizeSlot fills in; without an entry three stars count as Normal won)
+  const to11 = (x: SaveSlot) => { x.v = SAVE_VERSION; return normalizeSlot(x); };
+  const to10 = (x: SaveSlot) => to11(migrateTrails(x as unknown as Obj, before208));
   const to9 = (x: SaveSlot) => to10(migrateForkShot(x as unknown as Obj));
   const to8 = (x: SaveSlot) => to9(migrateMastery(x as unknown as Obj));
   const to7 = (x: SaveSlot) => { before208 = true; return to8(migrateMasteryWon(x as unknown as Obj)); };
   if (o.v === SAVE_VERSION) return normalizeSlot(o as unknown as SaveSlot);
+  if (o.v === 10) return to11(o as unknown as SaveSlot);
   if (o.v === 9) return to10(o as unknown as SaveSlot);
   if (o.v === 8) return to9(o as unknown as SaveSlot);
   if (o.v === 7) return to8(o as unknown as SaveSlot);

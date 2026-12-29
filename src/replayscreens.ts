@@ -115,6 +115,8 @@ export function createReplayScreens(c: Ctx) {
     const duel: DuelSetup | undefined = two && P.length === 2 ? {
       heroes: [P[0].hero, P[1].hero], names: [P[0].name, P[1].name], first, round: hd.round ?? 1,
       ...(hd.mode === 'coop' ? { coop: { balls: hd.balls ?? L.balls } } : {}),
+      // the computer's side (it wore the Standard ball trail): the names the game gives in matches with it
+      ...(P[1].name === 'Computer' || P[0].name === 'You' ? { rival: { side: 1, shots: 0 } } : {}),
     } : undefined;
     c.startExtraLevel(L, P[two ? first : 0].hero, 'replay', {
       seed: hd.seed, mods: shownMods(hd.mods), ...(two ? {} : { balls: hd.balls, score: hd.score, carry: hd.carry }), replay: player,

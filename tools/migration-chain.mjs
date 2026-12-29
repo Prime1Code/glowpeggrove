@@ -40,6 +40,7 @@ const CHAIN = [
   { rev: '3dec501', what: 'build 225' },
   { rev: '3243b23', what: 'build 233: the last build with structure 8' },
   { rev: '9e84978', what: 'build 266: the last build with structure 9 (Firefly for Mastery I)' },
+  { rev: '3038952', what: 'build 268: the last build with structure 10 (Rival Trail stars)' },
   { rev: null, what: 'working tree' },
 ];
 
@@ -627,7 +628,7 @@ async function main() {
     check('trails: Mastery I with Firefly: keeps Firefly, wears it, gets Evergreen Vine as well', T.wornTrail(bb) === 'firefly' && eq([...T.trailsOf(bb)].sort(), ['firefly', 'vine']) && bb.ballTrail === 'firefly');
     check('trails: Firefly chosen only in build 203\'s settings: still worn', T.wornTrail(bc, 'firefly') === 'firefly' && !('ballTrail' in bc));
     check('trails: no Mastery won: no trail, an empty list', eq(bd.trails, []) && T.trailsOf(bd).size === 0 && T.wornTrail(bd, 'firefly') === 'standard');
-    check('trails: structure 10, the active profile and the rest of the book unchanged', slotsNow().every((x) => x.v === S.SAVE_VERSION) && S.SAVE_VERSION === 10 && parse('glowpeg.saves').active === 1 && bb.wild.masteryWon === 1 && bb.wild.seeds === 4 && bb.wild.wins === 1);
+    check('trails: the current structure, the active profile and the rest of the book unchanged', slotsNow().every((x) => x.v === S.SAVE_VERSION) && parse('glowpeg.saves').active === 1 && bb.wild.masteryWon === 1 && bb.wild.seeds === 4 && bb.wild.wins === 1);
     check('trails: a backup of the structure-9 saves was kept', (parse('glowpeg.backups') ?? []).some((b) => /"v":9/.test(b.saves) && /Testprofil BB/.test(b.saves)));
     const once = localStorage.getItem('glowpeg.saves');
     await start(newest, null); await start(newest, null);
@@ -663,7 +664,7 @@ async function main() {
 {
       // 3h. build 267, structure 10 too: the Rival Trail's stars (SaveSlot.rivals) and a Wildwood run's match and ambush
       const RT = await newest.server.ssrLoadModule('/src/rivaltrail.ts'), all = RT.STATIONS.map((x) => x.hero), stars = Object.fromEntries(all.map((x, k) => [x, 1 + (k % 3)]));
-      check('rivals: a structure-9 save comes in with none beaten, nothing else lost', eq(S.loadSlot(v9('Testprofil BM', 2, 'bloom')).rivals, { stars: {} }) && T.wornTrail(S.loadSlot(v9('Testprofil BM', 2, 'bloom'))) === 'bloom');
+      check('rivals: a structure-9 save comes in with none beaten, nothing else lost', eq(S.loadSlot(v9('Testprofil BM', 2, 'bloom')).rivals, { stars: {}, mastery: {} }) && T.wornTrail(S.loadSlot(v9('Testprofil BM', 2, 'bloom'))) === 'bloom');
       const ten = S.newSlot('Testprofil BN'); ten.rivals.stars = { ...stars }; delete ten.rivals.stars.nyx;
       const W2 = newest.wildwood, book = W2.loadWild(ten); book.run = W2.newRun(book, 'thistle', undefined, 4711);
       Object.assign(book.run, { match: { hero: 'nyx', strength: 2, level: 6, lost: true }, ambush: '2:0>1', trail: { f: 3, i: 1 }, relics: ['acorns'] }); ten.wild = book;
@@ -671,7 +672,7 @@ async function main() {
       store([clone(ten), clone(older), null]);
       await start(newest, null); await start(newest, null);
       const [a, b] = slotsNow();
-      check('rivals: ten beaten, stored and read again after two starts', eq(a.rivals, ten.rivals) && RT.rivalsBeaten(S.loadSlot(clone(a))) === 10 && !T.trailsOf(S.loadSlot(clone(a))).has('banner'));
+      check('rivals: ten beaten, stored and read again after two starts', eq(a.rivals, ten.rivals) && RT.STATIONS.filter((x) => RT.rivalStars(S.loadSlot(clone(a)), x.hero)).length === 10 && !T.trailsOf(S.loadSlot(clone(a))).has('banner'));
       check('rivals: a run with a lost match, an ambush and its rivals on the map stays as it was', eq(a.wild.run, JSON.parse(JSON.stringify(ten.wild.run))) && a.wild.run.map.flat().flatMap((n) => n.ways ?? []).filter((x) => x.kind === 'rival').length === 3);
       check('rivals: a run without rivals on its map stays as it was', eq(b.wild.run, JSON.parse(JSON.stringify(older.wild.run))) && !JSON.stringify(b.wild.run.map).includes('rival'));
       const eleven = S.loadSlot(clone(a)), had = T.trailsOf(eleven); eleven.rivals.stars.nyx = 1;
@@ -679,6 +680,19 @@ async function main() {
       const weird = S.loadSlot({ ...clone(ten), rivals: { stars: { nyx: 'x', lumi: 9, nova: 2 }, extra: 1 } }), none = S.loadSlot({ ...clone(ten), rivals: 5 });
       check('rivals: odd values: read as not beaten or 3 stars at most, unknown ones stay stored', RT.rivalStars(weird, 'nyx') === 0 && RT.rivalStars(weird, 'lumi') === 3 && weird.rivals.stars.nova === 2 && weird.rivals.extra === 1 && eq(none.rivals.stars, {}));
       check('rivals: stars of a match', RT.matchStars([[5, 6], [3, 1]]) === 1 && RT.matchStars([[5, 4], [3, 1]]) === 2 && RT.matchStars([[9, 5], [3, 1]]) === 3 && RT.matchStars([[5, 5], [3, 3]]) === 0 && RT.matchStars([[1, 9], [2, 1]]) === 0);
+      check('rivals: stars of a match on Mastery I: both rounds and 1.5 times the points', RT.matchStars([[6, 5], [6, 3]], 1) === 3 && RT.matchStars([[6, 5], [5, 3]], 1) === 2 && RT.matchStars([[4, 5], [20, 3]], 1) === 1);
+      // 3l. build 269 (structure 11): the highest mastery tier won with three stars against each rival (`rivals.mastery`)
+      const v10 = { ...clone(ten), v: 10, name: 'Testprofil BP', trails: ['firefly'], ballTrail: 'firefly' }; delete v10.rivals.mastery;
+      store([clone(v10), null, null]); await start(newest, null);
+      const c1 = slotsNow()[0], { v: _v, updated: _u, rivals: r1, ...rest1 } = c1, { v: _w, updated: _x, rivals: r0, ...rest0 } = v10;
+      check('rival mastery v10 -> 11: stars kept, an empty list added, all else unchanged', c1.v === S.SAVE_VERSION && eq(r1, { stars: r0.stars, mastery: {} }) && eq({ ...rest1, trails: 0 }, { ...rest0, trails: 0 }) && rest1.trails.includes('firefly'));
+      check('rival mastery: a backup of the structure-10 saves was kept', (parse('glowpeg.backups') ?? []).some((q) => /"v":10/.test(q.saves) && /Testprofil BP/.test(q.saves)));
+      const p1 = S.loadSlot(clone(c1)), three = all.find((x) => r0.stars[x] === 3), one = all.find((x) => r0.stars[x] === 1);
+      check('rival mastery: three stars open Mastery I, one star none', RT.rivalMasteryOpen(p1, three) === 1 && RT.rivalMasteryOpen(p1, one) === 0);
+      p1.rivals.mastery[three] = 2; p1.rivals.mastery.nova = 1; store([clone(p1), null, null]); await start(newest, null); await start(newest, null);
+      const p2 = S.loadSlot(clone(slotsNow()[0]));
+      check('rival mastery: stored and read again after two starts, an unknown rival stays', eq(p2.rivals.mastery, { [three]: 2, nova: 1 }) && RT.rivalMasteryOpen(p2, three) === 3);
+      check('rival mastery: odd values are read as none', RT.rivalMasteryDone(S.loadSlot({ ...clone(p2), rivals: { stars: {}, mastery: { nyx: 'x' } } }), 'nyx') === -1 && eq(S.loadSlot({ ...clone(p2), rivals: { stars: {}, mastery: 7 } }).rivals.mastery, {}));
     }
     // Restore: from the backups of build 266
     store([v9('Testprofil BL', 3, 'aurora'), null, null]);
