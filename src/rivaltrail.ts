@@ -66,9 +66,9 @@ export const stationOpen = (p: SaveSlot | null, i: number) => i === 0 || rivalSt
  *  equally strong on the same tier (measured in the rival lab, mode `trail`): only the tier makes a match harder. */
 export const TRAIL_TIERS: { shots: number; extra: number }[] = [
   { shots: 2, extra: 0 },
-  { shots: 5, extra: 0 },
+  { shots: 4, extra: 0 },
+  { shots: 5, extra: 1 },
   { shots: 6, extra: 1 },
-  { shots: 7, extra: 1 },
 ];
 export const trailShots = (s: Station, tier: number) => Math.round(TRAIL_TIERS[tier].shots * (s.think ?? 1));
 /** balls per round of [player, rival] at a mastery tier */

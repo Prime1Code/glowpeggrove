@@ -43,16 +43,14 @@ export const NEUTRAL: Taste = { likes: {}, patience: 2 };
 /** the character of the hero a computer player plays */
 export const tasteOf = (heroId: string): Taste => RIVAL_STYLES[heroId]?.taste ?? NEUTRAL;
 
-/** How strong a computer player is: how many shots it thinks through before it fires. As an opponent it thinks through
- *  a quarter of what it does as a partner in co-op, where a weak computer would only make the fight harder. */
-export interface Strength { name: string; shots: number; text: string; coop: { shots: number; text: string } }
+/** How strong a computer player is: how many shots it thinks through before it fires (the same as an
+ *  opponent and as a partner in co-op). */
+export interface Strength { name: string; shots: number; text: string }
 export const STRENGTHS: Strength[] = [
-  { name: 'Easy', shots: 1, text: 'Fires the first shot that comes to mind.', coop: { shots: 4, text: 'Weighs four shots before it fires.' } },
-  { name: 'Medium', shots: 2, text: 'Weighs two shots and takes the better one.', coop: { shots: 8, text: 'Weighs eight shots and plans free balls.' } },
-  { name: 'Hard', shots: 4, text: 'Weighs four shots and plans free balls.', coop: { shots: 16, text: 'Weighs 16 shots. Finds most openings.' } },
+  { name: 'Easy', shots: 1, text: 'Fires the first shot that comes to mind.' },
+  { name: 'Medium', shots: 2, text: 'Weighs two shots and takes the better one.' },
+  { name: 'Hard', shots: 4, text: 'Weighs four shots and plans free balls.' },
 ];
-/** a strength as an opponent, or as a partner in co-op */
-export const seatOf = (strength: number, coop: boolean) => (coop ? STRENGTHS[strength].coop : STRENGTHS[strength]);
 
 /** One planned shot: the aim, the physics step of the game it leaves at, and how early each flip of the paddles comes (seconds
  *  before the ball arrives; negative: let the ball roll). */

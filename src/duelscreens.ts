@@ -9,7 +9,7 @@ import { LEVELS } from './levels';
 import { heroById, heroImg } from './heroes';
 import { heroMedal } from './screenctx';
 import { audio } from './audio';
-import { RIVAL_STYLES, STRENGTHS, seatOf } from './rivals';
+import { RIVAL_STYLES, STRENGTHS } from './rivals';
 import { STATIONS, roundRule } from './rivaltrail';
 import { newTrailsHTML, trailsOf } from './balltrails';
 import type { RivalScreens } from './rivalscreens';
@@ -76,7 +76,7 @@ export function createDuelScreens(app: App & { coopSelect(): void; randomBoss():
       ui.querySelectorAll<HTMLElement>('#d-seat .tab').forEach((t) => t.classList.toggle('on', (t.dataset.cpu === '1') === (cpu !== null)));
       ui.querySelectorAll<HTMLElement>('#d-strength .tab').forEach((t) => t.classList.toggle('on', Number(t.dataset.s) === cpu));
       $('#d-strength').hidden = cpu === null;
-      if (cpu !== null) $('#d-stext').textContent = seatOf(cpu, coop).text;
+      if (cpu !== null) $('#d-stext').textContent = STRENGTHS[cpu].text;
     };
     /** Player 2's seat: a second person (null) or the computer with a strength */
     const seat = (v: number | null) => {

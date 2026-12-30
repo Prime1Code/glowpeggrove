@@ -1,4 +1,4 @@
-import { seatOf } from './rivals';
+import { STRENGTHS } from './rivals';
 import { levelCard } from './levelcard';
 import { STATIONS, trailBalls, trailShots, WHEEL_RULES, type HouseRule } from './rivaltrail';
 import { createRivalScreens, type RivalScreens } from './rivalscreens';
@@ -548,7 +548,7 @@ function startLevel(i: number, heroId: string, m: Mode, snap?: LevelSnapshot, ch
   const L0 = m === 'online' && net?.L.kind === 'coop' ? coopLevel(i, net.L.mastery ?? 0) : m === 'duel' && duelRun?.coop ? coopLevel(i, duelRun.masteryTier ?? 0) : levelById(i);
   renderer.setTheme(L0);
   const L = challengeLevel(L0, currentChallenge, BUILD);
-  const rivalShots = m !== 'duel' || !duelRun ? 0 : duelRun.station !== undefined ? trailShots(STATIONS[duelRun.station], duelRun.masteryTier ?? 0) : duelRun.cpu !== undefined ? seatOf(duelRun.cpu, !!duelRun.coop).shots : 0;
+  const rivalShots = m !== 'duel' || !duelRun ? 0 : duelRun.station !== undefined ? trailShots(STATIONS[duelRun.station], duelRun.masteryTier ?? 0) : duelRun.cpu !== undefined ? STRENGTHS[duelRun.cpu].shots : 0;
   const duel: DuelSetup | undefined = online ?? (m === 'duel' && duelRun ? { heroes: duelRun.heroes, names: duelRun.names, first: duelRun.round === 1 ? 0 : 1, round: duelRun.round, ...(rivalShots ? { rival: { side: 1, shots: rivalShots } } : {}), ...(duelRun.coop ? { coop: { balls: coopBalls(duelRun.level) } } : {}) } : undefined);
   // every game started fresh is recorded (a resumed save is not: its start is gone)
   const extra: LevelExtras = {};
