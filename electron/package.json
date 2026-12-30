@@ -1,6 +1,6 @@
 {
   "name": "glowpeg-grove-desktop",
-  "version": "274.0.0",
+  "version": "275.0.0",
   "description": "Glowpeg Grove als Desktop-App (Electron-Prototyp)",
   "author": "MaxIt Studios",
   "main": "main.js",
