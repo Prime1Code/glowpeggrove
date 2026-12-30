@@ -445,7 +445,7 @@ Since build 194 the workflow also publishes the trailer page at https://prime1co
 - `src/bosses.ts`: the boss levels (Wildwood finales, co-op) and their mastery tiers
 - `src/wildwood.ts`, `src/daily.ts`, `src/replay.ts`: Wildwood Run, daily challenge, replay recording and playback
 - `src/replayscreens.ts`, `src/dailyscreen.ts`, `src/wildscreens.ts`: the screens for Replays, the Daily Challenge
-  and the Wildwood Run; `src/wildshop.ts` (relic choice, shop, shrine, end of a run), `src/wildcoop.ts` (Wildwood
+  and the Wildwood Run; `src/wildshop.ts` (relic choice, shop, shrine, end of a run), `src/runcard.ts` (the run's Share Picture), `src/wildcoop.ts` (Wildwood
   Co-op) and `src/wildtree.ts` (the Skill Tree) are parts of the Wildwood screens; `src/screenctx.ts`: what
   main.ts hands them
 - `src/wildview.ts`: the Wildwood map and skill tree, drawn as SVG

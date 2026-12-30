@@ -66,6 +66,7 @@ bevor sie im Spiel auftauchen. Umbenennungen gelten überall zugleich (Spiel, Co
 | Begriff | Bedeutung | Im Code |
 |---|---|---|
 | Run | Ein Wildwood-Lauf vom Lager bis zum Boss | `RunState`, `book.run` |
+| Share Picture (Teilbild) | Das Ende eines Runs als Bild zum Teilen (1080 × 1350): Helden, Punkte, Relics und Adresse des Spiels, ohne Seeds of Light und freigeschaltete Ball-Trails. Knopf „Share“ am Ende eines Runs; wird nicht gespeichert | `RunCard`, `drawRunCard`, `shareRunCard` (src/runcard.ts) |
 | Progress | Der Schritt auf der Karte (1 bis 10), nicht „Floor“. Im Code und in Co-op-Nachrichten ist `f` der Index des Schritts (0 bis 9; übertragen, daher unverändert) | `progress`, `PROGRESS_STEPS`, `SEASON_STEPS` |
 | Season | Ein Waldabschnitt mit eigener Farbe | `SEASONS`, `seasonOf` |
 | Stop | Ein Punkt auf der Karte (Level, Elite Level, Boss; bis Build 222 auch Shop und Shrine, seitdem stehen sie als Wayside Stops am Trail). Gesprächsbegriff, im Spiel steht der Name des Stops | `MapNode`, `NodeKind`, `node` |

@@ -11,6 +11,7 @@ import {
 import { PEG_ART } from './wildview';
 import { newTrailsHTML, trailsOf } from './balltrails';
 import { closeOn, confetti, fmt, heroMedals } from './screenctx';
+import { shareRunCard } from './runcard';
 import type { WildCore } from './wildscreens';
 import { revealRelics } from './relicreveal';
 import { RARITY, wareInner } from './relicmarkup';
@@ -349,24 +350,31 @@ export function createWildShop(w: WildCore & CoopLate) {
     save();
     if (abandoned) return;
     const opened = !wasOpen && masteryOpen(w.book, nextMasteryTier);
+    const line = `${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${masteryTier >= 0 ? ` · ${MASTERY_TIERS[masteryTier].name}` : ''}`;
     h(`<div class="screen results ${won ? 'win' : 'lose'}">
         ${won ? `<div class="rays"></div><div class="confetti">${confetti()}</div>` : ''}
         <div class="res-card">
           ${heroMedals(heroById(R.hero), R.hero2 ? heroById(R.hero2) : undefined)}
           <div class="ribbon"><span>${won ? 'The Grove Is Safe!' : 'The Run Ends'}</span></div>
-          <div class="level-name">Wildwood Run · ${won ? 'Victory' : `Progress ${R.progress + 1}/${R.map.length}`}${masteryTier >= 0 ? ` · ${MASTERY_TIERS[masteryTier].name}` : ''}</div>
+          <div class="level-name">Wildwood Run · ${line}</div>
           <div class="score-label">Run score</div>
           <div class="big-score done">${fmt(R.score)}</div>
           <div class="daily-stats"><div><b>${R.stages}</b><small>Levels cleared</small></div><div><b>${R.relics.filter((x) => relicById(x)).length}</b><small>Relics</small></div><div><b>+${seeds}✦</b><small>Seeds of Light${masteryTier >= 0 ? ` (+${Math.round(MASTERY_TIERS[masteryTier].bonus * 100)}%)` : ''}</small></div>${R.found ? `<div><b>+${R.found}✦</b><small>Found on the way</small></div>` : ''}</div>
           ${newTrailsHTML(trailsBefore, c.profile())}
           ${opened ? `<div class="run-log">${MASTERY_TIERS[nextMasteryTier].name} · ${MASTERY_TIERS[nextMasteryTier].title} is open in the Mastery row of your Skill Tree: a harder run, more Seeds</div>` : ''}
           <div class="run-bar" style="justify-content:center">${R.relics.map(relicChip).join('')}${R.curses.map(curseChip).join('')}</div>
-          ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button></div>`
-            : '<div class="row"><button class="btn primary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wmenu">Menu</button></div>'}
+          ${coop ? `<div class="row"><button class="btn primary" id="b-wcleave">Back to Multiplayer</button><button class="btn secondary" id="b-wshare">Share</button></div>`
+            : '<div class="row"><button class="btn primary" id="b-wagain">New Run</button><button class="btn secondary" id="b-wshare">Share</button><button class="btn secondary" id="b-wmenu">Menu</button></div>'}
         </div></div>`);
     wireChips();
     if (won) audio.play('win', { volume: 0.4 });
     on('#b-wagain', startRun);
+    on('#b-wshare', () => void shareRunCard(c.ui, {
+      won, line: `${coop ? 'Wildwood Co-op' : 'Wildwood Run'} · ${line}`, score: R.score,
+      heroes: [heroById(R.hero), ...(R.hero2 ? [heroById(R.hero2)] : [])],
+      stats: [{ value: `${R.stages}`, label: 'Levels cleared' }, { value: `${R.relics.filter((x) => relicById(x)).length}`, label: 'Relics' }],
+      chips: [...R.relics.flatMap((x) => relicById(x) ?? []).map((x) => ({ glyph: x.glyph, rarity: x.rarity })), ...R.curses.map((k) => ({ glyph: curseById(k).glyph, rarity: 0 }))],
+    }, toast));
     on('#b-wmenu', wildMenu);
     on('#b-wcleave', () => coopLeaveNow());
     if (why) infoDialog('Out of Balls', `<p class="foot" style="text-align:center">${why}</p>`);
